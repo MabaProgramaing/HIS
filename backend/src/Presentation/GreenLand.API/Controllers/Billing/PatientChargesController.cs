@@ -25,6 +25,17 @@ public sealed class PatientChargesController(ISender sender) : ControllerBase
         [FromQuery] Guid? patientId, [FromQuery] Guid? encounterId, [FromQuery] PatientChargeStatus? status, CancellationToken cancellationToken) =>
         (await sender.Send(new ListPatientChargesQuery(patientId, encounterId, status), cancellationToken)).ToActionResult(this);
 
+    /// <summary>Raises one credit note for the quantity returned after an invoice, for the charges still waiting on it.</summary>
+    [HttpPost("credit-returns")]
+    [Idempotent]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(ProblemDetails))]
+    public async Task<IActionResult> CreditReturns(CreditReturnedPatientChargesCommand command, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(command, cancellationToken);
+        return result.IsSuccess ? Ok(new { id = result.Value }) : result.ToActionResult(this);
+    }
+
     /// <summary>The price list patient charges are priced from when invoicing names none.</summary>
     [HttpGet("policy")]
     [ProducesResponseType(StatusCodes.Status200OK)]

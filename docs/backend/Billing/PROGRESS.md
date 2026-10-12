@@ -6704,3 +6704,21 @@ cost / GRNI reversal.
   encounter's or patient's open charges (customer and price list optional, fiscal period and date required). Verified
   by building `his-billing` only (pre-existing warning in `delivery-note-list.page.ts`); not browser-tested. Patient and
   encounter are filtered by id because the billing app has no patient lookup.
+- **Default tax code and credit note on return (same branch):**
+  - `PatientChargePolicy.DefaultTaxCodeId` (set with the price list on `PUT billing/patient-charges/policy`, validated
+    active): invoicing uses the tax code it names, else the default, else bills untaxed. Limitation: with a default set
+    there is no per-invoice "untaxed" -- clear the default for that.
+  - **Credit on return.** A return after invoicing no longer only flags the charge. When the invoice is posted and a
+    fiscal period is open on the return date, the consumer raises one customer credit note against the invoice for the
+    returned quantity at the invoice line's gross value per unit (tax included, so the credit note's ordinary posting
+    takes back revenue and output tax proportionally), and records it on the charge (`CreditedQuantity`,
+    `CreditNoteId`). The charge change, the inbox row and the credit note commit in one save; if the note is refused
+    the quantity goes back to credit due and the return is still recorded. A return on a draft invoice, with no open
+    period, or past what is still owed stays credit due; `POST billing/patient-charges/credit-returns`
+    (`billing:patient-charges:credit`) credits what is waiting once that is resolved.
+  - Migration `AddPatientChargeCreditsAndTaxDefault`: three columns, two indexes, two foreign keys (reviewed).
+  - Page: tax-code default beside the price list, a Credited column and a Credit action per charge (uses the fiscal
+    period and date from the invoice card).
+  - Still open: a return on an invoice that was already paid past the credit is flagged, not refunded; the credit
+    note's own description is generic; the page is build-verified, not browser-tested.
+  - Verified: build clean; Billing 898/898 (20 bridge tests), domain 2063/2063, API 116/116.

@@ -5,7 +5,9 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.PriceLists.Queries.GetItemPrice;
+using GreenLand.Application.Features.Billing.Rounding;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
+using GreenLand.Application.Features.Billing.SalesInvoices.Commands.IssueCustomerCreditNote;
 using GreenLand.Application.Features.Pharmacy.Integration;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
@@ -28,10 +30,12 @@ public sealed record PatientChargeDto(
     decimal OriginalQuantity,
     decimal Quantity,
     decimal CreditDueQuantity,
+    decimal CreditedQuantity,
     DateTimeOffset ChargedAt,
     PatientChargeStatus Status,
     Guid? SalesInvoiceId,
-    string? SalesInvoiceNumber);
+    string? SalesInvoiceNumber,
+    Guid? CreditNoteId);
 
 // ---- Capture: the Pharmacy -> Billing bridge ---------------------------------------------------
 
@@ -48,7 +52,9 @@ public sealed record PatientChargeDto(
 /// </summary>
 public sealed class PharmacyChargeCaptureHandler(
     IApplicationDbContext dbContext,
+    IUnitOfWork unitOfWork,
     IInboxGuard inboxGuard,
+    IDateTimeProvider clock,
     ILogger<PharmacyChargeCaptureHandler> logger)
     : INotificationHandler<IntegrationEventNotification>
 {
@@ -67,13 +73,34 @@ public sealed class PharmacyChargeCaptureHandler(
         if (await inboxGuard.AlreadyProcessedAsync(messageId, InboxSource, cancellationToken))
             return;
 
+        PatientCharge? returnedAfterInvoicing = null;
+
         if (message.EventType == PharmacyEventTypes.DispenseLineCharged)
             await CaptureAsync(message, cancellationToken);
         else
-            await ReverseAsync(message, cancellationToken);
+            returnedAfterInvoicing = await ReverseAsync(message, cancellationToken);
 
-        // Recorded in the same save as the charge it produced, so the two can only exist together.
+        // Recorded before anything saves, so the charge change, the inbox row and a credit note that follows from it all
+        // commit together: a redelivery after a crash finds the inbox row and does nothing twice.
         await inboxGuard.MarkProcessedAsync(messageId, InboxSource, message.EventType, cancellationToken: cancellationToken);
+
+        if (returnedAfterInvoicing is { CreditDueQuantity: > 0, SalesInvoiceId: { } invoiceId })
+        {
+            var entryDate = DateOnly.FromDateTime(message.OccurredAt.UtcDateTime);
+            var period = await dbContext.FiscalPeriods.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.StartDate <= entryDate && p.EndDate >= entryDate && p.Status == FiscalPeriodStatus.Open, cancellationToken);
+
+            if (period is not null)
+            {
+                var credited = await PatientChargeCredits.CreditAsync(
+                    dbContext, unitOfWork, clock, invoiceId, [returnedAfterInvoicing], period.Id, entryDate, cancellationToken);
+
+                if (credited.IsFailure)
+                    logger.LogInformation(
+                        "Return on patient charge {ChargeId} was left as credit due: {Reason}", returnedAfterInvoicing.Id, credited.FirstError.Message);
+            }
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
@@ -101,7 +128,8 @@ public sealed class PharmacyChargeCaptureHandler(
             PatientCharge.PharmacyDispenseLineSource, sourceId, patientId, encounterId, itemId, quantity, message.OccurredAt));
     }
 
-    private async Task ReverseAsync(IntegrationEvent message, CancellationToken cancellationToken)
+    /// <summary>Returns the charge when the reversal landed on an invoiced one, so a credit can follow.</summary>
+    private async Task<PatientCharge?> ReverseAsync(IntegrationEvent message, CancellationToken cancellationToken)
     {
         // The reversal names the same dispense line the charge was raised for -- correlation is by identity.
         var sourceId = TryGuid(message, "dispenseLineId", out var lineId) ? lineId : message.AggregateId;
@@ -109,7 +137,7 @@ public sealed class PharmacyChargeCaptureHandler(
         if (!TryQuantity(message, out var quantity) || quantity <= 0)
         {
             logger.LogWarning("Pharmacy charge reversal {EventId} could not be read; nothing was taken off.", message.EventId);
-            return;
+            return null;
         }
 
         var charge = await dbContext.PatientCharges
@@ -121,10 +149,12 @@ public sealed class PharmacyChargeCaptureHandler(
                 "Pharmacy charge reversal {EventId} names dispense line {SourceId}, which has no captured charge.",
                 message.EventId, sourceId);
 
-            return;
+            return null;
         }
 
         charge.ApplyReversal(quantity, message.OccurredAt);
+
+        return charge.Status == PatientChargeStatus.Invoiced ? charge : null;
     }
 
     private static bool TryGuid(IntegrationEvent message, string key, out Guid value)
@@ -212,7 +242,7 @@ internal static class PatientChargeInvoicing
 /// </summary>
 /// <param name="EncounterId">Invoice one visit's charges.</param>
 /// <param name="PatientId">Invoice everything the patient has open, across visits. Give at least one of the two.</param>
-/// <param name="TaxCodeId">Applied to every line; null bills them untaxed.</param>
+/// <param name="TaxCodeId">Applied to every line; null uses the default tax code in <see cref="PatientChargePolicy"/>, and with none set bills them untaxed.</param>
 public sealed record InvoicePatientChargesCommand(
     Guid FiscalPeriodId,
     DateOnly InvoiceDate,
@@ -260,8 +290,9 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
         if (charges.Count == 0)
             return Result.Failure<Guid>(Error.Validation("PatientCharges.NothingToInvoice", "There are no open charges to invoice."));
 
-        var priceListId = request.PriceListId
-            ?? await dbContext.PatientChargePolicies.AsNoTracking().Select(p => p.DefaultPriceListId).FirstOrDefaultAsync(cancellationToken);
+        var policy = await dbContext.PatientChargePolicies.AsNoTracking().FirstOrDefaultAsync(cancellationToken);
+        var priceListId = request.PriceListId ?? policy?.DefaultPriceListId;
+        var taxCodeId = request.TaxCodeId ?? policy?.DefaultTaxCodeId;
 
         if (priceListId is null)
             return Result.Failure<Guid>(Error.Validation(
@@ -285,7 +316,7 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
                 continue;
             }
 
-            lines.Add(new SalesInvoiceLineInput(group.Key, null, quantity, price.Value.Price, null, 0m, null, request.TaxCodeId, null));
+            lines.Add(new SalesInvoiceLineInput(group.Key, null, quantity, price.Value.Price, null, 0m, null, taxCodeId, null));
         }
 
         if (unpriced.Count > 0)
@@ -383,8 +414,8 @@ public sealed class ListPatientChargesQueryHandler(IApplicationDbContext dbConte
         var dtos = charges.Select(c => new PatientChargeDto(
                 c.Id, c.SourceType, c.SourceId, c.PatientId, c.EncounterId, c.ItemId,
                 items.GetValueOrDefault(c.ItemId)?.Code, items.GetValueOrDefault(c.ItemId)?.Name,
-                c.OriginalQuantity, c.Quantity, c.CreditDueQuantity, c.ChargedAt, c.Status,
-                c.SalesInvoiceId, c.SalesInvoiceId is { } id ? invoiceNumbers.GetValueOrDefault(id) : null))
+                c.OriginalQuantity, c.Quantity, c.CreditDueQuantity, c.CreditedQuantity, c.ChargedAt, c.Status,
+                c.SalesInvoiceId, c.SalesInvoiceId is { } id ? invoiceNumbers.GetValueOrDefault(id) : null, c.CreditNoteId))
             .ToList();
 
         return Result.Success<IReadOnlyList<PatientChargeDto>>(dtos);
@@ -393,7 +424,7 @@ public sealed class ListPatientChargesQueryHandler(IApplicationDbContext dbConte
 
 // ---- Policy ------------------------------------------------------------------------------------
 
-public sealed record PatientChargePolicyDto(Guid? DefaultPriceListId);
+public sealed record PatientChargePolicyDto(Guid? DefaultPriceListId, Guid? DefaultTaxCodeId = null);
 
 public sealed record GetPatientChargePolicyQuery : IQuery<Result<PatientChargePolicyDto>>, IRequirePermission
 {
@@ -405,15 +436,16 @@ public sealed class GetPatientChargePolicyQueryHandler(IApplicationDbContext dbC
 {
     public async Task<Result<PatientChargePolicyDto>> Handle(GetPatientChargePolicyQuery request, CancellationToken cancellationToken)
     {
-        var priceListId = await dbContext.PatientChargePolicies.AsNoTracking()
-            .Select(p => p.DefaultPriceListId).FirstOrDefaultAsync(cancellationToken);
+        var policy = await dbContext.PatientChargePolicies.AsNoTracking()
+            .Select(p => new PatientChargePolicyDto(p.DefaultPriceListId, p.DefaultTaxCodeId))
+            .FirstOrDefaultAsync(cancellationToken);
 
-        return Result.Success(new PatientChargePolicyDto(priceListId));
+        return Result.Success(policy ?? new PatientChargePolicyDto(null, null));
     }
 }
 
-/// <summary>Sets the price list patient charges are priced from when invoicing names none; null clears it.</summary>
-public sealed record SetPatientChargePolicyCommand(Guid? DefaultPriceListId) : ICommand<Result>, IRequirePermission
+/// <summary>Sets the price list and the tax code patient charges are invoiced with when invoicing names none; null clears each.</summary>
+public sealed record SetPatientChargePolicyCommand(Guid? DefaultPriceListId, Guid? DefaultTaxCodeId = null) : ICommand<Result>, IRequirePermission
 {
     public string PermissionCode => "billing:patient-charges:manage";
 }
@@ -429,18 +461,125 @@ public sealed class SetPatientChargePolicyCommandHandler(IUnitOfWork unitOfWork,
             return Result.Failure(Error.Validation("PatientCharges.InvalidPriceList", "The price list does not exist or is deactivated."));
         }
 
+        if (request.DefaultTaxCodeId is { } taxCodeId
+            && !await dbContext.TaxCodes.AsNoTracking().AnyAsync(t => t.Id == taxCodeId && t.IsActive, cancellationToken))
+        {
+            return Result.Failure(Error.Validation("PatientCharges.InvalidTaxCode", "The tax code does not exist or is deactivated."));
+        }
+
         var policy = await dbContext.PatientChargePolicies.FirstOrDefaultAsync(cancellationToken);
 
         if (policy is null)
-            await unitOfWork.Repository<PatientChargePolicy>().AddAsync(PatientChargePolicy.Create(request.DefaultPriceListId), cancellationToken);
+            await unitOfWork.Repository<PatientChargePolicy>().AddAsync(PatientChargePolicy.Create(request.DefaultPriceListId, request.DefaultTaxCodeId), cancellationToken);
         else
         {
-            policy.Configure(request.DefaultPriceListId);
+            policy.Configure(request.DefaultPriceListId, request.DefaultTaxCodeId);
             unitOfWork.Repository<PatientChargePolicy>().Update(policy);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
+    }
+}
+
+// ---- Credit on return --------------------------------------------------------------------------
+
+/// <summary>
+/// Credits the quantity returned after invoicing. One customer credit note is raised against the invoice for the
+/// returned quantity of every given charge at what that quantity was billed for -- the invoice line's gross value
+/// per unit, tax included -- and the ordinary credit-note posting takes back revenue and output tax in proportion.
+///
+/// <para>The charges are moved from "credit due" to "credited" before the note is saved, so the two persist in the
+/// one save the credit-note handler makes; if the note is refused they are put back and nothing was written.</para>
+/// </summary>
+internal static class PatientChargeCredits
+{
+    public static async Task<Result<Guid>> CreditAsync(
+        IApplicationDbContext dbContext, IUnitOfWork unitOfWork, IDateTimeProvider clock,
+        Guid salesInvoiceId, IReadOnlyList<PatientCharge> charges, Guid fiscalPeriodId, DateOnly entryDate, CancellationToken cancellationToken)
+    {
+        var due = charges.Where(c => c.CreditDueQuantity > 0).ToList();
+
+        if (due.Count == 0)
+            return Result.Failure<Guid>(Error.Validation("PatientCharges.NothingToCredit", "There is no returned quantity waiting to be credited."));
+
+        var invoice = await dbContext.SalesInvoices.AsNoTracking().Include(i => i.Lines)
+            .FirstOrDefaultAsync(i => i.Id == salesInvoiceId, cancellationToken);
+
+        if (invoice is null)
+            return Result.Failure<Guid>(Error.NotFound("PatientCharges.InvoiceNotFound", $"Sales invoice '{salesInvoiceId}' was not found."));
+
+        if (invoice.Status is not (SalesInvoiceStatus.Posted or SalesInvoiceStatus.PartiallyPaid))
+            return Result.Failure<Guid>(Error.Validation(
+                "PatientCharges.InvoiceNotPosted",
+                $"Invoice {invoice.Number} is {invoice.Status}; a credit note needs a posted invoice. Cancel the draft to reopen its charges, or post it first."));
+
+        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
+        var quantities = due.Select(c => c.CreditDueQuantity).ToList();
+        var amount = 0m;
+
+        foreach (var charge in due)
+        {
+            var line = invoice.Lines.FirstOrDefault(l => l.ItemId == charge.ItemId);
+
+            if (line is null || line.Quantity <= 0)
+                return Result.Failure<Guid>(Error.Validation(
+                    "PatientCharges.InvoiceLineNotFound", $"Invoice {invoice.Number} has no line for the returned item."));
+
+            amount += rounding.Line.Round(charge.CreditDueQuantity * line.LineTotal / line.Quantity);
+        }
+
+        for (var i = 0; i < due.Count; i++)
+            due[i].ApplyCredit(quantities[i]);
+
+        var issued = await new IssueCustomerCreditNoteCommandHandler(dbContext, unitOfWork, clock).Handle(
+            new IssueCustomerCreditNoteCommand(salesInvoiceId, amount, fiscalPeriodId, entryDate, "Returned patient charges"),
+            cancellationToken);
+
+        if (issued.IsFailure)
+        {
+            for (var i = 0; i < due.Count; i++)
+                due[i].UndoCredit(quantities[i]);
+
+            return Result.Failure<Guid>(issued.FirstError);
+        }
+
+        foreach (var charge in due)
+            charge.RecordCreditNote(issued.Value);
+
+        return Result.Success(issued.Value);
+    }
+}
+
+/// <summary>
+/// Credits the returns still waiting on <paramref name="SalesInvoiceId"/>: the ones the automatic credit could not issue
+/// (the invoice was still a draft, no period was open, or it was already settled past the credit).
+/// </summary>
+public sealed record CreditReturnedPatientChargesCommand(Guid SalesInvoiceId, Guid FiscalPeriodId, DateOnly CreditDate)
+    : ICommand<Result<Guid>>, IRequirePermission
+{
+    public string PermissionCode => "billing:patient-charges:credit";
+}
+
+public sealed class CreditReturnedPatientChargesCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider clock)
+    : IRequestHandler<CreditReturnedPatientChargesCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(CreditReturnedPatientChargesCommand request, CancellationToken cancellationToken)
+    {
+        var charges = await dbContext.PatientCharges
+            .Where(c => c.SalesInvoiceId == request.SalesInvoiceId && c.Status == PatientChargeStatus.Invoiced && c.CreditDueQuantity > 0)
+            .ToListAsync(cancellationToken);
+
+        var credited = await PatientChargeCredits.CreditAsync(
+            dbContext, unitOfWork, clock, request.SalesInvoiceId, charges, request.FiscalPeriodId, request.CreditDate, cancellationToken);
+
+        if (credited.IsFailure)
+            return credited;
+
+        // The note and the credited quantities were saved together; this records which note on the charges.
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return credited;
     }
 }

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiClient } from '@greenland/his-shared';
 import { Observable } from 'rxjs';
-import { InvoicePatientChargesRequest, PatientCharge, PatientChargePolicy, PatientChargeStatus } from './patient-charge.models';
+import { CreditReturnsRequest, InvoicePatientChargesRequest, PatientCharge, PatientChargePolicy, PatientChargeStatus } from './patient-charge.models';
 
 @Injectable({ providedIn: 'root' })
 export class PatientChargeService {
@@ -17,6 +17,10 @@ export class PatientChargeService {
 
   invoice(request: InvoicePatientChargesRequest, idempotencyKey: string): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/billing/patient-charges/invoice', request, idempotencyKey);
+  }
+
+  creditReturns(request: CreditReturnsRequest, idempotencyKey: string): Observable<{ id: string }> {
+    return this.apiClient.post<{ id: string }>('/billing/patient-charges/credit-returns', request, idempotencyKey);
   }
 
   getPolicy(): Observable<PatientChargePolicy> {

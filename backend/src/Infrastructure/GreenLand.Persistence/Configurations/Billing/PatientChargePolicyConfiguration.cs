@@ -16,5 +16,6 @@ public sealed class PatientChargePolicyConfiguration : IEntityTypeConfiguration<
         builder.Property(p => p.RowVersion).IsConcurrencyToken();
 
         builder.HasOne<PriceList>().WithMany().HasForeignKey(p => p.DefaultPriceListId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TaxCode>().WithMany().HasForeignKey(p => p.DefaultTaxCodeId).OnDelete(DeleteBehavior.Restrict);
     }
 }

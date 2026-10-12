@@ -36,7 +36,7 @@
 }
 
 .pc-page__row--policy {
-  grid-template-columns: minmax(0, 24rem) auto;
+  grid-template-columns: repeat(2, minmax(0, 20rem)) auto;
 }
 
 .pc-page__field {

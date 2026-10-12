@@ -15,14 +15,25 @@ export interface PatientCharge {
   quantity: number;
   /** Returned after invoicing -- the part of the invoice that needs a credit. */
   creditDueQuantity: number;
+  /** Already credited on a customer credit note. */
+  creditedQuantity: number;
   chargedAt: string;
   status: PatientChargeStatus;
   salesInvoiceId: string | null;
   salesInvoiceNumber: string | null;
+  creditNoteId: string | null;
 }
 
 export interface PatientChargePolicy {
   defaultPriceListId: string | null;
+  /** Applied to every invoiced line when invoicing names no tax code; null bills them untaxed. */
+  defaultTaxCodeId: string | null;
+}
+
+export interface CreditReturnsRequest {
+  salesInvoiceId: string;
+  fiscalPeriodId: string;
+  creditDate: string;
 }
 
 export interface InvoicePatientChargesRequest {

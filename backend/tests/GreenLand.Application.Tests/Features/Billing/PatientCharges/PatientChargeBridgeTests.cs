@@ -30,6 +30,7 @@ public class PatientChargeBridgeTests : IDisposable
     private readonly Guid _priceListId;
     private readonly Guid _pricedItemId;
     private readonly Guid _unpricedItemId;
+    private readonly Guid _vatId;
 
     public PatientChargeBridgeTests()
     {
@@ -41,6 +42,8 @@ public class PatientChargeBridgeTests : IDisposable
         var fiscalPeriod = FiscalPeriod.Create(fiscalYear.Id, "Q1", new DateOnly(2026, 1, 1), new DateOnly(2026, 3, 31));
         var receivable = Account.Create("1200", "Accounts Receivable", AccountType.Asset, isPostingAccount: true);
         var revenue = Account.Create("4000", "Pharmacy Revenue", AccountType.Revenue, isPostingAccount: true);
+        var outputTax = Account.Create("2200", "Output Tax", AccountType.Liability, isPostingAccount: true);
+        var vat = TaxCode.Create("VAT16", "Standard VAT", 16m, new DateOnly(2026, 1, 1), null);
         var category = ItemCategory.Create("MED", "Medication");
         var uom = UnitOfMeasure.Create("EA", "Each");
         var priced = Item.Create("PARA500", "Paracetamol 500mg", category.Id, uom.Id);
@@ -52,8 +55,9 @@ public class PatientChargeBridgeTests : IDisposable
         db.Customers.Add(customer);
         db.FiscalYears.Add(fiscalYear);
         db.FiscalPeriods.Add(fiscalPeriod);
-        db.Accounts.AddRange(receivable, revenue);
-        db.PostingRules.Add(PostingRule.Create(PostingRuleEvents.SalesInvoicePosted, receivable.Id, revenue.Id, null));
+        db.Accounts.AddRange(receivable, revenue, outputTax);
+        db.TaxCodes.Add(vat);
+        db.PostingRules.Add(PostingRule.Create(PostingRuleEvents.SalesInvoicePosted, receivable.Id, revenue.Id, outputTax.Id));
         db.ItemCategories.Add(category);
         db.UnitsOfMeasure.Add(uom);
         db.Items.AddRange(priced, unpriced);
@@ -65,13 +69,15 @@ public class PatientChargeBridgeTests : IDisposable
         _priceListId = priceList.Id;
         _pricedItemId = priced.Id;
         _unpricedItemId = unpriced.Id;
+        _vatId = vat.Id;
 
         db.ChangeTracker.Clear();
     }
 
     public void Dispose() => _fixture.Dispose();
 
-    private PharmacyChargeCaptureHandler Capture() => new(_fixture.DbContext, _inbox, NullLogger<PharmacyChargeCaptureHandler>.Instance);
+    private PharmacyChargeCaptureHandler Capture() =>
+        new(_fixture.DbContext, _fixture.UnitOfWork, _inbox, _clock, NullLogger<PharmacyChargeCaptureHandler>.Instance);
 
     private InvoicePatientChargesCommandHandler Invoicer() => new(_fixture.UnitOfWork, _fixture.DbContext, _clock);
 
@@ -366,6 +372,144 @@ public class PatientChargeBridgeTests : IDisposable
 
         Assert.Equal("PatientCharges.ItemNotPriced", result.FirstError.Code);
         Assert.Equal(1, await _fixture.DbContext.Customers.CountAsync());
+    }
+
+    // ---- default tax code ---------------------------------------------------------------------------
+
+    [Fact]
+    public async Task TheDefaultTaxCode_IsAppliedToEveryLine_WhenInvoicingNamesNone()
+    {
+        var set = await new SetPatientChargePolicyCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new SetPatientChargePolicyCommand(_priceListId, _vatId), CancellationToken.None);
+        Assert.True(set.IsSuccess, set.IsFailure ? set.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+        await CaptureAsync(_pricedItemId, 2m);
+
+        var result = await Invoicer().Handle(
+            new InvoicePatientChargesCommand(_fiscalPeriodId, Day, CustomerId: _customerId, EncounterId: _encounterId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        var invoice = await _fixture.DbContext.SalesInvoices.AsNoTracking().Include(i => i.Lines).SingleAsync(i => i.Id == result.Value);
+        Assert.Equal(_vatId, invoice.Lines.Single().TaxCodeId);
+        Assert.Equal(0.80m, invoice.TaxTotal);
+        Assert.Equal(5.80m, invoice.Amount);
+    }
+
+    [Fact]
+    public async Task ANamedTaxCode_WinsOverTheDefault()
+    {
+        await SetDefaultPriceListAsync(_priceListId);
+        await CaptureAsync(_pricedItemId, 1m);
+
+        var result = await Invoicer().Handle(
+            new InvoicePatientChargesCommand(_fiscalPeriodId, Day, CustomerId: _customerId, EncounterId: _encounterId, TaxCodeId: _vatId),
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.FirstError.Message : null);
+        var invoice = await _fixture.DbContext.SalesInvoices.AsNoTracking().Include(i => i.Lines).SingleAsync(i => i.Id == result.Value);
+        Assert.Equal(_vatId, invoice.Lines.Single().TaxCodeId);
+    }
+
+    [Fact]
+    public async Task ADefaultTaxCodeMustExistAndBeActive()
+    {
+        var result = await new SetPatientChargePolicyCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new SetPatientChargePolicyCommand(null, Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Equal("PatientCharges.InvalidTaxCode", result.FirstError.Code);
+    }
+
+    // ---- credit note on return ----------------------------------------------------------------------
+
+    private async Task<Guid> PostedInvoiceForAsync(Guid lineId, decimal quantity)
+    {
+        await Capture().Handle(Charged(lineId, _pricedItemId, quantity), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+        var invoiceId = (await InvoiceAsync()).Value;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var invoice = await _fixture.DbContext.SalesInvoices.Include(i => i.Lines).SingleAsync(i => i.Id == invoiceId);
+        invoice.MarkPosted(Guid.NewGuid());
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+        return invoiceId;
+    }
+
+    [Fact]
+    public async Task AReturnOnAPostedInvoice_IsCreditedAtOnce_AtWhatThatQuantityWasBilledFor()
+    {
+        var lineId = Guid.NewGuid();
+        var invoiceId = await PostedInvoiceForAsync(lineId, 4m);
+
+        await Capture().Handle(Reversed(lineId, _pricedItemId, 1m), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var charge = await _fixture.DbContext.PatientCharges.AsNoTracking().SingleAsync();
+        Assert.Equal(0m, charge.CreditDueQuantity);
+        Assert.Equal(1m, charge.CreditedQuantity);
+        Assert.NotNull(charge.CreditNoteId);
+
+        var note = await _fixture.DbContext.CustomerCreditNotes.AsNoTracking().SingleAsync();
+        Assert.Equal(charge.CreditNoteId, note.Id);
+        Assert.Equal(invoiceId, note.SalesInvoiceId);
+        Assert.Equal(2.50m, note.Amount);
+
+        var invoice = await _fixture.DbContext.SalesInvoices.AsNoTracking().SingleAsync(i => i.Id == invoiceId);
+        Assert.Equal(2.50m, invoice.AmountCredited);
+    }
+
+    [Fact]
+    public async Task AReturnOnADraftInvoice_StaysCreditDue_UntilItIsPostedAndCredited()
+    {
+        var lineId = await CaptureAsync(_pricedItemId, 4m);
+        var invoiceId = (await InvoiceAsync()).Value;
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        await Capture().Handle(Reversed(lineId, _pricedItemId, 1m), CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+        Assert.Equal(1m, (await _fixture.DbContext.PatientCharges.AsNoTracking().SingleAsync()).CreditDueQuantity);
+        Assert.Empty(await _fixture.DbContext.CustomerCreditNotes.AsNoTracking().ToListAsync());
+
+        var credit = new CreditReturnedPatientChargesCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _clock);
+        var refused = await credit.Handle(new CreditReturnedPatientChargesCommand(invoiceId, _fiscalPeriodId, Day), CancellationToken.None);
+        Assert.Equal("PatientCharges.InvoiceNotPosted", refused.FirstError.Code);
+        _fixture.DbContext.ChangeTracker.Clear();
+        Assert.Equal(1m, (await _fixture.DbContext.PatientCharges.AsNoTracking().SingleAsync()).CreditDueQuantity);
+
+        var invoice = await _fixture.DbContext.SalesInvoices.Include(i => i.Lines).SingleAsync(i => i.Id == invoiceId);
+        invoice.MarkPosted(Guid.NewGuid());
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var credited = await credit.Handle(new CreditReturnedPatientChargesCommand(invoiceId, _fiscalPeriodId, Day), CancellationToken.None);
+
+        Assert.True(credited.IsSuccess, credited.IsFailure ? credited.FirstError.Message : null);
+        _fixture.DbContext.ChangeTracker.Clear();
+        var charge = await _fixture.DbContext.PatientCharges.AsNoTracking().SingleAsync();
+        Assert.Equal(0m, charge.CreditDueQuantity);
+        Assert.Equal(1m, charge.CreditedQuantity);
+        Assert.Equal(credited.Value, charge.CreditNoteId);
+    }
+
+    [Fact]
+    public async Task APostedInvoiceWhoseReturnCannotBeCredited_KeepsTheReturnAsCreditDue()
+    {
+        var lineId = Guid.NewGuid();
+        await PostedInvoiceForAsync(lineId, 2m);
+
+        // Returned in a month with no open fiscal period: nothing can be posted, so it stays flagged.
+        var late = new IntegrationEventNotification(new IntegrationEvent(
+            Guid.NewGuid(), PharmacyEventTypes.DispenseLineChargeReversed, 1, new DateTimeOffset(2026, 9, 3, 9, 0, 0, TimeSpan.Zero),
+            "DispenseLine", lineId, Guid.NewGuid(),
+            new Dictionary<string, string> { ["dispenseLineId"] = lineId.ToString(), ["quantity"] = "1" }));
+
+        await Capture().Handle(late, CancellationToken.None);
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var charge = await _fixture.DbContext.PatientCharges.AsNoTracking().SingleAsync();
+        Assert.Equal(1m, charge.CreditDueQuantity);
+        Assert.Null(charge.CreditNoteId);
+        Assert.Empty(await _fixture.DbContext.CustomerCreditNotes.AsNoTracking().ToListAsync());
     }
 
     [Fact]

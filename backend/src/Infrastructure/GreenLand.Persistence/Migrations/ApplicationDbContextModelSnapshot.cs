@@ -3894,6 +3894,13 @@ namespace GreenLand.Persistence.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
 
+                    b.Property<Guid?>("CreditNoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("CreditedQuantity")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -3955,6 +3962,8 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreditNoteId");
+
                     b.HasIndex("EncounterId");
 
                     b.HasIndex("ItemId");
@@ -3984,6 +3993,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid?>("DefaultPriceListId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("DefaultTaxCodeId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4007,6 +4019,8 @@ namespace GreenLand.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DefaultPriceListId");
+
+                    b.HasIndex("DefaultTaxCodeId");
 
                     b.ToTable("PatientChargePolicies", "billing");
                 });
@@ -48396,6 +48410,11 @@ namespace GreenLand.Persistence.Migrations
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PatientCharge", b =>
                 {
+                    b.HasOne("GreenLand.Domain.Entities.Billing.CustomerCreditNote", null)
+                        .WithMany()
+                        .HasForeignKey("CreditNoteId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Inventory.Item", null)
                         .WithMany()
                         .HasForeignKey("ItemId")
@@ -48413,6 +48432,11 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Billing.PriceList", null)
                         .WithMany()
                         .HasForeignKey("DefaultPriceListId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.TaxCode", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultTaxCodeId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

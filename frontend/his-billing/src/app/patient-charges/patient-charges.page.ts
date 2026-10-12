@@ -14,6 +14,8 @@ import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { PriceList } from '../price-lists/price-list.models';
 import { PriceListService } from '../price-lists/price-list.service';
+import { TaxCode } from '../tax/tax.models';
+import { TaxService } from '../tax/tax.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { PatientCharge, PatientChargeStatus } from './patient-charge.models';
 import { PatientChargeService } from './patient-charge.service';
@@ -49,10 +51,10 @@ function today(): string {
         </header>
 
         @if (canManage()) {
-          <p-card header="Default price list">
+          <p-card header="Invoicing defaults">
             <div class="pc-page__row pc-page__row--policy">
               <label class="pc-page__field">
-                Used when invoicing names no price list
+                Price list, when invoicing names none
                 <p-select
                   [options]="priceLists()"
                   optionLabel="name"
@@ -61,6 +63,19 @@ function today(): string {
                   placeholder="None -- invoicing must name one"
                   [ngModel]="defaultPriceListId()"
                   (ngModelChange)="defaultPriceListId.set($event)"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+              </label>
+              <label class="pc-page__field">
+                Tax code, when invoicing names none
+                <p-select
+                  [options]="taxCodes()"
+                  optionLabel="code"
+                  optionValue="id"
+                  [showClear]="true"
+                  placeholder="None -- lines are untaxed"
+                  [ngModel]="defaultTaxCodeId()"
+                  (ngModelChange)="defaultTaxCodeId.set($event)"
                   [ngModelOptions]="{ standalone: true }"
                 />
               </label>
@@ -105,8 +120,10 @@ function today(): string {
                   <th class="pc-page__amount">Original</th>
                   <th class="pc-page__amount">Quantity</th>
                   <th class="pc-page__amount">Credit due</th>
+                  <th class="pc-page__amount">Credited</th>
                   <th>Status</th>
                   <th>Invoice</th>
+                  <th></th>
                 </tr>
               </ng-template>
               <ng-template #body let-charge>
@@ -120,10 +137,16 @@ function today(): string {
                   <td class="pc-page__amount" [class.pc-page__amount--due]="charge.creditDueQuantity > 0">
                     {{ charge.creditDueQuantity > 0 ? (charge.creditDueQuantity | number: '1.0-4') : '' }}
                   </td>
+                  <td class="pc-page__amount">{{ charge.creditedQuantity > 0 ? (charge.creditedQuantity | number: '1.0-4') : '' }}</td>
                   <td><p-tag [severity]="severity(charge.status)" [value]="charge.status" /></td>
                   <td>
                     @if (charge.salesInvoiceId) {
                       <a routerLink="/sales-invoices">{{ charge.salesInvoiceNumber }}</a>
+                    }
+                  </td>
+                  <td>
+                    @if (canCredit() && charge.salesInvoiceId && charge.creditDueQuantity > 0) {
+                      <p-button label="Credit" icon="pi pi-undo" size="small" severity="secondary" [disabled]="!fiscalPeriodId() || !invoiceDate()" (onClick)="creditReturn(charge.salesInvoiceId)" />
                     }
                   </td>
                 </tr>
@@ -132,7 +155,7 @@ function today(): string {
           }
         </p-card>
 
-        @if (canInvoice()) {
+        @if (canInvoice() || canCredit()) {
           <p-card header="Invoice open charges">
             <p class="pc-page__subtitle">
               Bills the open charges of the encounter or patient filtered above on one draft sales invoice. Leave the
@@ -197,7 +220,9 @@ function today(): string {
                 <input type="date" [ngModel]="invoiceDate()" (ngModelChange)="invoiceDate.set($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
               <div class="pc-page__action">
-                <p-button label="Invoice" icon="pi pi-file" [disabled]="!canSubmit()" (onClick)="invoice()" />
+                @if (canInvoice()) {
+                  <p-button label="Invoice" icon="pi pi-file" [disabled]="!canSubmit()" (onClick)="invoice()" />
+                }
               </div>
             </div>
             @if (!hasScope()) {
@@ -214,6 +239,7 @@ export class PatientChargesPage {
   private readonly chargeService = inject(PatientChargeService);
   private readonly priceListService = inject(PriceListService);
   private readonly customerService = inject(CustomerService);
+  private readonly taxService = inject(TaxService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
@@ -234,6 +260,8 @@ export class PatientChargesPage {
   protected readonly priceLists = signal<PriceList[]>([]);
   protected readonly customers = signal<Customer[]>([]);
   protected readonly defaultPriceListId = signal<string | null>(null);
+  protected readonly defaultTaxCodeId = signal<string | null>(null);
+  protected readonly taxCodes = signal<TaxCode[]>([]);
 
   protected readonly invoiceCustomerId = signal<string | null>(null);
   protected readonly invoicePriceListId = signal<string | null>(null);
@@ -245,6 +273,7 @@ export class PatientChargesPage {
 
   protected readonly canManage = computed(() => this.hasPermission('billing:patient-charges:manage'));
   protected readonly canInvoice = computed(() => this.hasPermission('billing:patient-charges:invoice'));
+  protected readonly canCredit = computed(() => this.hasPermission('billing:patient-charges:credit'));
   protected readonly hasScope = computed(() => this.encounterId().trim() !== '' || this.patientId().trim() !== '');
   protected readonly canSubmit = computed(() => this.hasScope() && !!this.fiscalPeriodId() && !!this.invoiceDate());
 
@@ -252,10 +281,17 @@ export class PatientChargesPage {
     this.load();
     this.priceListService.list().subscribe((lists) => this.priceLists.set(lists));
     this.customerService.list().subscribe((customers) => this.customers.set(customers));
+    this.taxService.listCodes().subscribe((codes) => this.taxCodes.set(codes));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
     this.chargeService.getPolicy().subscribe({
-      next: (policy) => this.defaultPriceListId.set(policy.defaultPriceListId),
-      error: () => this.defaultPriceListId.set(null),
+      next: (policy) => {
+        this.defaultPriceListId.set(policy.defaultPriceListId);
+        this.defaultTaxCodeId.set(policy.defaultTaxCodeId);
+      },
+      error: () => {
+        this.defaultPriceListId.set(null);
+        this.defaultTaxCodeId.set(null);
+      },
     });
   }
 
@@ -293,10 +329,28 @@ export class PatientChargesPage {
   }
 
   protected savePolicy(): void {
-    this.chargeService.setPolicy({ defaultPriceListId: this.defaultPriceListId() }).subscribe({
-      next: () => this.toast.success('Default price list saved.'),
-      error: (err) => this.toast.error(err?.error?.detail ?? 'Failed to save the default price list.'),
+    this.chargeService.setPolicy({ defaultPriceListId: this.defaultPriceListId(), defaultTaxCodeId: this.defaultTaxCodeId() }).subscribe({
+      next: () => this.toast.success('Invoicing defaults saved.'),
+      error: (err) => this.toast.error(err?.error?.detail ?? 'Failed to save the invoicing defaults.'),
     });
+  }
+
+  protected creditReturn(salesInvoiceId: string): void {
+    const fiscalPeriodId = this.fiscalPeriodId();
+
+    if (!fiscalPeriodId || !this.invoiceDate()) {
+      return;
+    }
+
+    this.chargeService
+      .creditReturns({ salesInvoiceId, fiscalPeriodId, creditDate: this.invoiceDate() }, crypto.randomUUID())
+      .subscribe({
+        next: () => {
+          this.toast.success('Credit note raised for the returned quantity.');
+          this.load();
+        },
+        error: (err) => this.toast.error(err?.error?.detail ?? 'Failed to credit the returned charges.'),
+      });
   }
 
   protected invoice(): void {

@@ -17,6 +17,7 @@ public sealed class PatientChargeConfiguration : IEntityTypeConfiguration<Patien
         builder.Property(c => c.OriginalQuantity).HasPrecision(18, 4).IsRequired();
         builder.Property(c => c.Quantity).HasPrecision(18, 4).IsRequired();
         builder.Property(c => c.CreditDueQuantity).HasPrecision(18, 4).IsRequired();
+        builder.Property(c => c.CreditedQuantity).HasPrecision(18, 4).IsRequired();
         builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
 
         builder.Property(c => c.CreatedAt).IsRequired();
@@ -26,6 +27,7 @@ public sealed class PatientChargeConfiguration : IEntityTypeConfiguration<Patien
         // key into clinical tables.
         builder.HasOne<Item>().WithMany().HasForeignKey(c => c.ItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<SalesInvoice>().WithMany().HasForeignKey(c => c.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CustomerCreditNote>().WithMany().HasForeignKey(c => c.CreditNoteId).OnDelete(DeleteBehavior.Restrict);
 
         // One charge per clinical source line, however many times its event is delivered.
         builder.HasIndex(c => new { c.SourceType, c.SourceId }).IsUnique();

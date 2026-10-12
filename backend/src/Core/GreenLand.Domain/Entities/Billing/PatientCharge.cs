@@ -49,6 +49,12 @@ public sealed class PatientCharge : AuditableEntity
     /// <summary>Quantity returned or reversed after the charge was invoiced -- the part of the invoice that needs a credit.</summary>
     public decimal CreditDueQuantity { get; private set; }
 
+    /// <summary>Quantity already credited on a customer credit note after invoicing -- a return that has been dealt with.</summary>
+    public decimal CreditedQuantity { get; private set; }
+
+    /// <summary>The most recent credit note raised for this charge's returns; null until one is.</summary>
+    public Guid? CreditNoteId { get; private set; }
+
     public DateTimeOffset ChargedAt { get; private set; }
 
     public PatientChargeStatus Status { get; private set; }
@@ -126,12 +132,41 @@ public sealed class PatientCharge : AuditableEntity
                 return true;
 
             case PatientChargeStatus.Invoiced:
-                CreditDueQuantity = Math.Min(Quantity, CreditDueQuantity + quantity);
+                CreditDueQuantity = Math.Min(Quantity - CreditedQuantity, CreditDueQuantity + quantity);
                 return true;
 
             default:
                 return false;
         }
+    }
+
+    /// <summary>Moves <paramref name="quantity"/> of the returned-after-invoicing quantity from "credit due" to "credited",
+    /// because a credit note for it is being issued. Called before the note is saved so both persist together.</summary>
+    public void ApplyCredit(decimal quantity)
+    {
+        if (Status != PatientChargeStatus.Invoiced)
+            throw new InvalidOperationException($"Only an invoiced charge can be credited; this one is {Status}.");
+
+        if (quantity <= 0 || quantity > CreditDueQuantity)
+            throw new ArgumentOutOfRangeException(nameof(quantity), $"Quantity must be between 0 and the {CreditDueQuantity} credit due.");
+
+        CreditDueQuantity -= quantity;
+        CreditedQuantity += quantity;
+    }
+
+    /// <summary>Puts back what <see cref="ApplyCredit"/> moved, when the credit note could not be issued.</summary>
+    public void UndoCredit(decimal quantity)
+    {
+        CreditedQuantity = Math.Max(0m, CreditedQuantity - quantity);
+        CreditDueQuantity += quantity;
+    }
+
+    public void RecordCreditNote(Guid creditNoteId)
+    {
+        if (creditNoteId == Guid.Empty)
+            throw new ArgumentException("The credit note is required.", nameof(creditNoteId));
+
+        CreditNoteId = creditNoteId;
     }
 
     /// <summary>
@@ -143,8 +178,10 @@ public sealed class PatientCharge : AuditableEntity
         if (Status != PatientChargeStatus.Invoiced)
             throw new InvalidOperationException($"Only an invoiced charge can be released; this one is {Status}.");
 
-        Quantity = Math.Max(0m, Quantity - CreditDueQuantity);
+        Quantity = Math.Max(0m, Quantity - CreditDueQuantity - CreditedQuantity);
         CreditDueQuantity = 0m;
+        CreditedQuantity = 0m;
+        CreditNoteId = null;
         SalesInvoiceId = null;
         InvoicedAt = null;
 
@@ -168,22 +205,29 @@ public sealed class PatientChargePolicy : AuditableEntity
 {
     public Guid? DefaultPriceListId { get; private set; }
 
+    /// <summary>The tax code applied to every invoiced charge line when invoicing names none; null bills them untaxed.</summary>
+    public Guid? DefaultTaxCodeId { get; private set; }
+
     private PatientChargePolicy()
     {
     }
 
-    public static PatientChargePolicy Create(Guid? defaultPriceListId)
+    public static PatientChargePolicy Create(Guid? defaultPriceListId, Guid? defaultTaxCodeId = null)
     {
         var policy = new PatientChargePolicy();
-        policy.Configure(defaultPriceListId);
+        policy.Configure(defaultPriceListId, defaultTaxCodeId);
         return policy;
     }
 
-    public void Configure(Guid? defaultPriceListId)
+    public void Configure(Guid? defaultPriceListId, Guid? defaultTaxCodeId = null)
     {
         if (defaultPriceListId == Guid.Empty)
             throw new ArgumentException("Price list cannot be an empty id.", nameof(defaultPriceListId));
 
+        if (defaultTaxCodeId == Guid.Empty)
+            throw new ArgumentException("Tax code cannot be an empty id.", nameof(defaultTaxCodeId));
+
         DefaultPriceListId = defaultPriceListId;
+        DefaultTaxCodeId = defaultTaxCodeId;
     }
 }

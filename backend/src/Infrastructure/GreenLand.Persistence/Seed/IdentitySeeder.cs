@@ -639,6 +639,7 @@ public static class IdentitySeeder
         ("billing:patient-charges:read", "View charges captured from clinical modules (dispensed medications) and the invoices that billed them."),
         ("billing:patient-charges:invoice", "Invoice a patient's or encounter's open charges to a customer from a price list."),
         ("billing:patient-charges:manage", "Set the default price list patient charges are priced from."),
+        ("billing:patient-charges:credit", "Raise a credit note for medication returned after its charge was invoiced."),
         ("billing:data-scope:manage", "Restrict a user's own billing document lists to one branch and/or company (spec §60 Data Scope Permissions)."),
         ("billing:data-scope:cross-branch:read", "See every branch's documents regardless of any branch data-scope restriction assigned to you."),
         ("billing:data-scope:cross-company:read", "See every company's documents regardless of any company data-scope restriction assigned to you.")
