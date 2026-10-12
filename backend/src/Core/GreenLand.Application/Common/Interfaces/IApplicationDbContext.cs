@@ -795,6 +795,8 @@ public interface IApplicationDbContext
 
     DbSet<RecurringSalesInvoice> RecurringSalesInvoices { get; }
 
+    DbSet<PatientCharge> PatientCharges { get; }
+
     DbSet<RecurringSalesInvoiceLine> RecurringSalesInvoiceLines { get; }
 
     DbSet<RecurringSalesInvoiceRun> RecurringSalesInvoiceRuns { get; }

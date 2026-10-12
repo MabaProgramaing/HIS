@@ -6658,3 +6658,25 @@ cost / GRNI reversal.
   the columns the model has; solution builds; sales return/delivery/order tests 25/25; API tests 116/116.
   **Caveat:** if either migration was ever applied to a database outside `main` (a developer or staging database), that
   database's `SalesReturns` shape is whichever ran first and needs to be dropped and re-migrated, not patched.
+
+### 2026-10-12 (Pharmacy -> Billing patient charge bridge, spec §41; branch `billing-patient-charge-bridge`)
+
+- **Gap closed:** Pharmacy has always published `Pharmacy.DispenseLine.Charged.v1` / `...ChargeReversed.v1` ("Billing
+  consumes", "Billing decides" on price) but nothing in Billing subscribed, so a dispensed medication never became a
+  patient charge.
+- **Capture:** `PharmacyChargeCaptureHandler` subscribes to both events (inbox guard, then the charge's own unique
+  `(SourceType, SourceId)` as the second line) and records a `PatientCharge` -- patient, encounter, item, quantity, no
+  price. A reversal takes quantity off an open charge (withdrawing it at zero); after invoicing it is recorded as
+  `CreditDueQuantity` rather than altering an issued invoice. A reversal for a line never captured is logged and dropped.
+- **Invoicing:** `POST billing/patient-charges/invoice` (`InvoicePatientChargesCommand`) bills an encounter's or a
+  patient's open charges on one draft sales invoice to a chosen customer, one line per item, priced from a chosen price
+  list as of the invoice date at the combined quantity. An item the list does not price stops the whole invoice; the
+  invoice and every charge it bills are saved together. Cancelling or voiding that invoice reopens its charges.
+  `GET billing/patient-charges` lists them. New permissions `billing:patient-charges:read` / `:invoice`.
+- **Deliberately not decided here:** which customer pays is chosen at invoicing (patient account, insurer, employer) --
+  there is still no patient-to-customer link; there is no default price list or tax code; the trigger is dispense, not
+  administration; treatment and procedure prices have no source (still keyed as free lines); credit due after
+  invoicing is only flagged, not turned into a credit note automatically; no frontend page yet.
+- Migration `AddPatientCharges` is a single `CREATE TABLE` (checked with `dotnet ef migrations script`).
+- Verified: build clean; Billing 884/884 (6 new bridge tests), domain 5 new tests, API 116/116. The list query orders
+  by a `DateTimeOffset`, which the SQLite test fixture cannot translate, so it is not covered by a test.

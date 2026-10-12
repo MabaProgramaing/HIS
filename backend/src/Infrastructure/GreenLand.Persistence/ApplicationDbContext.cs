@@ -798,6 +798,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<RecurringSalesInvoice> RecurringSalesInvoices => Set<RecurringSalesInvoice>();
 
+    public DbSet<PatientCharge> PatientCharges => Set<PatientCharge>();
+
     public DbSet<RecurringSalesInvoiceLine> RecurringSalesInvoiceLines => Set<RecurringSalesInvoiceLine>();
 
     public DbSet<RecurringSalesInvoiceRun> RecurringSalesInvoiceRuns => Set<RecurringSalesInvoiceRun>();
