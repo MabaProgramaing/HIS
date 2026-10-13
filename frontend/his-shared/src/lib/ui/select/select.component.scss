@@ -1,13 +1,16 @@
 .gl-select {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-1);
+  // The --gl-field-label-* tokens, same as gl-field and gl-input. This was --gl-space-1 and weight
+  // 600, which sat this wrapper's label a different distance above its control than the wrapper
+  // beside it and left it unable to respond to the density toggle at all.
+  gap: var(--gl-field-label-gap);
   font-family: var(--gl-font-family);
 }
 
 .gl-select__label {
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
+  font-size: var(--gl-field-label-size);
+  font-weight: var(--gl-field-label-weight);
   color: var(--gl-color-text);
 }
 

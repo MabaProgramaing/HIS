@@ -61,6 +61,7 @@ export * from './lib/layout/page-header.component';
 
 // UI kit
 export * from './lib/ui/button/button.component';
+export * from './lib/ui/field/field.component';
 export * from './lib/ui/input/input.component';
 export * from './lib/ui/autocomplete/autocomplete.component';
 export * from './lib/ui/availability-panel/availability-panel.component';

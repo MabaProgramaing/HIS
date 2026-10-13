@@ -9,6 +9,8 @@
 // wins with its own two-class rule. The -sm/-lg size variants keep PrimeNG's own sizing: a page that
 // asks for a small input still gets one; :where() keeps that exclusion from adding specificity.
 
+@use 'forms';
+
 :root {
   // Text inputs, and the inputs inside autocomplete, date picker, input number and password.
   .p-inputtext:where(:not(.p-inputtext-sm, .p-inputtext-lg)) {
@@ -47,4 +49,12 @@
   .p-listbox-option {
     font-size: var(--gl-field-font-size);
   }
+}
+
+// The form layout, emitted here rather than per app because this file already travels with the
+// tokens into every app's global stylesheet -- so a page gets the grid by naming the class, with no
+// import to remember. A page that needs a different column floor includes forms.field-grid($min)
+// instead of using the class.
+.gl-field-grid {
+  @include forms.field-grid;
 }
