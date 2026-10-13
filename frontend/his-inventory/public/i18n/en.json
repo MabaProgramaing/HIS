@@ -3260,6 +3260,40 @@
         "asOf": "As of",
         "reservedFor": "Held for"
       }
+    },
+    "order": {
+      "title": "Order {{item}}",
+      "submit": "Create draft order",
+      "supplier": "Supplier",
+      "supplierPlaceholder": "Choose a supplier...",
+      "noSuppliers": "This item has no supplier on record yet. Use the full purchase order form to add one.",
+      "preferred": "preferred",
+      "warehousePlaceholder": "Deliver to...",
+      "quantityPlaceholder": "e.g. 100",
+      "quantityCartons": "Quantity (cartons)",
+      "quantityCartonsHint": "{{units}} units per carton",
+      "unitCost": "Unit cost",
+      "unitCostHint": "Leave empty to use the agreed price.",
+      "unitCostPlaceholder": "e.g. 12.50",
+      "inCartons": "Order in cartons ({{units}} units each)",
+      "created": "Draft purchase order created.",
+      "failed": "Could not create the purchase order."
+    },
+    "transfer": {
+      "title": "Transfer {{item}}",
+      "submit": "Post transfer",
+      "source": "From warehouse",
+      "sourceHint": "The stock is taken from here immediately.",
+      "sourcePlaceholder": "Move from...",
+      "destination": "To warehouse",
+      "destinationPlaceholder": "Move to...",
+      "sameWarehouse": "Pick a different warehouse to move the stock to.",
+      "quantityPlaceholder": "e.g. 25",
+      "reference": "Reference",
+      "referenceHint": "Optional: a requisition or note number to trace this move by.",
+      "referencePlaceholder": "e.g. REQ-2048",
+      "posted": "Transfer posted.",
+      "failed": "Could not post the transfer."
     }
   },
   "reports": {

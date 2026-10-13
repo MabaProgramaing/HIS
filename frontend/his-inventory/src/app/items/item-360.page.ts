@@ -25,6 +25,8 @@ import {
 import { TagModule } from 'primeng/tag';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
+import { ItemOrderDialogComponent } from '../shared/item-order-dialog.component';
+import { ItemTransferDialogComponent } from '../shared/item-transfer-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemMovementAnalysisComponent } from '../item-movement-analysis/item-movement-analysis.component';
 import { ItemIdentificationTabComponent } from './tabs/item-identification-tab.component';
@@ -139,6 +141,8 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     StockCodePipe,
     SkeletonComponent,
     AdjustStockDrawerComponent,
+    ItemOrderDialogComponent,
+    ItemTransferDialogComponent,
     StatStripComponent,
     TimelineComponent,
     ButtonModule,
@@ -203,14 +207,14 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
 
             <div class="item-360__actions" role="group" [attr.aria-label]="'common.actions' | translate">
               @if (can('inventory:purchase-orders:write')) {
-                <p-button size="small" icon="pi pi-shopping-cart" [label]="'item360.actions.order' | translate" [routerLink]="['/purchase-orders/new']" [queryParams]="prefill()" />
+                <p-button size="small" icon="pi pi-shopping-cart" [label]="'item360.actions.order' | translate" (onClick)="openOrder()" />
               }
               @if (can('inventory:rfqs:write')) {
                 <p-button size="small" severity="secondary" icon="pi pi-compass" [label]="'item360.actions.source' | translate" [routerLink]="['/procurement/wizard']" [queryParams]="prefill()" />
               }
               @if (can('inventory:ledger:write')) {
                 <p-button size="small" severity="secondary" icon="pi pi-sliders-h" [label]="'item360.actions.adjust' | translate" (onClick)="openAdjust()" />
-                <p-button size="small" severity="secondary" icon="pi pi-arrows-h" [label]="'item360.actions.transfer' | translate" [routerLink]="['/warehouse-transfers/new']" [queryParams]="prefill()" />
+                <p-button size="small" severity="secondary" icon="pi pi-arrows-h" [label]="'item360.actions.transfer' | translate" (onClick)="openTransfer()" />
               }
               <p-button size="small" severity="secondary" icon="pi pi-print" [label]="'item360.actions.printLabel' | translate" [routerLink]="['/barcodes']" [queryParams]="{ tab: 'labels', itemId: data.item.id }" />
               @if (can('inventory:items:write')) {
@@ -470,6 +474,23 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
         [warehouses]="warehouseOptions()"
         (posted)="load()"
       />
+
+      <his-inventory-item-order-dialog
+        [(visible)]="orderOpen"
+        [item]="orderTarget()"
+        [suppliers]="supplierOptions()"
+        [warehouses]="warehouseOptions()"
+        [defaultWarehouseId]="defaultWarehouseId()"
+        (ordered)="load()"
+      />
+
+      <his-inventory-item-transfer-dialog
+        [(visible)]="transferOpen"
+        [item]="adjustTarget()"
+        [warehouses]="warehouseOptions()"
+        [defaultWarehouseId]="defaultWarehouseId()"
+        (transferred)="load()"
+      />
     </his-inventory-page>
   `,
   styleUrl: './item-360.page.scss',
@@ -627,6 +648,48 @@ export class Item360Page {
         warehouses.map((w) => ({ label: `${w.code} — ${this.localizedName(w.name, w.arabicName)}`, value: w.id })),
       ),
     );
+  }
+
+  // ---- Order and transfer ------------------------------------------------------------------------
+
+  protected readonly orderOpen = signal(false);
+  protected readonly transferOpen = signal(false);
+
+  /** The order dialog needs the carton size as well, to decide whether to offer ordering in cartons. */
+  protected readonly orderTarget = computed(() => {
+    const item = this.data()?.item;
+    return item
+      ? { id: item.id, code: item.code, name: item.name, unitsPerCarton: item.unitsPerCarton ?? null }
+      : null;
+  });
+
+  /**
+   * The suppliers already on the 360 payload, preferred ones first -- so ordering needs no extra
+   * read at all. Someone wanting a supplier this item has never been bought from still has the full
+   * purchase-order form, which is the right place for an unusual order.
+   */
+  protected readonly supplierOptions = computed(() =>
+    [...(this.data()?.suppliers ?? [])]
+      .sort((a, b) => Number(b.isPreferred) - Number(a.isPreferred))
+      .map((s) => ({
+        label: s.isPreferred
+          ? `${s.supplierCode} — ${s.supplierName} (${this.translate.instant('item360.order.preferred')})`
+          : `${s.supplierCode} — ${s.supplierName}`,
+        value: s.supplierId,
+      })),
+  );
+
+  /** Where the item already has available stock: the sensible starting warehouse for either write. */
+  protected readonly defaultWarehouseId = computed<string | null>(() => this.prefill()['warehouseId'] ?? null);
+
+  protected openOrder(): void {
+    this.loadWarehousesOnce();
+    this.orderOpen.set(true);
+  }
+
+  protected openTransfer(): void {
+    this.loadWarehousesOnce();
+    this.transferOpen.set(true);
   }
 
   private localizedName(name: string, arabicName: string | null): string {
