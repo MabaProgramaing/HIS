@@ -6,6 +6,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LedgerService } from '../ledger/ledger.service';
 import { WarehouseService } from '../warehouses/warehouse.service';
+import { BarcodeService } from '../barcodes/barcode.service';
 import { PurchaseOrderService } from '../purchase-orders/purchase-order.service';
 import { WarehouseTransferService } from '../warehouse-transfers/warehouse-transfer.service';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -116,6 +117,7 @@ describe('Item360Page rendering', () => {
         { provide: WarehouseService, useValue: { list: () => of([]) } },
         { provide: PurchaseOrderService, useValue: { create: jest.fn() } },
         { provide: WarehouseTransferService, useValue: { create: jest.fn() } },
+        { provide: BarcodeService, useValue: { list: () => of([]), listTemplates: () => of([]) } },
         { provide: ToastService, useValue: { success: jest.fn(), error: jest.fn(), info: jest.fn() } },
         { provide: PermissionService, useValue: { hasPermission: granted } },
         {

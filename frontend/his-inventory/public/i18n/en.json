@@ -3294,6 +3294,24 @@
       "referencePlaceholder": "e.g. REQ-2048",
       "posted": "Transfer posted.",
       "failed": "Could not post the transfer."
+    },
+    "label": {
+      "title": "Print label — {{item}}",
+      "print": "Print",
+      "template": "Label template",
+      "templatePlaceholder": "Choose a template...",
+      "noTemplates": "No active stock-label templates yet. Create one on the Barcodes page.",
+      "default": "default",
+      "barcode": "Barcode",
+      "barcodePlaceholder": "Choose a code...",
+      "noBarcodes": "This item has no barcode yet. Add one on the Identification tab.",
+      "primary": "primary",
+      "copies": "Copies",
+      "copiesHint": "Each copy prints on its own label.",
+      "preview": "Preview — prints at the template’s real size",
+      "perScan": "per scan",
+      "codeFailed": "This code cannot be drawn as {{symbology}}. The label will print without the barcode.",
+      "printFailed": "Could not open the print view."
     }
   },
   "reports": {

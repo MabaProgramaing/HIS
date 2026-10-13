@@ -26,6 +26,7 @@ import { TagModule } from 'primeng/tag';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
 import { ItemOrderDialogComponent } from '../shared/item-order-dialog.component';
+import { ItemLabelDialogComponent } from '../shared/item-label-dialog.component';
 import { ItemTransferDialogComponent } from '../shared/item-transfer-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemMovementAnalysisComponent } from '../item-movement-analysis/item-movement-analysis.component';
@@ -142,6 +143,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     SkeletonComponent,
     AdjustStockDrawerComponent,
     ItemOrderDialogComponent,
+    ItemLabelDialogComponent,
     ItemTransferDialogComponent,
     StatStripComponent,
     TimelineComponent,
@@ -216,7 +218,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                 <p-button size="small" severity="secondary" icon="pi pi-sliders-h" [label]="'item360.actions.adjust' | translate" (onClick)="openAdjust()" />
                 <p-button size="small" severity="secondary" icon="pi pi-arrows-h" [label]="'item360.actions.transfer' | translate" (onClick)="openTransfer()" />
               }
-              <p-button size="small" severity="secondary" icon="pi pi-print" [label]="'item360.actions.printLabel' | translate" [routerLink]="['/barcodes']" [queryParams]="{ tab: 'labels', itemId: data.item.id }" />
+              <p-button size="small" severity="secondary" icon="pi pi-print" [label]="'item360.actions.printLabel' | translate" (onClick)="labelOpen.set(true)" />
               @if (can('inventory:items:write')) {
                 <p-button size="small" [text]="true" icon="pi pi-pencil" [label]="'item360.actions.edit' | translate" (onClick)="selectTab('profile')" />
               }
@@ -491,6 +493,8 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
         [defaultWarehouseId]="defaultWarehouseId()"
         (transferred)="load()"
       />
+
+      <his-inventory-item-label-dialog [(visible)]="labelOpen" [item]="labelTarget()" />
     </his-inventory-page>
   `,
   styleUrl: './item-360.page.scss',
@@ -654,6 +658,7 @@ export class Item360Page {
 
   protected readonly orderOpen = signal(false);
   protected readonly transferOpen = signal(false);
+  protected readonly labelOpen = signal(false);
 
   /** The order dialog needs the carton size as well, to decide whether to offer ordering in cartons. */
   protected readonly orderTarget = computed(() => {
@@ -678,6 +683,12 @@ export class Item360Page {
         value: s.supplierId,
       })),
   );
+
+  /** The label dialog needs the Arabic name too, since a label prints in the reader's language. */
+  protected readonly labelTarget = computed(() => {
+    const item = this.data()?.item;
+    return item ? { id: item.id, code: item.code, name: item.name, arabicName: item.arabicName ?? null } : null;
+  });
 
   /** Where the item already has available stock: the sensible starting warehouse for either write. */
   protected readonly defaultWarehouseId = computed<string | null>(() => this.prefill()['warehouseId'] ?? null);
