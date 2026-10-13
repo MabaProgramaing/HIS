@@ -81,10 +81,40 @@ describe('design tokens: contrast', () => {
   });
 
   it('declares the density and print tokens the apps rely on', () => {
-    for (const name of ['gl-table-cell-padding-y', 'gl-card-padding', 'gl-control-padding-y', 'gl-stack-gap', 'gl-print-ink', 'gl-print-paper']) {
+    for (const name of [
+      'gl-table-cell-padding-y',
+      'gl-card-padding',
+      'gl-control-padding-y',
+      'gl-stack-gap',
+      'gl-section-gap',
+      'gl-page-gap',
+      'gl-print-ink',
+      'gl-print-paper',
+    ]) {
       expect(source).toContain(`--${name}:`);
     }
-    expect(blockOf(source, /\[data-density='compact'\]\s*\{([\s\S]*?)\n\}/)).toContain('--gl-card-padding:');
+  });
+
+  /**
+   * A density token that is declared in `:root` but forgotten in the compact block silently stops
+   * responding to the toggle -- which is exactly how card padding, page rhythm and tab panels came
+   * to ignore density for as long as they did. Every token the toggle is supposed to move is listed
+   * here, and the compact block has to name all of them.
+   */
+  it('overrides every density token in the compact block', () => {
+    const compact = blockOf(source, /\[data-density='compact'\]\s*\{([\s\S]*?)\n\}/);
+    const missing = [
+      'gl-table-cell-padding-y',
+      'gl-table-cell-padding-x',
+      'gl-card-padding',
+      'gl-control-padding-y',
+      'gl-stack-gap',
+      'gl-section-gap',
+      'gl-page-gap',
+      'gl-field-height',
+      'gl-field-label-gap',
+    ].filter((name) => !compact.includes(`--${name}:`));
+    expect(missing).toEqual([]);
   });
 });
 

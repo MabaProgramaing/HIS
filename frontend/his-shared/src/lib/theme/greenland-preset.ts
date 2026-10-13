@@ -121,8 +121,28 @@ export const GreenLandPreset = definePreset(Aura, {
         padding: '0.85rem 1.25rem',
         fontWeight: '600',
       },
+      // Aura's default is '0.875rem 1.125rem 1.125rem 1.125rem', which nothing in this suite ever
+      // overrode -- so every tabbed page in every module carried 18px of horizontal padding that
+      // nobody wrote and that no density setting could reach. A tab panel sits inside a page that
+      // already owns its own inset, so the inline axis is the page's business and this is zero.
+      // The block-start gap is what separates the panel from the tablist's rule, and it reads the
+      // density token so compact actually tightens it.
+      //
+      // Inline padding stays symmetric: PrimeNG preset tokens are physical, not logical, so an
+      // asymmetric value here would land on the wrong side in Arabic.
+      tabpanel: {
+        padding: 'var(--gl-card-padding) 0 0',
+      },
       activeBar: {
         height: '2.5px',
+      },
+    },
+    // Likewise unthemed until now: p-card used Aura's flat 1.25rem, which ignored the density mode
+    // the shell offers. Reading the token puts it on the same 1.5rem/1rem footing as every custom
+    // card drawn through the layout mixin.
+    card: {
+      body: {
+        padding: 'var(--gl-card-padding)',
       },
     },
     dialog: {

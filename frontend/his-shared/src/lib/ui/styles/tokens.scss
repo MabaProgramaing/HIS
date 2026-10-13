@@ -207,6 +207,13 @@
   --gl-card-padding: var(--gl-space-6);
   --gl-control-padding-y: 0.55rem;
   --gl-stack-gap: var(--gl-space-6);
+  // Vertical rhythm inside a page: the gap between the sections of one screen, and the gap between
+  // the top-level blocks of the page itself. These existed only as a literal --gl-space-5 or -8
+  // written into each page's own stylesheet, which is why the density toggle could not reach a
+  // page's rhythm -- only its tables and its field heights. Naming them makes "dense" mean the
+  // same thing everywhere instead of per-file.
+  --gl-section-gap: var(--gl-space-5);
+  --gl-page-gap: var(--gl-space-8);
 
   // ---- Form fields ---------------------------------------------------------------------------
   //
@@ -255,6 +262,8 @@
   --gl-card-padding: var(--gl-space-4);
   --gl-control-padding-y: 0.375rem;
   --gl-stack-gap: var(--gl-space-4);
+  --gl-section-gap: var(--gl-space-3);
+  --gl-page-gap: var(--gl-space-4);
   --gl-field-height: 34px;
   --gl-field-label-gap: 6px;
 }
