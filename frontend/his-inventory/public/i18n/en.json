@@ -3152,9 +3152,9 @@
       "edit": "Edit item",
       "source": "Source via RFQ"
     },
+    "factsLabel": "Stock summary",
     "tiles": {
-      "onHand": "On hand",
-      "warehouses": "warehouses",
+      "onHand": "On hand · {{count}} warehouses",
       "available": "Available",
       "quarantined": "Quarantined",
       "expiringLots": "Lots expiring in {{days}} d",

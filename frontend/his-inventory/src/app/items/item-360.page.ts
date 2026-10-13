@@ -7,7 +7,8 @@ import {
   PermissionService,
   StockCodePipe,
   SkeletonComponent,
-  StatTileComponent,
+  StatStripComponent,
+  StatStripEntry,
   StatTileTone,
   TimelineComponent,
   TimelineEntry,
@@ -135,7 +136,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     LocalizedNamePipe,
     StockCodePipe,
     SkeletonComponent,
-    StatTileComponent,
+    StatStripComponent,
     TimelineComponent,
     ButtonModule,
     TableModule,
@@ -215,14 +216,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
               <p-button size="small" [text]="true" icon="pi pi-refresh" [label]="'common.refresh' | translate" (onClick)="load()" />
             </div>
 
-            <div class="item-360__tiles">
-              <gl-stat-tile [label]="'item360.tiles.onHand' | translate" [count]="data.summary.totalOnHand" icon="pi-box" tone="primary" [hint]="data.summary.warehouseCount + ' ' + ('item360.tiles.warehouses' | translate)" />
-              <gl-stat-tile [label]="'item360.tiles.available' | translate" [count]="data.summary.availableOnHand" icon="pi-check-circle" tone="success" />
-              <gl-stat-tile [label]="'item360.tiles.quarantined' | translate" [count]="data.summary.quarantinedOnHand" icon="pi-lock" tone="warning" />
-              <gl-stat-tile [label]="'item360.tiles.expiringLots' | translate: { days: expiringWithinDays }" [count]="data.summary.expiringSoonLotCount" icon="pi-clock" tone="warning" (click)="selectTab('stock')" />
-              <gl-stat-tile [label]="'item360.tiles.openDocuments' | translate" [count]="data.summary.openDocumentCount" icon="pi-file" tone="primary" (click)="selectTab('purchasing')" />
-              <gl-stat-tile [label]="'item360.tiles.openRecalls' | translate" [count]="data.summary.openRecallCount" icon="pi-megaphone" tone="danger" route="/recalls" [queryParams]="{ status: 'Active' }" />
-            </div>
+            <gl-stat-strip [entries]="facts()" [ariaLabel]="'item360.factsLabel' | translate" />
             </header>
               <!-- Profile: the item's own facts, editable a section at a time. -->
               <ng-template hisInventoryWorkspaceTab="profile">
@@ -492,6 +486,79 @@ export class Item360Page {
   protected readonly movementEntries = computed<TimelineEntry[]>(() =>
     (this.data()?.movements ?? []).map((m) => this.toEntry(m)),
   );
+
+  /**
+   * The figures across the top of the page, as a strip rather than the six tiles that used to be
+   * here.
+   *
+   * <p>
+   * Six bordered tiles, each ~94px tall with a 30px figure in it, and on a real item five of them
+   * read <b>0</b>: nothing available, nothing quarantined, nothing expiring, no recalls. Half a
+   * screenful of furniture spent saying that nothing is wrong, above the record somebody opened the
+   * page to read. `gl-stat-strip` drops a zero unless the entry asks to stay.
+   * </p>
+   *
+   * <p>
+   * On hand asks to stay, because zero stock is itself the news -- the one figure here whose
+   * absence is the headline rather than the all-clear. The warehouse count moves into its label
+   * instead of a tile hint: the hint sat on one tile out of six and, because they shared a stretched
+   * grid row, made all six about 27px taller to accommodate it.
+   * </p>
+   *
+   * <p>
+   * The two figures that used to switch tabs with a bare `(click)` are real links now, to this page
+   * with a `?tab=`. The workspace shell already owns that parameter, so the link is the same
+   * navigation the tab strip performs -- and it is reachable by keyboard and shows a target on
+   * hover, neither of which a `(click)` on a tile ever did.
+   * </p>
+   */
+  protected readonly facts = computed<StatStripEntry[]>(() => {
+    const data = this.data();
+    if (!data) {
+      return [];
+    }
+
+    const summary = data.summary;
+    const t = (key: string, params?: Record<string, unknown>) => this.translate.instant(key, params);
+    const here = ['/items', data.item.id];
+
+    // Annotated rather than inferred: left to itself TypeScript unions the six literals and gives
+    // the ones with only a `tab` query param a `status?: undefined`, which then fails the
+    // Record<string, string> index signature.
+    const entries: StatStripEntry[] = [
+      {
+        label: t('item360.tiles.onHand', { count: summary.warehouseCount }),
+        value: summary.totalOnHand,
+        tone: 'primary',
+        always: true,
+      },
+      { label: t('item360.tiles.available'), value: summary.availableOnHand, tone: 'success' },
+      { label: t('item360.tiles.quarantined'), value: summary.quarantinedOnHand, tone: 'warning' },
+      {
+        label: t('item360.tiles.expiringLots', { days: this.expiringWithinDays }),
+        value: summary.expiringSoonLotCount,
+        tone: 'warning',
+        route: here,
+        queryParams: { tab: 'stock' },
+      },
+      {
+        label: t('item360.tiles.openDocuments'),
+        value: summary.openDocumentCount,
+        tone: 'primary',
+        route: here,
+        queryParams: { tab: 'purchasing' },
+      },
+      {
+        label: t('item360.tiles.openRecalls'),
+        value: summary.openRecallCount,
+        tone: 'danger',
+        route: '/recalls',
+        queryParams: { status: 'Active' },
+      },
+    ];
+
+    return entries;
+  });
 
   /** The query params every "act on this item" button carries: the item, and the first warehouse it has stock in. */
   protected readonly prefill = computed<Record<string, string>>(() => {

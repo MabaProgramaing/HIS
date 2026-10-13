@@ -3152,9 +3152,9 @@
       "edit": "تعديل الصنف",
       "source": "توريد عبر طلب عروض"
     },
+    "factsLabel": "ملخص المخزون",
     "tiles": {
-      "onHand": "المتوفر",
-      "warehouses": "مستودعات",
+      "onHand": "المتوفر · {{count}} مستودعات",
       "available": "المتاح",
       "quarantined": "في الحجر",
       "expiringLots": "دفعات تنتهي خلال {{days}} يوماً",
