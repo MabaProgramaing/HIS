@@ -5,6 +5,7 @@ import { PermissionService, ToastService } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LedgerService } from '../ledger/ledger.service';
+import { WarehouseService } from '../warehouses/warehouse.service';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item360Page } from './item-360.page';
 import { Item360 } from './item.models';
@@ -107,6 +108,9 @@ describe('Item360Page rendering', () => {
         { provide: ItemService, useValue: service },
         { provide: PharmacyAvailabilityService, useValue: pharmacy },
         { provide: LedgerService, useValue: ledger },
+        // The adjust-stock drawer the header hosts injects this; the page only reads it when
+        // somebody presses Adjust, but the injector still has to be able to build it.
+        { provide: WarehouseService, useValue: { list: () => of([]) } },
         { provide: ToastService, useValue: { success: jest.fn(), error: jest.fn(), info: jest.fn() } },
         { provide: PermissionService, useValue: { hasPermission: granted } },
         {

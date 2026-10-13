@@ -23,6 +23,8 @@ import {
   parseWorkspaceTab,
 } from '../shared/inventory-workspace.component';
 import { TagModule } from 'primeng/tag';
+import { WarehouseService } from '../warehouses/warehouse.service';
+import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemMovementAnalysisComponent } from '../item-movement-analysis/item-movement-analysis.component';
 import { ItemIdentificationTabComponent } from './tabs/item-identification-tab.component';
@@ -136,6 +138,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     LocalizedNamePipe,
     StockCodePipe,
     SkeletonComponent,
+    AdjustStockDrawerComponent,
     StatStripComponent,
     TimelineComponent,
     ButtonModule,
@@ -206,12 +209,12 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                 <p-button size="small" severity="secondary" icon="pi pi-compass" [label]="'item360.actions.source' | translate" [routerLink]="['/procurement/wizard']" [queryParams]="prefill()" />
               }
               @if (can('inventory:ledger:write')) {
-                <p-button size="small" severity="secondary" icon="pi pi-sliders-h" [label]="'item360.actions.adjust' | translate" [routerLink]="['/adjustments/new']" [queryParams]="prefill()" />
+                <p-button size="small" severity="secondary" icon="pi pi-sliders-h" [label]="'item360.actions.adjust' | translate" (onClick)="openAdjust()" />
                 <p-button size="small" severity="secondary" icon="pi pi-arrows-h" [label]="'item360.actions.transfer' | translate" [routerLink]="['/warehouse-transfers/new']" [queryParams]="prefill()" />
               }
               <p-button size="small" severity="secondary" icon="pi pi-print" [label]="'item360.actions.printLabel' | translate" [routerLink]="['/barcodes']" [queryParams]="{ tab: 'labels', itemId: data.item.id }" />
               @if (can('inventory:items:write')) {
-                <p-button size="small" [text]="true" icon="pi pi-pencil" [label]="'item360.actions.edit' | translate" [routerLink]="['/items', data.item.id]" />
+                <p-button size="small" [text]="true" icon="pi pi-pencil" [label]="'item360.actions.edit' | translate" (onClick)="selectTab('profile')" />
               }
               <p-button size="small" [text]="true" icon="pi pi-refresh" [label]="'common.refresh' | translate" (onClick)="load()" />
             </div>
@@ -456,6 +459,17 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
           </his-inventory-workspace>
         }
       </div>
+
+      <!-- Every write this page offers happens here, over the page, with the item already chosen.
+           Nothing in the action row navigates: leaving the record to act on it was the thing being
+           complained about, and a form on another route also loses the tab, the scroll and the
+           lot query param you arrived with. -->
+      <his-inventory-adjust-stock-drawer
+        [(visible)]="adjustOpen"
+        [item]="adjustTarget()"
+        [warehouses]="warehouseOptions()"
+        (posted)="load()"
+      />
     </his-inventory-page>
   `,
   styleUrl: './item-360.page.scss',
@@ -465,6 +479,7 @@ export class Item360Page {
   private readonly itemService = inject(ItemService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
+  private readonly warehouseService = inject(WarehouseService);
   protected readonly pharmacyService = inject(PharmacyAvailabilityService);
   protected readonly pharmacyLabels = this.pharmacyService.panelLabels();
   /** Null until the pharmacy answered (or the item is not a drug / the user may not see pharmacy stock). */
@@ -569,6 +584,53 @@ export class Item360Page {
 
   protected prefillFor(supplierId: string): Record<string, string> {
     return { ...this.prefill(), supplierId };
+  }
+
+  // ---- Adjust stock -----------------------------------------------------------------------------
+  //
+  // The drawer already exists and two list pages already host it, so this page becomes its third
+  // host and writes no new form. Worth noting what that fixes beyond the navigation: the button
+  // used to open `/adjustments/new`, which needs `inventory:adjustments:write` and produces a
+  // *Draft* that still has to be proposed, authorised and posted -- while the button is gated on
+  // `inventory:ledger:write`. So the permission promised a stock correction and the destination
+  // delivered the first step of a three-signature document. The drawer posts the correction the
+  // permission describes.
+
+  protected readonly adjustOpen = signal(false);
+
+  protected readonly warehouseOptions = signal<{ label: string; value: string }[]>([]);
+
+  /** The drawer's subject is always this page's item; it only needs the shape the drawer reads. */
+  protected readonly adjustTarget = computed(() => {
+    const item = this.data()?.item;
+    return item ? { id: item.id, code: item.code, name: item.name } : null;
+  });
+
+  protected openAdjust(): void {
+    this.loadWarehousesOnce();
+    this.adjustOpen.set(true);
+  }
+
+  /**
+   * The warehouses the write dialogs choose from. Fetched once on first open rather than with the
+   * page, because most visits here are to read and the list is only needed by someone who presses
+   * an action. `balances` on the 360 payload is not a substitute: it holds only the warehouses this
+   * item already has stock in, which is wrong for a positive adjustment and wrong for a transfer
+   * destination -- the two cases where the warehouse you want is the one with none of it.
+   */
+  private loadWarehousesOnce(): void {
+    if (this.warehouseOptions().length > 0) {
+      return;
+    }
+    this.warehouseService.list().subscribe((warehouses) =>
+      this.warehouseOptions.set(
+        warehouses.map((w) => ({ label: `${w.code} — ${this.localizedName(w.name, w.arabicName)}`, value: w.id })),
+      ),
+    );
+  }
+
+  private localizedName(name: string, arabicName: string | null): string {
+    return this.translate.currentLang() === 'ar' && arabicName ? arabicName : name;
   }
 
   constructor() {
