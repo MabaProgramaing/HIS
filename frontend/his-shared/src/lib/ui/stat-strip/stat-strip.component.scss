@@ -1,0 +1,63 @@
+// A run of facts between two hairlines, not a row of cards. Derived from the inventory fact-strip
+// mixin, which had the right shape and no component to carry it.
+//
+// Tokens only, and all logical properties: the strip is one of the first things on a page, so it is
+// also one of the first things to look wrong in Arabic if it names a side.
+.gl-stat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2) var(--gl-space-6);
+  margin: 0;
+  padding-block: var(--gl-space-2);
+  border-block: 1px solid var(--gl-color-border);
+}
+
+// Label above value, because a label beside its value needs a separator and reads as a list of
+// sentences rather than a row of figures.
+.gl-stat-strip__fact {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.gl-stat-strip__label {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+  white-space: nowrap;
+}
+
+.gl-stat-strip__value {
+  margin: 0;
+  font-size: var(--gl-font-size-base);
+  font-weight: var(--gl-font-weight-semibold);
+  line-height: var(--gl-line-height-snug);
+  color: var(--gl-color-text);
+
+  a {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// Tone colours the figure, never a background: a strip is chrome, and six tinted blocks across the
+// top of a page is the tile wall this component exists to replace.
+.gl-stat-strip__fact--primary .gl-stat-strip__value {
+  color: var(--gl-color-primary);
+}
+
+.gl-stat-strip__fact--success .gl-stat-strip__value {
+  color: var(--gl-color-success);
+}
+
+.gl-stat-strip__fact--warning .gl-stat-strip__value {
+  color: var(--gl-color-warning);
+}
+
+.gl-stat-strip__fact--danger .gl-stat-strip__value {
+  color: var(--gl-color-danger);
+}
