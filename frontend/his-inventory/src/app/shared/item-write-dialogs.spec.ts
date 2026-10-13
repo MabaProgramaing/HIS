@@ -3,8 +3,10 @@ import { ToastService } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { PurchaseOrderService } from '../purchase-orders/purchase-order.service';
+import { RfqService } from '../rfqs/rfq.service';
 import { WarehouseTransferService } from '../warehouse-transfers/warehouse-transfer.service';
 import { ItemOrderDialogComponent } from './item-order-dialog.component';
+import { ItemRfqDialogComponent } from './item-rfq-dialog.component';
 import { ItemTransferDialogComponent } from './item-transfer-dialog.component';
 
 /**
@@ -29,6 +31,12 @@ interface OrderInternals {
   cartonsAvailable: () => boolean;
 }
 
+interface RfqInternals {
+  form: { patchValue: (v: Record<string, unknown>) => void; invalid: boolean };
+  submit: () => void;
+  error: () => string | null;
+}
+
 interface TransferInternals {
   form: { patchValue: (v: Record<string, unknown>) => void; invalid: boolean };
   submit: () => void;
@@ -39,6 +47,7 @@ interface TransferInternals {
 describe('item write dialogs', () => {
   const purchaseOrders = { create: jest.fn() };
   const transfers = { create: jest.fn() };
+  const rfqs = { create: jest.fn(), send: jest.fn() };
   const toast = { success: jest.fn(), error: jest.fn(), info: jest.fn() };
 
   beforeEach(() => {
@@ -49,6 +58,7 @@ describe('item write dialogs', () => {
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: PurchaseOrderService, useValue: purchaseOrders },
         { provide: WarehouseTransferService, useValue: transfers },
+        { provide: RfqService, useValue: rfqs },
         { provide: ToastService, useValue: toast },
       ],
     });
@@ -213,6 +223,88 @@ describe('item write dialogs', () => {
 
       expect(page.error()).toBe('Insufficient stock: 25 requested, 10 on hand');
       expect(toast.error).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('ItemRfqDialogComponent', () => {
+    function create() {
+      const fixture = TestBed.createComponent(ItemRfqDialogComponent);
+      fixture.componentRef.setInput('item', { ...ITEM, baseUomId: 'uom-ea' });
+      fixture.componentRef.setInput('suppliers', [
+        { label: 'SUP-1 — Acme', value: 'sup-1' },
+        { label: 'SUP-2 — Beta', value: 'sup-2' },
+      ]);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('creates the request and sends it as one action, on the item’s base unit', () => {
+      rfqs.create.mockReturnValue(of({ id: 'rfq-7' }));
+      rfqs.send.mockReturnValue(of(undefined));
+      const fixture = create();
+      const page = fixture.componentInstance as unknown as RfqInternals;
+      const sent = jest.fn();
+      fixture.componentInstance.sent.subscribe(sent);
+
+      page.form.patchValue({
+        quantity: 500,
+        supplierIds: ['sup-1', 'sup-2'],
+        responseDueDate: '2026-11-01',
+        notes: ' sterile packed ',
+      });
+      page.submit();
+
+      expect(rfqs.create).toHaveBeenCalledWith(
+        {
+          sourceRequisitionId: null,
+          responseDueDate: '2026-11-01',
+          notes: 'sterile packed',
+          lines: [
+            { itemId: 'item-1', quantity: 500, uomId: 'uom-ea', specNotes: null, sourceRequisitionLineId: null },
+          ],
+          supplierIds: ['sup-1', 'sup-2'],
+        },
+        UUID,
+      );
+      // Created but unsent is a draft nobody asked for; the point of the button is that suppliers
+      // get asked.
+      expect(rfqs.send).toHaveBeenCalledWith('rfq-7');
+      expect(sent).toHaveBeenCalledTimes(1);
+    });
+
+    // The domain throws on send without an invitation, so an RFQ with no supplier would be created
+    // and then fail to go out.
+    it('will not send a request with no supplier on it', () => {
+      const page = create().componentInstance as unknown as RfqInternals;
+
+      page.form.patchValue({ quantity: 500, supplierIds: [] });
+      page.submit();
+
+      expect(rfqs.create).not.toHaveBeenCalled();
+    });
+
+    it('does not navigate anywhere afterwards, since there is nothing to compare yet', () => {
+      rfqs.create.mockReturnValue(of({ id: 'rfq-7' }));
+      rfqs.send.mockReturnValue(of(undefined));
+      const fixture = create();
+      const page = fixture.componentInstance as unknown as RfqInternals;
+
+      page.form.patchValue({ quantity: 500, supplierIds: ['sup-1'] });
+      page.submit();
+
+      expect(fixture.componentInstance.visible()).toBe(false);
+      expect(toast.success).toHaveBeenCalled();
+    });
+
+    it('reports a failure inside the dialog', () => {
+      rfqs.create.mockReturnValue(throwError(() => ({ message: 'Supplier sup-2 is not approved' })));
+      const page = create().componentInstance as unknown as RfqInternals;
+
+      page.form.patchValue({ quantity: 500, supplierIds: ['sup-2'] });
+      page.submit();
+
+      expect(page.error()).toBe('Supplier sup-2 is not approved');
+      expect(rfqs.send).not.toHaveBeenCalled();
     });
   });
 });

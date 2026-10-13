@@ -8,6 +8,7 @@ import { LedgerService } from '../ledger/ledger.service';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { BarcodeService } from '../barcodes/barcode.service';
 import { PurchaseOrderService } from '../purchase-orders/purchase-order.service';
+import { RfqService } from '../rfqs/rfq.service';
 import { WarehouseTransferService } from '../warehouse-transfers/warehouse-transfer.service';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item360Page } from './item-360.page';
@@ -118,6 +119,7 @@ describe('Item360Page rendering', () => {
         { provide: PurchaseOrderService, useValue: { create: jest.fn() } },
         { provide: WarehouseTransferService, useValue: { create: jest.fn() } },
         { provide: BarcodeService, useValue: { list: () => of([]), listTemplates: () => of([]) } },
+        { provide: RfqService, useValue: { create: jest.fn(), send: jest.fn() } },
         { provide: ToastService, useValue: { success: jest.fn(), error: jest.fn(), info: jest.fn() } },
         { provide: PermissionService, useValue: { hasPermission: granted } },
         {

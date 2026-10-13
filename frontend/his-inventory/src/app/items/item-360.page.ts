@@ -27,6 +27,7 @@ import { WarehouseService } from '../warehouses/warehouse.service';
 import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
 import { ItemOrderDialogComponent } from '../shared/item-order-dialog.component';
 import { ItemLabelDialogComponent } from '../shared/item-label-dialog.component';
+import { ItemRfqDialogComponent } from '../shared/item-rfq-dialog.component';
 import { ItemTransferDialogComponent } from '../shared/item-transfer-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemMovementAnalysisComponent } from '../item-movement-analysis/item-movement-analysis.component';
@@ -144,6 +145,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     AdjustStockDrawerComponent,
     ItemOrderDialogComponent,
     ItemLabelDialogComponent,
+    ItemRfqDialogComponent,
     ItemTransferDialogComponent,
     StatStripComponent,
     TimelineComponent,
@@ -212,7 +214,7 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                 <p-button size="small" icon="pi pi-shopping-cart" [label]="'item360.actions.order' | translate" (onClick)="openOrder()" />
               }
               @if (can('inventory:rfqs:write')) {
-                <p-button size="small" severity="secondary" icon="pi pi-compass" [label]="'item360.actions.source' | translate" [routerLink]="['/procurement/wizard']" [queryParams]="prefill()" />
+                <p-button size="small" severity="secondary" icon="pi pi-compass" [label]="'item360.actions.source' | translate" (onClick)="rfqOpen.set(true)" />
               }
               @if (can('inventory:ledger:write')) {
                 <p-button size="small" severity="secondary" icon="pi pi-sliders-h" [label]="'item360.actions.adjust' | translate" (onClick)="openAdjust()" />
@@ -495,6 +497,14 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
       />
 
       <his-inventory-item-label-dialog [(visible)]="labelOpen" [item]="labelTarget()" />
+
+      <his-inventory-item-rfq-dialog
+        [(visible)]="rfqOpen"
+        [item]="rfqTarget()"
+        [suppliers]="supplierOptions()"
+        [uomCode]="data()?.item?.baseUomCode ?? null"
+        (sent)="load()"
+      />
     </his-inventory-page>
   `,
   styleUrl: './item-360.page.scss',
@@ -659,6 +669,7 @@ export class Item360Page {
   protected readonly orderOpen = signal(false);
   protected readonly transferOpen = signal(false);
   protected readonly labelOpen = signal(false);
+  protected readonly rfqOpen = signal(false);
 
   /** The order dialog needs the carton size as well, to decide whether to offer ordering in cartons. */
   protected readonly orderTarget = computed(() => {
@@ -688,6 +699,12 @@ export class Item360Page {
   protected readonly labelTarget = computed(() => {
     const item = this.data()?.item;
     return item ? { id: item.id, code: item.code, name: item.name, arabicName: item.arabicName ?? null } : null;
+  });
+
+  /** The RFQ line needs a unit of measure, and the server requires one; the item's base unit is it. */
+  protected readonly rfqTarget = computed(() => {
+    const item = this.data()?.item;
+    return item ? { id: item.id, code: item.code, name: item.name, baseUomId: item.baseUomId } : null;
   });
 
   /** Where the item already has available stock: the sensible starting warehouse for either write. */

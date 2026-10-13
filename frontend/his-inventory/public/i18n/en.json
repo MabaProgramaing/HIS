@@ -3312,6 +3312,24 @@
       "perScan": "per scan",
       "codeFailed": "This code cannot be drawn as {{symbology}}. The label will print without the barcode.",
       "printFailed": "Could not open the print view."
+    },
+    "rfq": {
+      "title": "Source {{item}} via RFQ",
+      "submit": "Send request",
+      "quantityHint": "In {{uom}} — the item’s base unit.",
+      "quantityPlaceholder": "e.g. 500",
+      "dueDate": "Replies due by",
+      "dueDateHint": "Optional. Suppliers see this date on the request.",
+      "dueDatePlaceholder": "Pick a date...",
+      "suppliers": "Ask these suppliers",
+      "suppliersHint": "At least one. Each one receives the same request.",
+      "suppliersPlaceholder": "Choose suppliers...",
+      "noSuppliers": "This item has no supplier on record yet. Use the procurement wizard to invite a new one.",
+      "notes": "Notes for suppliers",
+      "notesHint": "Optional: specification, packaging or delivery requirements.",
+      "notesPlaceholder": "e.g. must be single-use, sterile packed",
+      "sent": "Request for quotation sent to {{count}} supplier(s).",
+      "failed": "Could not send the request for quotation."
     }
   },
   "reports": {
