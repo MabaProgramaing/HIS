@@ -607,6 +607,7 @@
       "saveError": "فشل حفظ الصنف.",
       "serialTrackingLabel": "متتبع برقم تسلسلي",
       "typeLabel": "نوع الصنف",
+      "typePlaceholder": "اختر نوع الصنف...",
       "sectionUnitConversions": "تحويلات الوحدات",
       "unitConversionsHint": "عرّف كيفية تحويل هذا الصنف بين وحدات الشراء والتخزين والصرف.",
       "sectionIdentifiers": "المعرّفات العالمية",

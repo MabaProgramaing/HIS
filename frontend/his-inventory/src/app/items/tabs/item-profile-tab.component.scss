@@ -1,18 +1,28 @@
+@use '../../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+
 .item-profile-tab {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-5);
+  // A density token rather than a literal --gl-space-5, so the gap between sections closes up with
+  // everything else when the toggle goes compact.
+  gap: var(--gl-section-gap);
 }
 
+// Columns, not a single stack. Six fields in one flex column used 448px of a 1600px workspace and
+// left the rest of the page blank, which is most of the dead space on this tab. auto-fit at a 20rem
+// floor gives two or three columns on a desktop and one on a phone, with no breakpoint.
+//
+// The floor is wider than the shared 16rem default because every field here is a label/value row in
+// read mode: the label needs its own column before the value, so the pair needs more room than a
+// stacked field in a dialog does.
 .item-profile-tab__fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-2);
+  @include forms.field-grid(20rem);
 }
 
-// The control fills the row it replaces, so a field does not change width between reading and
-// editing and the column of labels stays where the eye left it.
+// Fills its grid cell, so a field is the same width reading and editing and the eye does not have
+// to re-find the column it was in. The 28rem cap that used to be here was doing the single-column
+// layout's job of stopping one field spanning the whole page; the grid does that now, and the cap
+// only made a wide cell look half-empty.
 .item-profile-tab__control {
   width: 100%;
-  max-width: 28rem;
 }

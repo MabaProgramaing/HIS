@@ -1,7 +1,9 @@
+@use '../../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+
 .item-purchasing-tab {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-5);
+  gap: var(--gl-section-gap);
 }
 
 .item-purchasing-tab__panel {
@@ -15,17 +17,15 @@
   }
 }
 
+// Columns rather than one narrow stack -- see the note in item-profile-tab.component.scss.
 .item-purchasing-tab__fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-2);
+  @include forms.field-grid(20rem);
 }
 
-// The control fills the row it replaces, so a field does not change width between reading and
-// editing and the column of labels stays where the eye left it.
+// Fills its grid cell, so a field is the same width reading and editing and the eye does not have
+// to re-find the column it was in.
 .item-purchasing-tab__control {
   width: 100%;
-  max-width: 28rem;
 }
 
 .item-purchasing-tab__hint {

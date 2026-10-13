@@ -64,47 +64,106 @@ import { ItemService } from '../item.service';
         #identificationSection
       >
         <div [formGroup]="identification" class="item-profile-tab__fields">
-          <his-inventory-inline-edit [label]="'items.form.nameEnLabel' | translate" [display]="itemRecord().name">
-            <input editor pInputText formControlName="name" class="item-profile-tab__control" />
+          <his-inventory-inline-edit
+            [label]="'items.form.nameEnLabel' | translate"
+            [display]="itemRecord().name"
+            [required]="true"
+            controlId="profile-name"
+          >
+            <input
+              editor
+              pInputText
+              id="profile-name"
+              formControlName="name"
+              class="item-profile-tab__control"
+              [placeholder]="'items.form.namePlaceholder' | translate"
+            />
           </his-inventory-inline-edit>
 
-          <his-inventory-inline-edit [label]="'items.form.nameArLabel' | translate" [display]="itemRecord().arabicName">
-            <input editor pInputText formControlName="arabicName" class="item-profile-tab__control gl-rtl-field" />
+          <his-inventory-inline-edit
+            [label]="'items.form.nameArLabel' | translate"
+            [display]="itemRecord().arabicName"
+            controlId="profile-name-ar"
+          >
+            <input
+              editor
+              pInputText
+              id="profile-name-ar"
+              formControlName="arabicName"
+              class="item-profile-tab__control gl-rtl-field"
+              [placeholder]="'items.form.nameArPlaceholder' | translate"
+            />
           </his-inventory-inline-edit>
 
-          <his-inventory-inline-edit [label]="'items.form.descriptionLabel' | translate" [display]="itemRecord().description">
-            <input editor pInputText formControlName="description" class="item-profile-tab__control" />
+          <his-inventory-inline-edit
+            [label]="'items.form.descriptionLabel' | translate"
+            [display]="itemRecord().description"
+            controlId="profile-description"
+          >
+            <input
+              editor
+              pInputText
+              id="profile-description"
+              formControlName="description"
+              class="item-profile-tab__control"
+              [placeholder]="'items.form.descriptionPlaceholder' | translate"
+            />
           </his-inventory-inline-edit>
 
-          <his-inventory-inline-edit [label]="'items.form.categoryLabel' | translate" [display]="categoryLabel()">
+          <his-inventory-inline-edit
+            [label]="'items.form.categoryLabel' | translate"
+            [display]="categoryLabel()"
+            [required]="true"
+            controlId="profile-category"
+          >
             <p-select
               editor
+              inputId="profile-category"
               formControlName="categoryId"
               [options]="categories()"
               optionLabel="name"
               optionValue="id"
               class="item-profile-tab__control"
+              [placeholder]="'items.form.categoryPlaceholder' | translate"
             >
               <ng-template #selectedItem let-option>{{ localizedName(option) }}</ng-template>
               <ng-template #item let-option>{{ localizedName(option) }}</ng-template>
             </p-select>
           </his-inventory-inline-edit>
 
-          <his-inventory-inline-edit [label]="'items.form.typeLabel' | translate" [display]="typeLabel()">
-            <p-select editor formControlName="type" [options]="itemTypes" class="item-profile-tab__control">
+          <his-inventory-inline-edit
+            [label]="'items.form.typeLabel' | translate"
+            [display]="typeLabel()"
+            controlId="profile-type"
+          >
+            <p-select
+              editor
+              inputId="profile-type"
+              formControlName="type"
+              [options]="itemTypes"
+              class="item-profile-tab__control"
+              [placeholder]="'items.form.typePlaceholder' | translate"
+            >
               <ng-template #selectedItem let-value>{{ 'itemType.' + value | translate }}</ng-template>
               <ng-template #item let-value>{{ 'itemType.' + value | translate }}</ng-template>
             </p-select>
           </his-inventory-inline-edit>
 
-          <his-inventory-inline-edit [label]="'items.form.uomLabel' | translate" [display]="itemRecord().baseUomCode">
+          <his-inventory-inline-edit
+            [label]="'items.form.uomLabel' | translate"
+            [display]="itemRecord().baseUomCode"
+            [required]="true"
+            controlId="profile-uom"
+          >
             <p-select
               editor
+              inputId="profile-uom"
               formControlName="baseUomId"
               [options]="unitsOfMeasure()"
               optionLabel="name"
               optionValue="id"
               class="item-profile-tab__control"
+              [placeholder]="'items.form.uomPlaceholder' | translate"
             >
               <ng-template #selectedItem let-option>{{ localizedName(option) }}</ng-template>
               <ng-template #item let-option>{{ localizedName(option) }}</ng-template>
@@ -126,6 +185,7 @@ import { ItemService } from '../item.service';
           <his-inventory-inline-edit
             [label]="'items.form.lotTrackingLabel' | translate"
             [display]="yesNo(itemRecord().lotTrackingRequired)"
+            controlId="profile-lot"
           >
             <p-checkbox editor formControlName="lotTrackingRequired" [binary]="true" inputId="profile-lot" />
           </his-inventory-inline-edit>
@@ -133,6 +193,7 @@ import { ItemService } from '../item.service';
           <his-inventory-inline-edit
             [label]="'items.form.expiryTrackingLabel' | translate"
             [display]="yesNo(itemRecord().expiryTrackingRequired)"
+            controlId="profile-expiry"
           >
             <p-checkbox editor formControlName="expiryTrackingRequired" [binary]="true" inputId="profile-expiry" />
           </his-inventory-inline-edit>
@@ -140,6 +201,7 @@ import { ItemService } from '../item.service';
           <his-inventory-inline-edit
             [label]="'items.form.serialTrackingLabel' | translate"
             [display]="yesNo(itemRecord().serialTrackingRequired)"
+            controlId="profile-serial"
           >
             <p-checkbox editor formControlName="serialTrackingRequired" [binary]="true" inputId="profile-serial" />
           </his-inventory-inline-edit>

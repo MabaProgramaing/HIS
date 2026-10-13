@@ -1,18 +1,19 @@
+@use '../../../../../his-shared/src/lib/ui/styles/forms.scss' as forms;
+
 .item-identification-tab {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-5);
+  gap: var(--gl-section-gap);
 }
 
+// Columns rather than one narrow stack down the middle of the page -- see the note in
+// item-profile-tab.component.scss for why the floor is 20rem rather than the shared default.
 .item-identification-tab__fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-2);
+  @include forms.field-grid(20rem);
 }
 
 .item-identification-tab__control {
   width: 100%;
-  max-width: 28rem;
 }
 
 .item-identification-tab__panel {

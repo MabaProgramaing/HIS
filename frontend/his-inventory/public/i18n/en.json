@@ -607,6 +607,7 @@
       "saveError": "Failed to save item.",
       "serialTrackingLabel": "Serial-number tracked",
       "typeLabel": "Item type",
+      "typePlaceholder": "Select item type...",
       "sectionUnitConversions": "Unit conversions",
       "unitConversionsHint": "Define how this item converts between purchase, stock and issue units.",
       "sectionIdentifiers": "Global identifiers",

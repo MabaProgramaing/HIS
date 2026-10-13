@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { FieldComponent } from '@greenland/his-shared';
 import { InventoryEditSectionComponent } from './inventory-edit-section.component';
 
 /**
@@ -20,6 +21,15 @@ import { InventoryEditSectionComponent } from './inventory-edit-section.componen
  * identifier rather than the typed text, and a bespoke input here would be an invitation to break
  * that rule.
  *
+ * <p>
+ * <b>Edit mode wraps the control in `gl-field`, which is how the label survives the switch.</b> It
+ * used to project the editor on its own and render the label only in the read branch, on the theory
+ * that "the control carries its own label chrome" -- but nothing did. So clicking Edit replaced a
+ * tidy list of named values with a column of anonymous boxes: the page knew every label, passed
+ * every label, and then dropped all of them at the moment they were most needed, because a value
+ * you are about to overwrite is exactly when you want to be sure which field you are in.
+ * </p>
+ *
  *   <his-inventory-inline-edit label="Generic name" [display]="item.genericName">
  *     <gl-autocomplete editor formControlName="genericId" [suggestions]="matches()" />
  *   </his-inventory-inline-edit>
@@ -27,10 +37,13 @@ import { InventoryEditSectionComponent } from './inventory-edit-section.componen
 @Component({
   selector: 'his-inventory-inline-edit',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FieldComponent],
   template: `
     <div class="inventory-inline-edit" [class.inventory-inline-edit--editing]="editing()">
       @if (editing()) {
-        <ng-content select="[editor]" />
+        <gl-field [label]="label()" [hint]="hint()" [error]="error()" [required]="required()" [controlId]="controlId()">
+          <ng-content select="[editor]" />
+        </gl-field>
       } @else {
         <span class="inventory-inline-edit__label">{{ label() }}</span>
         <span class="inventory-inline-edit__value" [class.inventory-inline-edit__value--empty]="isEmpty()">
@@ -54,6 +67,18 @@ export class InventoryInlineEditComponent {
 
   /** Shown instead of an empty value, so a blank row still reads as a row. */
   readonly emptyText = input('—');
+
+  /** Guidance under the control while editing. Not shown in read mode, where there is nothing to guide. */
+  readonly hint = input<string | null>(null);
+
+  /** A validation message for this field; replaces the hint rather than stacking under it. */
+  readonly error = input<string | null>(null);
+
+  /** Marks the field required, so the asterisk appears on the label in edit mode. */
+  readonly required = input(false);
+
+  /** The editor's own id, so the label in edit mode is natively associated with the control. */
+  readonly controlId = input<string>('');
 
   /** Forces edit mode for a field used outside a section; otherwise the section decides. */
   readonly forceEditing = input<boolean | null>(null);

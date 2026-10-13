@@ -82,27 +82,49 @@ import { udiPairValidator } from '../udi.validator';
         #identifiersSection
       >
         <div [formGroup]="identifiers" class="item-identification-tab__fields">
-          <his-inventory-inline-edit [label]="'items.form.gtinLabel' | translate" [display]="itemRecord().gtin">
-            <input editor pInputText formControlName="gtin" class="item-identification-tab__control" />
+          <his-inventory-inline-edit
+            [label]="'items.form.gtinLabel' | translate"
+            [display]="itemRecord().gtin"
+            controlId="ident-gtin"
+          >
+            <input
+              editor
+              pInputText
+              id="ident-gtin"
+              formControlName="gtin"
+              class="item-identification-tab__control"
+              [placeholder]="'items.form.gtinPlaceholder' | translate"
+            />
           </his-inventory-inline-edit>
 
           <his-inventory-inline-edit
             [label]="'items.form.udiDeviceIdentifierLabel' | translate"
             [display]="itemRecord().udiDeviceIdentifier"
+            controlId="ident-udi-di"
           >
-            <input editor pInputText formControlName="udiDeviceIdentifier" class="item-identification-tab__control" />
+            <input
+              editor
+              pInputText
+              id="ident-udi-di"
+              formControlName="udiDeviceIdentifier"
+              class="item-identification-tab__control"
+              [placeholder]="'items.form.udiDeviceIdentifierPlaceholder' | translate"
+            />
           </his-inventory-inline-edit>
 
           <his-inventory-inline-edit
             [label]="'items.form.udiIssuingAgencyLabel' | translate"
             [display]="agencyLabel()"
+            controlId="ident-udi-agency"
           >
             <p-select
               editor
+              inputId="ident-udi-agency"
               formControlName="udiIssuingAgency"
               [options]="agencies"
               [showClear]="true"
               class="item-identification-tab__control"
+              [placeholder]="'items.form.udiIssuingAgencyPlaceholder' | translate"
             >
               <ng-template #selectedItem let-option>{{ 'items.udiAgency.' + option | translate }}</ng-template>
               <ng-template #item let-option>{{ 'items.udiAgency.' + option | translate }}</ng-template>
