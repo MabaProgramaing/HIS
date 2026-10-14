@@ -460,24 +460,47 @@ gl-app-shell-layout .gl-shell__main {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 0.25rem;
-  row-gap: 0.375rem;
+  column-gap: var(--gl-space-1);
+  // The token, not a literal 0.375rem. This is the gap between a label and its control, and it was
+  // the one measurement on 387 fields that the density toggle could not reach -- so "compact"
+  // tightened the rows of a table and the height of an input and then left every label sitting the
+  // same distance above its box as before.
+  row-gap: var(--gl-field-label-gap);
+
+  // The label's own type. It is set here rather than on a child because in this shape the label is
+  // a bare text node inside the <label> -- there is no element to put it on. The field was the only
+  // labelled thing in the module rendering its label at body size and normal weight, where gl-field
+  // and gl-input have always used these three tokens.
+  font-size: var(--gl-field-label-size);
+  font-weight: var(--gl-field-label-weight);
+  color: var(--gl-color-text);
 
   > * {
     flex-basis: 100%;
+    // The weight must not reach the control: a value someone has typed is not a label, and 387
+    // inputs rendering their contents semibold would be a worse bug than the one above. Size needs
+    // no reset -- fields.scss already pins every PrimeNG control from :root, which outranks this.
+    font-weight: var(--gl-font-weight-normal);
   }
 
-  // The marker is the one thing allowed to share the label's row.
+  // The marker is the one thing allowed to share the label's row -- and it is a marker, so it keeps
+  // the label's weight and takes the danger colour. It had no colour rule at all, which meant every
+  // required asterisk in the module rendered as an ordinary character in body ink.
   > span[aria-hidden='true'] {
     flex-basis: auto;
+    font-weight: inherit;
+    color: var(--gl-color-danger);
   }
 
   // The other shape this class is used in: a <div> wrapper with a real <label> element inside,
   // which is what the list filters and the adjust-stock drawer use. It keeps its own row.
+  //
+  // On the label tokens now, where it was 0.875rem/600/muted by hand. Weight is the visible change:
+  // 600 to the token's 500, which is what gl-field and gl-input have always used.
   > label {
-    font-size: var(--gl-font-size-sm);
-    font-weight: 600;
-    color: var(--gl-color-text-muted);
+    font-size: var(--gl-field-label-size);
+    font-weight: var(--gl-field-label-weight);
+    color: var(--gl-color-text);
   }
 }
 
