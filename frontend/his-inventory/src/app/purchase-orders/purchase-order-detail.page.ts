@@ -228,23 +228,24 @@ import { PurchaseOrderService } from './purchase-order.service';
                           <div class="purchase-order-detail__receive-header">
                             <label class="inventory-field" for="po-detail-reference">
                               {{ 'warehouseTransfers.form.referenceNumber' | translate }}
-                              <input id="po-detail-reference" pInputText formControlName="referenceNumber" />
+                              <input id="po-detail-reference" pInputText formControlName="referenceNumber" [placeholder]="'common.referencePlaceholder' | translate" />
                             </label>
 
                             <label class="inventory-field" for="po-detail-delivery-note">
                               {{ 'goodsReceipts.form.deliveryNoteNumber' | translate }}
-                              <input id="po-detail-delivery-note" pInputText formControlName="deliveryNoteNumber" />
+                              <input id="po-detail-delivery-note" pInputText formControlName="deliveryNoteNumber" [placeholder]="'goodsReceipts.form.deliveryNoteNumberPlaceholder' | translate" />
                             </label>
 
                             <label class="inventory-field" for="po-detail-invoice-ref">
                               {{ 'goodsReceipts.form.invoiceReference' | translate }}
-                              <input id="po-detail-invoice-ref" pInputText formControlName="invoiceReference" />
+                              <input id="po-detail-invoice-ref" pInputText formControlName="invoiceReference" [placeholder]="'goodsReceipts.form.invoiceReferencePlaceholder' | translate" />
                             </label>
 
                             <label class="inventory-field" for="po-detail-package-condition">
                               {{ 'goodsReceipts.form.packageCondition' | translate }}
                               <p-select
                                 inputId="po-detail-package-condition"
+                                [placeholder]="'goodsReceipts.form.packageConditionPlaceholder' | translate"
                                 formControlName="packageCondition"
                                 [options]="packageConditionOptions()"
                                 optionLabel="label"
@@ -255,13 +256,13 @@ import { PurchaseOrderService } from './purchase-order.service';
                             @if (receiveForm.value.packageCondition !== 'Intact') {
                               <label class="inventory-field" for="po-detail-condition-note">
                                 {{ 'goodsReceipts.form.packageConditionNote' | translate }}
-                                <input id="po-detail-condition-note" pInputText formControlName="packageConditionNote" />
+                                <input id="po-detail-condition-note" pInputText formControlName="packageConditionNote" [placeholder]="'goodsReceipts.form.packageConditionNotePlaceholder' | translate" />
                               </label>
                             }
 
                             <label class="inventory-field" for="po-detail-temperature">
                               {{ 'goodsReceipts.form.recordedTemperature' | translate }}
-                              <input id="po-detail-temperature" pInputText type="number" step="0.1" formControlName="recordedTemperatureCelsius" />
+                              <input id="po-detail-temperature" pInputText type="number" step="0.1" formControlName="recordedTemperatureCelsius" [placeholder]="'goodsReceipts.form.recordedTemperaturePlaceholder' | translate" />
                             </label>
 
                             <label class="inventory-checkbox" for="po-detail-cold-chain">
@@ -271,7 +272,7 @@ import { PurchaseOrderService } from './purchase-order.service';
 
                             <label class="inventory-field" for="po-detail-receive-notes">
                               {{ 'common.notes' | translate }}
-                              <input id="po-detail-receive-notes" pInputText formControlName="notes" />
+                              <input id="po-detail-receive-notes" pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
                             </label>
                           </div>
 
@@ -304,7 +305,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                                       @if (batchGroup.value.enterInCartons) {
                                         <label class="inventory-field" [attr.for]="'po-detail-line-qty-ctn-' + i + '-' + b">
                                           {{ 'purchaseOrders.form.quantityCartons' | translate }}
-                                          <input [id]="'po-detail-line-qty-ctn-' + i + '-' + b" pInputText type="number" formControlName="quantityInCartons" />
+                                          <input [id]="'po-detail-line-qty-ctn-' + i + '-' + b" pInputText type="number" formControlName="quantityInCartons" [placeholder]="'common.quantityPlaceholder' | translate" />
                                         </label>
                                         @if (!itemHasCartonFactor(i)) {
                                           <span class="purchase-order-detail__error">{{ 'purchaseOrders.form.noCartonFactor' | translate }}</span>
@@ -312,7 +313,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                                       } @else {
                                         <label class="inventory-field" [attr.for]="'po-detail-line-qty-' + i + '-' + b">
                                           {{ 'common.quantity' | translate }}
-                                          <input [id]="'po-detail-line-qty-' + i + '-' + b" pInputText type="number" formControlName="quantity" />
+                                          <input [id]="'po-detail-line-qty-' + i + '-' + b" pInputText type="number" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
                                         </label>
                                       }
 
@@ -333,7 +334,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                                         @if (lineRequiresLot(i)) {
                                           <span class="purchase-order-detail__required" aria-hidden="true">*</span>
                                         }
-                                        <input [id]="'po-detail-line-lot-' + i + '-' + b" pInputText formControlName="lotNumber" />
+                                        <input [id]="'po-detail-line-lot-' + i + '-' + b" pInputText formControlName="lotNumber" [placeholder]="'goodsReceipts.form.lotNumberPlaceholder' | translate" />
                                       </label>
 
                                       <label class="inventory-field" [attr.for]="'po-detail-line-expiry-' + i + '-' + b">
@@ -341,12 +342,12 @@ import { PurchaseOrderService } from './purchase-order.service';
                                         @if (lineRequiresExpiry(i)) {
                                           <span class="purchase-order-detail__required" aria-hidden="true">*</span>
                                         }
-                                        <p-datepicker [inputId]="'po-detail-line-expiry-' + i + '-' + b" formControlName="expiryDate" dateFormat="yy-mm-dd" />
+                                        <p-datepicker [inputId]="'po-detail-line-expiry-' + i + '-' + b" formControlName="expiryDate" dateFormat="yy-mm-dd" [placeholder]="'common.datePlaceholder' | translate" />
                                       </label>
 
                                       <label class="inventory-field" [attr.for]="'po-detail-line-mfg-' + i + '-' + b">
                                         {{ 'goodsReceipts.form.manufacturingDate' | translate }}
-                                        <p-datepicker [inputId]="'po-detail-line-mfg-' + i + '-' + b" formControlName="manufacturingDate" dateFormat="yy-mm-dd" />
+                                        <p-datepicker [inputId]="'po-detail-line-mfg-' + i + '-' + b" formControlName="manufacturingDate" dateFormat="yy-mm-dd" [placeholder]="'common.datePlaceholder' | translate" />
                                       </label>
 
                                       <label class="inventory-field" [attr.for]="'po-detail-line-origin-' + i + '-' + b">
@@ -390,6 +391,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                                   {{ 'goodsReceipts.form.discrepancyType' | translate }}
                                   <p-select
                                     [inputId]="'po-detail-disc-type-' + d"
+                                    [placeholder]="'common.choosePlaceholder' | translate"
                                     formControlName="type"
                                     [options]="discrepancyTypeOptions()"
                                     optionLabel="label"
@@ -399,22 +401,22 @@ import { PurchaseOrderService } from './purchase-order.service';
 
                                 <label class="inventory-field" [attr.for]="'po-detail-disc-desc-' + d">
                                   {{ 'common.description' | translate }} <span class="purchase-order-detail__required" aria-hidden="true">*</span>
-                                  <input [id]="'po-detail-disc-desc-' + d" pInputText formControlName="description" />
+                                  <input [id]="'po-detail-disc-desc-' + d" pInputText formControlName="description" [placeholder]="'goodsReceipts.form.discrepancyDescriptionPlaceholder' | translate" />
                                 </label>
 
                                 <label class="inventory-field" [attr.for]="'po-detail-disc-expected-' + d">
                                   {{ 'goodsReceipts.form.expectedQuantity' | translate }}
-                                  <input [id]="'po-detail-disc-expected-' + d" pInputText type="number" min="0" formControlName="expectedQuantity" />
+                                  <input [id]="'po-detail-disc-expected-' + d" pInputText type="number" min="0" formControlName="expectedQuantity" [placeholder]="'common.quantityPlaceholder' | translate" />
                                 </label>
 
                                 <label class="inventory-field" [attr.for]="'po-detail-disc-actual-' + d">
                                   {{ 'goodsReceipts.form.actualQuantity' | translate }}
-                                  <input [id]="'po-detail-disc-actual-' + d" pInputText type="number" min="0" formControlName="actualQuantity" />
+                                  <input [id]="'po-detail-disc-actual-' + d" pInputText type="number" min="0" formControlName="actualQuantity" [placeholder]="'common.quantityPlaceholder' | translate" />
                                 </label>
 
                                 <label class="inventory-field" [attr.for]="'po-detail-disc-damaged-' + d">
                                   {{ 'goodsReceipts.form.damagedQuantity' | translate }}
-                                  <input [id]="'po-detail-disc-damaged-' + d" pInputText type="number" min="0" formControlName="damagedQuantity" />
+                                  <input [id]="'po-detail-disc-damaged-' + d" pInputText type="number" min="0" formControlName="damagedQuantity" [placeholder]="'common.quantityPlaceholder' | translate" />
                                 </label>
 
                                 <p-button
@@ -623,11 +625,11 @@ import { PurchaseOrderService } from './purchase-order.service';
           </label>
           <label class="inventory-field" for="terms-tax">
             {{ 'purchaseOrders.lifecycle.taxPercent' | translate }}
-            <input id="terms-tax" pInputText type="number" min="0" step="0.01" formControlName="taxPercent" />
+            <input id="terms-tax" pInputText type="number" min="0" step="0.01" formControlName="taxPercent" [placeholder]="'common.percentPlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="terms-discount">
             {{ 'purchaseOrders.lifecycle.discountPercent' | translate }}
-            <input id="terms-discount" pInputText type="number" min="0" step="0.01" formControlName="discountPercent" />
+            <input id="terms-discount" pInputText type="number" min="0" step="0.01" formControlName="discountPercent" [placeholder]="'common.percentPlaceholder' | translate" />
           </label>
         </div>
       </his-inventory-form-dialog>
@@ -646,15 +648,15 @@ import { PurchaseOrderService } from './purchase-order.service';
         <div [formGroup]="scheduleForm" class="inventory-control-grid">
           <label class="inventory-field" for="schedule-quantity">
             {{ 'purchaseOrders.lifecycle.quantity' | translate }} <span aria-hidden="true">*</span>
-            <input id="schedule-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" />
+            <input id="schedule-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="schedule-date">
             {{ 'purchaseOrders.lifecycle.requestedDate' | translate }} <span aria-hidden="true">*</span>
-            <p-datepicker inputId="schedule-date" formControlName="requestedDate" dateFormat="yy-mm-dd" [showIcon]="true" />
+            <p-datepicker inputId="schedule-date" formControlName="requestedDate" dateFormat="yy-mm-dd" [showIcon]="true" [placeholder]="'common.datePlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="schedule-note">
             {{ 'common.notes' | translate }}
-            <input id="schedule-note" pInputText formControlName="note" />
+            <input id="schedule-note" pInputText formControlName="note" [placeholder]="'common.notesPlaceholder' | translate" />
           </label>
         </div>
 
@@ -672,11 +674,11 @@ import { PurchaseOrderService } from './purchase-order.service';
         <div [formGroup]="amendForm" class="inventory-control-grid">
           <label class="inventory-field" for="amend-summary">
             {{ 'purchaseOrders.lifecycle.changeSummary' | translate }} <span aria-hidden="true">*</span>
-            <input id="amend-summary" pInputText formControlName="changeSummary" />
+            <input id="amend-summary" pInputText formControlName="changeSummary" [placeholder]="'purchaseOrders.lifecycle.changeSummaryPlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="amend-reason">
             {{ 'purchaseOrders.lifecycle.reason' | translate }}
-            <input id="amend-reason" pInputText formControlName="reason" />
+            <input id="amend-reason" pInputText formControlName="reason" [placeholder]="'common.reasonPlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="amend-currency">
             {{ 'purchaseOrders.lifecycle.currency' | translate }}
@@ -692,11 +694,11 @@ import { PurchaseOrderService } from './purchase-order.service';
           </label>
           <label class="inventory-field" for="amend-tax">
             {{ 'purchaseOrders.lifecycle.taxPercent' | translate }}
-            <input id="amend-tax" pInputText type="number" min="0" step="0.01" formControlName="taxPercent" />
+            <input id="amend-tax" pInputText type="number" min="0" step="0.01" formControlName="taxPercent" [placeholder]="'common.percentPlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="amend-discount">
             {{ 'purchaseOrders.lifecycle.discountPercent' | translate }}
-            <input id="amend-discount" pInputText type="number" min="0" step="0.01" formControlName="discountPercent" />
+            <input id="amend-discount" pInputText type="number" min="0" step="0.01" formControlName="discountPercent" [placeholder]="'common.percentPlaceholder' | translate" />
           </label>
         </div>
 
@@ -718,15 +720,15 @@ import { PurchaseOrderService } from './purchase-order.service';
         <div [formGroup]="confirmationForm" class="inventory-control-grid">
           <label class="inventory-field" for="confirmation-date">
             {{ 'purchaseOrders.lifecycle.confirmationDate' | translate }} <span aria-hidden="true">*</span>
-            <p-datepicker inputId="confirmation-date" formControlName="confirmationDate" dateFormat="yy-mm-dd" [showIcon]="true" />
+            <p-datepicker inputId="confirmation-date" formControlName="confirmationDate" dateFormat="yy-mm-dd" [showIcon]="true" [placeholder]="'common.datePlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="confirmation-reference">
             {{ 'purchaseOrders.lifecycle.supplierReference' | translate }}
-            <input id="confirmation-reference" pInputText formControlName="supplierReference" />
+            <input id="confirmation-reference" pInputText formControlName="supplierReference" [placeholder]="'purchaseOrders.lifecycle.supplierReferencePlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="confirmation-note">
             {{ 'common.notes' | translate }}
-            <input id="confirmation-note" pInputText formControlName="note" />
+            <input id="confirmation-note" pInputText formControlName="note" [placeholder]="'common.notesPlaceholder' | translate" />
           </label>
         </div>
 

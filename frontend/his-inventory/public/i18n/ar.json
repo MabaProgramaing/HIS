@@ -70,7 +70,14 @@
     "switchDensity": "تبديل الكثافة",
     "switchToCompact": "التبديل إلى التباعد المضغوط",
     "switchToComfortable": "التبديل إلى التباعد المريح",
-    "warehousePlaceholder": "اختر مستودعاً..."
+    "warehousePlaceholder": "اختر مستودعاً...",
+    "notesPlaceholder": "ملاحظة اختيارية",
+    "quantityPlaceholder": "مثال: 100",
+    "reasonPlaceholder": "سبب تنفيذ هذا الإجراء",
+    "percentPlaceholder": "مثال: 15",
+    "datePlaceholder": "سنة-شهر-يوم",
+    "referencePlaceholder": "مثال: REF-2048",
+    "choosePlaceholder": "اختر واحداً..."
   },
   "cycleCounts": {
     "form": {
@@ -412,7 +419,9 @@
       "lineActions": "إجراءات {{item}}",
       "grossTotal": "المجموع الفرعي",
       "discountAmount": "الخصم",
-      "taxAmount": "الضريبة"
+      "taxAmount": "الضريبة",
+      "changeSummaryPlaceholder": "ما الذي سيتغيّر، في سطر واحد",
+      "supplierReferencePlaceholder": "رقم الأمر الخاص بالمورّد"
     },
     "confirmationOutcome": {
       "Confirmed": "مؤكَّد",
@@ -784,7 +793,14 @@
       "actualQuantity": "الفعلي",
       "damagedQuantity": "التالف",
       "duplicateBatchError": "رقم الدفعة نفسه مكرر لبند واحد؛ ادمج هذه الدفعات في سطر واحد.",
-      "pendingInspectionHint": "تُحجز البضاعة المستلمة بانتظار الفحص ولا تصبح متاحة حتى يفرج عنها فحص الجودة."
+      "pendingInspectionHint": "تُحجز البضاعة المستلمة بانتظار الفحص ولا تصبح متاحة حتى يفرج عنها فحص الجودة.",
+      "deliveryNoteNumberPlaceholder": "الرقم المدوّن على إشعار المورّد",
+      "invoiceReferencePlaceholder": "رقم فاتورة المورّد",
+      "packageConditionPlaceholder": "حالة الشحنة عند وصولها...",
+      "packageConditionNotePlaceholder": "ما الخطأ الذي وُجد فيها",
+      "recordedTemperaturePlaceholder": "مثال: 4.5",
+      "lotNumberPlaceholder": "كما هو مطبوع على الكرتون",
+      "discrepancyDescriptionPlaceholder": "ما يختلف عن الأمر"
     },
     "detail": {
       "deliveryHeader": "التسليم",

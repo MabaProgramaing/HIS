@@ -70,7 +70,14 @@
     "switchDensity": "Switch density",
     "switchToCompact": "Switch to compact spacing",
     "switchToComfortable": "Switch to comfortable spacing",
-    "warehousePlaceholder": "Choose a warehouse..."
+    "warehousePlaceholder": "Choose a warehouse...",
+    "notesPlaceholder": "Optional note",
+    "quantityPlaceholder": "e.g. 100",
+    "reasonPlaceholder": "Why this is being done",
+    "percentPlaceholder": "e.g. 15",
+    "datePlaceholder": "yyyy-mm-dd",
+    "referencePlaceholder": "e.g. REF-2048",
+    "choosePlaceholder": "Choose one..."
   },
   "cycleCounts": {
     "form": {
@@ -412,7 +419,9 @@
       "lineActions": "Actions for {{item}}",
       "grossTotal": "Subtotal",
       "discountAmount": "Discount",
-      "taxAmount": "Tax"
+      "taxAmount": "Tax",
+      "changeSummaryPlaceholder": "What is changing, in one line",
+      "supplierReferencePlaceholder": "The supplier’s own order number"
     },
     "confirmationOutcome": {
       "Confirmed": "Confirmed",
@@ -784,7 +793,14 @@
       "actualQuantity": "Actual",
       "damagedQuantity": "Damaged",
       "duplicateBatchError": "The same lot number appears twice for one order line; combine those batches into one row.",
-      "pendingInspectionHint": "Received stock is held as pending inspection and does not become available until quality inspection releases it."
+      "pendingInspectionHint": "Received stock is held as pending inspection and does not become available until quality inspection releases it.",
+      "deliveryNoteNumberPlaceholder": "The number on the supplier’s note",
+      "invoiceReferencePlaceholder": "The supplier’s invoice number",
+      "packageConditionPlaceholder": "How the delivery arrived...",
+      "packageConditionNotePlaceholder": "What was wrong with it",
+      "recordedTemperaturePlaceholder": "e.g. 4.5",
+      "lotNumberPlaceholder": "As printed on the carton",
+      "discrepancyDescriptionPlaceholder": "What differs from the order"
     },
     "detail": {
       "deliveryHeader": "Delivery",
