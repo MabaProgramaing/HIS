@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   input,
@@ -26,6 +27,7 @@ import { RfidService } from '../../rfid/rfid.service';
 import { InventoryDrawerComponent } from '../../shared/inventory-drawer.component';
 import { InventoryEditSectionComponent, withSectionChanges } from '../../shared/inventory-edit-section.component';
 import { InventoryInlineEditComponent } from '../../shared/inventory-inline-edit.component';
+import { ItemLabelDialogComponent } from '../../shared/item-label-dialog.component';
 import { gtinValidator, normaliseGtin } from '../gtin.validator';
 import { Item, UDI_ISSUING_AGENCIES, toUpdateItemRequest } from '../item.models';
 import { ItemService } from '../item.service';
@@ -69,6 +71,7 @@ import { udiPairValidator } from '../udi.validator';
     InventoryDrawerComponent,
     InventoryEditSectionComponent,
     InventoryInlineEditComponent,
+    ItemLabelDialogComponent,
   ],
   template: `
     <div class="item-identification-tab">
@@ -82,27 +85,49 @@ import { udiPairValidator } from '../udi.validator';
         #identifiersSection
       >
         <div [formGroup]="identifiers" class="item-identification-tab__fields">
-          <his-inventory-inline-edit [label]="'items.form.gtinLabel' | translate" [display]="itemRecord().gtin">
-            <input editor pInputText formControlName="gtin" class="item-identification-tab__control" />
+          <his-inventory-inline-edit
+            [label]="'items.form.gtinLabel' | translate"
+            [display]="itemRecord().gtin"
+            controlId="ident-gtin"
+          >
+            <input
+              editor
+              pInputText
+              id="ident-gtin"
+              formControlName="gtin"
+              class="item-identification-tab__control"
+              [placeholder]="'items.form.gtinPlaceholder' | translate"
+            />
           </his-inventory-inline-edit>
 
           <his-inventory-inline-edit
             [label]="'items.form.udiDeviceIdentifierLabel' | translate"
             [display]="itemRecord().udiDeviceIdentifier"
+            controlId="ident-udi-di"
           >
-            <input editor pInputText formControlName="udiDeviceIdentifier" class="item-identification-tab__control" />
+            <input
+              editor
+              pInputText
+              id="ident-udi-di"
+              formControlName="udiDeviceIdentifier"
+              class="item-identification-tab__control"
+              [placeholder]="'items.form.udiDeviceIdentifierPlaceholder' | translate"
+            />
           </his-inventory-inline-edit>
 
           <his-inventory-inline-edit
             [label]="'items.form.udiIssuingAgencyLabel' | translate"
             [display]="agencyLabel()"
+            controlId="ident-udi-agency"
           >
             <p-select
               editor
+              inputId="ident-udi-agency"
               formControlName="udiIssuingAgency"
               [options]="agencies"
               [showClear]="true"
               class="item-identification-tab__control"
+              [placeholder]="'items.form.udiIssuingAgencyPlaceholder' | translate"
             >
               <ng-template #selectedItem let-option>{{ 'items.udiAgency.' + option | translate }}</ng-template>
               <ng-template #item let-option>{{ 'items.udiAgency.' + option | translate }}</ng-template>
@@ -122,14 +147,15 @@ import { udiPairValidator } from '../udi.validator';
               {{ 'barcodes.registeredCodes' | translate }}
             </h2>
             <div class="item-identification-tab__panel-actions">
+              <!-- Was a link to /barcodes?tab=labels, which the labels tab ignores the itemId of:
+                   it landed on an item-agnostic list of template definitions and printed nothing. -->
               <p-button
                 size="small"
                 severity="secondary"
                 icon="pi pi-print"
                 [text]="true"
                 [label]="'item360.actions.printLabel' | translate"
-                routerLink="/barcodes"
-                [queryParams]="{ tab: 'labels', itemId: itemRecord().id }"
+                (onClick)="labelOpen.set(true)"
               />
               @if (canWriteBarcodes()) {
                 <p-button
@@ -275,6 +301,8 @@ import { udiPairValidator } from '../udi.validator';
         />
       </div>
     </his-inventory-drawer>
+
+    <his-inventory-item-label-dialog [(visible)]="labelOpen" [item]="labelTarget()" />
   `,
   styleUrl: './item-identification-tab.component.scss',
 })
@@ -305,6 +333,14 @@ export class ItemIdentificationTabComponent {
   protected readonly barcodeTypes = [...BARCODE_TYPES];
 
   protected readonly barcodes = signal<ItemBarcode[]>([]);
+  protected readonly labelOpen = signal(false);
+
+  /** Printing a label is an action on this item, so it happens here rather than on another page. */
+  protected readonly labelTarget = computed(() => {
+    const item = this.itemRecord();
+    return { id: item.id, code: item.code, name: item.name, arabicName: item.arabicName ?? null };
+  });
+
   protected readonly tags = signal<RfidTag[]>([]);
 
   protected readonly savingIdentifiers = signal(false);

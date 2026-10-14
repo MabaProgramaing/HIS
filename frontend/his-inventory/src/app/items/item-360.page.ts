@@ -7,7 +7,8 @@ import {
   PermissionService,
   StockCodePipe,
   SkeletonComponent,
-  StatTileComponent,
+  StatStripComponent,
+  StatStripEntry,
   StatTileTone,
   TimelineComponent,
   TimelineEntry,
@@ -22,6 +23,12 @@ import {
   parseWorkspaceTab,
 } from '../shared/inventory-workspace.component';
 import { TagModule } from 'primeng/tag';
+import { WarehouseService } from '../warehouses/warehouse.service';
+import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
+import { ItemOrderDialogComponent } from '../shared/item-order-dialog.component';
+import { ItemLabelDialogComponent } from '../shared/item-label-dialog.component';
+import { ItemRfqDialogComponent } from '../shared/item-rfq-dialog.component';
+import { ItemTransferDialogComponent } from '../shared/item-transfer-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ItemMovementAnalysisComponent } from '../item-movement-analysis/item-movement-analysis.component';
 import { ItemIdentificationTabComponent } from './tabs/item-identification-tab.component';
@@ -135,7 +142,12 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     LocalizedNamePipe,
     StockCodePipe,
     SkeletonComponent,
-    StatTileComponent,
+    AdjustStockDrawerComponent,
+    ItemOrderDialogComponent,
+    ItemLabelDialogComponent,
+    ItemRfqDialogComponent,
+    ItemTransferDialogComponent,
+    StatStripComponent,
     TimelineComponent,
     ButtonModule,
     TableModule,
@@ -199,30 +211,23 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
 
             <div class="item-360__actions" role="group" [attr.aria-label]="'common.actions' | translate">
               @if (can('inventory:purchase-orders:write')) {
-                <p-button size="small" icon="pi pi-shopping-cart" [label]="'item360.actions.order' | translate" [routerLink]="['/purchase-orders/new']" [queryParams]="prefill()" />
+                <p-button size="small" icon="pi pi-shopping-cart" [label]="'item360.actions.order' | translate" (onClick)="openOrder()" />
               }
               @if (can('inventory:rfqs:write')) {
-                <p-button size="small" severity="secondary" icon="pi pi-compass" [label]="'item360.actions.source' | translate" [routerLink]="['/procurement/wizard']" [queryParams]="prefill()" />
+                <p-button size="small" severity="secondary" icon="pi pi-compass" [label]="'item360.actions.source' | translate" (onClick)="rfqOpen.set(true)" />
               }
               @if (can('inventory:ledger:write')) {
-                <p-button size="small" severity="secondary" icon="pi pi-sliders-h" [label]="'item360.actions.adjust' | translate" [routerLink]="['/adjustments/new']" [queryParams]="prefill()" />
-                <p-button size="small" severity="secondary" icon="pi pi-arrows-h" [label]="'item360.actions.transfer' | translate" [routerLink]="['/warehouse-transfers/new']" [queryParams]="prefill()" />
+                <p-button size="small" severity="secondary" icon="pi pi-sliders-h" [label]="'item360.actions.adjust' | translate" (onClick)="openAdjust()" />
+                <p-button size="small" severity="secondary" icon="pi pi-arrows-h" [label]="'item360.actions.transfer' | translate" (onClick)="openTransfer()" />
               }
-              <p-button size="small" severity="secondary" icon="pi pi-print" [label]="'item360.actions.printLabel' | translate" [routerLink]="['/barcodes']" [queryParams]="{ tab: 'labels', itemId: data.item.id }" />
+              <p-button size="small" severity="secondary" icon="pi pi-print" [label]="'item360.actions.printLabel' | translate" (onClick)="labelOpen.set(true)" />
               @if (can('inventory:items:write')) {
-                <p-button size="small" [text]="true" icon="pi pi-pencil" [label]="'item360.actions.edit' | translate" [routerLink]="['/items', data.item.id]" />
+                <p-button size="small" [text]="true" icon="pi pi-pencil" [label]="'item360.actions.edit' | translate" (onClick)="selectTab('profile')" />
               }
               <p-button size="small" [text]="true" icon="pi pi-refresh" [label]="'common.refresh' | translate" (onClick)="load()" />
             </div>
 
-            <div class="item-360__tiles">
-              <gl-stat-tile [label]="'item360.tiles.onHand' | translate" [count]="data.summary.totalOnHand" icon="pi-box" tone="primary" [hint]="data.summary.warehouseCount + ' ' + ('item360.tiles.warehouses' | translate)" />
-              <gl-stat-tile [label]="'item360.tiles.available' | translate" [count]="data.summary.availableOnHand" icon="pi-check-circle" tone="success" />
-              <gl-stat-tile [label]="'item360.tiles.quarantined' | translate" [count]="data.summary.quarantinedOnHand" icon="pi-lock" tone="warning" />
-              <gl-stat-tile [label]="'item360.tiles.expiringLots' | translate: { days: expiringWithinDays }" [count]="data.summary.expiringSoonLotCount" icon="pi-clock" tone="warning" (click)="selectTab('stock')" />
-              <gl-stat-tile [label]="'item360.tiles.openDocuments' | translate" [count]="data.summary.openDocumentCount" icon="pi-file" tone="primary" (click)="selectTab('purchasing')" />
-              <gl-stat-tile [label]="'item360.tiles.openRecalls' | translate" [count]="data.summary.openRecallCount" icon="pi-megaphone" tone="danger" route="/recalls" [queryParams]="{ status: 'Active' }" />
-            </div>
+            <gl-stat-strip [entries]="facts()" [ariaLabel]="'item360.factsLabel' | translate" />
             </header>
               <!-- Profile: the item's own facts, editable a section at a time. -->
               <ng-template hisInventoryWorkspaceTab="profile">
@@ -462,6 +467,44 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
           </his-inventory-workspace>
         }
       </div>
+
+      <!-- Every write this page offers happens here, over the page, with the item already chosen.
+           Nothing in the action row navigates: leaving the record to act on it was the thing being
+           complained about, and a form on another route also loses the tab, the scroll and the
+           lot query param you arrived with. -->
+      <his-inventory-adjust-stock-drawer
+        [(visible)]="adjustOpen"
+        [item]="adjustTarget()"
+        [warehouses]="warehouseOptions()"
+        (posted)="load()"
+      />
+
+      <his-inventory-item-order-dialog
+        [(visible)]="orderOpen"
+        [item]="orderTarget()"
+        [suppliers]="supplierOptions()"
+        [warehouses]="warehouseOptions()"
+        [defaultWarehouseId]="defaultWarehouseId()"
+        (ordered)="load()"
+      />
+
+      <his-inventory-item-transfer-dialog
+        [(visible)]="transferOpen"
+        [item]="adjustTarget()"
+        [warehouses]="warehouseOptions()"
+        [defaultWarehouseId]="defaultWarehouseId()"
+        (transferred)="load()"
+      />
+
+      <his-inventory-item-label-dialog [(visible)]="labelOpen" [item]="labelTarget()" />
+
+      <his-inventory-item-rfq-dialog
+        [(visible)]="rfqOpen"
+        [item]="rfqTarget()"
+        [suppliers]="supplierOptions()"
+        [uomCode]="data()?.item?.baseUomCode ?? null"
+        (sent)="load()"
+      />
     </his-inventory-page>
   `,
   styleUrl: './item-360.page.scss',
@@ -471,6 +514,7 @@ export class Item360Page {
   private readonly itemService = inject(ItemService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
+  private readonly warehouseService = inject(WarehouseService);
   protected readonly pharmacyService = inject(PharmacyAvailabilityService);
   protected readonly pharmacyLabels = this.pharmacyService.panelLabels();
   /** Null until the pharmacy answered (or the item is not a drug / the user may not see pharmacy stock). */
@@ -493,6 +537,79 @@ export class Item360Page {
     (this.data()?.movements ?? []).map((m) => this.toEntry(m)),
   );
 
+  /**
+   * The figures across the top of the page, as a strip rather than the six tiles that used to be
+   * here.
+   *
+   * <p>
+   * Six bordered tiles, each ~94px tall with a 30px figure in it, and on a real item five of them
+   * read <b>0</b>: nothing available, nothing quarantined, nothing expiring, no recalls. Half a
+   * screenful of furniture spent saying that nothing is wrong, above the record somebody opened the
+   * page to read. `gl-stat-strip` drops a zero unless the entry asks to stay.
+   * </p>
+   *
+   * <p>
+   * On hand asks to stay, because zero stock is itself the news -- the one figure here whose
+   * absence is the headline rather than the all-clear. The warehouse count moves into its label
+   * instead of a tile hint: the hint sat on one tile out of six and, because they shared a stretched
+   * grid row, made all six about 27px taller to accommodate it.
+   * </p>
+   *
+   * <p>
+   * The two figures that used to switch tabs with a bare `(click)` are real links now, to this page
+   * with a `?tab=`. The workspace shell already owns that parameter, so the link is the same
+   * navigation the tab strip performs -- and it is reachable by keyboard and shows a target on
+   * hover, neither of which a `(click)` on a tile ever did.
+   * </p>
+   */
+  protected readonly facts = computed<StatStripEntry[]>(() => {
+    const data = this.data();
+    if (!data) {
+      return [];
+    }
+
+    const summary = data.summary;
+    const t = (key: string, params?: Record<string, unknown>) => this.translate.instant(key, params);
+    const here = ['/items', data.item.id];
+
+    // Annotated rather than inferred: left to itself TypeScript unions the six literals and gives
+    // the ones with only a `tab` query param a `status?: undefined`, which then fails the
+    // Record<string, string> index signature.
+    const entries: StatStripEntry[] = [
+      {
+        label: t('item360.tiles.onHand', { count: summary.warehouseCount }),
+        value: summary.totalOnHand,
+        tone: 'primary',
+        always: true,
+      },
+      { label: t('item360.tiles.available'), value: summary.availableOnHand, tone: 'success' },
+      { label: t('item360.tiles.quarantined'), value: summary.quarantinedOnHand, tone: 'warning' },
+      {
+        label: t('item360.tiles.expiringLots', { days: this.expiringWithinDays }),
+        value: summary.expiringSoonLotCount,
+        tone: 'warning',
+        route: here,
+        queryParams: { tab: 'stock' },
+      },
+      {
+        label: t('item360.tiles.openDocuments'),
+        value: summary.openDocumentCount,
+        tone: 'primary',
+        route: here,
+        queryParams: { tab: 'purchasing' },
+      },
+      {
+        label: t('item360.tiles.openRecalls'),
+        value: summary.openRecallCount,
+        tone: 'danger',
+        route: '/recalls',
+        queryParams: { status: 'Active' },
+      },
+    ];
+
+    return entries;
+  });
+
   /** The query params every "act on this item" button carries: the item, and the first warehouse it has stock in. */
   protected readonly prefill = computed<Record<string, string>>(() => {
     const data = this.data();
@@ -502,6 +619,109 @@ export class Item360Page {
 
   protected prefillFor(supplierId: string): Record<string, string> {
     return { ...this.prefill(), supplierId };
+  }
+
+  // ---- Adjust stock -----------------------------------------------------------------------------
+  //
+  // The drawer already exists and two list pages already host it, so this page becomes its third
+  // host and writes no new form. Worth noting what that fixes beyond the navigation: the button
+  // used to open `/adjustments/new`, which needs `inventory:adjustments:write` and produces a
+  // *Draft* that still has to be proposed, authorised and posted -- while the button is gated on
+  // `inventory:ledger:write`. So the permission promised a stock correction and the destination
+  // delivered the first step of a three-signature document. The drawer posts the correction the
+  // permission describes.
+
+  protected readonly adjustOpen = signal(false);
+
+  protected readonly warehouseOptions = signal<{ label: string; value: string }[]>([]);
+
+  /** The drawer's subject is always this page's item; it only needs the shape the drawer reads. */
+  protected readonly adjustTarget = computed(() => {
+    const item = this.data()?.item;
+    return item ? { id: item.id, code: item.code, name: item.name } : null;
+  });
+
+  protected openAdjust(): void {
+    this.loadWarehousesOnce();
+    this.adjustOpen.set(true);
+  }
+
+  /**
+   * The warehouses the write dialogs choose from. Fetched once on first open rather than with the
+   * page, because most visits here are to read and the list is only needed by someone who presses
+   * an action. `balances` on the 360 payload is not a substitute: it holds only the warehouses this
+   * item already has stock in, which is wrong for a positive adjustment and wrong for a transfer
+   * destination -- the two cases where the warehouse you want is the one with none of it.
+   */
+  private loadWarehousesOnce(): void {
+    if (this.warehouseOptions().length > 0) {
+      return;
+    }
+    this.warehouseService.list().subscribe((warehouses) =>
+      this.warehouseOptions.set(
+        warehouses.map((w) => ({ label: `${w.code} — ${this.localizedName(w.name, w.arabicName)}`, value: w.id })),
+      ),
+    );
+  }
+
+  // ---- Order and transfer ------------------------------------------------------------------------
+
+  protected readonly orderOpen = signal(false);
+  protected readonly transferOpen = signal(false);
+  protected readonly labelOpen = signal(false);
+  protected readonly rfqOpen = signal(false);
+
+  /** The order dialog needs the carton size as well, to decide whether to offer ordering in cartons. */
+  protected readonly orderTarget = computed(() => {
+    const item = this.data()?.item;
+    return item
+      ? { id: item.id, code: item.code, name: item.name, unitsPerCarton: item.unitsPerCarton ?? null }
+      : null;
+  });
+
+  /**
+   * The suppliers already on the 360 payload, preferred ones first -- so ordering needs no extra
+   * read at all. Someone wanting a supplier this item has never been bought from still has the full
+   * purchase-order form, which is the right place for an unusual order.
+   */
+  protected readonly supplierOptions = computed(() =>
+    [...(this.data()?.suppliers ?? [])]
+      .sort((a, b) => Number(b.isPreferred) - Number(a.isPreferred))
+      .map((s) => ({
+        label: s.isPreferred
+          ? `${s.supplierCode} — ${s.supplierName} (${this.translate.instant('item360.order.preferred')})`
+          : `${s.supplierCode} — ${s.supplierName}`,
+        value: s.supplierId,
+      })),
+  );
+
+  /** The label dialog needs the Arabic name too, since a label prints in the reader's language. */
+  protected readonly labelTarget = computed(() => {
+    const item = this.data()?.item;
+    return item ? { id: item.id, code: item.code, name: item.name, arabicName: item.arabicName ?? null } : null;
+  });
+
+  /** The RFQ line needs a unit of measure, and the server requires one; the item's base unit is it. */
+  protected readonly rfqTarget = computed(() => {
+    const item = this.data()?.item;
+    return item ? { id: item.id, code: item.code, name: item.name, baseUomId: item.baseUomId } : null;
+  });
+
+  /** Where the item already has available stock: the sensible starting warehouse for either write. */
+  protected readonly defaultWarehouseId = computed<string | null>(() => this.prefill()['warehouseId'] ?? null);
+
+  protected openOrder(): void {
+    this.loadWarehousesOnce();
+    this.orderOpen.set(true);
+  }
+
+  protected openTransfer(): void {
+    this.loadWarehousesOnce();
+    this.transferOpen.set(true);
+  }
+
+  private localizedName(name: string, arabicName: string | null): string {
+    return this.translate.currentLang() === 'ar' && arabicName ? arabicName : name;
   }
 
   constructor() {

@@ -75,15 +75,25 @@ describe('DensityService', () => {
     TestBed.configureTestingModule({});
   });
 
-  it('is comfortable by default, toggles to compact and writes data-density', () => {
+  it('is compact by default, toggles to comfortable and writes data-density', () => {
+    const service = TestBed.inject(DensityService);
+    TestBed.flushEffects();
+    expect(service.density()).toBe('compact');
+    expect(document.documentElement.getAttribute('data-density')).toBe('compact');
+
+    service.toggle();
+    TestBed.flushEffects();
+    expect(document.documentElement.getAttribute('data-density')).toBe('comfortable');
+    expect(localStorage.getItem('gl-density')).toBe('comfortable');
+  });
+
+  // The default changed from comfortable to compact; anyone who had already chosen the looser
+  // layout must not be quietly re-tightened on their next visit.
+  it('keeps a stored comfortable choice rather than applying the new compact default', () => {
+    localStorage.setItem('gl-density', 'comfortable');
     const service = TestBed.inject(DensityService);
     TestBed.flushEffects();
     expect(service.density()).toBe('comfortable');
     expect(document.documentElement.getAttribute('data-density')).toBe('comfortable');
-
-    service.toggle();
-    TestBed.flushEffects();
-    expect(document.documentElement.getAttribute('data-density')).toBe('compact');
-    expect(localStorage.getItem('gl-density')).toBe('compact');
   });
 });

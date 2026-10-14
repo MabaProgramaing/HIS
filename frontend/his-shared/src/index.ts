@@ -61,6 +61,7 @@ export * from './lib/layout/page-header.component';
 
 // UI kit
 export * from './lib/ui/button/button.component';
+export * from './lib/ui/field/field.component';
 export * from './lib/ui/input/input.component';
 export * from './lib/ui/autocomplete/autocomplete.component';
 export * from './lib/ui/availability-panel/availability-panel.component';
@@ -84,6 +85,7 @@ export * from './lib/ui/logo/logo.component';
 export * from './lib/ui/module-icon/module-icon.component';
 export * from './lib/ui/chart/simple-chart.component';
 export * from './lib/ui/stat-tile/stat-tile.component';
+export * from './lib/ui/stat-strip/stat-strip.component';
 export * from './lib/ui/work-queue-list/work-queue-list.component';
 export * from './lib/ui/heatmap/heatmap.component';
 export * from './lib/ui/command-palette/command-palette.models';

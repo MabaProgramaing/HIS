@@ -97,6 +97,7 @@ import { ItemService } from '../item.service';
           <his-inventory-inline-edit
             [label]="'items.form.minQuantityLabel' | translate"
             [display]="quantityLabel(itemRecord().minQuantity)"
+            controlId="purchasing-min-quantity"
           >
             <p-inputnumber
               editor
@@ -105,12 +106,14 @@ import { ItemService } from '../item.service';
               [min]="0"
               [showButtons]="false"
               styleClass="item-purchasing-tab__control"
+              [placeholder]="'items.form.minQuantityPlaceholder' | translate"
             />
           </his-inventory-inline-edit>
 
           <his-inventory-inline-edit
             [label]="'items.form.unitsPerCartonLabel' | translate"
             [display]="quantityLabel(itemRecord().unitsPerCarton)"
+            controlId="purchasing-units-per-carton"
           >
             <p-inputnumber
               editor
@@ -120,6 +123,7 @@ import { ItemService } from '../item.service';
               [maxFractionDigits]="2"
               [showButtons]="false"
               styleClass="item-purchasing-tab__control"
+              [placeholder]="'items.form.unitsPerCartonPlaceholder' | translate"
             />
           </his-inventory-inline-edit>
         </div>

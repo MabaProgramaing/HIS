@@ -18,7 +18,13 @@ import { InventoryInlineEditComponent } from './inventory-inline-edit.component'
       [error]="error()"
       (save)="saved = saved + 1"
     >
-      <his-inventory-inline-edit label="Name" [display]="form.controls.name.value">
+      <his-inventory-inline-edit
+        label="Name"
+        [display]="form.controls.name.value"
+        [required]="required()"
+        [hint]="hint()"
+        controlId="editor-name"
+      >
         <span editor id="editor-name">EDITOR</span>
       </his-inventory-inline-edit>
 
@@ -33,6 +39,8 @@ class HostPage {
 
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
+  readonly required = signal(false);
+  readonly hint = signal<string | null>(null);
   saved = 0;
 }
 
@@ -258,6 +266,49 @@ describe('InventoryInlineEditComponent', () => {
     const fixture = createHost();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('—');
+  });
+
+  // The regression this file exists to prevent from coming back. Edit mode used to project the
+  // control alone and render the label only in the read branch, so pressing Edit turned a named
+  // list of values into a column of anonymous boxes -- at precisely the moment you most need to
+  // know which field you are about to overwrite.
+  it('keeps the label on screen in edit mode, above the control', () => {
+    const fixture = createHost();
+    const section = fixture.debugElement.children[0].componentInstance as InventoryEditSectionComponent;
+
+    section.beginEdit();
+    fixture.detectChanges();
+
+    const label = fixture.nativeElement.querySelector('.gl-field__label') as HTMLElement | null;
+    expect(label?.textContent?.trim()).toBe('Name');
+
+    // Above, not beside: the control follows the label in document order.
+    const wrapper = fixture.nativeElement.querySelector('.gl-field') as HTMLElement;
+    const children = Array.from(wrapper.children) as HTMLElement[];
+    expect(children[0]).toBe(label);
+    expect(wrapper.querySelector('#editor-name')).not.toBeNull();
+  });
+
+  it('passes a required marker and a hint through to the field while editing', () => {
+    const fixture = createHost();
+    fixture.componentInstance.required.set(true);
+    fixture.componentInstance.hint.set('Shown on labels and reports');
+    const section = fixture.debugElement.children[0].componentInstance as InventoryEditSectionComponent;
+
+    section.beginEdit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.gl-field__required')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.gl-field__hint')?.textContent).toContain(
+      'Shown on labels and reports',
+    );
+  });
+
+  it('shows no label chrome in read mode, where the definition list carries it instead', () => {
+    const fixture = createHost();
+
+    expect(fixture.nativeElement.querySelector('.gl-field')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.inventory-inline-edit__label')?.textContent?.trim()).toBe('Name');
   });
 });
 

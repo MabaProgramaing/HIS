@@ -20,6 +20,28 @@
   }
 }
 
+/// The layout a form of fields sits in: as many columns as the container can hold at $min wide,
+/// one column on a phone, no media query either way.
+///
+/// This is the fix for forms that stack every field in a single narrow column down the middle of a
+/// wide screen -- which is what the inventory item tabs did, each control additionally capped at
+/// 28rem, so a six-field form used 448px of a 1600px workspace and left the rest blank. `auto-fit`
+/// rather than `auto-fill`: with `auto-fill` a form of three fields in a wide container reserves
+/// empty tracks for the columns it does not have, which pulls the fields away from each other
+/// instead of letting them sit together.
+///
+/// The row gap is tighter than the column gap on purpose. Fields in one column belong to a single
+/// reading order and want to stay close; fields side by side need the horizontal separation to read
+/// as separate. Both are density tokens, so the whole grid tightens with the toggle.
+@mixin field-grid($min: 16rem) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax($min, 1fr));
+  gap: var(--gl-space-3) var(--gl-space-4);
+  // Fields differ in height once one of them is showing an error, and a short field should not
+  // stretch to match a tall neighbour.
+  align-items: start;
+}
+
 @mixin select-control {
   box-sizing: border-box;
   min-height: var(--gl-field-height);

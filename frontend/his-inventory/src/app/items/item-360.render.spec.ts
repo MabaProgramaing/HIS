@@ -5,6 +5,11 @@ import { PermissionService, ToastService } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LedgerService } from '../ledger/ledger.service';
+import { WarehouseService } from '../warehouses/warehouse.service';
+import { BarcodeService } from '../barcodes/barcode.service';
+import { PurchaseOrderService } from '../purchase-orders/purchase-order.service';
+import { RfqService } from '../rfqs/rfq.service';
+import { WarehouseTransferService } from '../warehouse-transfers/warehouse-transfer.service';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item360Page } from './item-360.page';
 import { Item360 } from './item.models';
@@ -107,6 +112,14 @@ describe('Item360Page rendering', () => {
         { provide: ItemService, useValue: service },
         { provide: PharmacyAvailabilityService, useValue: pharmacy },
         { provide: LedgerService, useValue: ledger },
+        // The header hosts the adjust drawer and the order and transfer dialogs, so their services
+        // have to be buildable even in the tests that never press anything. This is the price of
+        // hosting concrete components -- there is no dialog service in this app to host them behind.
+        { provide: WarehouseService, useValue: { list: () => of([]) } },
+        { provide: PurchaseOrderService, useValue: { create: jest.fn() } },
+        { provide: WarehouseTransferService, useValue: { create: jest.fn() } },
+        { provide: BarcodeService, useValue: { list: () => of([]), listTemplates: () => of([]) } },
+        { provide: RfqService, useValue: { create: jest.fn(), send: jest.fn() } },
         { provide: ToastService, useValue: { success: jest.fn(), error: jest.fn(), info: jest.fn() } },
         { provide: PermissionService, useValue: { hasPermission: granted } },
         {

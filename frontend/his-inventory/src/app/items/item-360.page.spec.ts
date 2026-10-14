@@ -7,6 +7,7 @@ import { Item360Page, coverTone, lotTone, movementLabelKey, parseTab } from './i
 import { Item360, Item360Lot } from './item.models';
 import { ItemService } from './item.service';
 import { PharmacyAvailabilityService } from './pharmacy-availability.service';
+import { WarehouseService } from '../warehouses/warehouse.service';
 
 function lot(overrides: Partial<Item360Lot>): Item360Lot {
   return { lotId: 'l', lotNumber: 'LOT', expiryDate: null, daysUntilExpiry: null, isRecallBlocked: false, quantityOnHand: 1, warehouseCount: 1, ...overrides };
@@ -65,6 +66,11 @@ type PageInternals = {
   selectTab: (tab: string) => void;
   workspaceTabs: readonly { key: string; labelKey: string }[];
   lotLabel: (l: Item360Lot) => string;
+  facts: () => readonly { label: string; value: string | number | null; always?: boolean }[];
+  adjustOpen: { (): boolean; set: (value: boolean) => void };
+  adjustTarget: () => { id: string; code: string; name: string } | null;
+  openAdjust: () => void;
+  warehouseOptions: () => readonly { label: string; value: string }[];
 };
 
 /**
@@ -76,6 +82,7 @@ type PageInternals = {
 describe('Item360Page', () => {
   const service = { get360: jest.fn() };
   const pharmacy = { forItem: jest.fn(), panelLabels: () => ({}), toLots: () => [], toAlternatives: () => [] };
+  const warehouses = { list: jest.fn() };
 
   function create(query: Record<string, string> = {}, data: Record<string, unknown> = {}): PageInternals {
     TestBed.configureTestingModule({
@@ -86,6 +93,8 @@ describe('Item360Page', () => {
         { provide: ItemService, useValue: service },
         { provide: PharmacyAvailabilityService, useValue: pharmacy },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
+        // Read only when somebody presses Adjust, but the injector still has to be able to build it.
+        { provide: WarehouseService, useValue: warehouses },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -105,6 +114,7 @@ describe('Item360Page', () => {
     jest.clearAllMocks();
     service.get360.mockReturnValue(of(DATA));
     pharmacy.forItem.mockReturnValue(of([]));
+    warehouses.list.mockReturnValue(of([{ id: 'wh-a', code: 'WH-A', name: 'Main', arabicName: null }]));
   });
 
   it('reads the item from the route once and pre-fills actions with the item and the first warehouse holding available stock', () => {
@@ -116,6 +126,64 @@ describe('Item360Page', () => {
     expect(page.prefill()).toEqual({ itemId: 'item-1', warehouseId: 'wh-a' }); // not the quarantine one listed first
     expect(page.prefillFor('sup-1')).toEqual({ itemId: 'item-1', warehouseId: 'wh-a', supplierId: 'sup-1' });
     expect(page.toAppRoute('/inventory/purchase-orders/po1')).toBe('/purchase-orders/po1');
+  });
+
+  describe('the facts strip', () => {
+    it('states every figure that has something to say', () => {
+      const facts = create().facts();
+
+      expect(facts.map((f) => f.value)).toEqual([70, 65, 5, 1, 1, 1]);
+      // On hand is the one figure whose zero is the headline rather than the all-clear.
+      expect(facts[0].always).toBe(true);
+      expect(facts.slice(1).every((f) => f.always === undefined)).toBe(true);
+    });
+
+    it('leaves the zeroes to the strip to drop, keeping on hand regardless', () => {
+      // The screenshot case: a healthy item, where five of the six figures were 0 and the tiles
+      // still spent half the first screen saying so.
+      service.get360.mockReturnValue(
+        of({
+          ...DATA,
+          summary: { ...DATA.summary, availableOnHand: 0, quarantinedOnHand: 0, expiringSoonLotCount: 0, openRecallCount: 0, openDocumentCount: 0 },
+        }),
+      );
+
+      const facts = create().facts();
+      const kept = facts.filter((f) => f.always || f.value !== 0);
+      expect(kept).toHaveLength(1);
+      expect(kept[0].value).toBe(70);
+    });
+
+    it('says nothing at all before the item has loaded', () => {
+      service.get360.mockReturnValue(throwError(() => new Error('down')));
+      expect(create().facts()).toEqual([]);
+    });
+  });
+
+  describe('acting on the item without leaving it', () => {
+    it('opens the adjust drawer on this page rather than navigating to a form', () => {
+      const page = create();
+      expect(page.adjustOpen()).toBe(false);
+
+      page.openAdjust();
+
+      expect(page.adjustOpen()).toBe(true);
+      expect(page.adjustTarget()).toEqual({ id: 'item-1', code: 'ITEM-1', name: DATA.item.name });
+    });
+
+    it('fetches the warehouse list on first open and not again', () => {
+      // Most visits here are to read; the list is only wanted by someone who presses an action.
+      const page = create();
+      expect(warehouses.list).not.toHaveBeenCalled();
+
+      page.openAdjust();
+      expect(warehouses.list).toHaveBeenCalledTimes(1);
+      expect(page.warehouseOptions()).toEqual([{ label: 'WH-A — Main', value: 'wh-a' }]);
+
+      page.adjustOpen.set(false);
+      page.openAdjust();
+      expect(warehouses.list).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('opens the stock tab with the lot marked when one is in the URL, and honours ?tab=', () => {

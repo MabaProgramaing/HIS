@@ -1,20 +1,32 @@
 .item-360 {
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-4);
+  gap: var(--gl-section-gap);
 }
 
-// The header stays while the tabs scroll: what the item is, the figures, and what can be done.
+// Only the layout of the header's own contents. The sticky behaviour, the background and the block
+// padding belong to .inventory-workspace__header, which is the element this one is projected into
+// and the element that actually sticks.
+//
+// This rule used to declare the same `position: sticky / top / z-index` trio and its own 12px top
+// and bottom padding, which the shell was already providing -- so the stuck block carried 24px
+// above and 24px below the title, and two nested 12px gaps, none of it visible in either file on
+// its own.
 .item-360__header {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: var(--gl-space-3);
-  padding: var(--gl-space-3) 0 var(--gl-space-3);
-  background: var(--gl-color-bg);
-  border-bottom: 1px solid var(--gl-color-border);
+  gap: var(--gl-space-2);
+}
+
+// The breadcrumb, the title and the meta line are one block, so they stack on one gap rather than
+// each carrying its own margin-top. The class was in the template with no rule anywhere in the
+// repo, which is why the three lines were spaced by three separate `margin: var(--gl-space-1) 0 0`
+// declarations instead.
+.item-360__identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-1);
+  min-width: 0;
 }
 
 .item-360__breadcrumb {
@@ -32,13 +44,14 @@
   align-items: center;
   gap: var(--gl-space-2);
   flex-wrap: wrap;
-  margin: var(--gl-space-1) 0 0;
-  font-size: var(--gl-font-size-2xl);
+  margin: 0;
+  font-size: var(--gl-font-size-xl);
   font-weight: var(--gl-font-weight-bold);
+  line-height: var(--gl-line-height-snug);
 }
 
 .item-360__meta {
-  margin: var(--gl-space-1) 0 0;
+  margin: 0;
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
 }
@@ -49,11 +62,8 @@
   flex-wrap: wrap;
 }
 
-.item-360__tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  gap: var(--gl-space-2);
-}
+// The six-tile grid is gone with the tiles -- gl-stat-strip carries the figures now and owns its
+// own layout. See the `facts` computed on the page for why.
 
 .item-360__two-up {
   display: grid;

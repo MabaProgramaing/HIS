@@ -1,0 +1,48 @@
+// Every value here is a token, so a field follows the theme and tightens with the density mode
+// rather than holding its own opinion. The three that matter -- label size, label weight and the
+// gap above the control -- are the ones `.inventory-field` and the forty-five pharmacy field
+// classes each hardcoded differently.
+//
+// A wrapping row, not a column. As a flex column the required asterisk is its own flex item and
+// drops onto a line of its own beneath the label text; forcing children to full width and letting
+// only the marker share the label's row keeps "Name *" on one line with the control below it.
+.gl-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--gl-space-1);
+  row-gap: var(--gl-field-label-gap);
+  font-family: var(--gl-font-family);
+  min-width: 0;
+
+  > * {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  // The marker is the one thing allowed to share the label's row.
+  > .gl-field__required {
+    flex-basis: auto;
+  }
+}
+
+.gl-field__label {
+  font-size: var(--gl-field-label-size);
+  font-weight: var(--gl-field-label-weight);
+  color: var(--gl-color-text);
+}
+
+.gl-field__required {
+  color: var(--gl-color-danger);
+  margin-inline-start: 0.15em;
+}
+
+.gl-field__hint {
+  font-size: var(--gl-font-size-xs);
+  color: var(--gl-color-text-muted);
+}
+
+.gl-field__error {
+  font-size: var(--gl-font-size-sm);
+  color: var(--gl-color-danger);
+}
