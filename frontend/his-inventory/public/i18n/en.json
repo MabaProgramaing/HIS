@@ -69,7 +69,8 @@
     "switchToSystemTheme": "Follow the system theme",
     "switchDensity": "Switch density",
     "switchToCompact": "Switch to compact spacing",
-    "switchToComfortable": "Switch to comfortable spacing"
+    "switchToComfortable": "Switch to comfortable spacing",
+    "warehousePlaceholder": "Choose a warehouse..."
   },
   "cycleCounts": {
     "form": {
@@ -1315,7 +1316,11 @@
     "removedToast": "Unit conversion removed.",
     "saveError": "Could not save the unit conversion.",
     "removeConfirmTitle": "Remove this conversion?",
-    "removeConfirmMessage": "Receipts and issues in {{from}} will no longer convert to {{to}} for this item."
+    "removeConfirmMessage": "Receipts and issues in {{from}} will no longer convert to {{to}} for this item.",
+    "fromPlaceholder": "Unit bought in...",
+    "toPlaceholder": "Unit stocked in...",
+    "factorPlaceholder": "e.g. 24",
+    "typePlaceholder": "Purchase, stock or issue..."
   },
   "supplierItems": {
     "title": "Supplier catalog",
@@ -1338,7 +1343,11 @@
     "emptyTitle": "Nothing in this catalogue",
     "emptySubtitle": "Link items to this supplier to record their part numbers, prices and lead times.",
     "editTerms": "Edit terms",
-    "savedToast": "Catalog item saved."
+    "savedToast": "Catalog item saved.",
+    "partNumberPlaceholder": "The supplier’s own code, e.g. ACM-4471",
+    "packSizePlaceholder": "e.g. 24",
+    "leadTimeDaysPlaceholder": "e.g. 7",
+    "moqPlaceholder": "e.g. 100"
   },
   "requisitionStatus": {
     "Draft": "Draft",
@@ -2425,7 +2434,8 @@
       "Disputed": "Disputed"
     },
     "backToList": "Back to agreements",
-    "notFound": "That agreement was not found."
+    "notFound": "That agreement was not found.",
+    "reorderPointPlaceholder": "e.g. 50"
   },
   "replenishment": {
     "subtitle": "Per-warehouse stock levels, and the two-bin loops that need nobody to read a report.",
@@ -2522,7 +2532,11 @@
       "Tight": "Tight",
       "Short": "Short",
       "Unknown": "No lead time"
-    }
+    },
+    "methodPlaceholder": "How to top this up...",
+    "parPlaceholder": "e.g. 200",
+    "safetyStockPlaceholder": "e.g. 20",
+    "notesPlaceholder": "Optional note for whoever reviews this"
   },
   "classification": {
     "subtitle": "Two axes: what an item costs to run, and what happens to a patient when it is not there.",

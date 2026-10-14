@@ -69,7 +69,8 @@
     "switchToSystemTheme": "اتباع سمة النظام",
     "switchDensity": "تبديل الكثافة",
     "switchToCompact": "التبديل إلى التباعد المضغوط",
-    "switchToComfortable": "التبديل إلى التباعد المريح"
+    "switchToComfortable": "التبديل إلى التباعد المريح",
+    "warehousePlaceholder": "اختر مستودعاً..."
   },
   "cycleCounts": {
     "form": {
@@ -1315,7 +1316,11 @@
     "removedToast": "تم حذف تحويل الوحدة.",
     "saveError": "تعذّر حفظ تحويل الوحدة.",
     "removeConfirmTitle": "إزالة هذا التحويل؟",
-    "removeConfirmMessage": "لن يتم تحويل الاستلامات والصرف بوحدة {{from}} إلى {{to}} لهذا الصنف بعد الآن."
+    "removeConfirmMessage": "لن يتم تحويل الاستلامات والصرف بوحدة {{from}} إلى {{to}} لهذا الصنف بعد الآن.",
+    "fromPlaceholder": "وحدة الشراء...",
+    "toPlaceholder": "وحدة التخزين...",
+    "factorPlaceholder": "مثال: 24",
+    "typePlaceholder": "شراء أو تخزين أو صرف..."
   },
   "supplierItems": {
     "title": "كتالوج المورّد",
@@ -1338,7 +1343,11 @@
     "emptyTitle": "لا توجد أصناف في هذا الكتالوج",
     "emptySubtitle": "اربط الأصناف بهذا المورّد لتسجيل أرقامها وأسعارها ومهل التوريد.",
     "editTerms": "تعديل الشروط",
-    "savedToast": "تم حفظ عنصر الكتالوج."
+    "savedToast": "تم حفظ عنصر الكتالوج.",
+    "partNumberPlaceholder": "رمز المورّد الخاص، مثال: ACM-4471",
+    "packSizePlaceholder": "مثال: 24",
+    "leadTimeDaysPlaceholder": "مثال: 7",
+    "moqPlaceholder": "مثال: 100"
   },
   "requisitionStatus": {
     "Draft": "مسودة",
@@ -2425,7 +2434,8 @@
       "Disputed": "معترض عليها"
     },
     "backToList": "العودة إلى الاتفاقيات",
-    "notFound": "لم يُعثر على الاتفاقية."
+    "notFound": "لم يُعثر على الاتفاقية.",
+    "reorderPointPlaceholder": "مثال: 50"
   },
   "replenishment": {
     "subtitle": "مستويات المخزون لكل مستودع، وحلقات الصندوقين التي لا تحتاج أحداً ليقرأ تقريراً.",
@@ -2522,7 +2532,11 @@
       "Tight": "ضيّق",
       "Short": "ناقص",
       "Unknown": "لا مهلة معروفة"
-    }
+    },
+    "methodPlaceholder": "طريقة إعادة التعبئة...",
+    "parPlaceholder": "مثال: 200",
+    "safetyStockPlaceholder": "مثال: 20",
+    "notesPlaceholder": "ملاحظة اختيارية لمن يراجع هذا"
   },
   "classification": {
     "subtitle": "محوران: ما يكلفه الصنف، وما يحدث للمريض حين لا يكون متوفراً.",

@@ -185,6 +185,7 @@ import { ItemService } from '../item.service';
                 {{ 'itemUnitConversions.from' | translate }}
                 <p-select
                   inputId="purchasing-conversion-from"
+                  [placeholder]="'itemUnitConversions.fromPlaceholder' | translate"
                   formControlName="fromUomId"
                   [options]="unitsOfMeasure()"
                   optionLabel="name"
@@ -199,6 +200,7 @@ import { ItemService } from '../item.service';
                 {{ 'itemUnitConversions.to' | translate }}
                 <p-select
                   inputId="purchasing-conversion-to"
+                  [placeholder]="'itemUnitConversions.toPlaceholder' | translate"
                   formControlName="toUomId"
                   [options]="unitsOfMeasure()"
                   optionLabel="name"
@@ -213,6 +215,7 @@ import { ItemService } from '../item.service';
                 {{ 'itemUnitConversions.factor' | translate }}
                 <p-inputnumber
                   inputId="purchasing-conversion-factor"
+                  [placeholder]="'itemUnitConversions.factorPlaceholder' | translate"
                   formControlName="factor"
                   [min]="0.000001"
                   [maxFractionDigits]="6"
@@ -224,6 +227,7 @@ import { ItemService } from '../item.service';
                 {{ 'itemUnitConversions.type' | translate }}
                 <p-select
                   inputId="purchasing-conversion-type"
+                  [placeholder]="'itemUnitConversions.typePlaceholder' | translate"
                   formControlName="conversionType"
                   [options]="conversionTypes"
                 >
@@ -424,13 +428,14 @@ import { ItemService } from '../item.service';
         <div [formGroup]="supplierTerms" class="item-purchasing-tab__drawer-fields">
           <label class="inventory-field" for="purchasing-terms-part">
             {{ 'supplierItems.partNumber' | translate }}
-            <input id="purchasing-terms-part" pInputText formControlName="supplierPartNumber" />
+            <input id="purchasing-terms-part" pInputText formControlName="supplierPartNumber" [placeholder]="'supplierItems.partNumberPlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="purchasing-terms-pack">
             {{ 'supplierItems.packSize' | translate }}
             <p-inputnumber
               inputId="purchasing-terms-pack"
+              [placeholder]="'supplierItems.packSizePlaceholder' | translate"
               formControlName="packSize"
               [min]="0"
               [maxFractionDigits]="4"
@@ -442,6 +447,7 @@ import { ItemService } from '../item.service';
             {{ 'supplierItems.leadTimeDays' | translate }}
             <p-inputnumber
               inputId="purchasing-terms-lead"
+              [placeholder]="'supplierItems.leadTimeDaysPlaceholder' | translate"
               formControlName="leadTimeDays"
               [min]="0"
               [showButtons]="false"
@@ -452,6 +458,7 @@ import { ItemService } from '../item.service';
             {{ 'supplierItems.moq' | translate }}
             <p-inputnumber
               inputId="purchasing-terms-moq"
+              [placeholder]="'supplierItems.moqPlaceholder' | translate"
               formControlName="minimumOrderQuantity"
               [min]="0"
               [maxFractionDigits]="4"
@@ -500,6 +507,7 @@ import { ItemService } from '../item.service';
               {{ 'common.warehouse' | translate }}
               <p-select
                 inputId="purchasing-par-warehouse"
+                [placeholder]="'common.warehousePlaceholder' | translate"
                 formControlName="warehouseId"
                 [options]="warehousesWithoutLevel()"
                 optionLabel="name"
@@ -514,6 +522,7 @@ import { ItemService } from '../item.service';
               {{ 'replenishment.method' | translate }}
               <p-select
                 inputId="purchasing-par-method"
+                [placeholder]="'replenishment.methodPlaceholder' | translate"
                 formControlName="method"
                 [options]="methodOptions"
                 optionLabel="label"
@@ -526,6 +535,7 @@ import { ItemService } from '../item.service';
             {{ 'consignment.reorderPoint' | translate }}
             <p-inputnumber
               inputId="purchasing-par-reorder"
+              [placeholder]="'consignment.reorderPointPlaceholder' | translate"
               formControlName="reorderPoint"
               [min]="0"
               [maxFractionDigits]="4"
@@ -537,6 +547,7 @@ import { ItemService } from '../item.service';
             {{ 'replenishment.par' | translate }}
             <p-inputnumber
               inputId="purchasing-par-quantity"
+              [placeholder]="'replenishment.parPlaceholder' | translate"
               formControlName="parQuantity"
               [min]="0"
               [maxFractionDigits]="4"
@@ -549,6 +560,7 @@ import { ItemService } from '../item.service';
             {{ 'replenishment.safetyStock' | translate }}
             <p-inputnumber
               inputId="purchasing-par-safety"
+              [placeholder]="'replenishment.safetyStockPlaceholder' | translate"
               formControlName="safetyStock"
               [min]="0"
               [maxFractionDigits]="4"
@@ -558,7 +570,7 @@ import { ItemService } from '../item.service';
 
           <label class="inventory-field" for="purchasing-par-notes">
             {{ 'replenishment.notes' | translate }}
-            <input id="purchasing-par-notes" pInputText formControlName="notes" />
+            <input id="purchasing-par-notes" pInputText formControlName="notes" [placeholder]="'replenishment.notesPlaceholder' | translate" />
           </label>
         </div>
 
