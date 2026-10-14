@@ -17,6 +17,7 @@ import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ListExportService } from '../shared/list-export.service';
 import { ItemService } from '../items/item.service';
 import { Item } from '../items/item.models';
+import { ADJUSTMENT_REASON_CODES } from '../adjustments/adjustment.models';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { InventoryTransaction, InventoryTransactionType, StockAvailability } from './ledger.models';
@@ -323,9 +324,21 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
                   {{ 'ledger.referenceNumberHint' | translate }}
                 </p>
               </label>
-              <label class="inventory-field">
+              <label class="inventory-field" for="ledger-post-reason">
                 {{ 'ledger.reasonCode' | translate }}
-                <input pInputText formControlName="reasonCode" [placeholder]="'ledger.optionalPlaceholder' | translate" />
+                <!-- The nine codes, not a text box. This posts through the same endpoint the
+                     adjustment document uses, where the reason is a controlled vocabulary the
+                     server checks against -- so typing it here produced reason data that could
+                     never be grouped against the canonical codes in a report. -->
+                <p-select
+                  inputId="ledger-post-reason"
+                  formControlName="reasonCode"
+                  [options]="reasonCodeOptions()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [showClear]="true"
+                  [placeholder]="'ledger.reasonCodePlaceholder' | translate"
+                />
               </label>
 
               @if (showLotField()) {
@@ -432,6 +445,23 @@ export class LedgerPage {
     lotNumber: [''],
     expiryDate: this.formBuilder.control<Date | null>(null),
   });
+
+  /**
+   * The nine adjustment reason codes, localized. The same list the adjustment document validates
+   * against server-side, so a reason recorded here groups with one recorded there.
+   *
+   * <p>
+   * The posting endpoint itself only checks the length of this field, which is why it had drifted
+   * to a free-text box: nothing rejected "damaged", "Damage" or "broken box", and so the ledger
+   * accumulated spellings that no report can add up. The adjustment path has always used the list.
+   * </p>
+   */
+  protected readonly reasonCodeOptions = computed(() =>
+    ADJUSTMENT_REASON_CODES.map((code) => ({
+      label: this.translate.instant(`adjustmentReason.${code}`),
+      value: code,
+    })),
+  );
 
   protected readonly selectedItem = computed(() => {
     const itemId = this.itemControl.value;
