@@ -5,6 +5,7 @@ import '../../core/auth/auth_controller.dart';
 import '../../core/auth/session.dart';
 import '../../core/config/locale_controller.dart';
 import '../../app/theme.dart';
+import '../../app/ui.dart';
 import '../../l10n/app_localizations.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -66,6 +67,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        // Nothing sits under this bar to separate from, so the theme's hairline would be a rule
+        // across an empty page.
+        shape: const Border(),
         actions: [
           TextButton(
             onPressed: () =>
@@ -84,24 +88,31 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Center(child: BrandMark(size: 88)),
+                  const SizedBox(height: Gap.xl),
                   Text(
                     l10n.signInTitle,
+                    textAlign: TextAlign.center,
                     style: theme.textTheme.headlineMedium
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: Gap.sm),
                   Text(
                     l10n.signInSubtitle,
+                    textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
-                  const SizedBox(height: Gap.xl),
+                  const SizedBox(height: 32),
                   TextFormField(
                     controller: _username,
                     autocorrect: false,
                     enableSuggestions: false,
                     textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(labelText: l10n.username),
+                    decoration: InputDecoration(
+                      labelText: l10n.username,
+                      prefixIcon: const Icon(Icons.person_outline),
+                    ),
                     validator: (value) => (value ?? '').trim().isEmpty
                         ? l10n.usernameRequired
                         : null,
@@ -114,6 +125,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     onFieldSubmitted: (_) => _submitting ? null : _submit(),
                     decoration: InputDecoration(
                       labelText: l10n.password,
+                      prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         icon: Icon(_obscurePassword
                             ? Icons.visibility_outlined

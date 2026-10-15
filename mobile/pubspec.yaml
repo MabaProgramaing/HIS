@@ -34,3 +34,16 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+
+  # Bundled rather than fetched: Roboto has no Arabic, so the system fell back to a second face
+  # mid-line wherever a Latin name ("Sara H", "ICU") sat inside Arabic text. One family draws both.
+  fonts:
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
