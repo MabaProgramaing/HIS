@@ -29,6 +29,15 @@ extension on StatusTone {
         StatusTone.neutral => const Color(0xFF4A5654),
       };
 
+  /// The outline a flagged card is drawn with: the tone, but light enough that it frames the card
+  /// rather than boxing it in. The ink itself read as a brown border at card size.
+  Color get outline => switch (this) {
+        StatusTone.positive => const Color(0xFF7FB3AE),
+        StatusTone.warning => const Color(0xFFE2B15C),
+        StatusTone.blocked => const Color(0xFFD9867C),
+        StatusTone.neutral => const Color(0xFFC5CDCB),
+      };
+
   Color get fill => switch (this) {
         StatusTone.positive => shiftFill,
         StatusTone.warning => warningFill,
@@ -45,13 +54,92 @@ class StatusChip extends StatelessWidget {
   final StatusTone tone;
 
   @override
-  Widget build(BuildContext context) => Chip(
-        label: Text(label),
-        visualDensity: VisualDensity.compact,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        backgroundColor: tone.fill,
-        side: BorderSide(color: tone.ink),
-        labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(color: tone.ink),
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: tone.fill,
+          borderRadius: BorderRadius.circular(Shape.pillRadius),
+        ),
+        child: Text(
+          label,
+          style: Theme.of(context)
+              .textTheme
+              .labelMedium
+              ?.copyWith(color: tone.ink, fontWeight: FontWeight.w600),
+        ),
+      );
+}
+
+/// A person, drawn as their initials -- the one visual every team screen has for each row.
+class InitialsAvatar extends StatelessWidget {
+  const InitialsAvatar(this.name, {super.key, this.radius = 20});
+
+  final String name;
+  final double radius;
+
+  static String initialsOf(String name) {
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return '?';
+    final first = words.first.characters.first;
+    final second = words.length > 1 ? words[1].characters.first : '';
+    return (first + second).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+        radius: radius,
+        backgroundColor: shiftFill,
+        child: Text(
+          initialsOf(name),
+          style: TextStyle(
+            color: shiftInk,
+            fontWeight: FontWeight.w700,
+            fontSize: radius * 0.7,
+          ),
+        ),
+      );
+}
+
+/// The app's mark: a medical cross in two rings of teal. Drawn rather than shipped as an image so
+/// it is crisp at the two sizes it is used at, and it follows the theme.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, this.size = 96});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Theme.of(context).colorScheme.surface,
+          boxShadow: const [BoxShadow(color: Color(0x1A12403E), blurRadius: 24, offset: Offset(0, 6))],
+        ),
+        padding: EdgeInsets.all(size * 0.1),
+        child: Container(
+          decoration: const BoxDecoration(shape: BoxShape.circle, color: shiftFill),
+          child: Icon(Icons.local_hospital_rounded, size: size * 0.42, color: seedColor),
+        ),
+      );
+}
+
+/// An icon set in a soft teal square: the mark every tile on the home screen leads with.
+class IconBadge extends StatelessWidget {
+  const IconBadge(this.icon, {super.key, this.muted = false});
+
+  final IconData icon;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: muted ? StatusTone.neutral.fill : shiftFill,
+          borderRadius: BorderRadius.circular(Shape.cellRadius),
+        ),
+        child: Icon(icon, color: muted ? StatusTone.neutral.ink : shiftInk, size: 22),
       );
 }
 
@@ -68,18 +156,46 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final outline = tone?.ink ?? Theme.of(context).colorScheme.outlineVariant;
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Shape.cardRadius),
-        side: BorderSide(color: outline),
-      ),
-      child: InkWell(
+  Widget build(BuildContext context) => SurfaceCard(
+        outline: tone?.outline,
         onTap: onTap,
         child: Padding(padding: Shape.cardPadding, child: child),
+      );
+}
+
+/// The surface under every card: white, one radius, a hairline and the faint lift. [fill] replaces
+/// the white for the cards that carry a state -- the next shift, a warning, a block.
+class SurfaceCard extends StatelessWidget {
+  const SurfaceCard({super.key, required this.child, this.outline, this.fill, this.onTap});
+
+  final Widget child;
+  final Color? outline;
+  final Color? fill;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final radius = BorderRadius.circular(Shape.cardRadius);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: fill == null ? cardShadow(theme.brightness) : const [],
+      ),
+      child: Material(
+        color: fill ?? theme.colorScheme.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: fill != null && outline == null
+              ? BorderSide.none
+              : BorderSide(
+                  color: outline ?? theme.colorScheme.outlineVariant,
+                  width: outline == null ? 1 : 1.5,
+                ),
+        ),
+        child: InkWell(onTap: onTap, child: child),
       ),
     );
   }
@@ -144,19 +260,108 @@ class AppTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
-          clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Shape.cardRadius),
-          side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
-        ),
+  Widget build(BuildContext context) => SurfaceCard(
+        onTap: onTap,
         child: ListTile(
-          leading: Icon(icon),
-          title: Text(label),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          leading: IconBadge(icon),
+          title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: note == null ? null : Text(note!),
           trailing: const Icon(Icons.chevron_right),
-          onTap: onTap,
         ),
+      );
+}
+
+/// A square on the home screen's grid: an icon, a name, and one line of what is waiting there.
+///
+/// [onTap] left null draws the tile dimmed and inert -- the payslip, which has a count and nowhere
+/// to open yet. [badge] is a count worth seeing before the tile is read.
+class ActionTile extends StatelessWidget {
+  const ActionTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.note,
+    this.onTap,
+    this.badge,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? note;
+  final VoidCallback? onTap;
+  final int? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final inert = onTap == null;
+
+    return Opacity(
+      opacity: inert ? 0.6 : 1,
+      child: SurfaceCard(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  IconBadge(icon, muted: inert),
+                  const Spacer(),
+                  if (badge != null && badge! > 0)
+                    StatusChip(label: '$badge', tone: StatusTone.warning),
+                ],
+              ),
+              const SizedBox(height: Gap.md),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              if (note != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  note!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tiles two to a row, each row as tall as its tallest tile.
+class TileGrid extends StatelessWidget {
+  const TileGrid({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          for (var i = 0; i < children.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: Gap.md),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: children[i]),
+                  const SizedBox(width: Gap.md),
+                  Expanded(child: i + 1 < children.length ? children[i + 1] : const SizedBox()),
+                ],
+              ),
+            ),
+          ],
+        ],
       );
 }
 
@@ -191,8 +396,10 @@ class AppEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
+        padding: const EdgeInsets.fromLTRB(24, 72, 24, 24),
         children: [
+          const _StateMark(Icons.event_note_outlined),
+          const SizedBox(height: Gap.lg),
           Text(
             message,
             textAlign: TextAlign.center,
@@ -200,6 +407,100 @@ class AppEmpty extends StatelessWidget {
           ),
         ],
       );
+}
+
+/// The soft illustration above an empty or failed screen: one icon in two rings of pale teal.
+class _StateMark extends StatelessWidget {
+  const _StateMark(this.icon, {this.tone = StatusTone.positive});
+
+  final IconData icon;
+  final StatusTone tone;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Container(
+          width: 112,
+          height: 112,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: tone.fill.withValues(alpha: 0.45),
+          ),
+          alignment: Alignment.center,
+          child: Container(
+            width: 76,
+            height: 76,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: tone.fill),
+            child: Icon(icon, size: 36, color: tone.ink),
+          ),
+        ),
+      );
+}
+
+/// What a screen shows while its read is in flight: the shape of the cards about to arrive, so the
+/// page does not jump from a spinner in the middle to a list at the top.
+class AppSkeleton extends StatefulWidget {
+  const AppSkeleton({super.key});
+
+  @override
+  State<AppSkeleton> createState() => _AppSkeletonState();
+}
+
+class _AppSkeletonState extends State<AppSkeleton> with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = Theme.of(context).colorScheme.outlineVariant;
+
+    Widget line(double widthFactor, double height) => FractionallySizedBox(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: widthFactor,
+          child: Container(
+            height: height,
+            decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(6)),
+          ),
+        );
+
+    return FadeTransition(
+      opacity: Tween(begin: 0.45, end: 1.0).animate(_pulse),
+      child: ListView.separated(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: Shape.listPadding,
+        itemCount: 4,
+        separatorBuilder: (_, __) => const SizedBox(height: Gap.md),
+        itemBuilder: (_, __) => SurfaceCard(
+          child: Padding(
+            padding: Shape.cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: line(0.55, 16)),
+                    const SizedBox(width: Gap.lg),
+                    SizedBox(width: 64, child: line(1, 22)),
+                  ],
+                ),
+                const SizedBox(height: Gap.md),
+                line(0.4, 12),
+                const SizedBox(height: Gap.sm),
+                line(0.7, 12),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A read that did not come back, said as specifically as the failure allows.
@@ -223,8 +524,10 @@ class AppFailure extends StatelessWidget {
         : (error is DioException ? l10n.loadFailedOffline : l10n.loadFailed);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 72, 24, 24),
       children: [
+        const _StateMark(Icons.cloud_off_outlined, tone: StatusTone.neutral),
+        const SizedBox(height: Gap.lg),
         Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: Gap.lg),
         Center(child: OutlinedButton(onPressed: onRetry, child: Text(l10n.retry))),
@@ -268,7 +571,7 @@ class AsyncScreen<T> extends ConsumerWidget {
       bottomNavigationBar: const AppNavBar(),
       floatingActionButton: floatingActionButton,
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppSkeleton(),
         error: (error, __) => AppFailure(
           error: error,
           onRetry: () => ref.invalidate(provider as ProviderOrFamily),
