@@ -46,10 +46,11 @@ import { SupplierService } from './supplier.service';
             <h1>Suppliers</h1>
             <p class="supp-page__subtitle">AP supplier accounts.</p>
           </div>
+          <p-button label="New Supplier" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="supp-page__grid">
-          <p-card header="New Supplier">
+          <p-dialog header="New Supplier" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="supp-page__form">
               <label class="supp-page__field">
                 Code <span class="supp-page__required" aria-hidden="true">*</span>
@@ -71,7 +72,7 @@ import { SupplierService } from './supplier.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Supplier" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -88,7 +89,7 @@ import { SupplierService } from './supplier.service';
               <div class="supp-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No suppliers yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__subtitle">Add one using the button above.</p>
               </div>
             } @else {
               <p-table [value]="suppliers()" dataKey="id" styleClass="billing-table">
@@ -223,6 +224,7 @@ export class SupplierListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
@@ -272,6 +274,7 @@ export class SupplierListPage {
 
     this.supplierService.create({ ...value, email: value.email || null }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success('Supplier created.');
         this.form.reset({ paymentTermsDays: 30 });
         this.creating.set(false);

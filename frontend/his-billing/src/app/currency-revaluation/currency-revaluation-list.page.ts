@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -28,6 +29,7 @@ function today(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
@@ -55,10 +57,11 @@ function today(): string {
               original booking.
             </p>
           </div>
+          <p-button label="Run Revaluation" icon="pi pi-plus" (onClick)="runDialogOpen.set(true)" />
         </header>
 
         <div class="reval-page__grid">
-          <p-card header="Run Revaluation">
+          <p-dialog header="Run Revaluation" [modal]="true" [(visible)]="runDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="run()" class="reval-page__form">
               <label class="reval-page__field">
                 Account <span class="reval-page__required" aria-hidden="true">*</span>
@@ -103,14 +106,14 @@ function today(): string {
                 <p-button type="submit" [loading]="running()" [disabled]="form.invalid" label="Run Revaluation" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card header="Revaluation History">
             @if (revaluations().length === 0) {
               <div class="reval-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-sync" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No revaluations yet</p>
-                <p class="billing-empty__subtitle">Run one using the form on the left, once a period-end exchange rate is on file.</p>
+                <p class="billing-empty__subtitle">Run one using the button above, once a period-end exchange rate is on file.</p>
               </div>
             } @else {
               <p-table [value]="revaluations()" dataKey="id" styleClass="billing-table">
@@ -156,6 +159,7 @@ export class CurrencyRevaluationListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly runDialogOpen = signal(false);
   protected readonly revaluations = signal<CurrencyRevaluation[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
@@ -223,6 +227,7 @@ export class CurrencyRevaluationListPage {
       )
       .subscribe({
         next: () => {
+          this.runDialogOpen.set(false);
           this.toastService.success('Currency revaluation posted.');
           this.running.set(false);
           this.loadRevaluations();

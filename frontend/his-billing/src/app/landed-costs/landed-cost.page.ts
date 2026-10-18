@@ -6,6 +6,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectCo
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -129,6 +130,7 @@ interface LineInfo {
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DialogModule,
     InputTextModule,
     TableModule,
     TagModule,
@@ -145,9 +147,10 @@ interface LineInfo {
             <h1>Landed Costs</h1>
             <p class="inv-page__subtitle">Freight, customs, insurance and handling are part of what goods cost. Inventory-cost charges are shared across the received lines and raise their unit cost -- and so what they cost when issued; expense charges go straight to an expense account.</p>
           </div>
+          <p-button label="New Landed Cost" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Landed Cost">
+        <p-dialog header="New Landed Cost" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
               <gl-input label="Allocation Date" type="date" [required]="true" formControlName="allocationDate" />
@@ -239,7 +242,7 @@ interface LineInfo {
             <h3>Cost impact per received line</h3>
             <ng-container *ngTemplateOutlet="impact; context: { $implicit: p }" />
           }
-        </p-card>
+        </p-dialog>
 
         <p-card header="Landed Costs">
           <div class="inv-page__row">
@@ -368,6 +371,7 @@ export class LandedCostPage {
   private readonly taxService = inject(TaxService);
   private readonly toastService = inject(ToastService);
   private readonly companyService = inject(CompanyService);
+  protected readonly saveDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly confirmDialogService = inject(ConfirmDialogService);
@@ -512,6 +516,7 @@ export class LandedCostPage {
 
     this.service.create(this.toRequest(), crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success('Landed cost saved as a draft. Post it to capitalise it into stock.');
         this.form.controls.receiptLines.clear();
         this.form.controls.charges.clear();

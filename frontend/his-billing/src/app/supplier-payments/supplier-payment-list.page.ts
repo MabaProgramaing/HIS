@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -52,6 +53,7 @@ interface AllocationRow {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -75,10 +77,12 @@ interface AllocationRow {
             <h1>Supplier Payments</h1>
             <p class="spay-page__subtitle">Pick a supplier, then check off one or more of their Posted/PartiallyPaid invoices to settle in a single payment. Each allocation's amount defaults to that invoice's remaining balance but can be reduced for a partial payment. Recording posts one Journal Entry (Dr Payable per invoice, Cr Cash) immediately -- there is no separate draft/post step.</p>
           </div>
+          <p-button label="Record Payment" icon="pi pi-plus" [disabled]="selectedSupplierId() === null" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card header="Record Payment">
-          <form [formGroup]="form" (ngSubmit)="save()" class="spay-page__form">
+        <p-card header="Supplier, fiscal period and cash account">
+          <p class="spay-page__subtitle">Choose these first -- every payment, advance, credit application and refund below is recorded for this supplier in this period against this account.</p>
+          <div [formGroup]="form" class="spay-page__form">
             <div class="spay-page__row">
               <label class="spay-page__field">
                 Supplier <span class="spay-page__required" aria-hidden="true">*</span>
@@ -92,8 +96,19 @@ interface AllocationRow {
                 Fiscal Period <span class="spay-page__required" aria-hidden="true">*</span>
                 <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
               </label>
+              <label class="spay-page__field">
+                Cash / Bank Account <span class="spay-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
+                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                </p-select>
+              </label>
             </div>
+          </div>
+        </p-card>
 
+        <p-dialog header="Record Payment" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
+          <form [formGroup]="form" (ngSubmit)="save()" class="spay-page__form">
             @if (selectedSupplierId() !== null) {
               @if (allocationRows().length === 0) {
                 <p class="spay-page__no-invoices">This supplier has no Posted/PartiallyPaid invoices to pay.</p>
@@ -130,13 +145,6 @@ interface AllocationRow {
                 Payment Date <span class="spay-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="paymentDate" placeholder="YYYY-MM-DD" />
               </label>
-              <label class="spay-page__field">
-                Cash / Bank Account <span class="spay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" placeholder="Select account...">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
             </div>
             @if (foreignCurrency(); as currency) {
               <label class="spay-page__field">
@@ -165,10 +173,13 @@ interface AllocationRow {
               <p-button type="submit" [loading]="recording()" [disabled]="form.invalid || selectedTotal() === 0" label="Record Payment" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         @if (selectedSupplierId() !== null) {
-          <p-card header="Record an Advance (On Account)">
+          <div class="billing-actions-row">
+            <p-button label="Record an Advance (On Account)" icon="pi pi-plus" (onClick)="saveAdvanceDialogOpen.set(true)" />
+          </div>
+          <p-dialog header="Record an Advance (On Account)" [modal]="true" [(visible)]="saveAdvanceDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="spay-page__subtitle">A deposit or prepayment to this supplier with no invoice to apply it to yet -- posts Dr the account below, Cr Cash. Uses the supplier/period/cash account selected above. Its remaining credit can later be applied to an invoice or refunded back as cash, below.</p>
             <form [formGroup]="advanceForm" (ngSubmit)="saveAdvance()" class="spay-page__form">
               <div class="spay-page__row">
@@ -203,11 +214,14 @@ interface AllocationRow {
                 <p-button type="submit" [loading]="recordingAdvance()" [disabled]="advanceForm.invalid || form.get('fiscalPeriodId')!.invalid || form.get('cashAccountId')!.invalid" label="Record Advance" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         @if (creditPayments().length > 0) {
-          <p-card header="Apply Existing Credit">
+          <div class="billing-actions-row">
+            <p-button label="Apply Existing Credit" icon="pi pi-plus" (onClick)="saveCreditDialogOpen.set(true)" />
+          </div>
+          <p-dialog header="Apply Existing Credit" [modal]="true" [(visible)]="saveCreditDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="spay-page__subtitle">Draw down this supplier's remaining "on account" credit against one of their invoices below. Posts its own Journal Entry (Dr the invoice's payable account, Cr the advance's account) -- the advance's own original entry is untouched.</p>
             <form [formGroup]="creditForm" (ngSubmit)="saveCredit()" class="spay-page__form">
               <div class="spay-page__row">
@@ -232,9 +246,12 @@ interface AllocationRow {
                 <p-button type="submit" [loading]="applyingCredit()" [disabled]="creditForm.invalid" label="Apply Credit" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
-          <p-card header="Refund Credit">
+          <div class="billing-actions-row">
+            <p-button label="Refund Credit" icon="pi pi-plus" (onClick)="saveRefundDialogOpen.set(true)" />
+          </div>
+          <p-dialog header="Refund Credit" [modal]="true" [(visible)]="saveRefundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="spay-page__subtitle">Pay this supplier's remaining "on account" credit back out as cash instead of ever applying it to an invoice. Posts its own Journal Entry (Dr the cash account below, Cr the advance's account) -- the advance's own original entry is untouched.</p>
             <form [formGroup]="refundForm" (ngSubmit)="saveRefund()" class="spay-page__form">
               <div class="spay-page__row">
@@ -262,7 +279,7 @@ interface AllocationRow {
                 <p-button type="submit" [loading]="refundingCredit()" [disabled]="refundForm.invalid" label="Refund Credit" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         <p-card header="Payments">
@@ -270,7 +287,7 @@ interface AllocationRow {
             <div class="spay-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No payments recorded yet</p>
-              <p class="billing-empty__subtitle">Record one using the form above.</p>
+              <p class="billing-empty__subtitle">Record one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="payments()" dataKey="id" styleClass="billing-table">
@@ -332,6 +349,10 @@ export class SupplierPaymentListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveDialogOpen = signal(false);
+  protected readonly saveAdvanceDialogOpen = signal(false);
+  protected readonly saveCreditDialogOpen = signal(false);
+  protected readonly saveRefundDialogOpen = signal(false);
   protected readonly payments = signal<SupplierPayment[]>([]);
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -524,6 +545,7 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success('Payment recorded.');
           this.form.patchValue({ description: '', paymentReference: '', exchangeRate: null });
           this.recording.set(false);
@@ -571,6 +593,7 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveAdvanceDialogOpen.set(false);
           this.toastService.success('Advance recorded.');
           this.advanceForm.reset({ advanceAccountId: null, amount: null, paymentReference: '', description: '', companyId: null });
           this.recordingAdvance.set(false);
@@ -606,6 +629,7 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveCreditDialogOpen.set(false);
           this.toastService.success('Credit applied.');
           this.creditForm.reset({ sourcePaymentId: null, purchaseInvoiceId: null, amount: null });
           this.applyingCredit.set(false);
@@ -646,6 +670,7 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveRefundDialogOpen.set(false);
           this.toastService.success('Credit refunded.');
           this.refundForm.reset({ sourcePaymentId: null, cashAccountId: null, amount: null });
           this.refundingCredit.set(false);

@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -25,6 +26,7 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -47,9 +49,10 @@ function today(): string {
             <h1>Price Lists</h1>
             <p class="pl-page__subtitle">Named per-currency pricing (Retail, Wholesale, VIP...) with per-item tiers by minimum quantity and effective date range (spec §17-18). Resolving a price picks the tier with the highest qualifying minimum quantity, then the most recently effective one among ties.</p>
           </div>
+          <p-button label="New Price List" icon="pi pi-plus" (onClick)="createPriceListDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Price List">
+        <p-dialog header="New Price List" [modal]="true" [(visible)]="createPriceListDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createPriceList()" class="pl-page__form">
             <div class="pl-page__row">
               <label class="pl-page__field">
@@ -70,14 +73,14 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Price List" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Price Lists">
           @if (priceLists().length === 0) {
             <div class="pl-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-tags" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No price lists yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="priceLists()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedPriceList" (onRowSelect)="onSelectPriceList($event.data)">
@@ -109,7 +112,10 @@ function today(): string {
 
         @if (selectedPriceList() !== null) {
           @if (selectedPriceList()!.isActive) {
-            <p-card [header]="'Add Pricing Tier -- ' + selectedPriceList()!.code">
+            <div class="billing-actions-row">
+              <p-button label="Add Pricing Tier" icon="pi pi-plus" (onClick)="addLineDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'Add Pricing Tier -- ' + selectedPriceList()!.code" [modal]="true" [(visible)]="addLineDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="pl-page__form">
                 <div class="pl-page__row">
                   <label class="pl-page__field">
@@ -143,7 +149,7 @@ function today(): string {
                   <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" label="Add Tier" severity="secondary" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           <p-card [header]="'Pricing Tiers -- ' + selectedPriceList()!.code">
@@ -218,6 +224,8 @@ export class PriceListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly createPriceListDialogOpen = signal(false);
+  protected readonly addLineDialogOpen = signal(false);
   protected readonly priceLists = signal<PriceList[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly items = signal<ItemLookup[]>([]);
@@ -293,6 +301,7 @@ export class PriceListPage {
 
     this.priceListService.create({ code: value.code, name: value.name, currencyId: value.currencyId }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createPriceListDialogOpen.set(false);
         this.toastService.success('Price list created.');
         this.createForm.reset({ code: '', name: '', currencyId: null });
         this.creating.set(false);
@@ -324,6 +333,7 @@ export class PriceListPage {
       .addLine(priceList.id, { itemId: value.itemId, price: value.price, minimumQuantity: value.minimumQuantity, effectiveFrom: value.effectiveFrom, effectiveTo: value.effectiveTo || null }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.addLineDialogOpen.set(false);
           this.toastService.success('Pricing tier added.');
           this.lineForm.reset({ itemId: null, price: null, minimumQuantity: 0, effectiveFrom: today(), effectiveTo: '' });
           this.addingLine.set(false);

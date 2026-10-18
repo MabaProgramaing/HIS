@@ -5,6 +5,7 @@ import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } 
 import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -55,6 +56,7 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -80,18 +82,27 @@ function today(): string {
             <h1>Sales Invoices</h1>
             <p class="inv-page__subtitle">Posting an invoice creates and posts its Journal Entry automatically -- Dr Receivable for the total, Cr Revenue per line account, Cr Output Tax -- and records its tax transactions. Voiding reverses it.</p>
           </div>
+          <p-button label="New Sales Invoice" icon="pi pi-plus" [disabled]="selectedCustomerId() === null" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Sales Invoice">
-          <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
+        <p-card header="Customer and fiscal period">
+          <p class="inv-page__subtitle">Choose these first -- new invoices, and the credit notes below, are raised for this customer in this period.</p>
+          <div [formGroup]="form" class="inv-page__form">
             <div class="inv-page__row">
               <gl-select label="Customer" [required]="true" formControlName="customerId" [options]="customerOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select customer..." />
+              <gl-select label="Fiscal Year" [required]="true" [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+              <gl-select label="Fiscal Period" [required]="true" formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+            </div>
+          </div>
+        </p-card>
+
+        <p-dialog header="New Sales Invoice" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
+          <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
+            <div class="inv-page__row">
               <gl-input label="Invoice Date" type="date" [required]="true" formControlName="invoiceDate" />
               <gl-input label="Description" formControlName="description" />
             </div>
             <div class="inv-page__row">
-              <gl-select label="Fiscal Year" [required]="true" [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
-              <gl-select label="Fiscal Period" [required]="true" formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
               <gl-select label="Contract" formControlName="contractId" [options]="contractOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="None" />
             </div>
             <div class="inv-page__row">
@@ -123,11 +134,15 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Create Draft Invoice" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         @if (creditableInvoices().length > 0) {
           <p-card header="Issue Customer Credit Note">
             <p class="inv-page__subtitle">Reduce an invoice's balance without any cash changing hands -- a goodwill adjustment or pricing correction. Posts its own Journal Entry (Dr the invoice's revenue account, Cr its receivable account); the invoice's original posting entry is untouched.</p>
+            <div class="billing-actions-row">
+              <p-button label="Issue Credit Note" icon="pi pi-plus" (onClick)="issueCreditNoteDialogOpen.set(true)" />
+            </div>
+            <p-dialog header="Issue Credit Note" [modal]="true" [(visible)]="issueCreditNoteDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="creditNoteForm" (ngSubmit)="issueCreditNote()" class="inv-page__form">
               <div class="inv-page__row">
                 <label class="inv-page__field">
@@ -150,6 +165,7 @@ function today(): string {
                 <p-button type="submit" [loading]="issuingCreditNote()" [disabled]="creditNoteForm.invalid" label="Issue Credit Note" severity="secondary" />
               </div>
             </form>
+            </p-dialog>
 
             @if (selectedInvoiceCreditNotes().length > 0) {
               <table class="inv-page__credit-notes">
@@ -189,7 +205,7 @@ function today(): string {
             <div class="inv-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No sales invoices yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="invoices()" dataKey="id" styleClass="billing-table">
@@ -316,6 +332,8 @@ export class SalesInvoiceListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly issueCreditNoteDialogOpen = signal(false);
+  protected readonly saveDialogOpen = signal(false);
   protected readonly invoices = signal<SalesInvoice[]>([]);
   protected readonly customers = signal<Customer[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
@@ -324,7 +342,7 @@ export class SalesInvoiceListPage {
   protected readonly companyOptions = computed<PickerOption[]>(() => this.activeCompanies().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
   private readonly branches = signal<Branch[]>([]);
   protected readonly branchOptions = computed<PickerOption[]>(() => this.branches().map((b) => ({ id: b.id, label: `${b.code} -- ${b.name}` })));
-  private readonly selectedCustomerId = signal<string | null>(null);
+  protected readonly selectedCustomerId = signal<string | null>(null);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly salespeople = signal<Salesperson[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
@@ -522,6 +540,7 @@ export class SalesInvoiceListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success('Invoice created.');
           this.form.controls.lines.clear();
           this.form.controls.lines.push(createInvoiceLineForm());
@@ -620,6 +639,7 @@ export class SalesInvoiceListPage {
       )
       .subscribe({
         next: () => {
+          this.issueCreditNoteDialogOpen.set(false);
           this.toastService.success('Credit note issued.');
           this.creditNoteForm.reset({ invoiceId: null, amount: null, description: '' });
           this.issuingCreditNote.set(false);

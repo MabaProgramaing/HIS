@@ -54,9 +54,10 @@ import { BudgetService } from './budget.service';
             <h1>Budgets</h1>
             <p class="bud-page__subtitle">Plan a monthly amount per account (optionally per cost center), then compare it against real posted activity (spec §51-54). Budgeted and Actual are both shown cumulatively from the fiscal year's start through the selected period. Posting a purchase invoice or an outgoing cheque past a budgeted amount is blocked; the current plan is the Original until it is revised, and a Forecast is always an estimate that never blocks anything.</p>
           </div>
+          <p-button label="New Budget" icon="pi pi-plus" (onClick)="createBudgetDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Budget">
+        <p-dialog header="New Budget" [modal]="true" [(visible)]="createBudgetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createBudget()" class="bud-page__form">
             <div class="bud-page__row">
               <label class="bud-page__field">
@@ -77,14 +78,14 @@ import { BudgetService } from './budget.service';
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Budget" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Budgets">
           @if (budgets().length === 0) {
             <div class="bud-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No budgets yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="budgets()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedBudget" (onRowSelect)="onSelectBudget($event.data)">
@@ -136,7 +137,10 @@ import { BudgetService } from './budget.service';
         </p-card>
 
         @if (selectedBudget() !== null) {
-          <p-card [header]="'Add Budget Line -- ' + selectedBudget()!.code">
+          <div class="billing-actions-row">
+            <p-button label="Add Budget Line" icon="pi pi-plus" (onClick)="addLineDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'Add Budget Line -- ' + selectedBudget()!.code" [modal]="true" [(visible)]="addLineDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="bud-page__form">
               <div class="bud-page__row">
                 <label class="bud-page__field">
@@ -176,7 +180,7 @@ import { BudgetService } from './budget.service';
                 <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" label="Add Line" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'Budget Lines -- ' + selectedBudget()!.code">
             @if (!isEditable(selectedBudget()!)) {
@@ -338,6 +342,8 @@ export class BudgetListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly createBudgetDialogOpen = signal(false);
+  protected readonly addLineDialogOpen = signal(false);
   protected readonly budgets = signal<Budget[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly costCenters = signal<CostCenter[]>([]);
@@ -542,6 +548,7 @@ export class BudgetListPage {
 
     this.budgetService.create({ code: value.code, name: value.name, fiscalYearId: value.fiscalYearId }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createBudgetDialogOpen.set(false);
         this.toastService.success('Budget created.');
         this.createForm.reset({ code: '', name: '', fiscalYearId: null });
         this.creating.set(false);
@@ -585,6 +592,7 @@ export class BudgetListPage {
       )
       .subscribe({
         next: () => {
+          this.addLineDialogOpen.set(false);
           this.toastService.success('Budget line added.');
           this.lineForm.reset({ accountId: null, costCenterId: null, departmentId: null, branchId: null, projectId: null, fiscalPeriodId: null, budgetedAmount: null });
           this.addingLine.set(false);

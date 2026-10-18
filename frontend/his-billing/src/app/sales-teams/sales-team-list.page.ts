@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -21,6 +22,7 @@ import { SalesTeamService } from './sales-team.service';
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -44,10 +46,11 @@ import { SalesTeamService } from './sales-team.service';
             <h1>Sales Teams</h1>
             <p class="st-page__subtitle">A second, independent reporting dimension for salespeople (spec §19), alongside Sales Territory. Assign a salesperson to a team from the Salespeople page, then roll up their combined revenue here.</p>
           </div>
+          <p-button label="New Sales Team" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="st-page__grid">
-          <p-card header="New Sales Team">
+          <p-dialog header="New Sales Team" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="st-page__form">
               <label class="st-page__field">
                 Code <span class="st-page__required" aria-hidden="true">*</span>
@@ -61,7 +64,7 @@ import { SalesTeamService } from './sales-team.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Sales Team" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -78,7 +81,7 @@ import { SalesTeamService } from './sales-team.service';
               <div class="st-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No sales teams yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__subtitle">Add one using the button above.</p>
               </div>
             } @else {
               <p-table [value]="teams()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedTeam" (onRowSelect)="onSelectTeam($event.data)">
@@ -144,6 +147,7 @@ export class SalesTeamListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly teams = signal<SalesTeam[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
@@ -207,6 +211,7 @@ export class SalesTeamListPage {
 
     this.salesTeamService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success('Sales team created.');
         this.form.reset();
         this.creating.set(false);

@@ -57,9 +57,11 @@ function today(): string {
             <h1>Fixed Assets</h1>
             <p class="fa-page__subtitle">Registering an asset posts nothing -- acquisition is assumed already recorded elsewhere. <strong>Run Depreciation</strong> posts Dr Depreciation Expense / Cr Accumulated Depreciation each period; <strong>Dispose</strong> writes the asset off the books entirely with no proceeds; <strong>Sell</strong> books real sale proceeds plus a gain or loss for the difference against net book value; <strong>Record Impairment</strong> writes down net book value directly when it's fallen below recoverable value, without disposing the asset; <strong>Transfer</strong> reassigns the asset's current cost center -- a location change only, nothing posts to the GL (spec §36-38).</p>
           </div>
+          <p-button label="New Fixed Asset" icon="pi pi-plus" (onClick)="createAssetDialogOpen.set(true)" />
+          <p-button label="Merge Assets" icon="pi pi-plus" (onClick)="mergeAssetsDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Fixed Asset">
+        <p-dialog header="New Fixed Asset" [modal]="true" [(visible)]="createAssetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createAsset()" class="fa-page__form">
             <div class="fa-page__row">
               <label class="fa-page__field">
@@ -140,7 +142,7 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Asset" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Fixed Assets">
           <div class="fa-page__toolbar">
@@ -184,7 +186,7 @@ function today(): string {
             <div class="fa-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No fixed assets yet</p>
-              <p class="billing-empty__subtitle">Register one using the form above.</p>
+              <p class="billing-empty__subtitle">Register one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="assets()" [loading]="loading()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedAsset" (onRowSelect)="onSelectAsset($event.data)">
@@ -254,7 +256,7 @@ function today(): string {
           }
         </p-card>
 
-        <p-card header="Merge Assets">
+        <p-dialog header="Merge Assets" [modal]="true" [(visible)]="mergeAssetsDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="fa-page__subtitle">Combines two Active assets, neither with any depreciation, impairment, or revaluation history yet, into one new asset. Both sources must share the same three GL accounts; the merged asset inherits them and its own cost is the two sources' costs added together. Posts nothing to the GL. Both sources become Disposed.</p>
           <form [formGroup]="mergeForm" (ngSubmit)="mergeAssets()" class="fa-page__form">
             <div class="fa-page__row">
@@ -304,7 +306,7 @@ function today(): string {
               <p-button type="submit" [loading]="merging()" [disabled]="mergeForm.invalid" label="Merge Assets" severity="warn" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         @if (selectedAsset() !== null) {
           <p-card [header]="'Depreciation Ledger -- ' + selectedAsset()!.code">
@@ -331,7 +333,10 @@ function today(): string {
           </p-card>
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'Sell Asset -- ' + selectedAsset()!.code">
+            <div class="billing-actions-row">
+              <p-button label="Sell Asset" icon="pi pi-plus" (onClick)="sellDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'Sell Asset -- ' + selectedAsset()!.code" [modal]="true" [(visible)]="sellDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">Posts Dr the Proceeds Account above for the sale price, Dr Accumulated Depreciation (if any), Cr the asset's own cost account, and a Dr/Cr plug on the Gain/Loss Account above for the difference against net book value ({{ selectedAsset()!.netBookValue | number: '1.2-2' }}).</p>
               <form [formGroup]="sellForm" (ngSubmit)="sell()" class="fa-page__form">
                 <div class="fa-page__row">
@@ -349,7 +354,7 @@ function today(): string {
                   <p-button type="submit" [loading]="selling()" [disabled]="sellForm.invalid" label="Sell Asset" severity="warn" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           <p-card [header]="'Impairment Ledger -- ' + selectedAsset()!.code">
@@ -376,7 +381,10 @@ function today(): string {
           </p-card>
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'Record Impairment -- ' + selectedAsset()!.code">
+            <div class="billing-actions-row">
+              <p-button label="Record Impairment" icon="pi pi-plus" (onClick)="recordImpairmentDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'Record Impairment -- ' + selectedAsset()!.code" [modal]="true" [(visible)]="recordImpairmentDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">Posts Dr the Impairment Loss Account above, Cr Accumulated Depreciation (the same contra-asset account depreciation uses). Cannot exceed the current net book value ({{ selectedAsset()!.netBookValue | number: '1.2-2' }}).</p>
               <form [formGroup]="impairmentForm" (ngSubmit)="recordImpairment()" class="fa-page__form">
                 <div class="fa-page__row">
@@ -394,7 +402,7 @@ function today(): string {
                   <p-button type="submit" [loading]="impairing()" [disabled]="impairmentForm.invalid" label="Record Impairment" severity="warn" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           <p-card [header]="'Transfer -- ' + selectedAsset()!.code">
@@ -431,7 +439,10 @@ function today(): string {
           </p-card>
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'Revalue Asset -- ' + selectedAsset()!.code">
+            <div class="billing-actions-row">
+              <p-button label="Revalue Asset" icon="pi pi-plus" (onClick)="revalueAssetDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'Revalue Asset -- ' + selectedAsset()!.code" [modal]="true" [(visible)]="revalueAssetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">Adjusts the asset's carrying value. A positive amount posts Dr the asset's own cost account / Cr the Revaluation Account above; a negative amount posts the reverse. Current cost: {{ selectedAsset()!.acquisitionCost | number: '1.2-2' }}.</p>
               <form [formGroup]="revalueForm" (ngSubmit)="revalueAsset()" class="fa-page__form">
                 <div class="fa-page__row">
@@ -449,11 +460,14 @@ function today(): string {
                   <p-button type="submit" [loading]="revaluing()" [disabled]="revalueForm.invalid" label="Revalue Asset" severity="warn" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'Split Asset -- ' + selectedAsset()!.code">
+            <div class="billing-actions-row">
+              <p-button label="Split Asset" icon="pi pi-plus" (onClick)="splitAssetDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'Split Asset -- ' + selectedAsset()!.code" [modal]="true" [(visible)]="splitAssetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">Divides this asset into two independently-tracked assets, each inheriting its GL accounts, acquisition date, and cost center. The two parts' costs must sum exactly to the current cost ({{ selectedAsset()!.acquisitionCost | number: '1.2-2' }}). Only allowed while the asset has no depreciation, impairment, or revaluation history yet -- posts nothing to the GL, since the total booked value is unchanged.</p>
               <form [formGroup]="splitForm" (ngSubmit)="splitAsset()" class="fa-page__form">
                 <div class="fa-page__row">
@@ -513,7 +527,7 @@ function today(): string {
                   <p-button type="submit" [loading]="splitting()" [disabled]="splitForm.invalid" label="Split Asset" severity="warn" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
         }
       </div>
@@ -542,6 +556,12 @@ function today(): string {
 export class FixedAssetListPage {
   private readonly fixedAssetService = inject(FixedAssetService);
   private readonly companyService = inject(CompanyService);
+  protected readonly createAssetDialogOpen = signal(false);
+  protected readonly mergeAssetsDialogOpen = signal(false);
+  protected readonly sellDialogOpen = signal(false);
+  protected readonly recordImpairmentDialogOpen = signal(false);
+  protected readonly revalueAssetDialogOpen = signal(false);
+  protected readonly splitAssetDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly accountService = inject(AccountService);
@@ -739,6 +759,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.createAssetDialogOpen.set(false);
           this.toastService.success('Fixed asset created.');
           this.createForm.reset({
             code: '',
@@ -893,6 +914,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.sellDialogOpen.set(false);
           this.toastService.success('Asset sold.');
           this.sellForm.reset({ saleProceeds: null, description: '' });
           this.selling.set(false);
@@ -942,6 +964,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.recordImpairmentDialogOpen.set(false);
           this.toastService.success('Impairment recorded.');
           this.impairmentForm.reset({ impairmentAmount: null, description: '' });
           this.impairing.set(false);
@@ -992,6 +1015,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.revalueAssetDialogOpen.set(false);
           this.toastService.success('Asset revalued.');
           this.revalueForm.reset({ adjustmentAmount: null, description: '' });
           this.revaluing.set(false);
@@ -1055,6 +1079,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.splitAssetDialogOpen.set(false);
           this.toastService.success('Asset split into two new assets.');
           this.splitForm.reset({
             codeA: '',
@@ -1114,6 +1139,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.mergeAssetsDialogOpen.set(false);
           this.toastService.success('Assets merged into a new asset.');
           this.mergeForm.reset({
             sourceAId: null,

@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -24,6 +25,7 @@ import { SalespersonService } from './salesperson.service';
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -46,9 +48,10 @@ import { SalespersonService } from './salesperson.service';
             <h1>Salespeople</h1>
             <p class="sp-page__subtitle">Attribute Sales Invoices to a salesperson from the Sales Invoices page, then look up revenue/commission here (spec §19). Revenue only counts invoices that have actually posted (Posted/PartiallyPaid/Paid) -- a Draft, Voided, or Cancelled invoice isn't revenue. Commission uses a salesperson's highest-qualifying Commission Rule tier for their revenue, if they have any, otherwise their own flat Commission %.</p>
           </div>
+          <p-button label="New Salesperson" icon="pi pi-plus" (onClick)="createSalespersonDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Salesperson">
+        <p-dialog header="New Salesperson" [modal]="true" [(visible)]="createSalespersonDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createSalesperson()" class="sp-page__form">
             <div class="sp-page__row">
               <label class="sp-page__field">
@@ -73,14 +76,14 @@ import { SalespersonService } from './salesperson.service';
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Salesperson" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Salespeople">
           @if (salespeople().length === 0) {
             <div class="sp-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No salespeople yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="salespeople()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedSalesperson" (onRowSelect)="onSelectSalesperson($event.data)">
@@ -161,7 +164,10 @@ import { SalespersonService } from './salesperson.service';
             </div>
           </p-card>
 
-          <p-card [header]="'Add Commission Rule -- ' + selectedSalesperson()!.code">
+          <div class="billing-actions-row">
+            <p-button label="Add Commission Rule" icon="pi pi-plus" (onClick)="createCommissionRuleDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'Add Commission Rule -- ' + selectedSalesperson()!.code" [modal]="true" [(visible)]="createCommissionRuleDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="sp-page__subtitle">Revenue at or above the minimum uses this rate instead of the flat rate, once this is the highest-qualifying tier -- not a marginal/graduated blend.</p>
             <form [formGroup]="commissionRuleForm" (ngSubmit)="createCommissionRule()" class="sp-page__form">
               <div class="sp-page__row">
@@ -179,7 +185,7 @@ import { SalespersonService } from './salesperson.service';
                 <p-button type="submit" [loading]="creatingCommissionRule()" [disabled]="commissionRuleForm.invalid" label="Add Rule" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'Commission Rules -- ' + selectedSalesperson()!.code">
             @if (commissionRules().length === 0) {
@@ -204,7 +210,10 @@ import { SalespersonService } from './salesperson.service';
             }
           </p-card>
 
-          <p-card [header]="'Set Sales Target -- ' + selectedSalesperson()!.code">
+          <div class="billing-actions-row">
+            <p-button label="Set Sales Target" icon="pi pi-plus" (onClick)="createTargetDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'Set Sales Target -- ' + selectedSalesperson()!.code" [modal]="true" [(visible)]="createTargetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="targetForm" (ngSubmit)="createTarget()" class="sp-page__form">
               <div class="sp-page__row">
                 <label class="sp-page__field">
@@ -221,12 +230,12 @@ import { SalespersonService } from './salesperson.service';
                 <p-button type="submit" [loading]="creatingTarget()" [disabled]="targetForm.invalid" label="Set Target" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'Sales Targets -- ' + selectedSalesperson()!.code">
             @if (targets().length === 0) {
               <div class="sp-page__empty">
-                <p class="billing-empty__subtitle">No targets set yet -- use the form above.</p>
+                <p class="billing-empty__subtitle">No targets set yet -- use the button above.</p>
               </div>
             } @else {
               <p-table [value]="targets()" dataKey="id" styleClass="billing-table">
@@ -286,6 +295,9 @@ export class SalespersonListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly createSalespersonDialogOpen = signal(false);
+  protected readonly createCommissionRuleDialogOpen = signal(false);
+  protected readonly createTargetDialogOpen = signal(false);
   protected readonly salespeople = signal<Salesperson[]>([]);
   protected readonly territories = signal<SalesTerritory[]>([]);
   protected readonly territoryOptions = computed(() => this.territories().map((t) => ({ id: t.id, label: `${t.code} -- ${t.name}` })));
@@ -423,6 +435,7 @@ export class SalespersonListPage {
       .create({ code: value.code, name: value.name, email: value.email || null, commissionPercentage: value.commissionPercentage }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.createSalespersonDialogOpen.set(false);
           this.toastService.success('Salesperson created.');
           this.createForm.reset({ code: '', name: '', email: '', commissionPercentage: null });
           this.creating.set(false);
@@ -454,6 +467,7 @@ export class SalespersonListPage {
 
     this.salespersonService.createTarget(salesperson.id, { fiscalPeriodId, targetAmount }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createTargetDialogOpen.set(false);
         this.toastService.success('Sales target set.');
         this.targetForm.reset({ fiscalPeriodId: null, targetAmount: null });
         this.creatingTarget.set(false);
@@ -488,6 +502,7 @@ export class SalespersonListPage {
 
     this.salespersonService.createCommissionRule(salesperson.id, { minimumRevenue, commissionPercentage }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createCommissionRuleDialogOpen.set(false);
         this.toastService.success('Commission rule added.');
         this.commissionRuleForm.reset({ minimumRevenue: null, commissionPercentage: null });
         this.creatingCommissionRule.set(false);

@@ -3,6 +3,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -16,7 +17,7 @@ import { PostingRuleService } from './posting-rule.service';
 @Component({
   selector: 'his-billing-posting-rule-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, ReactiveFormsModule, BillingNavComponent, InventoryPostingAccountsComponent, ButtonModule, CardModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, FormsModule, ReactiveFormsModule, BillingNavComponent, InventoryPostingAccountsComponent, ButtonModule, CardModule, DialogModule, SelectModule, TableModule, TagModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -33,9 +34,10 @@ import { PostingRuleService } from './posting-rule.service';
               configured here; an account chosen on the document itself always wins.
             </p>
           </div>
+          <p-button label="New Posting Rule" icon="pi pi-plus" (onClick)="ruleDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="editingId() === null ? 'New Posting Rule' : 'Edit Posting Rule -- ' + editingEvent()">
+        <p-dialog [header]="editingId() === null ? 'New Posting Rule' : 'Edit Posting Rule -- ' + editingEvent()" [modal]="true" [(visible)]="ruleDialogOpen" (onHide)="cancelEdit()" [style]="{ width: 'min(48rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="pr-page__form">
             <div class="pr-page__row">
               <label class="pr-page__field">
@@ -73,7 +75,7 @@ import { PostingRuleService } from './posting-rule.service';
               <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="editingId() === null ? 'Add Posting Rule' : 'Save Changes'" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Posting Rules">
           @if (rules().length === 0) {
@@ -121,6 +123,7 @@ export class PostingRuleListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly ruleDialogOpen = signal(false);
   protected readonly rules = signal<PostingRule[]>([]);
   protected readonly eventTypes = signal<PostingRuleEventType[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -154,6 +157,7 @@ export class PostingRuleListPage {
   }
 
   protected startEdit(rule: PostingRule): void {
+    this.ruleDialogOpen.set(true);
     this.editingId.set(rule.id);
     this.editingEvent.set(rule.event);
     this.form.setValue({
@@ -165,6 +169,7 @@ export class PostingRuleListPage {
   }
 
   protected cancelEdit(): void {
+    this.ruleDialogOpen.set(false);
     this.editingId.set(null);
     this.form.reset({ event: null, debitAccountId: null, creditAccountId: null, taxAccountId: null });
   }

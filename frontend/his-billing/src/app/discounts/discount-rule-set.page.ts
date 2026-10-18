@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, InputComponent, SelectComponent, ToastService 
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Customer, CustomerGroup } from '../customers/customer.models';
@@ -75,6 +76,7 @@ const KIND_HINTS: Record<DiscountKind, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -104,6 +106,8 @@ const KIND_HINTS: Record<DiscountKind, string> = {
               reached, then the larger discount.
             </p>
           </div>
+          <p-button label="New Discount Rule Set" icon="pi pi-plus" (onClick)="createRuleSetDialogOpen.set(true)" />
+          <p-button label="Add Rule" icon="pi pi-plus" (onClick)="addRuleDialogOpen.set(true)" />
         </header>
 
         <p-card header="Calculation Order">
@@ -124,7 +128,7 @@ const KIND_HINTS: Record<DiscountKind, string> = {
           }
         </p-card>
 
-        <p-card header="New Discount Rule Set">
+        <p-dialog header="New Discount Rule Set" [modal]="true" [(visible)]="createRuleSetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="ruleSetForm" (ngSubmit)="createRuleSet()" class="disc-page__form">
             <div class="disc-page__row">
               <gl-input label="Code" [required]="true" formControlName="code" />
@@ -152,9 +156,9 @@ const KIND_HINTS: Record<DiscountKind, string> = {
               <p-button type="submit" [loading]="creatingSet()" [disabled]="ruleSetForm.invalid" label="Create Rule Set" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
-        <p-card header="Add Rule">
+        <p-dialog header="Add Rule" [modal]="true" [(visible)]="addRuleDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="disc-page__subtitle">Appends a rule to a set. A tiered discount is several rules in one set with rising minimums.</p>
           <form [formGroup]="ruleForm" (ngSubmit)="addRule()" class="disc-page__form">
             <div class="disc-page__row">
@@ -176,7 +180,7 @@ const KIND_HINTS: Record<DiscountKind, string> = {
               <p-button type="submit" [loading]="addingRule()" [disabled]="ruleForm.invalid" label="Add Rule" severity="secondary" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card>
           <ng-template #header>
@@ -254,6 +258,8 @@ export class DiscountRuleSetPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly createRuleSetDialogOpen = signal(false);
+  protected readonly addRuleDialogOpen = signal(false);
   protected readonly directions: { id: DiscountDirection; label: string }[] = [
     { id: 'Sales', label: 'Sales' },
     { id: 'Purchase', label: 'Purchases' },
@@ -413,6 +419,7 @@ export class DiscountRuleSetPage {
       )
       .subscribe({
         next: ({ id }) => {
+          this.createRuleSetDialogOpen.set(false);
           this.toastService.success('Discount rule set created -- now add its rules.');
           this.ruleSetForm.reset({ kind: value.kind, direction: value.direction, application: value.application, effectiveFrom: today() });
           this.ruleForm.patchValue({ ruleSetId: id });
@@ -456,6 +463,7 @@ export class DiscountRuleSetPage {
       )
       .subscribe({
         next: () => {
+          this.addRuleDialogOpen.set(false);
           this.toastService.success('Rule added.');
           this.ruleForm.reset({ ruleSetId: value.ruleSetId, stage: value.stage, valueType: value.valueType, minimumQuantity: '0', minimumAmount: '0' });
           this.addingRule.set(false);

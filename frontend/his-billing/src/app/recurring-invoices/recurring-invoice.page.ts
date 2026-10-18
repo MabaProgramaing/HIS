@@ -5,6 +5,7 @@ import { ApiClient, AppShellLayoutComponent, AuthService, InputComponent, Select
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Observable } from 'rxjs';
@@ -71,6 +72,7 @@ const FREQUENCIES: { value: RecurrenceFrequency; label: string }[] = [
     CardModule,
     CheckboxModule,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     InputComponent,
     InvoiceLinesEditorComponent,
@@ -95,13 +97,16 @@ const FREQUENCIES: { value: RecurrenceFrequency; label: string }[] = [
               once per occurrence, priced by the same rules as an invoice keyed by hand.
             </p>
           </div>
+          @if (canWrite()) {
+            <p-button label="New Recurring Invoice" icon="pi pi-plus" (onClick)="templateDialogOpen.set(true)" />
+          }
           @if (canRun()) {
             <p-button label="Raise Due Now" icon="pi pi-play" severity="secondary" [loading]="running()" (onClick)="generateDue()" />
           }
         </header>
 
         @if (canWrite()) {
-          <p-card [header]="editing() ? 'Edit -- ' + editing()!.code : 'New Recurring Invoice'">
+          <p-dialog [header]="editing() ? 'Edit -- ' + editing()!.code : 'New Recurring Invoice'" [modal]="true" [(visible)]="templateDialogOpen" (onHide)="resetForm()" [style]="{ width: 'min(64rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
               <div class="inv-page__row">
                 <gl-input label="Code" [required]="true" formControlName="code" />
@@ -138,7 +143,7 @@ const FREQUENCIES: { value: RecurrenceFrequency; label: string }[] = [
                 <p-button type="submit" [label]="editing() ? 'Save Changes' : 'Create'" [loading]="saving()" [disabled]="form.invalid" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         <p-card header="Schedules">
@@ -201,6 +206,7 @@ export class RecurringInvoicePage {
   private readonly toast = inject(ToastService);
   private readonly auth = inject(AuthService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly templateDialogOpen = signal(false);
   protected readonly lookups = inject(SalesDocumentLookups);
 
   protected readonly frequencies = FREQUENCIES;
@@ -235,6 +241,7 @@ export class RecurringInvoicePage {
   }
 
   protected edit(r: RecurringInvoice): void {
+    this.templateDialogOpen.set(true);
     this.editing.set(r);
     // The code is how people refer to the schedule; it stays.
     this.form.controls.code.disable();
@@ -270,6 +277,7 @@ export class RecurringInvoicePage {
   }
 
   protected resetForm(): void {
+    this.templateDialogOpen.set(false);
     this.editing.set(null);
     this.form.controls.code.enable();
     this.form.controls.lines.clear();

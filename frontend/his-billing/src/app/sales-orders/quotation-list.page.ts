@@ -5,6 +5,7 @@ import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } 
 import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Observable, catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
@@ -35,6 +36,7 @@ import { CompanyService } from '../shared/company.service';
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -60,9 +62,10 @@ import { CompanyService } from '../shared/company.service';
             <h1>Quotations</h1>
             <p class="inv-page__subtitle">Priced exactly as the invoice will be. A sent quotation is never edited -- revise it to issue the next version. Once the customer accepts, convert it to a sales order without re-keying anything.</p>
           </div>
+          <p-button label="New Quotation" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Quotation">
+        <p-dialog header="New Quotation" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
               <gl-select label="Customer" [required]="true" formControlName="customerId" [options]="lookups.customerOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select customer..." />
@@ -98,14 +101,14 @@ import { CompanyService } from '../shared/company.service';
               <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Create Draft Quotation" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Quotations">
           @if (quotations().length === 0) {
             <div class="inv-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No quotations yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <div class="inv-page__row">
@@ -186,6 +189,7 @@ export class QuotationListPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly saveDialogOpen = signal(false);
   protected readonly lookups = inject(SalesDocumentLookups);
   protected readonly companyOptions = signal<{ id: string; label: string }[]>([]);
   private readonly priceListService = inject(PriceListService);
@@ -274,6 +278,7 @@ export class QuotationListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success('Quotation created.');
           this.form.controls.lines.clear();
           this.form.controls.lines.push(createInvoiceLineForm());

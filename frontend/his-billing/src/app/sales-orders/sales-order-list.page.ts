@@ -5,6 +5,7 @@ import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } 
 import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -40,6 +41,7 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -66,9 +68,10 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
             <h1>Sales Orders</h1>
             <p class="inv-page__subtitle">Confirming an order reserves its goods: they stay On Hand but leave Available, so nobody else can be promised them. Deliveries issue the stock; goods are invoiced from their delivery notes, services straight from the order.</p>
           </div>
+          <p-button label="New Sales Order" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Sales Order">
+        <p-dialog header="New Sales Order" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
               <gl-select label="Customer" [required]="true" formControlName="customerId" [options]="lookups.customerOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select customer..." />
@@ -127,7 +130,7 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
               <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" label="Create Draft Order" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Sales Orders">
           <div class="inv-page__row">
@@ -229,6 +232,7 @@ export class SalesOrderListPage {
   private readonly salesControlBreach = inject(SalesControlBreachService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly saveDialogOpen = signal(false);
   protected readonly lookups = inject(SalesDocumentLookups);
   protected readonly companyOptions = signal<{ id: string; label: string }[]>([]);
   private readonly priceListService = inject(PriceListService);
@@ -378,6 +382,7 @@ export class SalesOrderListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success('Sales order created.');
           this.form.controls.lines.clear();
           this.form.controls.lines.push(createInvoiceLineForm());

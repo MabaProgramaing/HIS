@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -23,6 +24,7 @@ function today(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
@@ -45,10 +47,11 @@ function today(): string {
               Units of the base currency one unit of another currency is worth. A Journal Entry line uses whichever rate is effective on or before its entry date.
             </p>
           </div>
+          <p-button label="New Exchange Rate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="rate-page__grid">
-          <p-card header="New Exchange Rate">
+          <p-dialog header="New Exchange Rate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="rate-page__hint">Rates are never edited -- to correct one, add a new rate with a later effective date.</p>
             <form [formGroup]="form" (ngSubmit)="save()" class="rate-page__form">
               <label class="rate-page__field">
@@ -67,14 +70,14 @@ function today(): string {
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Rate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card header="Rates">
             @if (rates().length === 0) {
               <div class="rate-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-percentage" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No exchange rates yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left -- required before a non-base-currency journal entry line can be posted.</p>
+                <p class="billing-empty__subtitle">Add one using the button above -- required before a non-base-currency journal entry line can be posted.</p>
               </div>
             } @else {
               <p-table [value]="rates()" dataKey="id" styleClass="billing-table">
@@ -109,6 +112,7 @@ export class ExchangeRateListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly rates = signal<ExchangeRate[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly creating = signal(false);
@@ -143,6 +147,7 @@ export class ExchangeRateListPage {
       .create({ currencyCode: value.currencyCode, rate: value.rate, effectiveDate: value.effectiveDate, source: 'Manual' }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success('Exchange rate recorded.');
           this.form.reset({ rate: 0, effectiveDate: today() });
           this.creating.set(false);

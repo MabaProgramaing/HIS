@@ -5,6 +5,7 @@ import { ApiClient, AppShellLayoutComponent, AuthService, ToastService } from '@
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -79,6 +80,7 @@ function today(): string {
     CardModule,
     CheckboxModule,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     InputTextModule,
     ReactiveFormsModule,
@@ -101,13 +103,16 @@ function today(): string {
               approval -- or posted directly when Auto-post is set -- exactly once per occurrence.
             </p>
           </div>
+          @if (canWrite()) {
+            <p-button label="New Template" icon="pi pi-plus" (onClick)="templateDialogOpen.set(true)" />
+          }
           @if (canRun()) {
             <p-button label="Generate Due Now" icon="pi pi-play" severity="secondary" [loading]="running()" (onClick)="generateDue()" />
           }
         </header>
 
         @if (canWrite()) {
-          <p-card [header]="editing() ? 'Edit Template -- ' + editing()!.code : 'New Template'">
+          <p-dialog [header]="editing() ? 'Edit Template -- ' + editing()!.code : 'New Template'" [modal]="true" [(visible)]="templateDialogOpen" (onHide)="resetForm()" [style]="{ width: 'min(64rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="rj-page__form">
               <div class="rj-page__row">
                 <label class="rj-page__field">
@@ -193,7 +198,7 @@ function today(): string {
                 <p-button type="submit" [label]="editing() ? 'Save Changes' : 'Create Template'" [loading]="creating()" [disabled]="form.invalid || !balanced()" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         <p-card header="Templates">
@@ -294,6 +299,7 @@ export class RecurringJournalPage {
   private readonly companyService = inject(CompanyService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly templateDialogOpen = signal(false);
   protected readonly frequencies = FREQUENCIES;
   protected readonly accounts = signal<Account[]>([]);
   protected readonly templates = signal<RecurringJournalTemplate[]>([]);
@@ -376,6 +382,7 @@ export class RecurringJournalPage {
 
   /** Loads a template into the form; saving then rewrites it instead of creating a new one. */
   protected edit(t: RecurringJournalTemplate): void {
+    this.templateDialogOpen.set(true);
     this.editing.set(t);
     this.lines.clear();
     t.lines.forEach(() => this.lines.push(this.lineGroup()));
@@ -404,6 +411,7 @@ export class RecurringJournalPage {
   }
 
   protected resetForm(): void {
+    this.templateDialogOpen.set(false);
     this.editing.set(null);
     this.lines.clear();
     this.lines.push(this.lineGroup());

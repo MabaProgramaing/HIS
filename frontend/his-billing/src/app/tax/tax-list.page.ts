@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -27,6 +28,7 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -50,9 +52,13 @@ function today(): string {
             <h1>Tax</h1>
             <p class="tax-page__subtitle">Tax Codes hold a rate effective over a date range (spec §39-40). Recording a tax transaction posts just the tax portion -- the taxable amount itself is assumed already recorded elsewhere (a Sales/Purchase Invoice or manual entry). Output tax is collected on a sale (owed to the tax authority); Input tax is paid on a purchase (reclaimable).</p>
           </div>
+          <p-button label="New Tax Code" icon="pi pi-plus" (onClick)="createTaxCodeDialogOpen.set(true)" />
+          <p-button label="Record Tax Transaction" icon="pi pi-plus" (onClick)="recordTransactionDialogOpen.set(true)" />
+          <p-button label="New Tax Group" icon="pi pi-plus" (onClick)="createTaxGroupDialogOpen.set(true)" />
+          <p-button label="Add Tax Group Member" icon="pi pi-plus" (onClick)="addTaxGroupMemberDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Tax Code">
+        <p-dialog header="New Tax Code" [modal]="true" [(visible)]="createTaxCodeDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createCodeForm" (ngSubmit)="createTaxCode()" class="tax-page__form">
             <div class="tax-page__row">
               <label class="tax-page__field">
@@ -81,14 +87,14 @@ function today(): string {
               <p-button type="submit" [loading]="creatingCode()" [disabled]="createCodeForm.invalid" label="Create Tax Code" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Tax Codes">
           @if (taxCodes().length === 0) {
             <div class="tax-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-percentage" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No tax codes yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="taxCodes()" dataKey="id" styleClass="billing-table">
@@ -122,7 +128,7 @@ function today(): string {
           }
         </p-card>
 
-        <p-card header="Record Tax Transaction">
+        <p-dialog header="Record Tax Transaction" [modal]="true" [(visible)]="recordTransactionDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="transactionForm" (ngSubmit)="recordTransaction()" class="tax-page__form">
             <div class="tax-page__row">
               <label class="tax-page__field">
@@ -168,7 +174,7 @@ function today(): string {
               <p-button type="submit" [loading]="recording()" [disabled]="transactionForm.invalid" label="Record Transaction" severity="secondary" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Tax Summary">
           <div class="tax-page__row">
@@ -235,7 +241,7 @@ function today(): string {
           }
         </p-card>
 
-        <p-card header="New Tax Group">
+        <p-dialog header="New Tax Group" [modal]="true" [(visible)]="createTaxGroupDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="tax-page__subtitle">A named bundle of tax codes applied together as one unit (spec §39 Tax Groups) -- e.g. a federal tax plus a local tax on the same sale.</p>
           <form [formGroup]="createGroupForm" (ngSubmit)="createTaxGroup()" class="tax-page__form">
             <div class="tax-page__row">
@@ -253,9 +259,9 @@ function today(): string {
               <p-button type="submit" [loading]="creatingGroup()" [disabled]="createGroupForm.invalid" label="Add Tax Group" severity="secondary" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
-        <p-card header="Add Tax Group Member">
+        <p-dialog header="Add Tax Group Member" [modal]="true" [(visible)]="addTaxGroupMemberDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="tax-page__subtitle">Appends a tax code to a group, after whatever members it already has -- the order compounding applies in.</p>
           <form [formGroup]="addMemberForm" (ngSubmit)="addTaxGroupMember()" class="tax-page__form">
             <div class="tax-page__row">
@@ -280,7 +286,7 @@ function today(): string {
               <p-button type="submit" [loading]="addingMember()" [disabled]="addMemberForm.invalid" label="Add Member" severity="secondary" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Tax Groups">
           @if (taxGroups().length === 0) {
@@ -330,6 +336,10 @@ export class TaxListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly createTaxCodeDialogOpen = signal(false);
+  protected readonly recordTransactionDialogOpen = signal(false);
+  protected readonly createTaxGroupDialogOpen = signal(false);
+  protected readonly addTaxGroupMemberDialogOpen = signal(false);
   protected readonly directions: { label: string; value: TaxDirection }[] = [
     { label: 'Output (collected on a sale)', value: 'Output' },
     { label: 'Input (paid on a purchase)', value: 'Input' },
@@ -442,6 +452,7 @@ export class TaxListPage {
       .createCode({ code: value.code, name: value.name, rate: value.rate, effectiveFrom: value.effectiveFrom, effectiveTo: value.effectiveTo || null }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.createTaxCodeDialogOpen.set(false);
           this.toastService.success('Tax code created.');
           this.createCodeForm.reset({ code: '', name: '', rate: null, effectiveFrom: today(), effectiveTo: '' });
           this.creatingCode.set(false);
@@ -490,6 +501,7 @@ export class TaxListPage {
       )
       .subscribe({
         next: () => {
+          this.recordTransactionDialogOpen.set(false);
           this.toastService.success('Tax transaction recorded.');
           this.transactionForm.reset({
             taxCodeId: null,
@@ -524,6 +536,7 @@ export class TaxListPage {
 
     this.taxService.createGroup({ code: value.code, name: value.name }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createTaxGroupDialogOpen.set(false);
         this.toastService.success('Tax group created.');
         this.createGroupForm.reset({ code: '', name: '' });
         this.creatingGroup.set(false);
@@ -551,6 +564,7 @@ export class TaxListPage {
 
     this.taxService.addGroupMember(value.taxGroupId, { taxCodeId: value.taxCodeId, isCompound: value.isCompound }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.addTaxGroupMemberDialogOpen.set(false);
         this.toastService.success('Tax group member added.');
         this.addMemberForm.reset({ taxGroupId: null, taxCodeId: null, isCompound: false });
         this.addingMember.set(false);

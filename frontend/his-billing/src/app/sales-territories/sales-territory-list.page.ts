@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -21,6 +22,7 @@ import { SalesTerritoryService } from './sales-territory.service';
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -44,10 +46,11 @@ import { SalesTerritoryService } from './sales-territory.service';
             <h1>Sales Territories</h1>
             <p class="st-page__subtitle">A reporting dimension for salespeople (spec §19). Assign a salesperson to a territory from the Salespeople page, then roll up their combined revenue here.</p>
           </div>
+          <p-button label="New Sales Territory" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="st-page__grid">
-          <p-card header="New Sales Territory">
+          <p-dialog header="New Sales Territory" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="st-page__form">
               <label class="st-page__field">
                 Code <span class="st-page__required" aria-hidden="true">*</span>
@@ -61,7 +64,7 @@ import { SalesTerritoryService } from './sales-territory.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Sales Territory" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -78,7 +81,7 @@ import { SalesTerritoryService } from './sales-territory.service';
               <div class="st-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-map" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No sales territories yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__subtitle">Add one using the button above.</p>
               </div>
             } @else {
               <p-table [value]="territories()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedTerritory" (onRowSelect)="onSelectTerritory($event.data)">
@@ -144,6 +147,7 @@ export class SalesTerritoryListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly territories = signal<SalesTerritory[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
@@ -207,6 +211,7 @@ export class SalesTerritoryListPage {
 
     this.salesTerritoryService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success('Sales territory created.');
         this.form.reset();
         this.creating.set(false);

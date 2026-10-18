@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -27,6 +28,7 @@ const DOCUMENT_TYPES: { label: string; value: NumberingDocumentType }[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
@@ -52,10 +54,11 @@ const DOCUMENT_TYPES: { label: string; value: NumberingDocumentType }[] = [
               sensible defaults -- pre-configure one here only to pick a different prefix, padding, or starting value.
             </p>
           </div>
+          <p-button label="New Numbering Sequence" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="numbering-page__grid">
-          <p-card header="New Numbering Sequence">
+          <p-dialog header="New Numbering Sequence" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="numbering-page__form">
               <label class="numbering-page__field">
                 Document Type <span class="numbering-page__required" aria-hidden="true">*</span>
@@ -81,7 +84,7 @@ const DOCUMENT_TYPES: { label: string; value: NumberingDocumentType }[] = [
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Create Sequence" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card header="Sequences">
             @if (sequences().length === 0) {
@@ -127,6 +130,7 @@ export class NumberingSequenceListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly documentTypes = DOCUMENT_TYPES;
   protected readonly sequences = signal<NumberingSequence[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
@@ -169,6 +173,7 @@ export class NumberingSequenceListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success('Numbering sequence created.');
           this.form.reset({ prefix: '', padding: 6, startingValue: 1 });
           this.creating.set(false);

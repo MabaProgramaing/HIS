@@ -10,6 +10,11 @@
   margin: 0 auto;
   font-family: var(--gl-font-family);
   color: var(--gl-color-text);
+
+  // A create/submit dialog renders its overlay elsewhere, so its empty host must not take a flex/grid slot (and gap) here.
+  p-dialog {
+    display: contents;
+  }
 }
 
 // The title sits on a card, like the KPI tiles beside it, so a page opens with a clear heading block.
@@ -98,4 +103,10 @@
   tbody tr:hover {
     background: var(--gl-color-surface);
   }
+}
+
+// The row that carries a section's "New ..." button when it is not in the page header.
+.billing-actions-row {
+  display: flex;
+  justify-content: flex-end;
 }

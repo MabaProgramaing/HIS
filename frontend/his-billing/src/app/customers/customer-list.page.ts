@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, AuthService, ConfirmDialogService, ToastServic
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -23,6 +24,7 @@ import { CustomerService } from './customer.service';
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -46,10 +48,11 @@ import { CustomerService } from './customer.service';
             <h1>Customers</h1>
             <p class="cust-page__subtitle">AR customer accounts. Credit limits are enforced on sales orders and invoice posting (spec §13) -- see Credit Exposure below.</p>
           </div>
+          <p-button label="New Customer" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="cust-page__grid">
-          <p-card header="New Customer">
+          <p-dialog header="New Customer" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="cust-page__form">
               <label class="cust-page__field">
                 Code <span class="cust-page__required" aria-hidden="true">*</span>
@@ -75,7 +78,7 @@ import { CustomerService } from './customer.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Customer" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -92,7 +95,7 @@ import { CustomerService } from './customer.service';
               <div class="cust-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No customers yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__subtitle">Add one using the button above.</p>
               </div>
             } @else {
               <p-table [value]="customers()" dataKey="id" styleClass="billing-table">
@@ -259,7 +262,10 @@ import { CustomerService } from './customer.service';
         }
 
         <div class="cust-page__grid">
-          <p-card header="New Customer Group">
+          <div class="billing-actions-row">
+            <p-button label="New Customer Group" icon="pi pi-plus" (onClick)="createGroupDialogOpen.set(true)" />
+          </div>
+          <p-dialog header="New Customer Group" [modal]="true" [(visible)]="createGroupDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="cust-page__subtitle">A classification such as Wholesale or Corporate that discounts can be granted to as a whole (spec §42 Customer Group Discount).</p>
             <form [formGroup]="groupForm" (ngSubmit)="createGroup()" class="cust-page__form">
               <label class="cust-page__field">
@@ -278,7 +284,7 @@ import { CustomerService } from './customer.service';
                 <p-button type="submit" [loading]="creatingGroup()" [disabled]="groupForm.invalid" label="Add Group" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card header="Customer Groups">
             @if (groups().length === 0) {
@@ -327,6 +333,8 @@ export class CustomerListPage {
   private readonly creditService = inject(CreditService);
   private readonly authService = inject(AuthService);
 
+  protected readonly saveDialogOpen = signal(false);
+  protected readonly createGroupDialogOpen = signal(false);
   protected readonly actionOptions = CREDIT_LIMIT_ACTION_OPTIONS;
   protected readonly canReadCredit = computed(() => this.hasPermission('billing:credit:read'));
   protected readonly canManageCredit = computed(() => this.hasPermission('billing:credit:manage'));
@@ -467,6 +475,7 @@ export class CustomerListPage {
 
     this.customerService.createGroup({ code: value.code, nameEn: value.nameEn, nameAr: value.nameAr || null }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createGroupDialogOpen.set(false);
         this.toastService.success('Customer group created.');
         this.groupForm.reset({ code: '', nameEn: '', nameAr: '' });
         this.creatingGroup.set(false);
@@ -505,6 +514,7 @@ export class CustomerListPage {
 
     this.customerService.create({ ...value, email: value.email || null }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success('Customer created.');
         this.form.reset({ creditLimit: 0, paymentTermsDays: 30 });
         this.creating.set(false);

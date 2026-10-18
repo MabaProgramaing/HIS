@@ -6,6 +6,7 @@ import { startWith } from 'rxjs';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -36,6 +37,7 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -60,9 +62,10 @@ function today(): string {
               Draft &rarr; Pending Approval &rarr; Approved &rarr; Posted. Lines must target active posting accounts; non-base-currency lines need an exchange rate effective on or before the entry date.
             </p>
           </div>
+          <p-button label="New Journal Entry" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Journal Entry">
+        <p-dialog header="New Journal Entry" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="je-page__form">
             <div class="je-page__row">
               <label class="je-page__field">
@@ -146,14 +149,14 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Create Draft" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Entries">
           @if (entries().length === 0) {
             <div class="je-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-book" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No journal entries yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="entries()" dataKey="id" styleClass="billing-table">
@@ -213,6 +216,7 @@ export class JournalEntryListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly entries = signal<JournalEntrySummary[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
@@ -331,6 +335,7 @@ export class JournalEntryListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success('Journal entry created.');
           this.form.reset({ entryDate: today(), description: '' });
           this.lines.clear();

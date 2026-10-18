@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -20,6 +21,7 @@ import { AccountService } from './account.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -45,10 +47,11 @@ import { AccountService } from './account.service';
             <h1>Chart of Accounts</h1>
             <p class="account-page__subtitle">The General Ledger's account hierarchy -- every posting must land on a posting account here.</p>
           </div>
+          <p-button label="New Account" icon="pi pi-plus" (onClick)="saveAccountDialogOpen.set(true)" />
         </header>
 
         <div class="account-page__grid">
-          <p-card header="New Account">
+          <p-dialog header="New Account" [modal]="true" [(visible)]="saveAccountDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="account-page__hint">Header accounts (e.g. "Current Assets") group child accounts for reporting and cannot receive postings directly.</p>
             <form [formGroup]="accountForm" (ngSubmit)="saveAccount()" class="account-page__form">
               <label class="account-page__field">
@@ -92,7 +95,7 @@ import { AccountService } from './account.service';
                 <p-button type="submit" [loading]="creatingAccount()" [disabled]="accountForm.invalid" label="Add Account" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -125,7 +128,7 @@ import { AccountService } from './account.service';
               <div class="account-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-sitemap" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No accounts yet</p>
-                <p class="billing-empty__subtitle">Add the first account using the form on the left -- typically a top-level header like "Assets".</p>
+                <p class="billing-empty__subtitle">Add the first account using the button above -- typically a top-level header like "Assets".</p>
               </div>
             } @else {
               <p-table [value]="accounts()" dataKey="id" styleClass="billing-table">
@@ -192,6 +195,7 @@ export class AccountListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveAccountDialogOpen = signal(false);
   protected readonly accountTypes = ACCOUNT_TYPES;
   protected readonly cashFlowCategories = CASH_FLOW_CATEGORIES;
 
@@ -266,6 +270,7 @@ export class AccountListPage {
       )
       .subscribe({
         next: () => {
+          this.saveAccountDialogOpen.set(false);
           this.toastService.success('Account created.');
           this.accountForm.reset({ isPostingAccount: true, parentAccountId: null, isCashAccount: false, cashFlowCategory: null });
           this.creatingAccount.set(false);

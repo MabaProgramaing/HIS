@@ -4,6 +4,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -16,6 +17,7 @@ import { ProfitCenterService } from './profit-center.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -38,10 +40,11 @@ import { ProfitCenterService } from './profit-center.service';
             <h1>Profit Centers</h1>
             <p class="pc-page__subtitle">A GL accounting dimension for revenue/margin analysis. A Journal Entry line may optionally reference one.</p>
           </div>
+          <p-button label="New Profit Center" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="pc-page__grid">
-          <p-card header="New Profit Center">
+          <p-dialog header="New Profit Center" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="pc-page__form">
               <label class="pc-page__field">
                 Code <span class="pc-page__required" aria-hidden="true">*</span>
@@ -55,7 +58,7 @@ import { ProfitCenterService } from './profit-center.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Profit Center" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -72,7 +75,7 @@ import { ProfitCenterService } from './profit-center.service';
               <div class="pc-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No profit centers yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__subtitle">Add one using the button above.</p>
               </div>
             } @else {
               <p-table [value]="profitCenters()" dataKey="id" styleClass="billing-table">
@@ -109,6 +112,7 @@ export class ProfitCenterListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly profitCenters = signal<ProfitCenter[]>([]);
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
@@ -137,6 +141,7 @@ export class ProfitCenterListPage {
 
     this.profitCenterService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success('Profit center created.');
         this.form.reset();
         this.creating.set(false);

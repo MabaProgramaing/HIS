@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -27,6 +28,7 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -49,9 +51,10 @@ function today(): string {
             <h1>Petty Cash</h1>
             <p class="pcf-page__subtitle">An imprest fund: <strong>Fund</strong> puts cash in and posts immediately; <strong>Expense</strong> records a voucher spent from the box without touching the GL yet; <strong>Replenish</strong> tops the float back up and is the point every outstanding voucher finally reaches the GL, grouped by expense account; <strong>Settle</strong> closes the fund and returns whatever's left, once every voucher has been reimbursed (spec §29).</p>
           </div>
+          <p-button label="New Fund" icon="pi pi-plus" (onClick)="createFundDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Fund">
+        <p-dialog header="New Fund" [modal]="true" [(visible)]="createFundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createFund()" class="pcf-page__form">
             <div class="pcf-page__row">
               <label class="pcf-page__field">
@@ -85,14 +88,14 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Fund" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Petty Cash Funds">
           @if (funds().length === 0) {
             <div class="pcf-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No petty cash funds yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="funds()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedFund" (onRowSelect)="onSelectFund($event.data)">
@@ -149,7 +152,10 @@ function today(): string {
           </p-card>
 
           @if (selectedFund()!.isActive) {
-            <p-card header="Fund / Top Up">
+            <div class="billing-actions-row">
+              <p-button label="Fund / Top Up" icon="pi pi-plus" (onClick)="fundDialogOpen.set(true)" />
+            </div>
+            <p-dialog header="Fund / Top Up" [modal]="true" [(visible)]="fundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <form [formGroup]="fundForm" (ngSubmit)="fund()" class="pcf-page__form">
                 <div class="pcf-page__row">
                   <label class="pcf-page__field">
@@ -177,9 +183,12 @@ function today(): string {
                   <p-button type="submit" [loading]="funding()" [disabled]="fundForm.invalid" label="Fund" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
 
-            <p-card header="Record Expense Voucher">
+            <div class="billing-actions-row">
+              <p-button label="Record Expense Voucher" icon="pi pi-plus" (onClick)="recordExpenseDialogOpen.set(true)" />
+            </div>
+            <p-dialog header="Record Expense Voucher" [modal]="true" [(visible)]="recordExpenseDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="pcf-page__subtitle">No Journal Entry is posted yet -- this voucher reaches the GL when the fund is next replenished.</p>
               <form [formGroup]="expenseForm" (ngSubmit)="recordExpense()" class="pcf-page__form">
                 <div class="pcf-page__row">
@@ -208,9 +217,12 @@ function today(): string {
                   <p-button type="submit" [loading]="recordingExpense()" [disabled]="expenseForm.invalid" label="Record Expense" severity="secondary" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
 
-            <p-card header="Replenish">
+            <div class="billing-actions-row">
+              <p-button label="Replenish" icon="pi pi-plus" (onClick)="replenishDialogOpen.set(true)" />
+            </div>
+            <p-dialog header="Replenish" [modal]="true" [(visible)]="replenishDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="pcf-page__subtitle">Reimburses every outstanding voucher recorded above, posting one Journal Entry line per distinct expense account.</p>
               <form [formGroup]="replenishForm" (ngSubmit)="replenish()" class="pcf-page__form">
                 <div class="pcf-page__row">
@@ -235,9 +247,12 @@ function today(): string {
                   <p-button type="submit" [loading]="replenishing()" [disabled]="replenishForm.invalid" label="Replenish" severity="secondary" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
 
-            <p-card header="Settle (Close Fund)">
+            <div class="billing-actions-row">
+              <p-button label="Settle (Close Fund)" icon="pi pi-plus" (onClick)="settleDialogOpen.set(true)" />
+            </div>
+            <p-dialog header="Settle (Close Fund)" [modal]="true" [(visible)]="settleDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="pcf-page__subtitle">Every voucher must already be reimbursed. Returns the fund's current balance to the account below and deactivates it.</p>
               <form [formGroup]="settleForm" (ngSubmit)="settle()" class="pcf-page__form">
                 <div class="pcf-page__row">
@@ -262,7 +277,7 @@ function today(): string {
                   <p-button type="submit" [loading]="settling()" [disabled]="settleForm.invalid" label="Settle Fund" severity="danger" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           <p-card [header]="'Transaction History -- ' + selectedFund()!.code">
@@ -315,6 +330,11 @@ function today(): string {
 export class PettyCashPage {
   private readonly pettyCashService = inject(PettyCashService);
   private readonly companyService = inject(CompanyService);
+  protected readonly createFundDialogOpen = signal(false);
+  protected readonly fundDialogOpen = signal(false);
+  protected readonly recordExpenseDialogOpen = signal(false);
+  protected readonly replenishDialogOpen = signal(false);
+  protected readonly settleDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly accountService = inject(AccountService);
@@ -435,6 +455,7 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
+          this.createFundDialogOpen.set(false);
           this.toastService.success('Petty cash fund created.');
           this.createForm.reset({ code: '', name: '', custodianName: '', fundAccountId: null, imprestAmount: null });
           this.creating.set(false);
@@ -469,6 +490,7 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
+          this.fundDialogOpen.set(false);
           this.toastService.success('Fund topped up.');
           this.fundForm.patchValue({ amount: null });
           this.funding.set(false);
@@ -503,6 +525,7 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
+          this.recordExpenseDialogOpen.set(false);
           this.toastService.success('Expense recorded.');
           this.expenseForm.patchValue({ amount: null, description: '' });
           this.recordingExpense.set(false);
@@ -534,6 +557,7 @@ export class PettyCashPage {
       .replenish({ fundId: fund.id, fiscalPeriodId: value.fiscalPeriodId, transactionDate: value.transactionDate, sourceAccountId: value.sourceAccountId, description: null }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.replenishDialogOpen.set(false);
           this.toastService.success('Fund replenished.');
           this.replenishing.set(false);
           this.refresh(fund.id);
@@ -578,6 +602,7 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
+          this.settleDialogOpen.set(false);
           this.toastService.success('Fund settled.');
           this.settling.set(false);
           this.loadFunds();

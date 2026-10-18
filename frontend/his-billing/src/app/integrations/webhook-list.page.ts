@@ -74,10 +74,11 @@ interface ShownSecret {
               came from here, retried if the receiver is down, and only carries data the application's scopes let it read.
             </p>
           </div>
+          <p-button label="New webhook" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
         </header>
 
         <div class="wh-page__grid">
-          <p-card header="New webhook">
+          <p-dialog header="New webhook" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="create()" class="wh-page__form">
               <label class="wh-page__field">
                 Client application <span class="wh-page__required" aria-hidden="true">*</span>
@@ -113,7 +114,7 @@ interface ShownSecret {
                 />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <div class="wh-page__column">
             @if (webhooks().length === 0) {
@@ -275,6 +276,7 @@ export class WebhookListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly createDialogOpen = signal(false);
   protected readonly webhooks = signal<WebhookSubscription[]>([]);
   protected readonly eventTypes = signal<WebhookEventType[]>([]);
   private readonly allApplications = signal<ClientApplication[]>([]);
@@ -348,6 +350,7 @@ export class WebhookListPage {
       )
       .subscribe({
         next: (created) => {
+          this.createDialogOpen.set(false);
           this.form.reset();
           this.newApplicationId.set('');
           this.newEvents.set(new Set());

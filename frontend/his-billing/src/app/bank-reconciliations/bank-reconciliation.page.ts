@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
@@ -38,6 +39,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -74,7 +76,10 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
         </p-card>
 
         @if (selectedBankAccountId() !== null) {
-          <p-card header="New Reconciliation">
+          <div class="billing-actions-row">
+            <p-button label="New Reconciliation" icon="pi pi-plus" (onClick)="createReconciliationDialogOpen.set(true)" />
+          </div>
+          <p-dialog header="New Reconciliation" [modal]="true" [(visible)]="createReconciliationDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="createForm" (ngSubmit)="createReconciliation()" class="brec-page__form">
               <div class="brec-page__row">
                 <label class="brec-page__field">
@@ -91,14 +96,14 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
                 <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Start Reconciliation" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card header="Reconciliation Sessions">
             @if (reconciliations().length === 0) {
               <div class="brec-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No reconciliation sessions yet</p>
-                <p class="billing-empty__subtitle">Start one using the form above.</p>
+                <p class="billing-empty__subtitle">Start one using the button above.</p>
               </div>
             } @else {
               <p-table [value]="reconciliations()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedSummary" (onRowSelect)="onSelectReconciliation($event.data)">
@@ -150,7 +155,10 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
           </p-card>
 
           @if (reconciliation()!.status === 'InProgress') {
-            <p-card header="Add Statement Line">
+            <div class="billing-actions-row">
+              <p-button label="Add Statement Line" icon="pi pi-plus" (onClick)="addLineDialogOpen.set(true)" />
+            </div>
+            <p-dialog header="Add Statement Line" [modal]="true" [(visible)]="addLineDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="brec-page__subtitle">Enter one line straight from the real bank statement. Amount is signed from the bank's point of view -- positive for a deposit/credit, negative for a withdrawal/debit.</p>
               <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="brec-page__form">
                 <div class="brec-page__row">
@@ -172,7 +180,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
                   <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" label="Add Line" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           @if (reconciliation()!.status === 'InProgress') {
@@ -190,7 +198,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
               <div class="brec-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No statement lines yet</p>
-                <p class="billing-empty__subtitle">Add one using the form above.</p>
+                <p class="billing-empty__subtitle">Add one using the button above.</p>
               </div>
             } @else {
               <p-table [value]="reconciliation()!.statementLines" dataKey="id" styleClass="billing-table">
@@ -288,6 +296,8 @@ export class BankReconciliationPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly createReconciliationDialogOpen = signal(false);
+  protected readonly addLineDialogOpen = signal(false);
   protected readonly bankAccounts = signal<BankAccount[]>([]);
   protected readonly selectedBankAccountId = signal<string | null>(null);
   protected readonly reconciliations = signal<BankReconciliationSummary[]>([]);
@@ -359,6 +369,7 @@ export class BankReconciliationPage {
       .create({ bankAccountId, statementDate: value.statementDate, statementEndingBalance: value.statementEndingBalance }, crypto.randomUUID())
       .subscribe({
         next: (created) => {
+          this.createReconciliationDialogOpen.set(false);
           this.toastService.success('Reconciliation started.');
           this.createForm.reset({ statementDate: today(), statementEndingBalance: null });
           this.creating.set(false);
@@ -391,6 +402,7 @@ export class BankReconciliationPage {
       .addStatementLine(reconciliation.id, { transactionDate: value.transactionDate, description: value.description || null, amount: value.amount, referenceNumber: null }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.addLineDialogOpen.set(false);
           this.toastService.success('Statement line added.');
           this.lineForm.reset({ transactionDate: today(), amount: null, description: '' });
           this.addingLine.set(false);

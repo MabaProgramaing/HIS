@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -24,7 +25,7 @@ function today(): string {
 @Component({
   selector: 'his-billing-accrual-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, InputTextModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, DialogModule, InputTextModule, SelectModule, TableModule, TagModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -37,9 +38,10 @@ function today(): string {
             <h1>Accruals</h1>
             <p class="accrual-page__subtitle">Recognize an Expense or Revenue amount before the real invoice arrives (spec §118). Recording an accrual posts its own Journal Entry immediately; reverse it once the real invoice arrives.</p>
           </div>
+          <p-button label="Record Accrual" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
         </header>
 
-        <p-card header="Record Accrual">
+        <p-dialog header="Record Accrual" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="create()" class="accrual-page__form">
             <div class="accrual-page__row">
               <label class="accrual-page__field">
@@ -98,14 +100,14 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Record Accrual" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Accruals">
           @if (accruals().length === 0) {
             <div class="accrual-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No accruals yet</p>
-              <p class="billing-empty__subtitle">Record one using the form above.</p>
+              <p class="billing-empty__subtitle">Record one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="accruals()" dataKey="id" styleClass="billing-table">
@@ -150,6 +152,7 @@ export class AccrualListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly accrualService = inject(AccrualService);
   private readonly companyService = inject(CompanyService);
+  protected readonly createDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly toastService = inject(ToastService);
@@ -226,6 +229,7 @@ export class AccrualListPage {
       )
       .subscribe({
         next: () => {
+          this.createDialogOpen.set(false);
           this.toastService.success('Accrual recorded.');
           this.createForm.reset({ type: 'ExpenseAccrual', accrualAccountId: null, recognitionAccountId: null, amount: null, fiscalPeriodId: null, entryDate: today(), description: '' });
           this.creating.set(false);

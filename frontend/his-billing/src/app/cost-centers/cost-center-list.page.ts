@@ -4,6 +4,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -17,6 +18,7 @@ import { CostCenterService } from './cost-center.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -40,10 +42,11 @@ import { CostCenterService } from './cost-center.service';
             <h1>Cost Centers</h1>
             <p class="cc-page__subtitle">A GL accounting dimension for cost allocation. A Journal Entry line may optionally reference one.</p>
           </div>
+          <p-button label="New Cost Center" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="cc-page__grid">
-          <p-card header="New Cost Center">
+          <p-dialog header="New Cost Center" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="cc-page__form">
               <label class="cc-page__field">
                 Code <span class="cc-page__required" aria-hidden="true">*</span>
@@ -61,7 +64,7 @@ import { CostCenterService } from './cost-center.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Add Cost Center" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -78,7 +81,7 @@ import { CostCenterService } from './cost-center.service';
               <div class="cc-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-sitemap" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No cost centers yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__subtitle">Add one using the button above.</p>
               </div>
             } @else {
               <p-table [value]="costCenters()" dataKey="id" styleClass="billing-table">
@@ -117,6 +120,7 @@ export class CostCenterListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly costCenters = signal<CostCenter[]>([]);
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
@@ -159,6 +163,7 @@ export class CostCenterListPage {
 
     this.costCenterService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success('Cost center created.');
         this.form.reset({ parentCostCenterId: null });
         this.creating.set(false);

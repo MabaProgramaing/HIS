@@ -62,10 +62,11 @@ type KeyDialog =
               allow, and only inside Billing.
             </p>
           </div>
+          <p-button label="New client application" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
         </header>
 
         <div class="int-page__grid">
-          <p-card header="New client application">
+          <p-dialog header="New client application" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="create()" class="int-page__form">
               <label class="int-page__field">
                 Name <span class="int-page__required" aria-hidden="true">*</span>
@@ -83,7 +84,7 @@ type KeyDialog =
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid || newScopes().size === 0" label="Add application" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <div class="int-page__column">
             @if (applications().length === 0) {
@@ -353,6 +354,7 @@ export class IntegrationListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly createDialogOpen = signal(false);
   protected readonly applications = signal<ClientApplication[]>([]);
   protected readonly grantableScopes = signal<GrantableScope[]>([]);
   protected readonly audit = signal<IntegrationAuditEntry[]>([]);
@@ -423,6 +425,7 @@ export class IntegrationListPage {
       .create({ name: value.name, description: value.description || null, scopes: [...this.newScopes()] }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.createDialogOpen.set(false);
           this.toastService.success('Client application created.');
           this.form.reset();
           this.newScopes.set(new Set());

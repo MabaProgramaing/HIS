@@ -4,6 +4,7 @@ import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } 
 import { AppShellLayoutComponent, ToastService, type AppError } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -24,7 +25,7 @@ function today(): string {
 @Component({
   selector: 'his-billing-prepaid-schedule-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, InputTextModule, SelectModule, TableModule, TagModule],
+  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, DialogModule, InputTextModule, SelectModule, TableModule, TagModule],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -37,9 +38,10 @@ function today(): string {
             <h1>Prepaid Schedules</h1>
             <p class="ppd-page__subtitle">Distribute a lump-sum Prepaid Expense or Deferred Revenue across future fiscal periods (spec §119). Creating a schedule posts nothing -- recognizing a line posts that period's real Journal Entry.</p>
           </div>
+          <p-button label="New Schedule" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Schedule">
+        <p-dialog header="New Schedule" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="create()" class="ppd-page__form">
             <div class="ppd-page__row">
               <label class="ppd-page__field">
@@ -104,14 +106,14 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Schedule" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Schedules">
           @if (schedules().length === 0) {
             <div class="ppd-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-calendar" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No prepaid schedules yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="schedules()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedSummary" (onRowSelect)="onSelectSchedule($event.data)">
@@ -173,6 +175,7 @@ export class PrepaidScheduleListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly scheduleService = inject(PrepaidScheduleService);
   private readonly companyService = inject(CompanyService);
+  protected readonly createDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly toastService = inject(ToastService);
@@ -271,6 +274,7 @@ export class PrepaidScheduleListPage {
       )
       .subscribe({
         next: () => {
+          this.createDialogOpen.set(false);
           this.toastService.success('Prepaid schedule created.');
           this.createForm.reset({ type: 'PrepaidExpense', prepaidAccountId: null, recognitionAccountId: null, description: '' });
           this.lines.clear();

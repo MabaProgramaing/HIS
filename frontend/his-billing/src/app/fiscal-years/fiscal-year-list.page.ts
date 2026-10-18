@@ -3,6 +3,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -24,6 +25,7 @@ function today(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -46,10 +48,11 @@ function today(): string {
             <h1>Fiscal Years & Periods</h1>
             <p class="fiscal-page__subtitle">The accounting calendar a Journal Entry must post into. Closing/locking blocks new postings.</p>
           </div>
+          <p-button label="New Fiscal Year" icon="pi pi-plus" (onClick)="saveYearDialogOpen.set(true)" />
         </header>
 
         <div class="fiscal-page__grid">
-          <p-card header="New Fiscal Year">
+          <p-dialog header="New Fiscal Year" [modal]="true" [(visible)]="saveYearDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="yearForm" (ngSubmit)="saveYear()" class="fiscal-page__form">
               <label class="fiscal-page__field">
                 Code <span class="fiscal-page__required" aria-hidden="true">*</span>
@@ -71,7 +74,7 @@ function today(): string {
                 <p-button type="submit" [loading]="creatingYear()" [disabled]="yearForm.invalid" label="Add Fiscal Year" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -92,7 +95,7 @@ function today(): string {
               <div class="fiscal-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-calendar" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No fiscal years yet</p>
-                <p class="billing-empty__subtitle">Add one using the form on the left.</p>
+                <p class="billing-empty__subtitle">Add one using the button above.</p>
               </div>
             } @else {
               <p-table [value]="fiscalYears()" selectionMode="single" [selection]="selectedYear()" dataKey="id" styleClass="billing-table" (onRowSelect)="onYearRowSelect($event.data)">
@@ -131,7 +134,10 @@ function today(): string {
 
         @if (selectedYear(); as year) {
           <div class="fiscal-page__grid">
-            <p-card header="New Fiscal Period">
+            <div class="billing-actions-row">
+              <p-button label="New Fiscal Period" icon="pi pi-plus" (onClick)="savePeriodDialogOpen.set(true)" />
+            </div>
+            <p-dialog header="New Fiscal Period" [modal]="true" [(visible)]="savePeriodDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fiscal-page__hint">Periods within {{ year.name }}.</p>
               <form [formGroup]="periodForm" (ngSubmit)="savePeriod(year.id)" class="fiscal-page__form">
                 <label class="fiscal-page__field">
@@ -150,7 +156,7 @@ function today(): string {
                   <p-button type="submit" [loading]="creatingPeriod()" [disabled]="periodForm.invalid" label="Add Period" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
 
             <p-card>
               <ng-template #header>
@@ -163,7 +169,7 @@ function today(): string {
                 <div class="fiscal-page__empty">
                   <span class="billing-empty__icon"><i class="pi pi-calendar-clock" aria-hidden="true"></i></span>
                   <p class="billing-empty__title">No periods yet</p>
-                  <p class="billing-empty__subtitle">Add one using the form on the left -- typically one per month.</p>
+                  <p class="billing-empty__subtitle">Add one using the button above -- typically one per month.</p>
                 </div>
               } @else {
                 <ul class="fiscal-page__list">
@@ -206,6 +212,8 @@ export class FiscalYearListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveYearDialogOpen = signal(false);
+  protected readonly savePeriodDialogOpen = signal(false);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly periods = signal<FiscalPeriod[]>([]);
   protected readonly selectedYear = signal<FiscalYear | null>(null);
@@ -269,6 +277,7 @@ export class FiscalYearListPage {
       .create({ code: value.code, name: value.name, startDate: value.startDate, endDate: value.endDate }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.saveYearDialogOpen.set(false);
           this.toastService.success('Fiscal year created.');
           this.yearForm.reset();
           this.creatingYear.set(false);
@@ -293,6 +302,7 @@ export class FiscalYearListPage {
       .createPeriod(fiscalYearId, { name: value.name, startDate: value.startDate, endDate: value.endDate }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.savePeriodDialogOpen.set(false);
           this.toastService.success('Fiscal period created.');
           this.periodForm.reset();
           this.creatingPeriod.set(false);

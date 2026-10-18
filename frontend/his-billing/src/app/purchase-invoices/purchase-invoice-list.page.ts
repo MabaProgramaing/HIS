@@ -85,12 +85,23 @@ function today(): string {
             <h1>Purchase Invoices</h1>
             <p class="pinv-page__subtitle">Posting an invoice creates and posts its Journal Entry automatically -- Dr Expense (or GRNI) per line account, Dr Input Tax, Cr Payable for the total -- and records its tax transactions. Voiding reverses it.</p>
           </div>
+          <p-button label="New Purchase Invoice" icon="pi pi-plus" [disabled]="selectedSupplierId() === null" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Purchase Invoice">
-          <form [formGroup]="form" (ngSubmit)="save()" class="pinv-page__form">
+        <p-card header="Supplier and fiscal period">
+          <p class="pinv-page__subtitle">Choose these first -- new invoices, and the debit notes below, are raised for this supplier in this period.</p>
+          <div [formGroup]="form" class="pinv-page__form">
             <div class="pinv-page__row">
               <gl-select label="Supplier" [required]="true" formControlName="supplierId" [options]="supplierOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" placeholder="Select supplier..." />
+              <gl-select label="Fiscal Year" [required]="true" [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+              <gl-select label="Fiscal Period" [required]="true" formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
+            </div>
+          </div>
+        </p-card>
+
+        <p-dialog header="New Purchase Invoice" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
+          <form [formGroup]="form" (ngSubmit)="save()" class="pinv-page__form">
+            <div class="pinv-page__row">
               <gl-input label="Invoice Date" type="date" [required]="true" formControlName="invoiceDate" />
               <div>
                 <gl-input label="Supplier invoice no." formControlName="supplierInvoiceNumber" />
@@ -98,8 +109,6 @@ function today(): string {
               </div>
             </div>
             <div class="pinv-page__row">
-              <gl-select label="Fiscal Year" [required]="true" [options]="fiscalYears()" optionLabel="name" optionValue="id" placeholder="Select fiscal year..." [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
-              <gl-select label="Fiscal Period" [required]="true" formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" placeholder="Select period..." />
               <gl-input label="Description" formControlName="description" />
               <gl-select label="Contract" formControlName="contractId" [options]="contractOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [showClear]="true" placeholder="None" />
             </div>
@@ -132,11 +141,15 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" label="Create Draft Invoice" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         @if (debitableInvoices().length > 0) {
           <p-card header="Issue Supplier Debit Note">
             <p class="pinv-page__subtitle">Reduce an invoice's balance without any cash changing hands -- e.g. for damaged goods or a pricing correction the supplier agreed to. Posts its own Journal Entry (Dr the invoice's payable account, Cr its expense account); the invoice's original posting entry is untouched.</p>
+            <div class="billing-actions-row">
+              <p-button label="Issue Debit Note" icon="pi pi-plus" (onClick)="issueDebitNoteDialogOpen.set(true)" />
+            </div>
+            <p-dialog header="Issue Debit Note" [modal]="true" [(visible)]="issueDebitNoteDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="debitNoteForm" (ngSubmit)="issueDebitNote()" class="pinv-page__form">
               <div class="pinv-page__row">
                 <label class="pinv-page__field">
@@ -159,6 +172,7 @@ function today(): string {
                 <p-button type="submit" [loading]="issuingDebitNote()" [disabled]="debitNoteForm.invalid" label="Issue Debit Note" severity="secondary" />
               </div>
             </form>
+            </p-dialog>
 
             @if (selectedInvoiceDebitNotes().length > 0) {
               <table class="pinv-page__debit-notes">
@@ -198,7 +212,7 @@ function today(): string {
             <div class="pinv-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No purchase invoices yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="invoices()" dataKey="id" styleClass="billing-table">
@@ -399,6 +413,8 @@ export class PurchaseInvoiceListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly issueDebitNoteDialogOpen = signal(false);
+  protected readonly saveDialogOpen = signal(false);
   protected readonly invoices = signal<PurchaseInvoice[]>([]);
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
@@ -407,7 +423,7 @@ export class PurchaseInvoiceListPage {
   protected readonly companyOptions = computed<PickerOption[]>(() => this.activeCompanies().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
   private readonly branches = signal<Branch[]>([]);
   protected readonly branchOptions = computed<PickerOption[]>(() => this.branches().map((b) => ({ id: b.id, label: `${b.code} -- ${b.name}` })));
-  private readonly selectedSupplierId = signal<string | null>(null);
+  protected readonly selectedSupplierId = signal<string | null>(null);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
@@ -650,6 +666,7 @@ export class PurchaseInvoiceListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success('Invoice created.');
           this.form.controls.lines.clear();
           this.form.controls.lines.push(createInvoiceLineForm());
@@ -800,6 +817,7 @@ export class PurchaseInvoiceListPage {
       )
       .subscribe({
         next: () => {
+          this.issueDebitNoteDialogOpen.set(false);
           this.toastService.success('Debit note issued.');
           this.debitNoteForm.reset({ invoiceId: null, amount: null, description: '' });
           this.issuingDebitNote.set(false);

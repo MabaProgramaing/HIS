@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -27,6 +28,7 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -49,9 +51,10 @@ function today(): string {
             <h1>Bank &amp; Cash Accounts</h1>
             <p class="bnk-page__subtitle">Each bank account is linked to an active, posting, cash-flagged GL account that carries its balance (spec §31 Bank Management). Deposits, Withdrawals, and Transfers below each post their own Journal Entry immediately -- there is no separate draft/post step.</p>
           </div>
+          <p-button label="New Bank Account" icon="pi pi-plus" (onClick)="createBankAccountDialogOpen.set(true)" />
         </header>
 
-        <p-card header="New Bank Account">
+        <p-dialog header="New Bank Account" [modal]="true" [(visible)]="createBankAccountDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createBankAccount()" class="bnk-page__form">
             <div class="bnk-page__row">
               <label class="bnk-page__field">
@@ -97,14 +100,14 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" label="Create Bank Account" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card header="Bank Accounts">
           @if (bankAccounts().length === 0) {
             <div class="bnk-page__empty">
               <span class="billing-empty__icon"><i class="pi pi-building-columns" aria-hidden="true"></i></span>
               <p class="billing-empty__title">No bank accounts yet</p>
-              <p class="billing-empty__subtitle">Create one using the form above.</p>
+              <p class="billing-empty__subtitle">Create one using the button above.</p>
             </div>
           } @else {
             <p-table [value]="bankAccounts()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedBankAccount" (onRowSelect)="onSelectBankAccount($event.data)">
@@ -154,7 +157,10 @@ function today(): string {
         </p-card>
 
         @if (selectedBankAccount() !== null) {
-          <p-card [header]="'Record Transaction -- ' + selectedBankAccount()!.code">
+          <div class="billing-actions-row">
+            <p-button label="Record Transaction" icon="pi pi-plus" (onClick)="recordTransactionDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'Record Transaction -- ' + selectedBankAccount()!.code" [modal]="true" [(visible)]="recordTransactionDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
             <div class="bnk-page__tx-forms">
               <form [formGroup]="depositForm" (ngSubmit)="deposit()" class="bnk-page__form">
                 <h3>Deposit</h3>
@@ -252,7 +258,7 @@ function today(): string {
                 </div>
               </form>
             </div>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'Transaction History -- ' + selectedBankAccount()!.code">
             @if (transactions().length === 0) {
@@ -295,6 +301,8 @@ function today(): string {
 export class BankAccountListPage {
   private readonly bankAccountService = inject(BankAccountService);
   private readonly companyService = inject(CompanyService);
+  protected readonly recordTransactionDialogOpen = signal(false);
+  protected readonly createBankAccountDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly accountService = inject(AccountService);
@@ -424,6 +432,7 @@ export class BankAccountListPage {
       )
       .subscribe({
         next: () => {
+          this.createBankAccountDialogOpen.set(false);
           this.toastService.success('Bank account created.');
           this.createForm.reset({ code: '', name: '', bankName: '', accountNumber: '', glAccountId: null, iban: '', swift: '' });
           this.creating.set(false);
@@ -466,6 +475,7 @@ export class BankAccountListPage {
       )
       .subscribe({
         next: () => {
+          this.recordTransactionDialogOpen.set(false);
           this.toastService.success('Deposit recorded.');
           this.depositForm.patchValue({ amount: null, description: '' });
           this.depositing.set(false);
@@ -508,6 +518,7 @@ export class BankAccountListPage {
       )
       .subscribe({
         next: () => {
+          this.recordTransactionDialogOpen.set(false);
           this.toastService.success('Withdrawal recorded.');
           this.withdrawalForm.patchValue({ amount: null, description: '' });
           this.withdrawing.set(false);
@@ -550,6 +561,7 @@ export class BankAccountListPage {
       )
       .subscribe({
         next: () => {
+          this.recordTransactionDialogOpen.set(false);
           this.toastService.success('Transfer recorded.');
           this.transferForm.patchValue({ amount: null, toBankAccountId: null, description: '' });
           this.transferring.set(false);

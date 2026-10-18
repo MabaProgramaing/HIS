@@ -4,6 +4,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -16,6 +17,7 @@ import { CurrencyService } from './currency.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -38,10 +40,11 @@ import { CurrencyService } from './currency.service';
             <h1>Currencies</h1>
             <p class="currency-page__subtitle">Currencies the system can transact and report in. Exactly one active currency is the base currency.</p>
           </div>
+          <p-button label="New Currency" icon="pi pi-plus" (onClick)="saveCurrencyDialogOpen.set(true)" />
         </header>
 
         <div class="currency-page__grid">
-          <p-card header="New Currency">
+          <p-dialog header="New Currency" [modal]="true" [(visible)]="saveCurrencyDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="currencyForm" (ngSubmit)="saveCurrency()" class="currency-page__form">
               <label class="currency-page__field">
                 Code (ISO 4217) <span class="currency-page__required" aria-hidden="true">*</span>
@@ -67,7 +70,7 @@ import { CurrencyService } from './currency.service';
                 <p-button type="submit" [loading]="creatingCurrency()" [disabled]="currencyForm.invalid" label="Add Currency" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -90,7 +93,7 @@ import { CurrencyService } from './currency.service';
               <div class="currency-page__empty">
                 <span class="billing-empty__icon"><i class="pi pi-money-bill" aria-hidden="true"></i></span>
                 <p class="billing-empty__title">No currencies yet</p>
-                <p class="billing-empty__subtitle">Add the first currency using the form on the left -- typically your base currency.</p>
+                <p class="billing-empty__subtitle">Add the first currency using the button above -- typically your base currency.</p>
               </div>
             } @else {
               <p-table [value]="currencies()" dataKey="id" styleClass="billing-table">
@@ -142,6 +145,7 @@ export class CurrencyListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveCurrencyDialogOpen = signal(false);
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly creatingCurrency = signal(false);
   protected readonly showInactive = signal(false);
@@ -173,6 +177,7 @@ export class CurrencyListPage {
 
     this.currencyService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveCurrencyDialogOpen.set(false);
         this.toastService.success('Currency created.');
         this.currencyForm.reset({ decimalPlaces: 2, isBaseCurrency: false });
         this.creatingCurrency.set(false);
