@@ -4,6 +4,7 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -25,6 +26,7 @@ import { SalespersonService } from './salesperson.service';
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -48,9 +50,10 @@ import { SalespersonService } from './salesperson.service';
             <h1>{{ 'salespeople.title' | translate }}</h1>
             <p class="sp-page__subtitle">{{ 'salespeople.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'salespeople.newSalesperson' | translate" icon="pi pi-plus" (onClick)="createSalespersonDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'salespeople.newSalesperson' | translate">
+        <p-dialog [header]="'salespeople.newSalesperson' | translate" [modal]="true" [(visible)]="createSalespersonDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createSalesperson()" class="sp-page__form">
             <div class="sp-page__row">
               <label class="sp-page__field">
@@ -75,7 +78,7 @@ import { SalespersonService } from './salesperson.service';
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'salespeople.createSalesperson' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card [header]="'salespeople.title' | translate">
           @if (salespeople().length === 0) {
@@ -163,7 +166,10 @@ import { SalespersonService } from './salesperson.service';
             </div>
           </p-card>
 
-          <p-card [header]="'salespeople.addCommissionRuleFor' | translate: { code: selectedSalesperson()!.code }">
+          <div class="billing-actions-row">
+            <p-button [label]="'salespeople.addCommissionRuleFor' | translate: { code: selectedSalesperson()!.code }" icon="pi pi-plus" (onClick)="createCommissionRuleDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'salespeople.addCommissionRuleFor' | translate: { code: selectedSalesperson()!.code }" [modal]="true" [(visible)]="createCommissionRuleDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="sp-page__subtitle">{{ 'salespeople.commissionRuleHint' | translate }}</p>
             <form [formGroup]="commissionRuleForm" (ngSubmit)="createCommissionRule()" class="sp-page__form">
               <div class="sp-page__row">
@@ -181,7 +187,7 @@ import { SalespersonService } from './salesperson.service';
                 <p-button type="submit" [loading]="creatingCommissionRule()" [disabled]="commissionRuleForm.invalid" [label]="'salespeople.addRule' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'salespeople.commissionRulesFor' | translate: { code: selectedSalesperson()!.code }">
             @if (commissionRules().length === 0) {
@@ -206,7 +212,10 @@ import { SalespersonService } from './salesperson.service';
             }
           </p-card>
 
-          <p-card [header]="'salespeople.setSalesTargetFor' | translate: { code: selectedSalesperson()!.code }">
+          <div class="billing-actions-row">
+            <p-button [label]="'salespeople.setSalesTargetFor' | translate: { code: selectedSalesperson()!.code }" icon="pi pi-plus" (onClick)="createTargetDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'salespeople.setSalesTargetFor' | translate: { code: selectedSalesperson()!.code }" [modal]="true" [(visible)]="createTargetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="targetForm" (ngSubmit)="createTarget()" class="sp-page__form">
               <div class="sp-page__row">
                 <label class="sp-page__field">
@@ -223,7 +232,7 @@ import { SalespersonService } from './salesperson.service';
                 <p-button type="submit" [loading]="creatingTarget()" [disabled]="targetForm.invalid" [label]="'salespeople.setTarget' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'salespeople.salesTargetsFor' | translate: { code: selectedSalesperson()!.code }">
             @if (targets().length === 0) {
@@ -289,6 +298,9 @@ export class SalespersonListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly createSalespersonDialogOpen = signal(false);
+  protected readonly createCommissionRuleDialogOpen = signal(false);
+  protected readonly createTargetDialogOpen = signal(false);
   protected readonly salespeople = signal<Salesperson[]>([]);
   protected readonly territories = signal<SalesTerritory[]>([]);
   protected readonly territoryOptions = computed(() => this.territories().map((t) => ({ id: t.id, label: `${t.code} -- ${t.name}` })));
@@ -426,6 +438,7 @@ export class SalespersonListPage {
       .create({ code: value.code, name: value.name, email: value.email || null, commissionPercentage: value.commissionPercentage }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.createSalespersonDialogOpen.set(false);
           this.toastService.success(this.translate.instant('salespeople.toast.created'));
           this.createForm.reset({ code: '', name: '', email: '', commissionPercentage: null });
           this.creating.set(false);
@@ -457,6 +470,7 @@ export class SalespersonListPage {
 
     this.salespersonService.createTarget(salesperson.id, { fiscalPeriodId, targetAmount }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createTargetDialogOpen.set(false);
         this.toastService.success(this.translate.instant('salespeople.toast.targetSet'));
         this.targetForm.reset({ fiscalPeriodId: null, targetAmount: null });
         this.creatingTarget.set(false);
@@ -491,6 +505,7 @@ export class SalespersonListPage {
 
     this.salespersonService.createCommissionRule(salesperson.id, { minimumRevenue, commissionPercentage }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createCommissionRuleDialogOpen.set(false);
         this.toastService.success(this.translate.instant('salespeople.toast.ruleAdded'));
         this.commissionRuleForm.reset({ minimumRevenue: null, commissionPercentage: null });
         this.creatingCommissionRule.set(false);

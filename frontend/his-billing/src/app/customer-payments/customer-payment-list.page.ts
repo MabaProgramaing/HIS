@@ -6,6 +6,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateK
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -49,6 +50,7 @@ interface AllocationRow {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -73,10 +75,12 @@ interface AllocationRow {
             <h1>{{ 'customerPayments.title' | translate }}</h1>
             <p class="cpay-page__subtitle">{{ 'customerPayments.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'customerPayments.recordPayment' | translate" icon="pi pi-plus" [disabled]="selectedCustomerId() === null" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'customerPayments.recordPayment' | translate">
-          <form [formGroup]="form" (ngSubmit)="save()" class="cpay-page__form">
+        <p-card [header]="'customerPayments.contextTitle' | translate">
+          <p class="cpay-page__subtitle">{{ 'customerPayments.contextHint' | translate }}</p>
+          <div [formGroup]="form" class="cpay-page__form">
             <div class="cpay-page__row">
               <label class="cpay-page__field">
                 {{ 'common.customer' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
@@ -90,7 +94,19 @@ interface AllocationRow {
                 {{ 'customerPayments.fiscalPeriod' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
                 <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'customerPayments.selectPeriod' | translate" />
               </label>
+              <label class="cpay-page__field">
+                {{ 'customerPayments.cashAccount' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'customerPayments.selectAccount' | translate">
+                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                </p-select>
+              </label>
             </div>
+          </div>
+        </p-card>
+
+        <p-dialog [header]="'customerPayments.recordPayment' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
+          <form [formGroup]="form" (ngSubmit)="save()" class="cpay-page__form">
 
             @if (selectedCustomerId() !== null) {
               @if (allocationRows().length === 0) {
@@ -128,13 +144,6 @@ interface AllocationRow {
                 {{ 'customerPayments.paymentDate' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="paymentDate" placeholder="YYYY-MM-DD" />
               </label>
-              <label class="cpay-page__field">
-                {{ 'customerPayments.cashAccount' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'customerPayments.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
             </div>
             @if (foreignCurrency(); as currency) {
               <label class="cpay-page__field">
@@ -167,10 +176,13 @@ interface AllocationRow {
               <p-button type="submit" [loading]="recording()" [disabled]="form.invalid || selectedTotal() === 0" [label]="'customerPayments.recordPayment' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         @if (selectedCustomerId() !== null) {
-          <p-card [header]="'customerPayments.advance.title' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'customerPayments.advance.title' | translate" icon="pi pi-plus" (onClick)="saveAdvanceDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'customerPayments.advance.title' | translate" [modal]="true" [(visible)]="saveAdvanceDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="cpay-page__subtitle">{{ 'customerPayments.advance.subtitle' | translate }}</p>
             <form [formGroup]="advanceForm" (ngSubmit)="saveAdvance()" class="cpay-page__form">
               <div class="cpay-page__row">
@@ -205,11 +217,14 @@ interface AllocationRow {
                 <p-button type="submit" [loading]="recordingAdvance()" [disabled]="advanceForm.invalid || form.get('fiscalPeriodId')!.invalid || form.get('cashAccountId')!.invalid" [label]="'customerPayments.advance.record' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         @if (creditPayments().length > 0) {
-          <p-card [header]="'customerPayments.applyCredit.title' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'customerPayments.applyCredit.title' | translate" icon="pi pi-plus" (onClick)="saveCreditDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'customerPayments.applyCredit.title' | translate" [modal]="true" [(visible)]="saveCreditDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="cpay-page__subtitle">{{ 'customerPayments.applyCredit.subtitle' | translate }}</p>
             <form [formGroup]="creditForm" (ngSubmit)="saveCredit()" class="cpay-page__form">
               <div class="cpay-page__row">
@@ -234,9 +249,12 @@ interface AllocationRow {
                 <p-button type="submit" [loading]="applyingCredit()" [disabled]="creditForm.invalid" [label]="'customerPayments.applyCredit.apply' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
-          <p-card [header]="'customerPayments.refund.title' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'customerPayments.refund.title' | translate" icon="pi pi-plus" (onClick)="saveRefundDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'customerPayments.refund.title' | translate" [modal]="true" [(visible)]="saveRefundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="cpay-page__subtitle">{{ 'customerPayments.refund.subtitle' | translate }}</p>
             <form [formGroup]="refundForm" (ngSubmit)="saveRefund()" class="cpay-page__form">
               <div class="cpay-page__row">
@@ -264,7 +282,7 @@ interface AllocationRow {
                 <p-button type="submit" [loading]="refundingCredit()" [disabled]="refundForm.invalid" [label]="'customerPayments.refund.title' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         <p-card [header]="'customerPayments.payments' | translate">
@@ -335,6 +353,10 @@ export class CustomerPaymentListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly saveDialogOpen = signal(false);
+  protected readonly saveAdvanceDialogOpen = signal(false);
+  protected readonly saveCreditDialogOpen = signal(false);
+  protected readonly saveRefundDialogOpen = signal(false);
   protected readonly payments = signal<CustomerPayment[]>([]);
   protected readonly customers = signal<Customer[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -532,6 +554,7 @@ export class CustomerPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success(this.translate.instant('customerPayments.recorded'));
           this.form.patchValue({ description: '', paymentReference: '', exchangeRate: null, applyCashRounding: false });
           this.recording.set(false);
@@ -579,6 +602,7 @@ export class CustomerPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveAdvanceDialogOpen.set(false);
           this.toastService.success(this.translate.instant('customerPayments.advance.recorded'));
           this.advanceForm.reset({ advanceAccountId: null, amount: null, paymentReference: '', description: '', companyId: null });
           this.recordingAdvance.set(false);
@@ -614,6 +638,7 @@ export class CustomerPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveCreditDialogOpen.set(false);
           this.toastService.success(this.translate.instant('customerPayments.applyCredit.applied'));
           this.creditForm.reset({ sourcePaymentId: null, salesInvoiceId: null, amount: null });
           this.applyingCredit.set(false);
@@ -654,6 +679,7 @@ export class CustomerPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveRefundDialogOpen.set(false);
           this.toastService.success(this.translate.instant('customerPayments.refund.refunded'));
           this.refundForm.reset({ sourcePaymentId: null, cashAccountId: null, amount: null });
           this.refundingCredit.set(false);

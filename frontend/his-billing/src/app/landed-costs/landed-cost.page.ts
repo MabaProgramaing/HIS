@@ -7,6 +7,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -111,6 +112,7 @@ interface LineInfo {
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DialogModule,
     InputTextModule,
     TableModule,
     TagModule,
@@ -128,9 +130,10 @@ interface LineInfo {
             <h1>{{ 'landedCosts.title' | translate }}</h1>
             <p class="inv-page__subtitle">{{ 'landedCosts.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'landedCosts.newLandedCost' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'landedCosts.newLandedCost' | translate">
+        <p-dialog [header]="'landedCosts.newLandedCost' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
               <gl-input [label]="'landedCosts.allocationDate' | translate" type="date" [required]="true" formControlName="allocationDate" />
@@ -222,7 +225,7 @@ interface LineInfo {
             <h3>{{ 'landedCosts.costImpact' | translate }}</h3>
             <ng-container *ngTemplateOutlet="impact; context: { $implicit: p }" />
           }
-        </p-card>
+        </p-dialog>
 
         <p-card [header]="'landedCosts.title' | translate">
           <div class="inv-page__row">
@@ -360,6 +363,7 @@ export class LandedCostPage {
   private readonly taxService = inject(TaxService);
   private readonly toastService = inject(ToastService);
   private readonly companyService = inject(CompanyService);
+  protected readonly saveDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly confirmDialogService = inject(ConfirmDialogService);
@@ -508,6 +512,7 @@ export class LandedCostPage {
 
     this.service.create(this.toRequest(), crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success(this.translate.instant('landedCosts.toast.saved'));
         this.form.controls.receiptLines.clear();
         this.form.controls.charges.clear();

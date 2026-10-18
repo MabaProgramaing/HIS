@@ -6,6 +6,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Customer, CustomerGroup } from '../customers/customer.models';
@@ -77,6 +78,7 @@ const KINDS: DiscountKind[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -103,6 +105,8 @@ const KINDS: DiscountKind[] = [
               {{ 'discounts.subtitle' | translate }}
             </p>
           </div>
+          <p-button [label]="'discounts.newRuleSet' | translate" icon="pi pi-plus" (onClick)="createRuleSetDialogOpen.set(true)" />
+          <p-button [label]="'discounts.addRule' | translate" icon="pi pi-plus" (onClick)="addRuleDialogOpen.set(true)" />
         </header>
 
         <p-card [header]="'discounts.calculationOrder' | translate">
@@ -123,7 +127,7 @@ const KINDS: DiscountKind[] = [
           }
         </p-card>
 
-        <p-card [header]="'discounts.newRuleSet' | translate">
+        <p-dialog [header]="'discounts.newRuleSet' | translate" [modal]="true" [(visible)]="createRuleSetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="ruleSetForm" (ngSubmit)="createRuleSet()" class="disc-page__form">
             <div class="disc-page__row">
               <gl-input [label]="'common.code' | translate" [required]="true" formControlName="code" />
@@ -151,9 +155,9 @@ const KINDS: DiscountKind[] = [
               <p-button type="submit" [loading]="creatingSet()" [disabled]="ruleSetForm.invalid" [label]="'discounts.form.createRuleSet' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
-        <p-card [header]="'discounts.addRule' | translate">
+        <p-dialog [header]="'discounts.addRule' | translate" [modal]="true" [(visible)]="addRuleDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="disc-page__subtitle">{{ 'discounts.addRuleHint' | translate }}</p>
           <form [formGroup]="ruleForm" (ngSubmit)="addRule()" class="disc-page__form">
             <div class="disc-page__row">
@@ -175,7 +179,7 @@ const KINDS: DiscountKind[] = [
               <p-button type="submit" [loading]="addingRule()" [disabled]="ruleForm.invalid" [label]="'discounts.addRule' | translate" severity="secondary" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card>
           <ng-template #header>
@@ -254,6 +258,8 @@ export class DiscountRuleSetPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly createRuleSetDialogOpen = signal(false);
+  protected readonly addRuleDialogOpen = signal(false);
   /** `{ id, label }` options for an enum, labelled from `discounts.<group>.<id>`; re-built on a language switch. */
   private options<T extends string>(group: string, ids: T[]) {
     return computed(() => {
@@ -412,6 +418,7 @@ export class DiscountRuleSetPage {
       )
       .subscribe({
         next: ({ id }) => {
+          this.createRuleSetDialogOpen.set(false);
           this.toastService.success(this.translate.instant('discounts.toast.ruleSetCreated'));
           this.ruleSetForm.reset({ kind: value.kind, direction: value.direction, application: value.application, effectiveFrom: today() });
           this.ruleForm.patchValue({ ruleSetId: id });
@@ -455,6 +462,7 @@ export class DiscountRuleSetPage {
       )
       .subscribe({
         next: () => {
+          this.addRuleDialogOpen.set(false);
           this.toastService.success(this.translate.instant('discounts.toast.ruleAdded'));
           this.ruleForm.reset({ ruleSetId: value.ruleSetId, stage: value.stage, valueType: value.valueType, minimumQuantity: '0', minimumAmount: '0' });
           this.addingRule.set(false);

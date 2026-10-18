@@ -6,6 +6,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -49,6 +50,7 @@ interface AllocationRow {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -73,10 +75,12 @@ interface AllocationRow {
             <h1>{{ 'supplierPayments.title' | translate }}</h1>
             <p class="spay-page__subtitle">{{ 'supplierPayments.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'supplierPayments.recordPayment' | translate" icon="pi pi-plus" [disabled]="selectedSupplierId() === null" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'supplierPayments.recordPayment' | translate">
-          <form [formGroup]="form" (ngSubmit)="save()" class="spay-page__form">
+        <p-card [header]="'supplierPayments.contextTitle' | translate">
+          <p class="spay-page__subtitle">{{ 'supplierPayments.contextHint' | translate }}</p>
+          <div [formGroup]="form" class="spay-page__form">
             <div class="spay-page__row">
               <label class="spay-page__field">
                 {{ 'common.supplier' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
@@ -90,7 +94,19 @@ interface AllocationRow {
                 {{ 'supplierPayments.fiscalPeriod' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
                 <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'supplierPayments.selectPeriod' | translate" />
               </label>
+              <label class="spay-page__field">
+                {{ 'supplierPayments.cashBankAccount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
+                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'supplierPayments.selectAccount' | translate">
+                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
+                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
+                </p-select>
+              </label>
             </div>
+          </div>
+        </p-card>
+
+        <p-dialog [header]="'supplierPayments.recordPayment' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
+          <form [formGroup]="form" (ngSubmit)="save()" class="spay-page__form">
 
             @if (selectedSupplierId() !== null) {
               @if (allocationRows().length === 0) {
@@ -128,13 +144,6 @@ interface AllocationRow {
                 {{ 'supplierPayments.paymentDate' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
                 <input pInputText formControlName="paymentDate" placeholder="YYYY-MM-DD" />
               </label>
-              <label class="spay-page__field">
-                {{ 'supplierPayments.cashBankAccount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'supplierPayments.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
             </div>
             @if (foreignCurrency(); as currency) {
               <label class="spay-page__field">
@@ -163,10 +172,13 @@ interface AllocationRow {
               <p-button type="submit" [loading]="recording()" [disabled]="form.invalid || selectedTotal() === 0" [label]="'supplierPayments.recordPayment' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         @if (selectedSupplierId() !== null) {
-          <p-card [header]="'supplierPayments.recordAdvanceTitle' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'supplierPayments.recordAdvanceTitle' | translate" icon="pi pi-plus" (onClick)="saveAdvanceDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'supplierPayments.recordAdvanceTitle' | translate" [modal]="true" [(visible)]="saveAdvanceDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="spay-page__subtitle">{{ 'supplierPayments.advanceHint' | translate }}</p>
             <form [formGroup]="advanceForm" (ngSubmit)="saveAdvance()" class="spay-page__form">
               <div class="spay-page__row">
@@ -201,11 +213,14 @@ interface AllocationRow {
                 <p-button type="submit" [loading]="recordingAdvance()" [disabled]="advanceForm.invalid || form.get('fiscalPeriodId')!.invalid || form.get('cashAccountId')!.invalid" [label]="'supplierPayments.recordAdvance' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         @if (creditPayments().length > 0) {
-          <p-card [header]="'supplierPayments.applyCreditTitle' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'supplierPayments.applyCreditTitle' | translate" icon="pi pi-plus" (onClick)="saveCreditDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'supplierPayments.applyCreditTitle' | translate" [modal]="true" [(visible)]="saveCreditDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="spay-page__subtitle">{{ 'supplierPayments.applyCreditHint' | translate }}</p>
             <form [formGroup]="creditForm" (ngSubmit)="saveCredit()" class="spay-page__form">
               <div class="spay-page__row">
@@ -230,9 +245,12 @@ interface AllocationRow {
                 <p-button type="submit" [loading]="applyingCredit()" [disabled]="creditForm.invalid" [label]="'supplierPayments.applyCredit' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
-          <p-card [header]="'supplierPayments.refundCredit' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'supplierPayments.refundCredit' | translate" icon="pi pi-plus" (onClick)="saveRefundDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'supplierPayments.refundCredit' | translate" [modal]="true" [(visible)]="saveRefundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="spay-page__subtitle">{{ 'supplierPayments.refundCreditHint' | translate }}</p>
             <form [formGroup]="refundForm" (ngSubmit)="saveRefund()" class="spay-page__form">
               <div class="spay-page__row">
@@ -260,7 +278,7 @@ interface AllocationRow {
                 <p-button type="submit" [loading]="refundingCredit()" [disabled]="refundForm.invalid" [label]="'supplierPayments.refundCredit' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         <p-card [header]="'supplierPayments.payments' | translate">
@@ -331,6 +349,10 @@ export class SupplierPaymentListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly saveDialogOpen = signal(false);
+  protected readonly saveAdvanceDialogOpen = signal(false);
+  protected readonly saveCreditDialogOpen = signal(false);
+  protected readonly saveRefundDialogOpen = signal(false);
   protected readonly payments = signal<SupplierPayment[]>([]);
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -526,6 +548,7 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success(this.translate.instant('supplierPayments.toast.recorded'));
           this.form.patchValue({ description: '', paymentReference: '', exchangeRate: null });
           this.recording.set(false);
@@ -573,6 +596,7 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveAdvanceDialogOpen.set(false);
           this.toastService.success(this.translate.instant('supplierPayments.toast.advanceRecorded'));
           this.advanceForm.reset({ advanceAccountId: null, amount: null, paymentReference: '', description: '', companyId: null });
           this.recordingAdvance.set(false);
@@ -608,6 +632,7 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveCreditDialogOpen.set(false);
           this.toastService.success(this.translate.instant('supplierPayments.toast.creditApplied'));
           this.creditForm.reset({ sourcePaymentId: null, purchaseInvoiceId: null, amount: null });
           this.applyingCredit.set(false);
@@ -648,6 +673,7 @@ export class SupplierPaymentListPage {
       )
       .subscribe({
         next: () => {
+          this.saveRefundDialogOpen.set(false);
           this.toastService.success(this.translate.instant('supplierPayments.toast.creditRefunded'));
           this.refundForm.reset({ sourcePaymentId: null, cashAccountId: null, amount: null });
           this.refundingCredit.set(false);

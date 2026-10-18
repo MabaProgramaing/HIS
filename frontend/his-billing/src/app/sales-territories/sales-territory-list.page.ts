@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -22,6 +23,7 @@ import { SalesTerritoryService } from './sales-territory.service';
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -46,10 +48,11 @@ import { SalesTerritoryService } from './sales-territory.service';
             <h1>{{ 'salesTerritories.title' | translate }}</h1>
             <p class="st-page__subtitle">{{ 'salesTerritories.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'salesTerritories.new' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="st-page__grid">
-          <p-card [header]="'salesTerritories.new' | translate">
+          <p-dialog [header]="'salesTerritories.new' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="st-page__form">
               <label class="st-page__field">
                 {{ 'common.code' | translate }} <span class="st-page__required" aria-hidden="true">*</span>
@@ -63,7 +66,7 @@ import { SalesTerritoryService } from './sales-territory.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'salesTerritories.add' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -147,6 +150,7 @@ export class SalesTerritoryListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly territories = signal<SalesTerritory[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
@@ -210,6 +214,7 @@ export class SalesTerritoryListPage {
 
     this.salesTerritoryService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success(this.translate.instant('salesTerritories.toast.created'));
         this.form.reset();
         this.creating.set(false);

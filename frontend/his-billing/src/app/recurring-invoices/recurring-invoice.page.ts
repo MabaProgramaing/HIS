@@ -6,6 +6,7 @@ import { ApiClient, AppShellLayoutComponent, AuthService, InputComponent, Select
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Observable } from 'rxjs';
@@ -65,6 +66,7 @@ const FREQUENCIES: RecurrenceFrequency[] = ['Weekly', 'Monthly', 'Quarterly', 'Y
     CardModule,
     CheckboxModule,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     InputComponent,
     InvoiceLinesEditorComponent,
@@ -87,13 +89,16 @@ const FREQUENCIES: RecurrenceFrequency[] = ['Weekly', 'Monthly', 'Quarterly', 'Y
             <h1>{{ 'recurringInvoices.title' | translate }}</h1>
             <p class="inv-page__subtitle">{{ 'recurringInvoices.subtitle' | translate }}</p>
           </div>
+          @if (canWrite()) {
+            <p-button [label]="'recurringInvoices.newTitle' | translate" icon="pi pi-plus" (onClick)="templateDialogOpen.set(true)" />
+          }
           @if (canRun()) {
             <p-button [label]="'recurringInvoices.raiseDueNow' | translate" icon="pi pi-play" severity="secondary" [loading]="running()" (onClick)="generateDue()" />
           }
         </header>
 
         @if (canWrite()) {
-          <p-card [header]="editing() ? ('recurringInvoices.editTitle' | translate: { code: editing()!.code }) : ('recurringInvoices.newTitle' | translate)">
+          <p-dialog [header]="editing() ? ('recurringInvoices.editTitle' | translate: { code: editing()!.code }) : ('recurringInvoices.newTitle' | translate)" [modal]="true" [(visible)]="templateDialogOpen" (onHide)="resetForm()" [style]="{ width: 'min(64rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
               <div class="inv-page__row">
                 <gl-input [label]="'common.code' | translate" [required]="true" formControlName="code" />
@@ -130,7 +135,7 @@ const FREQUENCIES: RecurrenceFrequency[] = ['Weekly', 'Monthly', 'Quarterly', 'Y
                 <p-button type="submit" [label]="(editing() ? 'recurringInvoices.saveChanges' : 'recurringInvoices.create') | translate" [loading]="saving()" [disabled]="form.invalid" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         <p-card [header]="'recurringInvoices.schedules' | translate">
@@ -194,6 +199,7 @@ export class RecurringInvoicePage {
   private readonly translate = inject(TranslateService);
   private readonly auth = inject(AuthService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly templateDialogOpen = signal(false);
   protected readonly lookups = inject(SalesDocumentLookups);
 
   protected readonly frequencies = computed(() => {
@@ -234,6 +240,7 @@ export class RecurringInvoicePage {
   }
 
   protected edit(r: RecurringInvoice): void {
+    this.templateDialogOpen.set(true);
     this.editing.set(r);
     // The code is how people refer to the schedule; it stays.
     this.form.controls.code.disable();
@@ -269,6 +276,7 @@ export class RecurringInvoicePage {
   }
 
   protected resetForm(): void {
+    this.templateDialogOpen.set(false);
     this.editing.set(null);
     this.form.controls.code.enable();
     this.form.controls.lines.clear();

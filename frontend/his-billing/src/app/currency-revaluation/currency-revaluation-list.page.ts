@@ -5,6 +5,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -29,6 +30,7 @@ function today(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
@@ -54,10 +56,11 @@ function today(): string {
               {{ 'currencyRevaluation.subtitle' | translate }}
             </p>
           </div>
+          <p-button [label]="'currencyRevaluation.runRevaluation' | translate" icon="pi pi-plus" (onClick)="runDialogOpen.set(true)" />
         </header>
 
         <div class="reval-page__grid">
-          <p-card [header]="'currencyRevaluation.runRevaluation' | translate">
+          <p-dialog [header]="'currencyRevaluation.runRevaluation' | translate" [modal]="true" [(visible)]="runDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="run()" class="reval-page__form">
               <label class="reval-page__field">
                 {{ 'common.account' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
@@ -102,7 +105,7 @@ function today(): string {
                 <p-button type="submit" [loading]="running()" [disabled]="form.invalid" [label]="'currencyRevaluation.runRevaluation' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'currencyRevaluation.history' | translate">
             @if (revaluations().length === 0) {
@@ -156,6 +159,7 @@ export class CurrencyRevaluationListPage {
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
 
+  protected readonly runDialogOpen = signal(false);
   protected readonly revaluations = signal<CurrencyRevaluation[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
@@ -223,6 +227,7 @@ export class CurrencyRevaluationListPage {
       )
       .subscribe({
         next: () => {
+          this.runDialogOpen.set(false);
           this.toastService.success(this.translate.instant('currencyRevaluation.posted'));
           this.running.set(false);
           this.loadRevaluations();

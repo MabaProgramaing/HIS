@@ -7,6 +7,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppEr
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -37,6 +38,7 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -60,9 +62,10 @@ function today(): string {
             <h1>{{ 'journalEntries.title' | translate }}</h1>
             <p class="je-page__subtitle">{{ 'journalEntries.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'journalEntries.newEntry' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'journalEntries.newEntry' | translate">
+        <p-dialog [header]="'journalEntries.newEntry' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="je-page__form">
             <div class="je-page__row">
               <label class="je-page__field">
@@ -146,7 +149,7 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'journalEntries.form.createDraft' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card [header]="'journalEntries.entries' | translate">
           @if (entries().length === 0) {
@@ -214,6 +217,7 @@ export class JournalEntryListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly entries = signal<JournalEntrySummary[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
@@ -332,6 +336,7 @@ export class JournalEntryListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success(this.translate.instant('journalEntries.toast.created'));
           this.form.reset({ entryDate: today(), description: '' });
           this.lines.clear();

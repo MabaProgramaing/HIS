@@ -63,10 +63,11 @@ type KeyDialog =
               {{ 'integrations.subtitle' | translate }}
             </p>
           </div>
+          <p-button [label]="'integrations.newApplication' | translate" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
         </header>
 
         <div class="int-page__grid">
-          <p-card [header]="'integrations.newApplication' | translate">
+          <p-dialog [header]="'integrations.newApplication' | translate" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="create()" class="int-page__form">
               <label class="int-page__field">
                 {{ 'common.name' | translate }} <span class="int-page__required" aria-hidden="true">*</span>
@@ -84,7 +85,7 @@ type KeyDialog =
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid || newScopes().size === 0" [label]="'integrations.addApplication' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <div class="int-page__column">
             @if (applications().length === 0) {
@@ -351,6 +352,7 @@ export class IntegrationListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly createDialogOpen = signal(false);
   protected readonly applications = signal<ClientApplication[]>([]);
   protected readonly grantableScopes = signal<GrantableScope[]>([]);
   protected readonly audit = signal<IntegrationAuditEntry[]>([]);
@@ -421,6 +423,7 @@ export class IntegrationListPage {
       .create({ name: value.name, description: value.description || null, scopes: [...this.newScopes()] }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.createDialogOpen.set(false);
           this.toastService.success(this.translate.instant('integrations.applicationCreated'));
           this.form.reset();
           this.newScopes.set(new Set());

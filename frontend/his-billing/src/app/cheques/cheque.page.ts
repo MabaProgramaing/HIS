@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateK
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -29,6 +30,7 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -55,7 +57,10 @@ function today(): string {
         </header>
 
         <div class="chq-page__issue-forms">
-          <p-card [header]="'cheques.issueOutgoing' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'cheques.issueOutgoing' | translate" icon="pi pi-plus" (onClick)="issueOutgoingDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'cheques.issueOutgoing' | translate" [modal]="true" [(visible)]="issueOutgoingDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="outgoingForm" (ngSubmit)="issueOutgoing()" class="chq-page__form">
               <label class="chq-page__field">
                 {{ 'cheques.form.chequeNumber' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
@@ -100,9 +105,12 @@ function today(): string {
                 <p-button type="submit" [loading]="issuing()" [disabled]="outgoingForm.invalid" [label]="'cheques.issueCheque' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
-          <p-card [header]="'cheques.recordIncoming' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'cheques.recordIncoming' | translate" icon="pi pi-plus" (onClick)="recordIncomingDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'cheques.recordIncoming' | translate" [modal]="true" [(visible)]="recordIncomingDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="chq-page__subtitle">{{ 'cheques.incomingHint' | translate }}</p>
             <form [formGroup]="incomingForm" (ngSubmit)="recordIncoming()" class="chq-page__form">
               <label class="chq-page__field">
@@ -144,7 +152,7 @@ function today(): string {
                 <p-button type="submit" [loading]="recording()" [disabled]="incomingForm.invalid" [label]="'cheques.recordCheque' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         </div>
 
         <p-card [header]="'cheques.title' | translate">
@@ -209,6 +217,8 @@ export class ChequePage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly issueOutgoingDialogOpen = signal(false);
+  protected readonly recordIncomingDialogOpen = signal(false);
   protected readonly cheques = signal<Cheque[]>([]);
   protected readonly bankAccounts = signal<BankAccount[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -298,6 +308,7 @@ export class ChequePage {
       )
       .subscribe({
         next: () => {
+          this.issueOutgoingDialogOpen.set(false);
           this.toastService.success(this.translate.instant('cheques.toast.issued'));
           this.outgoingForm.reset({ chequeNumber: '', bankAccountId: null, payeeName: '', amount: null, issueDate: today(), dueDate: '', fiscalPeriodId: null, offsetAccountId: null });
           this.issuing.set(false);
@@ -339,6 +350,7 @@ export class ChequePage {
       )
       .subscribe({
         next: () => {
+          this.recordIncomingDialogOpen.set(false);
           this.toastService.success(this.translate.instant('cheques.toast.recorded'));
           this.incomingForm.reset({ chequeNumber: '', bankAccountId: null, payerName: '', amount: null, receivedDate: today(), dueDate: '', offsetAccountId: null });
           this.recording.set(false);

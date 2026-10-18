@@ -56,9 +56,10 @@ import { BudgetService } from './budget.service';
             <h1>{{ 'budgets.title' | translate }}</h1>
             <p class="bud-page__subtitle">{{ 'budgets.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'budgets.newBudget' | translate" icon="pi pi-plus" (onClick)="createBudgetDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'budgets.newBudget' | translate">
+        <p-dialog [header]="'budgets.newBudget' | translate" [modal]="true" [(visible)]="createBudgetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createBudget()" class="bud-page__form">
             <div class="bud-page__row">
               <label class="bud-page__field">
@@ -79,7 +80,7 @@ import { BudgetService } from './budget.service';
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'budgets.createBudget' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card [header]="'budgets.title' | translate">
           @if (budgets().length === 0) {
@@ -138,7 +139,10 @@ import { BudgetService } from './budget.service';
         </p-card>
 
         @if (selectedBudget() !== null) {
-          <p-card [header]="'budgets.addLineHeader' | translate: { code: selectedBudget()!.code }">
+          <div class="billing-actions-row">
+            <p-button [label]="'budgets.addLineHeader' | translate: { code: selectedBudget()!.code }" icon="pi pi-plus" (onClick)="addLineDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'budgets.addLineHeader' | translate: { code: selectedBudget()!.code }" [modal]="true" [(visible)]="addLineDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="bud-page__form">
               <div class="bud-page__row">
                 <label class="bud-page__field">
@@ -178,7 +182,7 @@ import { BudgetService } from './budget.service';
                 <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" [label]="'budgets.addLine' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'budgets.linesHeader' | translate: { code: selectedBudget()!.code }">
             @if (!isEditable(selectedBudget()!)) {
@@ -340,6 +344,8 @@ export class BudgetListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly createBudgetDialogOpen = signal(false);
+  protected readonly addLineDialogOpen = signal(false);
   protected readonly budgets = signal<Budget[]>([]);
   protected readonly accounts = signal<Account[]>([]);
   protected readonly costCenters = signal<CostCenter[]>([]);
@@ -544,6 +550,7 @@ export class BudgetListPage {
 
     this.budgetService.create({ code: value.code, name: value.name, fiscalYearId: value.fiscalYearId }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createBudgetDialogOpen.set(false);
         this.toastService.success(this.translate.instant('budgets.created'));
         this.createForm.reset({ code: '', name: '', fiscalYearId: null });
         this.creating.set(false);
@@ -587,6 +594,7 @@ export class BudgetListPage {
       )
       .subscribe({
         next: () => {
+          this.addLineDialogOpen.set(false);
           this.toastService.success(this.translate.instant('budgets.lineAdded'));
           this.lineForm.reset({ accountId: null, costCenterId: null, departmentId: null, branchId: null, projectId: null, fiscalPeriodId: null, budgetedAmount: null });
           this.addingLine.set(false);

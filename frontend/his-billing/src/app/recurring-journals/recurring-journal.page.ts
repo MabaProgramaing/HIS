@@ -6,6 +6,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -73,6 +74,7 @@ function today(): string {
     CardModule,
     CheckboxModule,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     InputTextModule,
     ReactiveFormsModule,
@@ -93,13 +95,16 @@ function today(): string {
             <h1>{{ 'recurringJournals.title' | translate }}</h1>
             <p class="rj-page__subtitle">{{ 'recurringJournals.subtitle' | translate }}</p>
           </div>
+          @if (canWrite()) {
+            <p-button [label]="'recurringJournals.newTemplate' | translate" icon="pi pi-plus" (onClick)="templateDialogOpen.set(true)" />
+          }
           @if (canRun()) {
             <p-button [label]="'recurringJournals.generateDueNow' | translate" icon="pi pi-play" severity="secondary" [loading]="running()" (onClick)="generateDue()" />
           }
         </header>
 
         @if (canWrite()) {
-          <p-card [header]="editing() ? ('recurringJournals.editTemplate' | translate: { code: editing()!.code }) : ('recurringJournals.newTemplate' | translate)">
+          <p-dialog [header]="editing() ? ('recurringJournals.editTemplate' | translate: { code: editing()!.code }) : ('recurringJournals.newTemplate' | translate)" [modal]="true" [(visible)]="templateDialogOpen" (onHide)="resetForm()" [style]="{ width: 'min(64rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="rj-page__form">
               <div class="rj-page__row">
                 <label class="rj-page__field">
@@ -185,7 +190,7 @@ function today(): string {
                 <p-button type="submit" [label]="(editing() ? 'recurringJournals.saveChanges' : 'recurringJournals.createTemplate') | translate" [loading]="creating()" [disabled]="form.invalid || !balanced()" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         <p-card [header]="'recurringJournals.templates' | translate">
@@ -287,6 +292,7 @@ export class RecurringJournalPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly templateDialogOpen = signal(false);
   protected readonly frequencies = computed(() => {
     // Reading currentLang() re-runs this on a language switch.
     this.translate.currentLang();
@@ -376,6 +382,7 @@ export class RecurringJournalPage {
 
   /** Loads a template into the form; saving then rewrites it instead of creating a new one. */
   protected edit(t: RecurringJournalTemplate): void {
+    this.templateDialogOpen.set(true);
     this.editing.set(t);
     this.lines.clear();
     t.lines.forEach(() => this.lines.push(this.lineGroup()));
@@ -404,6 +411,7 @@ export class RecurringJournalPage {
   }
 
   protected resetForm(): void {
+    this.templateDialogOpen.set(false);
     this.editing.set(null);
     this.lines.clear();
     this.lines.push(this.lineGroup());

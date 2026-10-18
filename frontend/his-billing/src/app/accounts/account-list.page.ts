@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
@@ -21,6 +22,7 @@ import { AccountService } from './account.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -47,10 +49,11 @@ import { AccountService } from './account.service';
             <h1>{{ 'accounts.title' | translate }}</h1>
             <p class="account-page__subtitle">{{ 'accounts.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'accounts.newAccount' | translate" icon="pi pi-plus" (onClick)="saveAccountDialogOpen.set(true)" />
         </header>
 
         <div class="account-page__grid">
-          <p-card [header]="'accounts.newAccount' | translate">
+          <p-dialog [header]="'accounts.newAccount' | translate" [modal]="true" [(visible)]="saveAccountDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="account-page__hint">{{ 'accounts.headerHint' | translate }}</p>
             <form [formGroup]="accountForm" (ngSubmit)="saveAccount()" class="account-page__form">
               <label class="account-page__field">
@@ -94,7 +97,7 @@ import { AccountService } from './account.service';
                 <p-button type="submit" [loading]="creatingAccount()" [disabled]="accountForm.invalid" [label]="'accounts.addAccount' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -197,6 +200,7 @@ export class AccountListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly saveAccountDialogOpen = signal(false);
   protected readonly accountTypes = computed(() => {
     this.translate.currentLang();
     return ACCOUNT_TYPES.map((value) => ({ value, label: this.translate.instant(`accounts.types.${value}`) }));
@@ -277,6 +281,7 @@ export class AccountListPage {
       )
       .subscribe({
         next: () => {
+          this.saveAccountDialogOpen.set(false);
           this.toastService.success(this.translate.instant('accounts.toast.created'));
           this.accountForm.reset({ isPostingAccount: true, parentAccountId: null, isCashAccount: false, cashFlowCategory: null });
           this.creatingAccount.set(false);

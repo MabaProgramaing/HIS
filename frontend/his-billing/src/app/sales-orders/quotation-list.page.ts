@@ -6,6 +6,7 @@ import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } 
 import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Observable, catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
@@ -36,6 +37,7 @@ import { CompanyService } from '../shared/company.service';
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -62,9 +64,10 @@ import { CompanyService } from '../shared/company.service';
             <h1>{{ 'salesOrders.quotations.title' | translate }}</h1>
             <p class="inv-page__subtitle">{{ 'salesOrders.quotations.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'salesOrders.quotations.newQuotation' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'salesOrders.quotations.newQuotation' | translate">
+        <p-dialog [header]="'salesOrders.quotations.newQuotation' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
               <gl-select [label]="'common.customer' | translate" [required]="true" formControlName="customerId" [options]="lookups.customerOptions()" optionLabel="label" optionValue="id" [filter]="true" filterBy="label" [placeholder]="'salesOrders.doc.selectCustomer' | translate" />
@@ -100,7 +103,7 @@ import { CompanyService } from '../shared/company.service';
               <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="'salesOrders.quotations.createDraft' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card [header]="'salesOrders.quotations.title' | translate">
           @if (quotations().length === 0) {
@@ -189,6 +192,7 @@ export class QuotationListPage {
   private readonly translate = inject(TranslateService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  protected readonly saveDialogOpen = signal(false);
   protected readonly lookups = inject(SalesDocumentLookups);
   protected readonly companyOptions = signal<{ id: string; label: string }[]>([]);
   private readonly priceListService = inject(PriceListService);
@@ -277,6 +281,7 @@ export class QuotationListPage {
       )
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success(this.translate.instant('salesOrders.quotations.created'));
           this.form.controls.lines.clear();
           this.form.controls.lines.push(createInvoiceLineForm());

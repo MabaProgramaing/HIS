@@ -5,6 +5,7 @@ import { ApiClient, AppShellLayoutComponent, AuthService, ConfirmDialogService, 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -105,6 +106,7 @@ function today(): string {
     ButtonModule,
     CardModule,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     InputTextModule,
     ReactiveFormsModule,
@@ -139,7 +141,10 @@ function today(): string {
         </div>
 
         @if (canWrite()) {
-          <p-card [header]="'intercompany.newTransaction' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'intercompany.newTransaction' | translate" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'intercompany.newTransaction' | translate" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="create()" class="ic-page__form">
               <div class="ic-page__row">
                 <label class="ic-page__field">
@@ -187,7 +192,7 @@ function today(): string {
                 }
               </div>
             </form>
-          </p-card>
+          </p-dialog>
         }
 
         <p-card [header]="'intercompany.transactions' | translate">
@@ -389,6 +394,7 @@ export class IntercompanyPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly createDialogOpen = signal(false);
   protected readonly types = computed(() => {
     // Reading currentLang() re-runs this on a language switch.
     this.translate.currentLang();
@@ -523,6 +529,7 @@ export class IntercompanyPage {
       )
       .subscribe({
         next: () => {
+          this.createDialogOpen.set(false);
           this.toast.success(this.translate.instant('intercompany.toast.drafted'));
           this.form.reset({ type: v.type, transactionDate: today(), description: '' });
           this.creating.set(false);

@@ -20,13 +20,9 @@
 
 .account-page__grid {
   display: grid;
-  grid-template-columns: minmax(16rem, 22rem) 1fr;
+  grid-template-columns: 1fr;
   gap: var(--gl-space-6);
   align-items: start;
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
 }
 
 .account-page__card-title {

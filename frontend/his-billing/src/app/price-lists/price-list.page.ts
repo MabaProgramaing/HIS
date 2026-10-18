@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -26,6 +27,7 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -49,9 +51,10 @@ function today(): string {
             <h1>{{ 'priceLists.title' | translate }}</h1>
             <p class="pl-page__subtitle">{{ 'priceLists.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'priceLists.newPriceList' | translate" icon="pi pi-plus" (onClick)="createPriceListDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'priceLists.newPriceList' | translate">
+        <p-dialog [header]="'priceLists.newPriceList' | translate" [modal]="true" [(visible)]="createPriceListDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createPriceList()" class="pl-page__form">
             <div class="pl-page__row">
               <label class="pl-page__field">
@@ -72,7 +75,7 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'priceLists.form.create' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card [header]="'priceLists.title' | translate">
           @if (priceLists().length === 0) {
@@ -111,7 +114,10 @@ function today(): string {
 
         @if (selectedPriceList() !== null) {
           @if (selectedPriceList()!.isActive) {
-            <p-card [header]="'priceLists.addTierFor' | translate: { code: selectedPriceList()!.code }">
+            <div class="billing-actions-row">
+              <p-button [label]="'priceLists.addTierFor' | translate: { code: selectedPriceList()!.code }" icon="pi pi-plus" (onClick)="addLineDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'priceLists.addTierFor' | translate: { code: selectedPriceList()!.code }" [modal]="true" [(visible)]="addLineDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="pl-page__form">
                 <div class="pl-page__row">
                   <label class="pl-page__field">
@@ -145,7 +151,7 @@ function today(): string {
                   <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" [label]="'priceLists.addTier' | translate" severity="secondary" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           <p-card [header]="'priceLists.tiersFor' | translate: { code: selectedPriceList()!.code }">
@@ -221,6 +227,8 @@ export class PriceListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly createPriceListDialogOpen = signal(false);
+  protected readonly addLineDialogOpen = signal(false);
   protected readonly priceLists = signal<PriceList[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly items = signal<ItemLookup[]>([]);
@@ -296,6 +304,7 @@ export class PriceListPage {
 
     this.priceListService.create({ code: value.code, name: value.name, currencyId: value.currencyId }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createPriceListDialogOpen.set(false);
         this.toastService.success(this.translate.instant('priceLists.toast.created'));
         this.createForm.reset({ code: '', name: '', currencyId: null });
         this.creating.set(false);
@@ -327,6 +336,7 @@ export class PriceListPage {
       .addLine(priceList.id, { itemId: value.itemId, price: value.price, minimumQuantity: value.minimumQuantity, effectiveFrom: value.effectiveFrom, effectiveTo: value.effectiveTo || null }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.addLineDialogOpen.set(false);
           this.toastService.success(this.translate.instant('priceLists.toast.tierAdded'));
           this.lineForm.reset({ itemId: null, price: null, minimumQuantity: 0, effectiveFrom: today(), effectiveTo: '' });
           this.addingLine.set(false);

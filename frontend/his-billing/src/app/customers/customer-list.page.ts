@@ -6,6 +6,7 @@ import { AppShellLayoutComponent, AuthService, ConfirmDialogService, ToastServic
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -24,6 +25,7 @@ import { CustomerService } from './customer.service';
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -48,10 +50,11 @@ import { CustomerService } from './customer.service';
             <h1>{{ 'customers.title' | translate }}</h1>
             <p class="cust-page__subtitle">{{ 'customers.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'customers.newCustomer' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="cust-page__grid">
-          <p-card [header]="'customers.newCustomer' | translate">
+          <p-dialog [header]="'customers.newCustomer' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="cust-page__form">
               <label class="cust-page__field">
                 {{ 'common.code' | translate }} <span class="cust-page__required" aria-hidden="true">*</span>
@@ -77,7 +80,7 @@ import { CustomerService } from './customer.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'customers.addCustomer' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -258,7 +261,10 @@ import { CustomerService } from './customer.service';
         }
 
         <div class="cust-page__grid">
-          <p-card [header]="'customers.groups.newGroup' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'customers.groups.newGroup' | translate" icon="pi pi-plus" (onClick)="createGroupDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'customers.groups.newGroup' | translate" [modal]="true" [(visible)]="createGroupDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="cust-page__subtitle">{{ 'customers.groups.subtitle' | translate }}</p>
             <form [formGroup]="groupForm" (ngSubmit)="createGroup()" class="cust-page__form">
               <label class="cust-page__field">
@@ -277,7 +283,7 @@ import { CustomerService } from './customer.service';
                 <p-button type="submit" [loading]="creatingGroup()" [disabled]="groupForm.invalid" [label]="'customers.groups.addGroup' | translate" severity="secondary" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'customers.groups.title' | translate">
             @if (groups().length === 0) {
@@ -327,6 +333,8 @@ export class CustomerListPage {
   private readonly creditService = inject(CreditService);
   private readonly authService = inject(AuthService);
 
+  protected readonly saveDialogOpen = signal(false);
+  protected readonly createGroupDialogOpen = signal(false);
   protected readonly actionOptions = computed(() => {
     this.translate.currentLang();
     return CREDIT_LIMIT_ACTION_OPTIONS.map((o) => ({ value: o.value, label: this.translate.instant(`credit.limitAction.${o.value}`) }));
@@ -470,6 +478,7 @@ export class CustomerListPage {
 
     this.customerService.createGroup({ code: value.code, nameEn: value.nameEn, nameAr: value.nameAr || null }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.createGroupDialogOpen.set(false);
         this.toastService.success(this.translate.instant('customers.groups.created'));
         this.groupForm.reset({ code: '', nameEn: '', nameAr: '' });
         this.creatingGroup.set(false);
@@ -508,6 +517,7 @@ export class CustomerListPage {
 
     this.customerService.create({ ...value, email: value.email || null }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success(this.translate.instant('customers.created'));
         this.form.reset({ creditLimit: 0, paymentTermsDays: 30 });
         this.creating.set(false);

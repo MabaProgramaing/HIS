@@ -75,10 +75,11 @@ interface ShownSecret {
               {{ 'integrations.webhooks.subtitle' | translate }}
             </p>
           </div>
+          <p-button [label]="'integrations.webhooks.newWebhook' | translate" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
         </header>
 
         <div class="wh-page__grid">
-          <p-card [header]="'integrations.webhooks.newWebhook' | translate">
+          <p-dialog [header]="'integrations.webhooks.newWebhook' | translate" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="create()" class="wh-page__form">
               <label class="wh-page__field">
                 {{ 'integrations.webhooks.clientApplication' | translate }} <span class="wh-page__required" aria-hidden="true">*</span>
@@ -114,7 +115,7 @@ interface ShownSecret {
                 />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <div class="wh-page__column">
             @if (webhooks().length === 0) {
@@ -272,6 +273,7 @@ export class WebhookListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly createDialogOpen = signal(false);
   protected readonly webhooks = signal<WebhookSubscription[]>([]);
   protected readonly eventTypes = signal<WebhookEventType[]>([]);
   private readonly allApplications = signal<ClientApplication[]>([]);
@@ -345,6 +347,7 @@ export class WebhookListPage {
       )
       .subscribe({
         next: (created) => {
+          this.createDialogOpen.set(false);
           this.form.reset();
           this.newApplicationId.set('');
           this.newEvents.set(new Set());
