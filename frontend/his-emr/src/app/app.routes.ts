@@ -78,6 +78,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./nursing-tasks/ward-nursing-worklist.page').then((m) => m.WardNursingWorklistPage),
       },
       {
+        path: 'outcome-instruments',
+        loadComponent: () => import('./outcome-measures/outcome-instruments.page').then((m) => m.OutcomeInstrumentsPage),
+      },
+      {
         path: 'nursing-task-settings',
         loadComponent: () => import('./nursing-tasks/nursing-task-settings.page').then((m) => m.NursingTaskSettingsPage),
       },

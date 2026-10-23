@@ -42,7 +42,8 @@
       "insurancePayers": "جهات التأمين",
       "insuranceClaims": "مطالبات التأمين",
       "nursingTasks": "مهام التمريض",
-      "nursingTaskEscalation": "تصعيد مهام التمريض"
+      "nursingTaskEscalation": "تصعيد مهام التمريض",
+      "outcomeInstruments": "أدوات قياس التأهيل"
     },
     "navGroup": {
       "administration": "الإدارة",
@@ -2496,7 +2497,8 @@
       "appointments": "المواعيد",
       "handovers": "التسليمات",
       "billing": "الفوترة",
-      "nursingTasks": "مهام التمريض"
+      "nursingTasks": "مهام التمريض",
+      "rehabOutcomes": "مقاييس التأهيل"
     },
     "enum": {
       "ABNegative": "AB سالب",
@@ -2951,7 +2953,8 @@
       "transferred": "تم النقل: من {{from}} إلى {{to}}",
       "triageRecorded": "تم تسجيل الفرز (مستوى الحدة {{acuity}})",
       "vitalSignsRecorded": "تم تسجيل العلامات الحيوية",
-      "woundAssessmentRecorded": "تم تسجيل تقييم جرح: {{location}}"
+      "woundAssessmentRecorded": "تم تسجيل تقييم جرح: {{location}}",
+      "outcomeMeasureRecorded": "سُجّل {{instrument}}: {{total}}"
     },
     "ins": {
       "title": "التأمين الصحي",
@@ -3119,6 +3122,49 @@
       "ward": "القسم",
       "wardClear": "لا شيء مفتوح في هذا القسم.",
       "worklistSubtitle": "مهام التمريض في القسم خلال المناوبة: المُصعَّدة والمتأخرة أولاً"
+    },
+    "om": {
+      "noInstruments": "لا توجد أدوات قياس مفعّلة.",
+      "noInstrumentsHint": "يستطيع المسؤول تفعيلها من صفحة أدوات قياس التأهيل.",
+      "notYetRecorded": "لم يُسجَّل بعد",
+      "off": "معطّلة في المستشفى — للعرض فقط.",
+      "offLicence": "معطّلة إلى أن يؤكد المستشفى ترخيص FIM.",
+      "record": "تسجيل",
+      "history": "السجل",
+      "hideHistory": "إخفاء السجل",
+      "recordHeading": "تسجيل {{instrument}}",
+      "timepoint": "النقطة الزمنية",
+      "timepointAdmission": "الدخول",
+      "timepointInterim": "مرحلي",
+      "timepointDischarge": "الخروج",
+      "timepointFollowUp": "المتابعة",
+      "mode": "الطريقة",
+      "answered": "قُيّم {{answered}} من {{required}}",
+      "save": "حفظ الدرجة",
+      "historyHeading": "{{instrument}} — السجل",
+      "trendAria": "{{instrument}} عبر الزمن",
+      "item": "البند",
+      "change": "التغيّر",
+      "when": "التاريخ",
+      "result": "النتيجة",
+      "interpretation": "التفسير",
+      "by": "بواسطة",
+      "enteredInError": "أُدخل بالخطأ",
+      "markEnteredInError": "تعليم كإدخال خاطئ",
+      "saved": "حُفظ {{instrument}}.",
+      "withdrawn": "عُلّمت الدرجة كإدخال خاطئ.",
+      "loadFailed": "تعذّر تحميل مقاييس التأهيل.",
+      "settingsSubtitle": "الأدوات المقنّنة المتاحة للطاقم. البنود وطريقة الحساب ثابتة، ويمكن تفعيل الأداة أو تعطيلها.",
+      "instrumentFacts": "{{items}} بنود · الدرجة {{min}}–{{max}} · الإصدار {{version}}",
+      "licenceNote": "أداة مرخّصة: لا تفعّلها إلا بعد حصول المستشفى على ترخيص من UDSMR.",
+      "on": "مفعّلة",
+      "offShort": "معطّلة",
+      "switchOn": "تفعيل",
+      "switchOff": "تعطيل",
+      "switchedOn": "فُعّلت {{instrument}}.",
+      "switchedOff": "عُطّلت {{instrument}}.",
+      "cardTitle": "مقاييس التأهيل",
+      "noneRecorded": "لا توجد مقاييس تأهيل مسجّلة."
     }
   },
   "reports": {

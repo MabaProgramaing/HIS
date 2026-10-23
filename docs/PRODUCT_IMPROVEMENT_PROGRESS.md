@@ -6,6 +6,67 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-23 — rehabilitation outcome measures (FIM, Berg, Barthel, TUG)
+
+Closes the "scored-instrument framework" gap deferred in `PHASE_6_ALLERGIES_VITALS_ASSESSMENTS_BLUEPRINT.md` §1, for
+the standardized rehabilitation instruments the hospital uses. Decisions taken with the product owner:
+generic framework; instruments fixed in code (admin only switches them on/off); a dedicated chart tab with
+admission → discharge comparison; FIM built but **off until the hospital confirms its UDSMR licence**.
+
+- **Instruments are fixed, versioned definitions** (`OutcomeInstruments`, Domain):
+  - Each definition holds its items and their allowed scores (bilingual), item modes, subtotals,
+    interpretation bands and timed trials. Nothing is editable, so scores stay comparable with the
+    literature and with each other. A new instrument is a new definition and needs no new screen.
+  - **FIM** (version 1): 18 items, levels 1–7, with no blanks allowed ("1 if not testable").
+    - Modes: L walk/wheelchair/both, N auditory/visual/both, O vocal/nonvocal/both.
+    - Subtotals: motor 13–91 and cognitive 5–35; total 18–126.
+    - The UDSMR copyright notice is shown with the instrument.
+  - **Berg Balance Scale**: 14 items scored 0–4, total 0–56. Bands: 0–20 high, 21–40 medium, 41–56 low
+    fall risk.
+  - **Barthel Index**: 10 items, each limited to its published scores (e.g. bathing 0/5; transfers and
+    mobility 0/5/10/15), total 0–100. Bands: 0–20 total, 21–60 severe, 61–90 moderate, 91–99 slight
+    dependency; 100 independent.
+  - **TUG**: 1–3 trials; the result is their mean to 0.1 s. The walking aid is required (coded).
+    Below 12 s is within normal limits; 12 s or more is increased fall risk.
+- **`OutcomeMeasure`** (`emr.OutcomeMeasures` + `emr.OutcomeMeasureResponses`):
+  - Stores every answer, plus the server-scored total and band as of that time, against the instrument
+    version.
+  - Each measure belongs to the admission (rehabilitation episode) it was taken in. A discharge or
+    follow-up score taken after the patient left belongs to the episode just ended.
+  - One admission score and one discharge score per instrument per episode; interim and follow-up scores
+    are unlimited.
+  - Never edited: a wrong one is marked entered in error with a coded reason, then taken again.
+  - Recording writes the clinical timeline through a domain event.
+- **`OutcomeInstrumentSetting`**: per-instrument on/off. With no setting row, an instrument is on unless it
+  requires a licence.
+- **API** `api/v1/emr/outcome-measures`:
+  - `instruments`
+  - `instruments/{code}/active`
+  - `patient/{id}`
+  - `POST` to record
+  - `{id}/entered-in-error`
+- **Permissions:** `emr:outcome-measures:read|write|manage` (seeded; **assign them to the therapy roles at
+  go-live**).
+- **Migration:** `RehabOutcomeMeasures` (additive).
+- **UI:**
+  - New chart tab **Rehab Outcomes**, in the Clinical group and on every department's chart. One card per
+    instrument shows the latest score, the coloured band, and admission → discharge with the change
+    (TUG improves downwards).
+  - The recording form scores each item by choosing one of its options, with a live total, subtotals and
+    band, and saves only when complete.
+  - History per instrument: trend chart, item-by-item admission vs discharge table, and the list with
+    entered-in-error.
+  - Patient overview gets a **Rehab outcomes** card.
+  - Settings page **Outcome Instruments** (manage permission) switches instruments on and off, with the
+    FIM licence note.
+- **Verified:**
+  - Domain tests (scoring, bands at boundaries, completeness).
+  - Application tests (FIM off by default, episode linking, one admission score per episode,
+    entered-in-error then re-record, invalid answers refused, timeline).
+  - Full backend suite.
+  - his-emr lint, tests (82) and build.
+  - Screenshots en/ar at desktop and mobile (RTL numbers kept in reading order).
+
 ## 2026-10-09 — critical-path UI tests, and the bugs they found
 
 - **Component tests for the four highest-risk chart screens** (his-emr had 9 spec files, none of them for a

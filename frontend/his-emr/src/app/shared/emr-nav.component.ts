@@ -188,6 +188,12 @@ export class EmrNavComponent {
       permission: 'billing:services:manage',
     },
     {
+      label: 'Outcome Instruments',
+      icon: 'pi-chart-bar',
+      routerLink: '/outcome-instruments',
+      permission: 'emr:outcome-measures:manage',
+    },
+    {
       label: 'Nursing Task Escalation',
       icon: 'pi-stopwatch',
       routerLink: '/nursing-task-settings',
