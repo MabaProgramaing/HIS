@@ -6,6 +6,53 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-23 — simpler patient chart: pinned banner, section menu, favourites (phase 1)
+
+The product owner found the whole patient chart too complex: a tall patient card, ten group tabs, a row of
+sub-tabs, and a department filter that hid areas. Phase 1 was agreed on an interactive prototype; the
+overview's content was explicitly kept unchanged.
+
+- **Banner:**
+  - `PatientHeaderComponent` is two short lines that stay pinned under the site header: the name and
+    handling status (deceased, inactive, VIP, confidential); then MRN, sex, age, blood group and phone,
+    and where the patient is now (bed and stay day, else the open visit's department and clinician).
+  - Safety chips are unchanged: worst allergy, isolation, critical alerts or results, high-acuity triage.
+  - One **Actions** menu replaces the button column:
+    - **Record:** vital signs, new order, prescribe, outcome measure, clinical note, follow-up. Each opens
+      its section and appears only with the write permission.
+    - **Patient:** edit, book an appointment, admit or change bed, print summary, break-glass.
+  - The identity strip that replaced the card on scroll is gone; the banner itself stays.
+  - On a phone or a short screen the banner scrolls away.
+- **Section menu** (`ChartSectionNavComponent`), replacing the group and sub-tab rows:
+  - Eight groups: Summary, Visits & Stay, Treatment & Rehab, Clinical Assessment, Orders & Results,
+    Medications, Nursing, Documentation (`CHART_GROUPS`).
+  - A group is folded unless it holds the open section or the clinician unfolded it.
+  - **Go to** search over every section, in either language, tolerant of Arabic spelling (hamza, taa
+    marbuta, diacritics); Enter opens the first match.
+  - Counts come from the chart context already loaded: allergies, alerts, and unacknowledged critical
+    results. Counts that need action (critical) are also shown on their folded group.
+  - Pinned beside the content on a wide screen; on a narrow one it folds behind one button naming the open
+    section.
+- **Favourites instead of hiding:**
+  - `clinical-area-profile.ts` (which hid areas by department) is replaced by `chart-favorites.ts`: a short
+    list per department (e.g. Physiotherapy: outcomes, care plans, follow-ups, assessments, body map,
+    appointments).
+  - Each clinician stars or unstars sections. Their list is kept per user and per department in the
+    browser (`localStorage`).
+  - Nothing a user may read is hidden any more.
+- **Overview:** content unchanged. Card headers now wrap their button under the title when the column is
+  narrow (the column is narrower beside the menu).
+- **Verified:**
+  - New specs for the section menu (folding, attention on a folded group, search in both languages,
+    stars) and the favourites (defaults, per-user/department storage, corrupt entries).
+  - his-emr lint, tests and build.
+  - Screenshots in English and Arabic at 1440 px and 390 px: overview, scrolled, search, Actions menu,
+    starring, phone menu; no horizontal overflow on the phone.
+- **Next (not built):**
+  - Counts for every section need a chart-summary endpoint.
+  - Favourites could move to the server-side user preferences to follow a clinician across devices.
+  - Phases 2–3 (simpler overview, one pattern for all tabs) await the product owner.
+
 ## 2026-10-23 — outcome measures linked to visits, follow-ups and care plans
 
 The product owner could not find the outcome measures where therapists work: the tab sat under "Clinical"

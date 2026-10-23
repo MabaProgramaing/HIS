@@ -15,6 +15,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
   AppShellLayoutComponent,
+  AuthService,
   PermissionService,
   PrintableDocumentComponent,
   ToastService,
@@ -32,14 +33,9 @@ import { VitalSigns } from '../vital-signs/vital-signs.models';
 import { VitalSignsService } from '../vital-signs/vital-signs.service';
 import { PatientHeaderComponent } from './patient-header.component';
 import { PatientChartContext } from './patient-chart-context.models';
-import {
-  CHART_GROUPS,
-  ChartTab,
-  groupForTab,
-  isChartTab,
-  tabAppliesToSex,
-} from './chart-navigation';
-import { clinicalAreaProfileFor } from './clinical-area-profile';
+import { CHART_GROUPS, ChartTab, isChartTab, tabAppliesToSex } from './chart-navigation';
+import { defaultFavoritesFor, favoritesStorageKey, readFavorites, writeFavorites } from './chart-favorites';
+import { ChartNavBadge, ChartNavGroup, ChartSectionNavComponent } from './chart-section-nav.component';
 import { OverviewTabComponent } from './tabs/overview-tab.component';
 import { EncountersTabComponent } from './tabs/encounters-tab.component';
 import { ProblemsTabComponent } from './tabs/problems-tab.component';
@@ -101,6 +97,7 @@ import { EmrWhenPipe } from '../shared/local-time';
     PrintableDocumentComponent,
     EmrNavComponent,
     PatientHeaderComponent,
+    ChartSectionNavComponent,
     OverviewTabComponent,
     EncountersTabComponent,
     ProblemsTabComponent,
@@ -154,8 +151,9 @@ import { EmrWhenPipe } from '../shared/local-time';
       </div>
 
       <div class="patient-chart">
-        <!-- The full card scrolls away; only the navigation stays pinned, under the site header. -->
-        <div #headerCard class="no-print">
+        <!-- The banner stays pinned under the site header, so patient identity is never off screen
+             (spec §7, §85); its height feeds the section menu's own pinned offset. -->
+        <div #chartHeader class="patient-chart__sticky no-print">
           <his-emr-patient-header
             [patient]="patient()"
             [context]="chartContext()"
@@ -164,86 +162,6 @@ import { EmrWhenPipe } from '../shared/local-time';
             (openTab)="openTab($event)"
             (print)="printSummary()"
           />
-        </div>
-
-        <div class="patient-chart__sticky no-print">
-          <!-- Patient identity is never off screen (spec §7, §85): once the card has scrolled away,
-               a one-line strip keeps the name, MRN and allergies above the tabs. -->
-          @if (headerHidden() && patient(); as p) {
-            <div class="pstrip" role="status">
-              <span class="pstrip__avatar" aria-hidden="true">{{ initials(p) }}</span>
-              <strong class="pstrip__name">{{ fullName(p) }}</strong>
-              <span class="pstrip__mrn">{{ p.mrn }}</span>
-              @for (allergy of stripAllergies(); track allergy.id) {
-                <span class="pstrip__allergy">
-                  <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ allergy.allergen }}
-                </span>
-              }
-            </div>
-          }
-
-          <nav class="ptabs" [attr.aria-label]="'emr.s.chartAreas' | translate">
-            <div class="ptabs__groups" role="tablist">
-              @for (group of groups(); track group.key) {
-                <button
-                  type="button"
-                  role="tab"
-                  class="ptabs__group"
-                  [class.ptabs__group--active]="group.key === activeGroup()"
-                  [attr.aria-selected]="group.key === activeGroup()"
-                  (click)="openGroup(group.key)"
-                >
-                  <i class="pi {{ group.icon }}" aria-hidden="true"></i>
-                  {{ group.label }}
-                </button>
-              }
-            </div>
-          </nav>
-
-          @if (visibleTabs().length > 1 || clinicalArea()) {
-            <div class="ptabs__sub">
-              @if (visibleTabs().length > 1) {
-                <nav class="ptabs__tabs" [attr.aria-label]="'emr.s.chartSections' | translate">
-                  @for (tab of visibleTabs(); track tab.key) {
-                    <button
-                      type="button"
-                      class="ptabs__tab"
-                      [class.ptabs__tab--active]="tab.key === activeTab()"
-                      [attr.aria-current]="
-                        tab.key === activeTab() ? 'page' : null
-                      "
-                      (click)="openTab(tab.key)"
-                    >
-                      {{ tab.label }}
-                    </button>
-                  }
-                </nav>
-              }
-              @if (clinicalArea(); as area) {
-                <button
-                  type="button"
-                  class="chart-area"
-                  [class.chart-area--all]="showAllAreas()"
-                  [attr.aria-pressed]="!showAllAreas()"
-                  (click)="showAllAreas.set(!showAllAreas())"
-                >
-                  <span class="chart-area__name">{{
-                    clinicalAreaLabel()
-                  }}</span>
-                  @if (showAllAreas()) {
-                    <span class="chart-area__hint">{{
-                      'emr.s.focusOnArea' | translate
-                    }}</span>
-                  } @else if (hiddenTabCount() > 0) {
-                    <span class="chart-area__hint">{{
-                      'emr.s.showAllAreas'
-                        | translate: { count: hiddenTabCount() }
-                    }}</span>
-                  }
-                </button>
-              }
-            </div>
-          }
         </div>
 
         @if (patient(); as p) {
@@ -374,7 +292,18 @@ import { EmrWhenPipe } from '../shared/local-time';
         }
 
         @if (patientId; as id) {
-          <div class="patient-chart__content no-print">
+          <div class="patient-chart__body no-print">
+          <his-emr-chart-section-nav
+            class="patient-chart__nav"
+            [groups]="groups()"
+            [activeTab]="activeTab()"
+            [favorites]="favorites()"
+            [favoritesTitle]="favoritesTitle()"
+            [badges]="badges()"
+            (openTab)="openTab($event)"
+            (toggleFavorite)="toggleFavorite($event)"
+          />
+          <div class="patient-chart__content">
             @switch (activeTab()) {
               @case ('overview') {
                 <his-emr-overview-tab
@@ -528,6 +457,7 @@ import { EmrWhenPipe } from '../shared/local-time';
               }
             }
           </div>
+          </div>
         }
       </div>
     </gl-app-shell-layout>
@@ -544,11 +474,13 @@ export class PatientChartPage {
   private readonly router = inject(Router);
   private readonly permissionService = inject(PermissionService);
 
+  private readonly authService = inject(AuthService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   protected readonly patient = signal<Patient | null>(null);
   protected readonly chartContext = signal<PatientChartContext | null>(null);
   protected readonly loadingContext = signal(true);
   protected readonly activeTab = signal<ChartTab>('overview');
-  protected readonly activeGroup = signal<string>('summary');
   protected readonly preparingSummary = signal(false);
   protected readonly summaryAllergies = signal<Allergy[]>([]);
   protected readonly summaryProblems = signal<Problem[]>([]);
@@ -556,102 +488,89 @@ export class PatientChartPage {
   protected readonly summaryVitals = signal<VitalSigns | null>(null);
 
   protected readonly fullName = fullName;
-
-  private readonly headerCard = viewChild<ElementRef<HTMLElement>>('headerCard');
-  /** True once the patient card has scrolled up under the pinned bar. */
-  protected readonly headerHidden = signal(false);
-  protected readonly stripAllergies = computed(() => this.chartContext()?.activeAllergies ?? []);
-
-  protected initials(patient: Patient): string {
-    return `${patient.firstName.charAt(0)}${patient.lastName.charAt(0)}`.toUpperCase();
-  }
   protected readonly calculateAge = calculateAge;
 
+  private readonly chartHeader = viewChild<ElementRef<HTMLElement>>('chartHeader');
   private readonly translate = inject(TranslateService);
 
   /**
-   * The clinical area of the encounter the patient is currently in, which decides how much of the
-   * chart is shown by default. Null means "no open encounter, no department on it, or a department
-   * with no profile" -- in all three the whole chart is shown.
+   * Every area the signed-in user may read, grouped. Areas the user cannot read are removed, not
+   * merely disabled (spec §33); nothing else is ever hidden -- the department's favourites lead
+   * instead (chart-favorites.ts).
    */
-  protected readonly clinicalArea = computed(() =>
-    clinicalAreaProfileFor(
-      this.chartContext()?.currentEncounter?.departmentCode,
-    ),
-  );
-
-  /** Set by the clinician to see every area regardless of the department they are working in. */
-  protected readonly showAllAreas = signal(false);
-
-  /**
-   * Every tab the user is allowed to see here, before the clinical area narrows it down. Kept
-   * separate so the header can say how much the area profile is folding away.
-   */
-  private readonly permittedGroups = computed(() => {
+  protected readonly groups = computed<ChartNavGroup[]>(() => {
     this.translate.currentLang();
 
     return CHART_GROUPS.map((group) => ({
-      ...group,
+      key: group.key,
+      icon: group.icon,
       label: translateLabel(this.translate, 'emr.tab', group.label),
       tabs: group.tabs
         .filter((tab) => this.permissionService.hasPermission(tab.permission))
-        .filter((tab) =>
-          tabAppliesToSex(tab, this.patient()?.biologicalSex ?? null),
-        )
+        .filter((tab) => tabAppliesToSex(tab, this.patient()?.biologicalSex ?? null))
         .map((tab) => ({
-          ...tab,
+          key: tab.key,
+          englishLabel: tab.label,
           label: translateLabel(this.translate, 'emr.tab', tab.label),
         })),
     })).filter((group) => group.tabs.length > 0);
   });
 
-  /** Clinical areas the signed-in user cannot read are removed, not merely disabled (spec §33). */
-  protected readonly groups = computed(() => {
-    const permitted = this.permittedGroups();
-    const area = this.clinicalArea();
+  /** The department of the visit the patient is in now; it picks the default favourites. */
+  private readonly department = computed(() => this.chartContext()?.currentEncounter ?? null);
 
-    if (area === null || this.showAllAreas()) {
-      return permitted;
-    }
+  private readonly favoritesKey = computed(() =>
+    favoritesStorageKey(this.authService.currentUser()?.userId, this.department()?.departmentCode),
+  );
 
-    // The tab being read never disappears from under the clinician, even when the profile would
-    // not have led with it -- they navigated there deliberately.
-    const activeTab = this.activeTab();
+  /** Stars changed in this session, by storage key, so the list updates without re-reading storage. */
+  private readonly changedFavorites = signal<Record<string, ChartTab[]>>({});
 
-    return permitted
-      .map((group) => ({
-        ...group,
-        tabs: group.tabs.filter(
-          (tab) => area.tabs.has(tab.key) || tab.key === activeTab,
-        ),
-      }))
-      .filter((group) => group.tabs.length > 0);
-  });
-
-  /** The department name in the reading language, for the chip that says what the chart is showing. */
-  protected readonly clinicalAreaLabel = computed(() => {
-    const encounter = this.chartContext()?.currentEncounter;
-
-    if (!encounter) {
-      return '';
-    }
-
+  private readonly ownFavorites = computed(() => {
+    const key = this.favoritesKey();
     return (
-      (this.translate.currentLang() === 'ar'
-        ? encounter.departmentNameAr
-        : encounter.departmentNameEn) ??
-      encounter.departmentNameEn ??
-      encounter.departmentCode ??
-      ''
+      this.changedFavorites()[key] ??
+      readFavorites(key, isChartTab) ??
+      defaultFavoritesFor(this.department()?.departmentCode)
     );
   });
 
-  /** How many areas the department profile is currently folding away, for the header to declare. */
-  protected readonly hiddenTabCount = computed(() => {
-    const countTabs = (groups: readonly { tabs: readonly unknown[] }[]) =>
-      groups.reduce((total, group) => total + group.tabs.length, 0);
+  protected readonly favorites = computed(() => {
+    const readable = new Set(this.groups().flatMap((group) => group.tabs.map((tab) => tab.key)));
+    return this.ownFavorites().filter((tab) => readable.has(tab));
+  });
 
-    return countTabs(this.permittedGroups()) - countTabs(this.groups());
+  protected readonly favoritesTitle = computed(() => {
+    this.translate.currentLang();
+    const encounter = this.department();
+    const name = encounter
+      ? (this.translate.currentLang() === 'ar' ? encounter.departmentNameAr : encounter.departmentNameEn) ??
+        encounter.departmentNameEn
+      : null;
+
+    return name
+      ? this.translate.instant('emr.chart.departmentFavorites', { department: name })
+      : this.translate.instant('emr.chart.myFavorites');
+  });
+
+  /** Counts the banner's chart context already carries; the ones that need acting on are flagged. */
+  protected readonly badges = computed<Partial<Record<ChartTab, ChartNavBadge>>>(() => {
+    const ctx = this.chartContext();
+    if (!ctx) {
+      return {};
+    }
+
+    const badges: Partial<Record<ChartTab, ChartNavBadge>> = {};
+    if (ctx.activeAllergies.length > 0) {
+      badges.allergies = { count: ctx.activeAllergies.length, attention: false };
+    }
+    if (ctx.activeAlertCount > 0) {
+      badges.alerts = { count: ctx.activeAlertCount, attention: ctx.criticalAlertCount > 0 };
+    }
+    if (ctx.unacknowledgedCriticalResultCount > 0) {
+      badges.labResults = { count: ctx.unacknowledgedCriticalResultCount, attention: true };
+    }
+    return badges;
   });
 
   protected readonly patientLabel = computed(() => {
@@ -661,29 +580,22 @@ export class PatientChartPage {
       : this.translate.instant('emr.s.thisPatient');
   });
 
-  protected readonly visibleTabs = computed(
-    () =>
-      this.groups().find((group) => group.key === this.activeGroup())?.tabs ??
-      [],
-  );
-
   protected readonly patientId = this.route.snapshot.paramMap.get('id');
 
   constructor() {
     const destroyRef = inject(DestroyRef);
 
-    // The site header is 70px tall; the card counts as gone once it is entirely beneath it.
+    // The section menu pins itself just under the banner, whose height changes as chips come and go.
     afterNextRender(() => {
-      const card = this.headerCard()?.nativeElement;
-      if (!card || typeof IntersectionObserver === 'undefined') {
+      const header = this.chartHeader()?.nativeElement;
+      if (!header || typeof ResizeObserver === 'undefined') {
         return;
       }
 
-      const observer = new IntersectionObserver(
-        ([entry]) => this.headerHidden.set(!entry.isIntersecting),
-        { rootMargin: '-70px 0px 0px 0px' },
+      const observer = new ResizeObserver(() =>
+        this.host.nativeElement.style.setProperty('--chart-header-height', `${header.offsetHeight}px`),
       );
-      observer.observe(card);
+      observer.observe(header);
       destroyRef.onDestroy(() => observer.disconnect());
     });
 
@@ -704,14 +616,21 @@ export class PatientChartPage {
       )
     ) {
       this.activeTab.set(requestedTab);
-      this.activeGroup.set(groupForTab(requestedTab));
     } else if (
       visible.length > 0 &&
       !visible.some((group) => group.tabs.some((tab) => tab.key === 'overview'))
     ) {
       this.activeTab.set(visible[0].tabs[0].key);
-      this.activeGroup.set(visible[0].key);
     }
+  }
+
+  protected toggleFavorite(tab: ChartTab): void {
+    const current = this.ownFavorites();
+    const next = current.includes(tab) ? current.filter((key) => key !== tab) : [...current, tab];
+    const key = this.favoritesKey();
+
+    writeFavorites(key, next);
+    this.changedFavorites.update((changed) => ({ ...changed, [key]: next }));
   }
 
   protected reloadContext(): void {
@@ -733,21 +652,6 @@ export class PatientChartPage {
     });
   }
 
-  /** Selecting a group opens its first tab, so the group bar is never a dead end. */
-  protected openGroup(groupKey: string): void {
-    const group = this.groups().find((candidate) => candidate.key === groupKey);
-
-    if (!group) {
-      return;
-    }
-
-    this.activeGroup.set(groupKey);
-
-    if (!group.tabs.some((tab) => tab.key === this.activeTab())) {
-      this.openTab(group.tabs[0].key);
-    }
-  }
-
   // Keeps the active tab in the URL so a refresh or a shared link lands on the same section.
   protected openTab(tab: string): void {
     if (
@@ -760,7 +664,6 @@ export class PatientChartPage {
     }
 
     this.activeTab.set(tab);
-    this.activeGroup.set(groupForTab(tab));
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { tab },
