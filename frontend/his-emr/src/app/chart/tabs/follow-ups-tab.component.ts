@@ -2,7 +2,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
-import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
@@ -15,11 +15,15 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
+import { InstrumentPickerComponent } from '../../outcome-measures/instrument-picker.component';
+import { OutcomeInstrument } from '../../outcome-measures/outcome-measure.models';
+import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.service';
+import { OutcomeRecordRequests } from '../../outcome-measures/outcome-record-request.service';
 
 @Component({
   selector: 'his-emr-follow-ups-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, FormsModule, SelectModule, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [TranslatePipe, FormsModule, SelectModule, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent, InstrumentPickerComponent],
   template: `
     <div class="follow-ups-tab">
       <his-emr-section [heading]="'emr.s.plannedFollowUp' | translate" [count]="loading() ? null : openFollowUps().length">
@@ -45,6 +49,18 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
           <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
           <gl-input [label]="'emr.s.instructions' | translate" formControlName="instructions" />
 
+          @if (instruments().length > 0) {
+            <div class="follow-ups-tab__field follow-ups-tab__measures">
+              {{ 'emr.om.requiredAtFollowUp' | translate }}
+              <his-emr-instrument-picker
+                [instruments]="instruments()"
+                [selected]="requiredInstruments()"
+                [label]="'emr.om.requiredAtFollowUp' | translate"
+                (selectedChange)="requiredInstruments.set($event)"
+              />
+            </div>
+          }
+
           <gl-button [loading]="acting()" [disabled]="!canCreate()" (pressed)="create()">{{ 'emr.s.planFollowUp' | translate }}</gl-button>
         </form>
         }
@@ -67,6 +83,7 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                 <th>{{ 'emr.s.reason' | translate }}</th>
                 <th>{{ 'emr.s.status' | translate }}</th>
                 <th>{{ 'emr.s.appointment' | translate }}</th>
+                <th>{{ 'emr.om.outcomeMeasures' | translate }}</th>
                 <th class="follow-ups-tab__actions-col">{{ 'emr.s.actions' | translate }}</th>
               </tr>
             </ng-template>
@@ -85,6 +102,29 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
                   } @else {
                     {{ 'emr.s.notBooked' | translate }}
                   }
+                </td>
+                <td>
+                  <div class="follow-ups-tab__measure-list">
+                    @for (code of followUp.requiredOutcomeInstruments ?? []; track code) {
+                      @let done = isRecorded(followUp, code);
+                      <span class="follow-ups-tab__measure" [class.follow-ups-tab__measure--done]="done" [attr.data-measure]="code">
+                        @if (done) {
+                          <i class="pi pi-check" aria-hidden="true"></i>
+                        }
+                        {{ shortName(code) }}
+                        @if (!done && canRecordOutcome()) {
+                          <button type="button" class="follow-ups-tab__measure-record" (click)="recordMeasure(followUp, code)">
+                            {{ 'emr.om.record' | translate }}
+                          </button>
+                        }
+                      </span>
+                    } @empty {
+                      <span class="follow-ups-tab__meta">—</span>
+                    }
+                    @if (canWrite() && instruments().length > 0) {
+                      <button type="button" class="follow-ups-tab__measure-edit" (click)="editMeasures(followUp)">{{ 'emr.om.editRequired' | translate }}</button>
+                    }
+                  </div>
                 </td>
                 <td class="follow-ups-tab__actions-col">
                   @if (canWrite()) {
@@ -125,6 +165,21 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
         </his-emr-section>
       }
 
+      @if (editingMeasures(); as followUp) {
+        <his-emr-section [heading]="'emr.om.requiredHeading' | translate: { specialty: followUp.specialty }">
+          <div class="follow-ups-tab__inline-form">
+            <his-emr-instrument-picker
+              [instruments]="instruments()"
+              [selected]="editedInstruments()"
+              [label]="'emr.om.requiredAtFollowUp' | translate"
+              (selectedChange)="editedInstruments.set($event)"
+            />
+            <gl-button [loading]="acting()" (pressed)="saveMeasures(followUp)">{{ 'emr.s.save' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="editingMeasures.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
+          </div>
+        </his-emr-section>
+      }
+
       @if (linkingTarget(); as followUp) {
         <his-emr-section [heading]="'emr.s.scheduleFollowUpHeading' | translate: { specialty: followUp.specialty }">
           @if (linkableAppointments().length === 0) {
@@ -157,6 +212,9 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 export class FollowUpsTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
+  /** Asks the chart to open another tab (the outcome measures tab, to take a measure the follow-up asks for). */
+  readonly openTab = output<string>();
+
   private readonly followUpService = inject(FollowUpService);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
@@ -164,6 +222,15 @@ export class FollowUpsTabComponent implements OnInit {
   private readonly appointmentService = inject(AppointmentService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly outcomeMeasureService = inject(OutcomeMeasureService);
+  private readonly outcomeRequests = inject(OutcomeRecordRequests);
+
+  /** The outcome instruments the hospital offers (none when the user cannot read outcome measures). */
+  protected readonly instruments = signal<OutcomeInstrument[]>([]);
+  protected readonly requiredInstruments = signal<string[]>([]);
+  protected readonly editingMeasures = signal<FollowUp | null>(null);
+  protected readonly editedInstruments = signal<string[]>([]);
+  protected readonly canRecordOutcome = computed(() => this.permissionService.hasPermission('emr:outcome-measures:write'));
 
   protected readonly followUps = signal<FollowUp[]>([]);
   protected readonly loading = signal(false);
@@ -209,6 +276,48 @@ export class FollowUpsTabComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+
+    if (this.permissionService.hasPermission('emr:outcome-measures:read')) {
+      this.outcomeMeasureService.instruments().subscribe({
+        next: (entries) => this.instruments.set(entries.filter((e) => e.isActive).map((e) => e.definition)),
+        error: () => this.instruments.set([]),
+      });
+    }
+  }
+
+  protected shortName(code: string): string {
+    return this.instruments().find((i) => i.code === code)?.shortName ?? code;
+  }
+
+  protected isRecorded(followUp: FollowUp, code: string): boolean {
+    return (followUp.recordedOutcomeInstruments ?? []).includes(code);
+  }
+
+  /** Opens the outcome measures tab on this instrument, taken at this follow-up. */
+  protected recordMeasure(followUp: FollowUp, code: string): void {
+    this.outcomeRequests.request({ instrumentCode: code, timepoint: 'FollowUp', followUpId: followUp.id });
+    this.openTab.emit('outcomeMeasures');
+  }
+
+  protected editMeasures(followUp: FollowUp): void {
+    this.editedInstruments.set([...(followUp.requiredOutcomeInstruments ?? [])]);
+    this.editingMeasures.set(followUp);
+  }
+
+  protected saveMeasures(followUp: FollowUp): void {
+    this.acting.set(true);
+    this.followUpService.setOutcomeMeasures(followUp.id, this.editedInstruments()).subscribe({
+      next: () => {
+        this.acting.set(false);
+        this.editingMeasures.set(null);
+        this.toastService.success(this.translate.instant('emr.om.requiredSaved'));
+        this.load();
+      },
+      error: (error: { message?: string }) => {
+        this.acting.set(false);
+        this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
+      },
+    });
   }
 
   protected canCreate(): boolean {
@@ -232,11 +341,13 @@ export class FollowUpsTabComponent implements OnInit {
         specialtyItemId: this.specialtyItem()?.id ?? null,
         reason: value.reason || null,
         instructions: value.instructions || null,
+        requiredOutcomeInstruments: this.requiredInstruments(),
       })
       .subscribe({
         next: () => {
           this.toastService.success('Follow-up planned.');
           this.specialtyItem.set(null);
+          this.requiredInstruments.set([]);
           this.form.reset({ specialty: '', recommendedDate: '', reason: '', instructions: '' });
           this.acting.set(false);
           this.load();

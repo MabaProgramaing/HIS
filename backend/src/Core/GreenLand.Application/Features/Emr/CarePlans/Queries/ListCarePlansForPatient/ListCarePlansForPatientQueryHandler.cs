@@ -49,7 +49,8 @@ public sealed class ListCarePlansForPatientQueryHandler(IApplicationDbContext db
             .ToListAsync(cancellationToken);
 
         var hasMore = carePlans.Count > pageSize;
-        var pageItems = hasMore ? carePlans.Take(pageSize).ToList() : carePlans;
+        var pageItems = await CarePlanOutcomeTarget.WithProgressAsync(
+            dbContext, hasMore ? carePlans.Take(pageSize).ToList() : carePlans, cancellationToken);
         var nextCursor = hasMore ? pageItems[^1].Id : (Guid?)null;
 
         return Result.Success(new CursorPagedResult<CarePlanDto>(pageItems, nextCursor));

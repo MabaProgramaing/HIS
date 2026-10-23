@@ -17,4 +17,5 @@ public sealed record CarePlanDto(
     string? Progress,
     string? Outcome,
     string Status,
-    Guid CreatedByUserId);
+    Guid CreatedByUserId,
+    CarePlanOutcomeTargetDto? OutcomeTarget = null);

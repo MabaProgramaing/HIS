@@ -1,11 +1,15 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, output, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
-import { CARE_PLAN_CLOSE_STATUS_OPTIONS, CarePlan, CarePlanStatus } from '../../care-plans/care-plan.models';
+import { CARE_PLAN_CLOSE_STATUS_OPTIONS, CarePlan, CarePlanOutcomeTarget, CarePlanStatus, goalProgress } from '../../care-plans/care-plan.models';
+import { OutcomeInstrument, bilingual } from '../../outcome-measures/outcome-measure.models';
+import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.service';
+import { OutcomeRecordRequests } from '../../outcome-measures/outcome-record-request.service';
+import { EmrWhenPipe } from '../../shared/local-time';
 import { CarePlanService } from '../../care-plans/care-plan.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
@@ -18,7 +22,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-care-plans-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, ClinicalLookupComponent, TranslatePipe, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, ClinicalLookupComponent, TranslatePipe, InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="care-plans-tab">
       <his-emr-section [heading]="'emr.s.activeCarePlans' | translate" [count]="loading() ? null : activePlans().length">
@@ -54,7 +58,33 @@ import { EmrEnumPipe } from '../../shared/enum-label';
             <input pInputText type="date" formControlName="reviewDate" />
           </label>
 
-          <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'emr.s.createCarePlan' | translate }}</gl-button>
+          @if (instruments().length > 0) {
+            <label class="care-plans-tab__field" for="care-plans-tab-goal-instrument">
+              {{ 'emr.om.measuredGoal' | translate }}
+              <p-select
+                inputId="care-plans-tab-goal-instrument"
+                formControlName="goalInstrument"
+                [options]="instrumentOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [placeholder]="'emr.om.noMeasuredGoal' | translate"
+                [showClear]="true"
+                appendTo="body"
+              />
+            </label>
+            @if (form.controls.goalInstrument.value) {
+              <label class="care-plans-tab__field">
+                {{ 'emr.om.targetScore' | translate }}
+                <input pInputText type="number" step="any" dir="ltr" formControlName="goalScore" />
+              </label>
+              <label class="care-plans-tab__field">
+                {{ 'emr.om.targetDate' | translate }}
+                <input pInputText type="date" formControlName="goalDate" />
+              </label>
+            }
+          }
+
+          <gl-button [loading]="creating()" [disabled]="form.invalid || !goalComplete(form.getRawValue().goalInstrument, form.getRawValue().goalScore)" (pressed)="create()">{{ 'emr.s.createCarePlan' | translate }}</gl-button>
         </form>
         }
 
@@ -83,8 +113,39 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                 <div><dt>{{ 'emr.s.review' | translate }}</dt><dd>{{ carePlan.reviewDate ?? '—' }}</dd></div>
                 <div><dt>{{ 'emr.s.progress' | translate }}</dt><dd>{{ carePlan.progress ?? ('emr.s.notYetEvaluated' | translate) }}</dd></div>
               </dl>
+              @if (carePlan.outcomeTarget; as goal) {
+                @let progress = goalProgress(goal);
+                <div class="care-plan-goal" [class.care-plan-goal--reached]="goal.reached" [attr.data-goal]="goal.instrumentCode">
+                  <div class="care-plan-goal__head">
+                    <strong>{{ 'emr.om.measuredGoal' | translate }}:</strong>
+                    <span>{{ goalText(goal) }}</span>
+                    @if (goal.reached) {
+                      <span class="care-plan-goal__reached">✓ {{ 'emr.om.goalReached' | translate }}</span>
+                    }
+                  </div>
+                  <div class="care-plan-goal__bar" role="progressbar" [attr.aria-valuenow]="progress === null ? null : progress * 100" aria-valuemin="0" aria-valuemax="100">
+                    <div class="care-plan-goal__fill" [style.width.%]="(progress ?? 0) * 100"></div>
+                  </div>
+                  <span class="care-plan-goal__meta">
+                    @if (goal.latestScore === null) {
+                      {{ 'emr.om.goalNoScoreYet' | translate: { instrument: goal.shortName } }}
+                    } @else {
+                      {{ 'emr.om.goalBaseline' | translate }} {{ ltr(goal.baselineScore) }} ({{ goal.baselineAt | emrWhen: 'date' }})
+                      → {{ 'emr.om.goalLatest' | translate }} {{ ltr(goal.latestScore) }} ({{ goal.latestAt | emrWhen: 'date' }})
+                    }
+                  </span>
+                  @if (canRecordOutcome() && carePlan.status === 'Active') {
+                    <div>
+                      <gl-button variant="secondary" (pressed)="recordMeasure(goal)">{{ 'emr.om.recordInstrument' | translate: { instrument: goal.shortName } }}</gl-button>
+                    </div>
+                  }
+                </div>
+              }
               @if (canWrite()) {
                 <div class="care-plans-tab__actions">
+                  @if (instruments().length > 0) {
+                    <gl-button variant="secondary" (pressed)="openGoalForm(carePlan)">{{ (carePlan.outcomeTarget ? 'emr.om.changeGoal' : 'emr.om.setGoal') | translate }}</gl-button>
+                  }
                   <gl-button variant="secondary" (pressed)="openProgressForm(carePlan)">{{ 'emr.s.recordProgress' | translate }}</gl-button>
                   <gl-button variant="danger" (pressed)="openCloseForm(carePlan)">{{ 'emr.s.closePlan' | translate }}</gl-button>
                 </div>
@@ -120,6 +181,39 @@ import { EmrEnumPipe } from '../../shared/enum-label';
         </his-emr-section>
       }
 
+      @if (editingGoal(); as carePlan) {
+        <his-emr-section [heading]="'emr.om.goalHeading' | translate: { problem: carePlan.problemDescription }">
+          <div class="care-plan-goal__form">
+            <label class="care-plans-tab__field" for="care-plans-tab-edit-goal">
+              {{ 'emr.om.measuredGoal' | translate }}
+              <p-select
+                inputId="care-plans-tab-edit-goal"
+                [options]="instrumentOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [placeholder]="'emr.om.noMeasuredGoal' | translate"
+                [showClear]="true"
+                [ngModel]="goalInstrument()"
+                (ngModelChange)="goalInstrument.set($event ?? null)"
+                appendTo="body"
+              />
+            </label>
+            @if (goalInstrument()) {
+              <label class="care-plans-tab__field">
+                {{ 'emr.om.targetScore' | translate }}
+                <input pInputText type="number" step="any" dir="ltr" data-goal-score [ngModel]="goalScore()" (ngModelChange)="goalScore.set($event === '' ? null : $event)" />
+              </label>
+              <label class="care-plans-tab__field">
+                {{ 'emr.om.targetDate' | translate }}
+                <input pInputText type="date" [ngModel]="goalDate()" (ngModelChange)="goalDate.set($event)" />
+              </label>
+            }
+            <gl-button [loading]="transitioning()" [disabled]="!goalComplete(goalInstrument(), goalScore())" (pressed)="saveGoal(carePlan)">{{ 'emr.s.save' | translate }}</gl-button>
+            <gl-button variant="secondary" (pressed)="editingGoal.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
+          </div>
+        </his-emr-section>
+      }
+
       @if (recordingProgressFor(); as carePlan) {
         <his-emr-section [heading]="'emr.s.recordProgressHeading' | translate: { problem: carePlan.problemDescription }">
           <form class="care-plans-tab__inline-form" [formGroup]="progressForm" (ngSubmit)="submitProgress(carePlan.id)">
@@ -152,6 +246,9 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 export class CarePlansTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
+  /** Asks the chart to open another tab (the outcome measures tab, to take the goal's measure). */
+  readonly openTab = output<string>();
+
   private readonly carePlanService = inject(CarePlanService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
@@ -176,6 +273,23 @@ export class CarePlansTabComponent implements OnInit {
   protected readonly closingPlan = signal<CarePlan | null>(null);
 
   protected readonly closeStatusOptions = CARE_PLAN_CLOSE_STATUS_OPTIONS;
+  protected readonly goalProgress = goalProgress;
+
+  private readonly outcomeMeasureService = inject(OutcomeMeasureService);
+  private readonly outcomeRequests = inject(OutcomeRecordRequests);
+
+  /** The outcome instruments the hospital offers (none when the user cannot read outcome measures). */
+  protected readonly instruments = signal<OutcomeInstrument[]>([]);
+  protected readonly canRecordOutcome = computed(() => this.permissionService.hasPermission('emr:outcome-measures:write'));
+  protected readonly instrumentOptions = computed(() => {
+    const arabic = this.translate.currentLang() === 'ar';
+    return this.instruments().map((i) => ({ value: i.code, label: `${i.shortName} — ${bilingual(arabic, i.nameEn, i.nameAr)}` }));
+  });
+
+  protected readonly editingGoal = signal<CarePlan | null>(null);
+  protected readonly goalInstrument = signal<string | null>(null);
+  protected readonly goalScore = signal<number | null>(null);
+  protected readonly goalDate = signal('');
 
   private nextCursor: string | null = null;
 
@@ -187,6 +301,9 @@ export class CarePlansTabComponent implements OnInit {
     responsibleTeam: [''],
     plannedDate: [''],
     reviewDate: [''],
+    goalInstrument: [null as string | null],
+    goalScore: [null as number | null],
+    goalDate: [''],
   });
 
   protected readonly progressForm = this.formBuilder.nonNullable.group({
@@ -200,6 +317,62 @@ export class CarePlansTabComponent implements OnInit {
 
   ngOnInit(): void {
     this.load(true);
+
+    if (this.permissionService.hasPermission('emr:outcome-measures:read')) {
+      this.outcomeMeasureService.instruments().subscribe({
+        next: (entries) => this.instruments.set(entries.filter((e) => e.isActive).map((e) => e.definition)),
+        error: () => this.instruments.set([]),
+      });
+    }
+  }
+
+  /** "Berg ≥ 45 by 2026-11-30": at or above the target, or at or below it for a timed test. */
+  protected goalText(goal: CarePlanOutcomeTarget): string {
+    const sign = goal.higherIsBetter ? '≥' : '≤';
+    const by = goal.targetDate ? ` ${this.translate.instant('emr.om.goalBy', { date: goal.targetDate })}` : '';
+    return `${goal.shortName} \u2066${sign} ${goal.targetScore}\u2069${by}`;
+  }
+
+  protected ltr(value: number | null): string {
+    return value === null ? '—' : `\u2066${value}\u2069`;
+  }
+
+  /** No goal, or a goal with its score. */
+  protected goalComplete(instrument: string | null, score: number | null): boolean {
+    return !instrument || (score !== null && `${score}` !== '');
+  }
+
+  protected recordMeasure(goal: CarePlanOutcomeTarget): void {
+    this.outcomeRequests.request({ instrumentCode: goal.instrumentCode });
+    this.openTab.emit('outcomeMeasures');
+  }
+
+  protected openGoalForm(carePlan: CarePlan): void {
+    this.goalInstrument.set(carePlan.outcomeTarget?.instrumentCode ?? null);
+    this.goalScore.set(carePlan.outcomeTarget?.targetScore ?? null);
+    this.goalDate.set(carePlan.outcomeTarget?.targetDate ?? '');
+    this.editingGoal.set(carePlan);
+    this.recordingProgressFor.set(null);
+    this.closingPlan.set(null);
+  }
+
+  protected saveGoal(carePlan: CarePlan): void {
+    const instrument = this.goalInstrument();
+    this.transitioning.set(true);
+    this.carePlanService
+      .setOutcomeTarget(carePlan.id, instrument, instrument ? Number(this.goalScore()) : null, instrument ? this.goalDate() || null : null)
+      .subscribe({
+        next: () => {
+          this.transitioning.set(false);
+          this.editingGoal.set(null);
+          this.toastService.success(this.translate.instant('emr.om.goalSaved'));
+          this.load(true);
+        },
+        error: (error: { message?: string }) => {
+          this.transitioning.set(false);
+          this.toastService.error(error?.message || this.translate.instant('emr.s.actionFailed'));
+        },
+      });
   }
 
   protected loadMore(): void {
@@ -227,16 +400,22 @@ export class CarePlansTabComponent implements OnInit {
         responsibleTeamItemId: this.responsibleTeam()?.id ?? null,
         plannedDate: value.plannedDate || null,
         reviewDate: value.reviewDate || null,
+        outcomeInstrumentCode: value.goalInstrument || null,
+        outcomeTargetScore: value.goalInstrument && value.goalScore !== null ? Number(value.goalScore) : null,
+        outcomeTargetDate: value.goalInstrument ? value.goalDate || null : null,
       })
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('emr.s.carePlanCreated'));
-          this.form.reset({ problemDescription: '', goal: '', target: '', intervention: '', responsibleTeam: '', plannedDate: '', reviewDate: '' });
+          this.form.reset({
+            problemDescription: '', goal: '', target: '', intervention: '', responsibleTeam: '', plannedDate: '', reviewDate: '',
+            goalInstrument: null, goalScore: null, goalDate: '',
+          });
           this.creating.set(false);
           this.load(true);
         },
-        error: () => {
-          this.toastService.error(this.translate.instant('emr.s.failedToCreateCarePlan'));
+        error: (error: { message?: string }) => {
+          this.toastService.error(error?.message || this.translate.instant('emr.s.failedToCreateCarePlan'));
           this.creating.set(false);
         },
       });

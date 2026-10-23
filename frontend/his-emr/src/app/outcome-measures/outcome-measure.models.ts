@@ -106,6 +106,7 @@ export interface OutcomeMeasure {
   responses: OutcomeResponse[];
   enteredInErrorAt: string | null;
   enteredInErrorReason: string | null;
+  followUpId: string | null;
 }
 
 export interface RecordOutcomeMeasureRequest {
@@ -115,6 +116,8 @@ export interface RecordOutcomeMeasureRequest {
   responses: OutcomeResponse[];
   contextCode: string | null;
   notes: string | null;
+  encounterId: string | null;
+  followUpId: string | null;
 }
 
 /** Arabic text when the reader is in Arabic and there is one; otherwise English. */

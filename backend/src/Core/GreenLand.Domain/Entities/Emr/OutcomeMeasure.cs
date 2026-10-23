@@ -23,6 +23,9 @@ public sealed class OutcomeMeasure : AuditableEntity
     /// <summary>The admission (rehabilitation episode) it was taken in; null outside an admission.</summary>
     public Guid? AdmissionId { get; private set; }
 
+    /// <summary>The follow-up it was taken at (a follow-up can ask for outcome measures); null otherwise.</summary>
+    public Guid? FollowUpId { get; private set; }
+
     public string InstrumentCode { get; private set; } = null!;
 
     public int InstrumentVersion { get; private set; }
@@ -68,7 +71,8 @@ public sealed class OutcomeMeasure : AuditableEntity
         Guid? encounterId = null,
         Guid? admissionId = null,
         string? context = null,
-        string? notes = null)
+        string? notes = null,
+        Guid? followUpId = null)
     {
         if (patientId == Guid.Empty)
             throw new ArgumentException("Patient is required.", nameof(patientId));
@@ -78,6 +82,9 @@ public sealed class OutcomeMeasure : AuditableEntity
 
         if (!Enum.IsDefined(timepoint))
             throw new ArgumentOutOfRangeException(nameof(timepoint));
+
+        if (followUpId is not null && timepoint != OutcomeTimepoint.FollowUp)
+            throw new ArgumentException("A measure taken at a follow-up is recorded at the follow-up timepoint.", nameof(timepoint));
 
         if (notes is { Length: > MaxNotesLength })
             throw new ArgumentException($"Notes are at most {MaxNotesLength} characters.", nameof(notes));
@@ -89,6 +96,7 @@ public sealed class OutcomeMeasure : AuditableEntity
             PatientId = patientId,
             EncounterId = encounterId,
             AdmissionId = admissionId,
+            FollowUpId = followUpId,
             InstrumentCode = instrument.Code,
             InstrumentVersion = instrument.Version,
             Timepoint = timepoint,

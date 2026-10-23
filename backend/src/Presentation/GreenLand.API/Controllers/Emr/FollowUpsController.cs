@@ -22,6 +22,11 @@ public sealed class FollowUpsController(ISender sender) : ControllerBase
     public async Task<IActionResult> LinkAppointment(Guid id, [FromBody] LinkFollowUpAppointmentRequest request, CancellationToken cancellationToken)
         => (await sender.Send(new LinkFollowUpAppointmentCommand(id, request.AppointmentId), cancellationToken)).ToActionResult(this);
 
+    /// <summary>Replaces the outcome measures to take at the follow-up (an empty list asks for none).</summary>
+    [HttpPut("{id:guid}/outcome-measures")]
+    public async Task<IActionResult> SetOutcomeMeasures(Guid id, [FromBody] FollowUpOutcomeMeasuresRequest request, CancellationToken cancellationToken)
+        => (await sender.Send(new SetFollowUpOutcomeMeasuresCommand(id, request.InstrumentCodes), cancellationToken)).ToActionResult(this);
+
     [HttpPut("{id:guid}/complete")]
     public async Task<IActionResult> Complete(Guid id, CancellationToken cancellationToken)
         => (await sender.Send(new CompleteFollowUpCommand(id), cancellationToken)).ToActionResult(this);
@@ -42,3 +47,5 @@ public sealed class FollowUpsController(ISender sender) : ControllerBase
 }
 
 public sealed record LinkFollowUpAppointmentRequest(Guid AppointmentId);
+
+public sealed record FollowUpOutcomeMeasuresRequest(IReadOnlyList<string> InstrumentCodes);

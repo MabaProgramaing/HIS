@@ -384,7 +384,7 @@ import { EmrWhenPipe } from '../shared/local-time';
                 />
               }
               @case ('encounters') {
-                <his-emr-encounters-tab [patientId]="id" />
+                <his-emr-encounters-tab [patientId]="id" (openTab)="openTab($event)" />
               }
               @case ('problems') {
                 <his-emr-problems-tab [patientId]="id" />
@@ -441,7 +441,7 @@ import { EmrWhenPipe } from '../shared/local-time';
                 <his-emr-medication-reconciliation-tab [patientId]="id" />
               }
               @case ('carePlans') {
-                <his-emr-care-plans-tab [patientId]="id" />
+                <his-emr-care-plans-tab [patientId]="id" (openTab)="openTab($event)" />
               }
               @case ('intakeOutput') {
                 <his-emr-intake-output-tab [patientId]="id" />
@@ -500,7 +500,7 @@ import { EmrWhenPipe } from '../shared/local-time';
                 <his-emr-access-log-tab [patientId]="id" />
               }
               @case ('followUps') {
-                <his-emr-follow-ups-tab [patientId]="id" />
+                <his-emr-follow-ups-tab [patientId]="id" (openTab)="openTab($event)" />
               }
               @case ('appointments') {
                 <his-emr-appointments-tab [patientId]="id" />

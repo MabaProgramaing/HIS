@@ -12,6 +12,17 @@ public sealed class CreateFollowUpCommandValidator : AbstractValidator<CreateFol
         RuleFor(x => x.Specialty).MaximumLength(200);
         RuleFor(x => x.Reason).MaximumLength(1000);
         RuleFor(x => x.Instructions).MaximumLength(2000);
+        RuleForEach(x => x.RequiredOutcomeInstruments).NotEmpty().MaximumLength(32);
+    }
+}
+
+public sealed class SetFollowUpOutcomeMeasuresCommandValidator : AbstractValidator<SetFollowUpOutcomeMeasuresCommand>
+{
+    public SetFollowUpOutcomeMeasuresCommandValidator()
+    {
+        RuleFor(x => x.FollowUpId).NotEmpty();
+        RuleFor(x => x.InstrumentCodes).NotNull();
+        RuleForEach(x => x.InstrumentCodes).NotEmpty().MaximumLength(32);
     }
 }
 

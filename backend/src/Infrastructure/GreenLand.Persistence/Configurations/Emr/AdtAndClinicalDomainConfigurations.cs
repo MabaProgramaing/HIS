@@ -255,6 +255,8 @@ public sealed class FollowUpConfiguration : IEntityTypeConfiguration<FollowUp>
         builder.Property(x => x.Reason).HasMaxLength(1000);
         builder.Property(x => x.Instructions).HasMaxLength(2000);
         builder.Property(x => x.AppointmentReference).HasMaxLength(200);
+        builder.Property(x => x.RequiredOutcomeInstrumentCodes).HasMaxLength(200);
+        builder.Ignore(x => x.RequiredOutcomeInstruments);
         builder.Property(x => x.Status).IsRequired().HasConversion<string>().HasMaxLength(16);
         builder.Property(x => x.CreatedAt).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();

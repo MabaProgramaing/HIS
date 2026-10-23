@@ -23,6 +23,10 @@ export class CarePlanService {
     return this.apiClient.put<void>(`/emr/care-plans/${id}/progress`, { progress });
   }
 
+  setOutcomeTarget(id: string, instrumentCode: string | null, targetScore: number | null, targetDate: string | null): Observable<void> {
+    return this.apiClient.put<void>(`/emr/care-plans/${id}/outcome-target`, { instrumentCode, targetScore, targetDate });
+  }
+
   close(id: string, status: CarePlanStatus, outcome: string | null): Observable<void> {
     return this.apiClient.put<void>(`/emr/care-plans/${id}/close`, { status, outcome });
   }

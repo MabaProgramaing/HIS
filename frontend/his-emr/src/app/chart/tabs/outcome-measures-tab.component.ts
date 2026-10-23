@@ -25,6 +25,9 @@ import {
   previewScore,
 } from '../../outcome-measures/outcome-measure.models';
 import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.service';
+import { OutcomeRecordRequests } from '../../outcome-measures/outcome-record-request.service';
+import { Encounter } from '../../encounters/encounter.models';
+import { EncounterService } from '../../encounters/encounter.service';
 
 /**
  * Standardized rehabilitation outcome measures (FIM, Berg, Barthel, TUG). Each instrument shows its latest
@@ -112,6 +115,23 @@ import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.se
                 appendTo="body"
               />
             </label>
+            <label class="om__field" for="om-visit">
+              <span>{{ 'emr.om.visit' | translate }}</span>
+              <p-select
+                inputId="om-visit"
+                [options]="visitOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [placeholder]="'emr.om.noVisit' | translate"
+                [showClear]="true"
+                [ngModel]="encounterId()"
+                (ngModelChange)="encounterId.set($event ?? null)"
+                appendTo="body"
+              />
+            </label>
+            @if (followUpId()) {
+              <p class="om__followup"><i class="pi pi-calendar-plus" aria-hidden="true"></i> {{ 'emr.om.atFollowUp' | translate }}</p>
+            }
             @if (instrument.context; as context) {
               <label class="om__field" for="om-context">
                 <span>{{ bilingual(arabic(), context.labelEn, context.labelAr) }} <span class="om__req">*</span></span>
@@ -349,6 +369,7 @@ import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.se
     .om__field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; min-width: 200px; }
     .om__field--wide { width: 100%; margin-top: 12px; }
     .om__req { color: var(--gl-color-danger); }
+    .om__followup { align-self: flex-end; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--gl-color-primary-light, var(--gl-color-bg)); font-size: 13px; font-weight: 600; }
     .om__input { box-sizing: border-box; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--gl-color-border); font: inherit; font-weight: 400; }
     .om__notes { height: auto; padding: 8px 12px; resize: vertical; }
     .om__section { margin: 16px 0 8px; font-size: 15px; }
@@ -393,6 +414,8 @@ export class OutcomeMeasuresTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly encounterService = inject(EncounterService);
+  private readonly recordRequests = inject(OutcomeRecordRequests);
 
   protected readonly bandByCode = bandByCode;
   protected readonly bilingual = bilingual;
@@ -409,6 +432,19 @@ export class OutcomeMeasuresTabComponent implements OnInit {
   protected readonly modes = signal<Partial<Record<string, string>>>({});
   protected readonly contextCode = signal<string | null>(null);
   protected readonly notes = signal('');
+  protected readonly encounterId = signal<string | null>(null);
+  /** Set when the measure is being taken at a follow-up that asked for it. */
+  protected readonly followUpId = signal<string | null>(null);
+  protected readonly encounters = signal<Encounter[]>([]);
+
+  /** Visits to file the measure under, the open one first. */
+  protected readonly visitOptions = computed(() => {
+    this.translate.currentLang();
+    return this.encounters().map((encounter) => ({
+      value: encounter.id,
+      label: `${localDay(encounter.startedAt)} — ${encounter.reason}${encounter.status === 'InProgress' ? ` (${this.translate.instant('emr.om.openVisit')})` : ''}`,
+    }));
+  });
 
   protected readonly selectedCode = signal<string | null>(null);
   protected readonly withdrawing = signal<OutcomeMeasure | null>(null);
@@ -524,9 +560,11 @@ export class OutcomeMeasuresTabComponent implements OnInit {
     });
   }
 
-  protected startRecord(instrument: OutcomeInstrument): void {
+  protected startRecord(instrument: OutcomeInstrument, timepoint?: OutcomeTimepoint, followUpId: string | null = null): void {
     const hasAdmission = this.measures().some((m) => m.instrumentCode === instrument.code && m.timepoint === 'Admission' && !m.enteredInErrorAt);
-    this.timepoint.set(hasAdmission ? 'Interim' : 'Admission');
+    this.timepoint.set(timepoint ?? (hasAdmission ? 'Interim' : 'Admission'));
+    this.followUpId.set(followUpId);
+    this.encounterId.set(this.encounters().find((e) => e.status === 'InProgress')?.id ?? null);
     this.values.set({});
     this.modes.set({});
     this.contextCode.set(null);
@@ -573,6 +611,8 @@ export class OutcomeMeasuresTabComponent implements OnInit {
         responses,
         contextCode: instrument.context ? this.contextCode() : null,
         notes: this.notes().trim() || null,
+        encounterId: this.encounterId(),
+        followUpId: this.followUpId(),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -615,14 +655,29 @@ export class OutcomeMeasuresTabComponent implements OnInit {
       });
   }
 
+  /** Opens the form a follow-up or care plan asked for (handed over when it switched to this tab). */
+  private takeRequest(): void {
+    const request = this.recordRequests.take();
+    const entry = request ? this.instruments().find((e) => e.definition.code === request.instrumentCode && e.isActive) : null;
+    if (request && entry && this.canWrite()) {
+      this.startRecord(entry.definition, request.timepoint, request.followUpId ?? null);
+    }
+  }
+
   private load(): void {
-    forkJoin({ instruments: this.service.instruments(), measures: this.service.forPatient(this.patientId) })
+    forkJoin({
+      instruments: this.service.instruments(),
+      measures: this.service.forPatient(this.patientId),
+      encounters: this.encounterService.listForPatient(this.patientId, null, 50),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ instruments, measures }) => {
+        next: ({ instruments, measures, encounters }) => {
           this.instruments.set(instruments);
           this.measures.set(measures);
+          this.encounters.set([...encounters.items].sort((a, b) => Number(b.status === 'InProgress') - Number(a.status === 'InProgress')));
           this.loading.set(false);
+          this.takeRequest();
         },
         error: () => {
           this.loading.set(false);

@@ -6,6 +6,41 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-23 — outcome measures linked to visits, follow-ups and care plans
+
+The product owner could not find the outcome measures where therapists work: the tab sat under "Clinical"
+and nothing tied a score to a visit, a follow-up or a care plan. Decisions taken with the product owner:
+**measurable care-plan goal**, and **follow-ups ask for specific measures**.
+
+- **Placement:** the **Rehab Outcomes** tab moves to the **Treatment & Follow-up** group, between Care Plans
+  and Follow-Ups.
+- **Visits:**
+  - A measure is filed under the visit it was taken in. The form offers the patient's visits, defaulting
+    to the open one, and the server falls back to the open visit; a visit of another patient is refused.
+  - The Encounters tab lists the measures taken in each visit, both on the current visit and as a column
+    of the history.
+- **Follow-ups:**
+  - `FollowUp.RequiredOutcomeInstrumentCodes` holds the measures to take at the follow-up. They are chosen
+    when planning it and can be changed while it is open (`PUT emr/follow-ups/{id}/outcome-measures`).
+  - Each row shows them as chips: ticked when taken, with a **Record** shortcut when pending. The shortcut
+    opens the outcome form on that instrument at the follow-up timepoint.
+  - `OutcomeMeasure.FollowUpId` holds the link; only the follow-up timepoint may carry it.
+- **Care plans:**
+  - `CarePlan.OutcomeInstrumentCode` / `OutcomeTargetScore` / `OutcomeTargetDate` hold a measured goal on
+    the instrument's own scale, e.g. Berg ≥ 45 by a date, or TUG ≤ 14 s. It is set at creation or later
+    (`PUT emr/care-plans/{id}/outcome-target`).
+  - The plan shows where the patient started (last score before the plan, else the first after), the
+    latest score, a progress bar and **Goal reached** when the latest score meets the target.
+  - Reaching the goal does not close the plan; the clinician still closes it.
+- **Migration:** `OutcomeMeasureLinks` (additive).
+- **Verified:**
+  - Application tests: visit link and foreign visit refused; follow-up asks, records and lists taken
+    measures; follow-up link only at the follow-up timepoint; care-plan goal validated on the instrument's
+    scale with baseline/latest/reached computed and the goal cleared.
+  - New UI specs for the follow-up, care-plan and visit links.
+  - his-emr 89 tests, lint and build.
+  - Screenshots in Arabic.
+
 ## 2026-10-23 — migration squash to Baseline8 (link 8)
 
 - **Routine squash, no schema change.**
