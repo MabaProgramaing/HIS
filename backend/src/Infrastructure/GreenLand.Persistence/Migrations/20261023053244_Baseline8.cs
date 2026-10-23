@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace GreenLand.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class Baseline7 : Migration
+    public partial class Baseline8 : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -1772,6 +1772,28 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "OutcomeInstrumentSettings",
+                schema: "emr",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    InstrumentCode = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_OutcomeInstrumentSettings", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "PacsConfigurations",
                 schema: "emr",
                 columns: table => new
@@ -2589,31 +2611,6 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "Wards",
-                schema: "emr",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                    NameEn = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    NameAr = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    CareLevel = table.Column<int>(type: "integer", nullable: false),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Wards", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "Warehouses",
                 schema: "inventory",
                 columns: table => new
@@ -2860,6 +2857,74 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "QueueTasks",
+                schema: "workflow",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    SourceModule = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    SourceEntityType = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    SourceEntityId = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    QueueKey = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: false),
+                    TaskTypeItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Instructions = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    Priority = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    DueAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    GraceMinutes = table.Column<int>(type: "integer", nullable: false),
+                    AssigneeId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    ClaimedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CompletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CompletedBy = table.Column<Guid>(type: "uuid", nullable: true),
+                    CompletionNote = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    CancelledAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CancelledBy = table.Column<Guid>(type: "uuid", nullable: true),
+                    CancellationReasonItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CancellationReason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    RepeatEveryMinutes = table.Column<int>(type: "integer", nullable: true),
+                    RepeatUntil = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    SeriesId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EscalationLevel = table.Column<int>(type: "integer", nullable: false),
+                    OverdueNotifiedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    EscalatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeepLink = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_QueueTasks", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_QueueTasks_AppUsers_AssigneeId",
+                        column: x => x.AssigneeId,
+                        principalSchema: "shared",
+                        principalTable: "AppUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_QueueTasks_AppUsers_CancelledBy",
+                        column: x => x.CancelledBy,
+                        principalSchema: "shared",
+                        principalTable: "AppUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_QueueTasks_AppUsers_CompletedBy",
+                        column: x => x.CompletedBy,
+                        principalSchema: "shared",
+                        principalTable: "AppUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "SubstitutionRules",
                 schema: "pharmacy",
                 columns: table => new
@@ -2891,6 +2956,40 @@ namespace GreenLand.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_SubstitutionRules_AppUsers_ApprovedByUserId",
                         column: x => x.ApprovedByUserId,
+                        principalSchema: "shared",
+                        principalTable: "AppUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Wards",
+                schema: "emr",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    NameEn = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    NameAr = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    CareLevel = table.Column<int>(type: "integer", nullable: false),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    ChargeNurseId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ChargeNurseSince = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Wards", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Wards_AppUsers_ChargeNurseId",
+                        column: x => x.ChargeNurseId,
                         principalSchema: "shared",
                         principalTable: "AppUsers",
                         principalColumn: "Id",
@@ -3356,42 +3455,6 @@ namespace GreenLand.Persistence.Migrations
                         column: x => x.CurrencyId,
                         principalSchema: "billing",
                         principalTable: "Currencies",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "Customers",
-                schema: "billing",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    Email = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
-                    CreditLimit = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    PaymentTermsDays = table.Column<int>(type: "integer", nullable: false),
-                    CreditAction = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: true),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
-                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: true),
-                    CustomerGroupId = table.Column<Guid>(type: "uuid", nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Customers", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_Customers_CustomerGroups_CustomerGroupId",
-                        column: x => x.CustomerGroupId,
-                        principalSchema: "billing",
-                        principalTable: "CustomerGroups",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -4759,37 +4822,6 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "Rooms",
-                schema: "emr",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    WardId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                    NameEn = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Rooms", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_Rooms_Wards_WardId",
-                        column: x => x.WardId,
-                        principalSchema: "emr",
-                        principalTable: "Wards",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "ConsignmentAgreements",
                 schema: "inventory",
                 columns: table => new
@@ -5244,6 +5276,37 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "Rooms",
+                schema: "emr",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    WardId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    NameEn = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Rooms", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Rooms_Wards_WardId",
+                        column: x => x.WardId,
+                        principalSchema: "emr",
+                        principalTable: "Wards",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "FixedAssets",
                 schema: "billing",
                 columns: table => new
@@ -5438,6 +5501,72 @@ namespace GreenLand.Persistence.Migrations
                         column: x => x.MedicationDefinitionId,
                         principalSchema: "emr",
                         principalTable: "MedicationDefinitions",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "BillableServices",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Code = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                    NameEn = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    NameAr = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Category = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    Price = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    DepartmentItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    LabTestDefinitionId = table.Column<Guid>(type: "uuid", nullable: true),
+                    RadiologyStudyDefinitionId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ProcedureDefinitionId = table.Column<Guid>(type: "uuid", nullable: true),
+                    RevenueAccountId = table.Column<Guid>(type: "uuid", nullable: true),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_BillableServices", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_BillableServices_Accounts_RevenueAccountId",
+                        column: x => x.RevenueAccountId,
+                        principalSchema: "billing",
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_BillableServices_ClinicalCatalogItems_DepartmentItemId",
+                        column: x => x.DepartmentItemId,
+                        principalSchema: "emr",
+                        principalTable: "ClinicalCatalogItems",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_BillableServices_LabTestDefinitions_LabTestDefinitionId",
+                        column: x => x.LabTestDefinitionId,
+                        principalSchema: "emr",
+                        principalTable: "LabTestDefinitions",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_BillableServices_ProcedureDefinitions_ProcedureDefinitionId",
+                        column: x => x.ProcedureDefinitionId,
+                        principalSchema: "emr",
+                        principalTable: "ProcedureDefinitions",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_BillableServices_RadiologyStudyDefinitions_RadiologyStudyDe~",
+                        column: x => x.RadiologyStudyDefinitionId,
+                        principalSchema: "emr",
+                        principalTable: "RadiologyStudyDefinitions",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -5821,6 +5950,35 @@ namespace GreenLand.Persistence.Migrations
                         column: x => x.MedicationDefinitionId,
                         principalSchema: "emr",
                         principalTable: "MedicationDefinitions",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "NursingTaskTypeSettings",
+                schema: "emr",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    TaskTypeItemId = table.Column<Guid>(type: "uuid", nullable: false),
+                    GraceMinutes = table.Column<int>(type: "integer", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_NursingTaskTypeSettings", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_NursingTaskTypeSettings_ClinicalCatalogItems_TaskTypeItemId",
+                        column: x => x.TaskTypeItemId,
+                        principalSchema: "emr",
+                        principalTable: "ClinicalCatalogItems",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -6301,280 +6459,6 @@ namespace GreenLand.Persistence.Migrations
                         column: x => x.PrepaidScheduleId,
                         principalSchema: "billing",
                         principalTable: "PrepaidSchedules",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "CreditLimitApprovals",
-                schema: "billing",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    DocumentType = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
-                    DocumentId = table.Column<Guid>(type: "uuid", nullable: false),
-                    DocumentNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
-                    DocumentAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    ExposureAtRequest = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    CreditLimitAtRequest = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    RequestedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
-                    RequestedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DecisionReason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    WorkflowInstanceId = table.Column<Guid>(type: "uuid", nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_CreditLimitApprovals", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_CreditLimitApprovals_Customers_CustomerId",
-                        column: x => x.CustomerId,
-                        principalSchema: "billing",
-                        principalTable: "Customers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "CustomerPayments",
-                schema: "billing",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Number = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
-                    FiscalPeriodId = table.Column<Guid>(type: "uuid", nullable: false),
-                    PaymentDate = table.Column<DateOnly>(type: "date", nullable: false),
-                    Description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    CashAccountId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Amount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    UnappliedAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    AdvanceAccountId = table.Column<Guid>(type: "uuid", nullable: true),
-                    JournalEntryId = table.Column<Guid>(type: "uuid", nullable: false),
-                    CompanyId = table.Column<Guid>(type: "uuid", nullable: true),
-                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
-                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: true),
-                    ExchangeRate = table.Column<decimal>(type: "numeric(18,8)", precision: 18, scale: 8, nullable: false, defaultValue: 1m),
-                    ExchangeRateDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    ExchangeRateSource = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
-                    RealizedExchangeDifference = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    CashRoundingDifference = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    PaymentReference = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                    PaymentReferenceKey = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                    Status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_CustomerPayments", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_CustomerPayments_Accounts_AdvanceAccountId",
-                        column: x => x.AdvanceAccountId,
-                        principalSchema: "billing",
-                        principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_CustomerPayments_Accounts_CashAccountId",
-                        column: x => x.CashAccountId,
-                        principalSchema: "billing",
-                        principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_CustomerPayments_Branches_BranchId",
-                        column: x => x.BranchId,
-                        principalSchema: "billing",
-                        principalTable: "Branches",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_CustomerPayments_Companies_CompanyId",
-                        column: x => x.CompanyId,
-                        principalSchema: "billing",
-                        principalTable: "Companies",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_CustomerPayments_Customers_CustomerId",
-                        column: x => x.CustomerId,
-                        principalSchema: "billing",
-                        principalTable: "Customers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_CustomerPayments_JournalEntries_JournalEntryId",
-                        column: x => x.JournalEntryId,
-                        principalSchema: "billing",
-                        principalTable: "JournalEntries",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "DiscountRuleSets",
-                schema: "billing",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                    NameEn = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    NameAr = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Kind = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                    Direction = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    Application = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    EffectiveFrom = table.Column<DateOnly>(type: "date", nullable: false),
-                    EffectiveTo = table.Column<DateOnly>(type: "date", nullable: true),
-                    CustomerId = table.Column<Guid>(type: "uuid", nullable: true),
-                    CustomerGroupId = table.Column<Guid>(type: "uuid", nullable: true),
-                    SupplierId = table.Column<Guid>(type: "uuid", nullable: true),
-                    ContractId = table.Column<Guid>(type: "uuid", nullable: true),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_DiscountRuleSets", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_DiscountRuleSets_BillingSuppliers_SupplierId",
-                        column: x => x.SupplierId,
-                        principalSchema: "billing",
-                        principalTable: "BillingSuppliers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_DiscountRuleSets_Contracts_ContractId",
-                        column: x => x.ContractId,
-                        principalSchema: "billing",
-                        principalTable: "Contracts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_DiscountRuleSets_CustomerGroups_CustomerGroupId",
-                        column: x => x.CustomerGroupId,
-                        principalSchema: "billing",
-                        principalTable: "CustomerGroups",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_DiscountRuleSets_Customers_CustomerId",
-                        column: x => x.CustomerId,
-                        principalSchema: "billing",
-                        principalTable: "Customers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "RecurringSalesInvoices",
-                schema: "billing",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: true),
-                    CompanyId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Frequency = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    IntervalCount = table.Column<int>(type: "integer", nullable: false),
-                    StartDate = table.Column<DateOnly>(type: "date", nullable: false),
-                    EndDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    MaxOccurrences = table.Column<int>(type: "integer", nullable: true),
-                    OccurrencesGenerated = table.Column<int>(type: "integer", nullable: false),
-                    NextRunDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    LastRunDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    AutoPost = table.Column<bool>(type: "boolean", nullable: false),
-                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_RecurringSalesInvoices", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_RecurringSalesInvoices_Companies_CompanyId",
-                        column: x => x.CompanyId,
-                        principalSchema: "billing",
-                        principalTable: "Companies",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_RecurringSalesInvoices_Customers_CustomerId",
-                        column: x => x.CustomerId,
-                        principalSchema: "billing",
-                        principalTable: "Customers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "SalesControlApprovals",
-                schema: "billing",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    DocumentType = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
-                    DocumentId = table.Column<Guid>(type: "uuid", nullable: false),
-                    DocumentNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
-                    DocumentAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Breaches = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: false),
-                    BreachSignature = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    RequestedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
-                    RequestedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DecisionReason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    WorkflowInstanceId = table.Column<Guid>(type: "uuid", nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_SalesControlApprovals", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_SalesControlApprovals_Customers_CustomerId",
-                        column: x => x.CustomerId,
-                        principalSchema: "billing",
-                        principalTable: "Customers",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -7886,6 +7770,55 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "EquipmentUnits",
+                schema: "inventory",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    ItemId = table.Column<Guid>(type: "uuid", nullable: false),
+                    AssetTag = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    SerialNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    FacilityId = table.Column<Guid>(type: "uuid", nullable: true),
+                    OrgUnitId = table.Column<Guid>(type: "uuid", nullable: true),
+                    RoomId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CustodianUserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    WarrantyExpiresOn = table.Column<DateOnly>(type: "date", nullable: true),
+                    CommissionedOn = table.Column<DateOnly>(type: "date", nullable: true),
+                    DecommissionedOn = table.Column<DateOnly>(type: "date", nullable: true),
+                    SupplierId = table.Column<Guid>(type: "uuid", nullable: true),
+                    SourceDocumentLineId = table.Column<Guid>(type: "uuid", nullable: true),
+                    FixedAssetId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Notes = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_EquipmentUnits", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_EquipmentUnits_Items_ItemId",
+                        column: x => x.ItemId,
+                        principalSchema: "inventory",
+                        principalTable: "Items",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_EquipmentUnits_Suppliers_SupplierId",
+                        column: x => x.SupplierId,
+                        principalSchema: "inventory",
+                        principalTable: "Suppliers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "ItemBarcodes",
                 schema: "inventory",
                 columns: table => new
@@ -8394,37 +8327,6 @@ namespace GreenLand.Persistence.Migrations
                         column: x => x.SupplierId,
                         principalSchema: "inventory",
                         principalTable: "Suppliers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "Beds",
-                schema: "emr",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    RoomId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Beds", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_Beds_Rooms_RoomId",
-                        column: x => x.RoomId,
-                        principalSchema: "emr",
-                        principalTable: "Rooms",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -9160,6 +9062,37 @@ namespace GreenLand.Persistence.Migrations
                         principalTable: "WarehouseTransfers",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "Beds",
+                schema: "emr",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    RoomId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Beds", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Beds_Rooms_RoomId",
+                        column: x => x.RoomId,
+                        principalSchema: "emr",
+                        principalTable: "Rooms",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -9918,6 +9851,50 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "Customers",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    Email = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                    CreditLimit = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    PaymentTermsDays = table.Column<int>(type: "integer", nullable: false),
+                    CreditAction = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: true),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    PatientId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: true),
+                    CustomerGroupId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_Customers", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_Customers_CustomerGroups_CustomerGroupId",
+                        column: x => x.CustomerGroupId,
+                        principalSchema: "billing",
+                        principalTable: "CustomerGroups",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_Customers_Patients_PatientId",
+                        column: x => x.PatientId,
+                        principalSchema: "emr",
+                        principalTable: "Patients",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Encounters",
                 schema: "emr",
                 columns: table => new
@@ -10462,151 +10439,6 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "CustomerPaymentRefunds",
-                schema: "billing",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    CustomerPaymentId = table.Column<Guid>(type: "uuid", nullable: false),
-                    CashAccountId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Amount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_CustomerPaymentRefunds", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_CustomerPaymentRefunds_Accounts_CashAccountId",
-                        column: x => x.CashAccountId,
-                        principalSchema: "billing",
-                        principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_CustomerPaymentRefunds_CustomerPayments_CustomerPaymentId",
-                        column: x => x.CustomerPaymentId,
-                        principalSchema: "billing",
-                        principalTable: "CustomerPayments",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "DiscountRules",
-                schema: "billing",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    DiscountRuleSetId = table.Column<Guid>(type: "uuid", nullable: false),
-                    SortOrder = table.Column<int>(type: "integer", nullable: false),
-                    Stage = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    ValueType = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    Value = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    ItemId = table.Column<Guid>(type: "uuid", nullable: true),
-                    ItemCategoryId = table.Column<Guid>(type: "uuid", nullable: true),
-                    MinimumQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    MinimumAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_DiscountRules", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_DiscountRules_DiscountRuleSets_DiscountRuleSetId",
-                        column: x => x.DiscountRuleSetId,
-                        principalSchema: "billing",
-                        principalTable: "DiscountRuleSets",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_DiscountRules_ItemCategories_ItemCategoryId",
-                        column: x => x.ItemCategoryId,
-                        principalSchema: "inventory",
-                        principalTable: "ItemCategories",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_DiscountRules_Items_ItemId",
-                        column: x => x.ItemId,
-                        principalSchema: "inventory",
-                        principalTable: "Items",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "RecurringSalesInvoiceLines",
-                schema: "billing",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    RecurringSalesInvoiceId = table.Column<Guid>(type: "uuid", nullable: false),
-                    LineNumber = table.Column<int>(type: "integer", nullable: false),
-                    ItemId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    Quantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    UnitPrice = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    DiscountType = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
-                    DiscountValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    RevenueAccountId = table.Column<Guid>(type: "uuid", nullable: true),
-                    TaxCodeId = table.Column<Guid>(type: "uuid", nullable: true),
-                    TaxGroupId = table.Column<Guid>(type: "uuid", nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_RecurringSalesInvoiceLines", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_RecurringSalesInvoiceLines_Accounts_RevenueAccountId",
-                        column: x => x.RevenueAccountId,
-                        principalSchema: "billing",
-                        principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_RecurringSalesInvoiceLines_Items_ItemId",
-                        column: x => x.ItemId,
-                        principalSchema: "inventory",
-                        principalTable: "Items",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_RecurringSalesInvoiceLines_RecurringSalesInvoices_Recurring~",
-                        column: x => x.RecurringSalesInvoiceId,
-                        principalSchema: "billing",
-                        principalTable: "RecurringSalesInvoices",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_RecurringSalesInvoiceLines_TaxCodes_TaxCodeId",
-                        column: x => x.TaxCodeId,
-                        principalSchema: "billing",
-                        principalTable: "TaxCodes",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_RecurringSalesInvoiceLines_TaxGroups_TaxGroupId",
-                        column: x => x.TaxGroupId,
-                        principalSchema: "billing",
-                        principalTable: "TaxGroups",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "CdsDemotionProposals",
                 schema: "pharmacy",
                 columns: table => new
@@ -10923,6 +10755,42 @@ namespace GreenLand.Persistence.Migrations
                         principalTable: "PlatformWorkflowInstances",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "EquipmentAssignments",
+                schema: "inventory",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    EquipmentUnitId = table.Column<Guid>(type: "uuid", nullable: false),
+                    OrgUnitId = table.Column<Guid>(type: "uuid", nullable: true),
+                    RoomId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CustodianUserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    AssignedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    AssignedByUserId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ReleasedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ReleasedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Reason = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_EquipmentAssignments", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_EquipmentAssignments_EquipmentUnits_EquipmentUnitId",
+                        column: x => x.EquipmentUnitId,
+                        principalSchema: "inventory",
+                        principalTable: "EquipmentUnits",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -12789,6 +12657,313 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "CreditLimitApprovals",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    DocumentType = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
+                    DocumentId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DocumentNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DocumentAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    ExposureAtRequest = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    CreditLimitAtRequest = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    RequestedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    RequestedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DecisionReason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    WorkflowInstanceId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CreditLimitApprovals", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_CreditLimitApprovals_Customers_CustomerId",
+                        column: x => x.CustomerId,
+                        principalSchema: "billing",
+                        principalTable: "Customers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "CustomerPayments",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Number = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    FiscalPeriodId = table.Column<Guid>(type: "uuid", nullable: false),
+                    PaymentDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    Description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    CashAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Amount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    UnappliedAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    AdvanceAccountId = table.Column<Guid>(type: "uuid", nullable: true),
+                    JournalEntryId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CompanyId = table.Column<Guid>(type: "uuid", nullable: true),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: true),
+                    ExchangeRate = table.Column<decimal>(type: "numeric(18,8)", precision: 18, scale: 8, nullable: false, defaultValue: 1m),
+                    ExchangeRateDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    ExchangeRateSource = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                    RealizedExchangeDifference = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    CashRoundingDifference = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    PaymentReference = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    PaymentReferenceKey = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    Status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CustomerPayments", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_CustomerPayments_Accounts_AdvanceAccountId",
+                        column: x => x.AdvanceAccountId,
+                        principalSchema: "billing",
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_CustomerPayments_Accounts_CashAccountId",
+                        column: x => x.CashAccountId,
+                        principalSchema: "billing",
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_CustomerPayments_Branches_BranchId",
+                        column: x => x.BranchId,
+                        principalSchema: "billing",
+                        principalTable: "Branches",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_CustomerPayments_Companies_CompanyId",
+                        column: x => x.CompanyId,
+                        principalSchema: "billing",
+                        principalTable: "Companies",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_CustomerPayments_Customers_CustomerId",
+                        column: x => x.CustomerId,
+                        principalSchema: "billing",
+                        principalTable: "Customers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_CustomerPayments_JournalEntries_JournalEntryId",
+                        column: x => x.JournalEntryId,
+                        principalSchema: "billing",
+                        principalTable: "JournalEntries",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "DiscountRuleSets",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    NameEn = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    NameAr = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Kind = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    Direction = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    Application = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    EffectiveFrom = table.Column<DateOnly>(type: "date", nullable: false),
+                    EffectiveTo = table.Column<DateOnly>(type: "date", nullable: true),
+                    CustomerId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CustomerGroupId = table.Column<Guid>(type: "uuid", nullable: true),
+                    SupplierId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ContractId = table.Column<Guid>(type: "uuid", nullable: true),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DiscountRuleSets", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_DiscountRuleSets_BillingSuppliers_SupplierId",
+                        column: x => x.SupplierId,
+                        principalSchema: "billing",
+                        principalTable: "BillingSuppliers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_DiscountRuleSets_Contracts_ContractId",
+                        column: x => x.ContractId,
+                        principalSchema: "billing",
+                        principalTable: "Contracts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_DiscountRuleSets_CustomerGroups_CustomerGroupId",
+                        column: x => x.CustomerGroupId,
+                        principalSchema: "billing",
+                        principalTable: "CustomerGroups",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_DiscountRuleSets_Customers_CustomerId",
+                        column: x => x.CustomerId,
+                        principalSchema: "billing",
+                        principalTable: "Customers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "InsurancePayers",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Code = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    NameEn = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    NameAr = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    Kind = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_InsurancePayers", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_InsurancePayers_Customers_CustomerId",
+                        column: x => x.CustomerId,
+                        principalSchema: "billing",
+                        principalTable: "Customers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "RecurringSalesInvoices",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Code = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    Name = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: true),
+                    CompanyId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Frequency = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    IntervalCount = table.Column<int>(type: "integer", nullable: false),
+                    StartDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    EndDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    MaxOccurrences = table.Column<int>(type: "integer", nullable: true),
+                    OccurrencesGenerated = table.Column<int>(type: "integer", nullable: false),
+                    NextRunDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    LastRunDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    AutoPost = table.Column<bool>(type: "boolean", nullable: false),
+                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_RecurringSalesInvoices", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_RecurringSalesInvoices_Companies_CompanyId",
+                        column: x => x.CompanyId,
+                        principalSchema: "billing",
+                        principalTable: "Companies",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_RecurringSalesInvoices_Customers_CustomerId",
+                        column: x => x.CustomerId,
+                        principalSchema: "billing",
+                        principalTable: "Customers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "SalesControlApprovals",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    DocumentType = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
+                    DocumentId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DocumentNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    CustomerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    DocumentAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    Breaches = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: false),
+                    BreachSignature = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    RequestedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    RequestedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DecisionReason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    WorkflowInstanceId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SalesControlApprovals", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_SalesControlApprovals_Customers_CustomerId",
+                        column: x => x.CustomerId,
+                        principalSchema: "billing",
+                        principalTable: "Customers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Admissions",
                 schema: "emr",
                 columns: table => new
@@ -12985,6 +13160,11 @@ namespace GreenLand.Persistence.Migrations
                     Notes = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                     AssessedBy = table.Column<Guid>(type: "uuid", nullable: false),
                     AssessedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CorrectsAssessmentId = table.Column<Guid>(type: "uuid", nullable: true),
+                    EnteredInErrorAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    EnteredInErrorBy = table.Column<Guid>(type: "uuid", nullable: true),
+                    EnteredInErrorReasonItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    EnteredInErrorReason = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     CreatedBy = table.Column<string>(type: "text", nullable: true),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -13005,8 +13185,29 @@ namespace GreenLand.Persistence.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
+                        name: "FK_Assessments_AppUsers_EnteredInErrorBy",
+                        column: x => x.EnteredInErrorBy,
+                        principalSchema: "shared",
+                        principalTable: "AppUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_Assessments_Assessments_CorrectsAssessmentId",
+                        column: x => x.CorrectsAssessmentId,
+                        principalSchema: "emr",
+                        principalTable: "Assessments",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "FK_Assessments_ClinicalCatalogItems_AssessmentTypeItemId",
                         column: x => x.AssessmentTypeItemId,
+                        principalSchema: "emr",
+                        principalTable: "ClinicalCatalogItems",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_Assessments_ClinicalCatalogItems_EnteredInErrorReasonItemId",
+                        column: x => x.EnteredInErrorReasonItemId,
                         principalSchema: "emr",
                         principalTable: "ClinicalCatalogItems",
                         principalColumn: "Id",
@@ -13213,65 +13414,6 @@ namespace GreenLand.Persistence.Migrations
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_ClinicalTimelineEvents_Patients_PatientId",
-                        column: x => x.PatientId,
-                        principalSchema: "emr",
-                        principalTable: "Patients",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "FollowUps",
-                schema: "emr",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    PatientId = table.Column<Guid>(type: "uuid", nullable: false),
-                    EncounterId = table.Column<Guid>(type: "uuid", nullable: true),
-                    SpecialtyItemId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Specialty = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
-                    RecommendedDate = table.Column<DateOnly>(type: "date", nullable: false),
-                    ResponsibleProviderId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Reason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    Instructions = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
-                    AppointmentReference = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
-                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    CompletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_FollowUps", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_FollowUps_AppUsers_ResponsibleProviderId",
-                        column: x => x.ResponsibleProviderId,
-                        principalSchema: "shared",
-                        principalTable: "AppUsers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_FollowUps_ClinicalCatalogItems_SpecialtyItemId",
-                        column: x => x.SpecialtyItemId,
-                        principalSchema: "emr",
-                        principalTable: "ClinicalCatalogItems",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_FollowUps_Encounters_EncounterId",
-                        column: x => x.EncounterId,
-                        principalSchema: "emr",
-                        principalTable: "Encounters",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_FollowUps_Patients_PatientId",
                         column: x => x.PatientId,
                         principalSchema: "emr",
                         principalTable: "Patients",
@@ -13522,6 +13664,11 @@ namespace GreenLand.Persistence.Migrations
                     ConsciousnessScore = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                     Notes = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
                     RecordedBy = table.Column<Guid>(type: "uuid", nullable: false),
+                    CorrectsVitalSignsId = table.Column<Guid>(type: "uuid", nullable: true),
+                    EnteredInErrorAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    EnteredInErrorBy = table.Column<Guid>(type: "uuid", nullable: true),
+                    EnteredInErrorReasonItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    EnteredInErrorReason = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     CreatedBy = table.Column<string>(type: "text", nullable: true),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -13535,6 +13682,13 @@ namespace GreenLand.Persistence.Migrations
                 {
                     table.PrimaryKey("PK_VitalSigns", x => x.Id);
                     table.ForeignKey(
+                        name: "FK_VitalSigns_AppUsers_EnteredInErrorBy",
+                        column: x => x.EnteredInErrorBy,
+                        principalSchema: "shared",
+                        principalTable: "AppUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
                         name: "FK_VitalSigns_AppUsers_RecordedBy",
                         column: x => x.RecordedBy,
                         principalSchema: "shared",
@@ -13544,6 +13698,13 @@ namespace GreenLand.Persistence.Migrations
                     table.ForeignKey(
                         name: "FK_VitalSigns_ClinicalCatalogItems_ConsciousnessLevelItemId",
                         column: x => x.ConsciousnessLevelItemId,
+                        principalSchema: "emr",
+                        principalTable: "ClinicalCatalogItems",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_VitalSigns_ClinicalCatalogItems_EnteredInErrorReasonItemId",
+                        column: x => x.EnteredInErrorReasonItemId,
                         principalSchema: "emr",
                         principalTable: "ClinicalCatalogItems",
                         principalColumn: "Id",
@@ -13560,6 +13721,13 @@ namespace GreenLand.Persistence.Migrations
                         column: x => x.PatientId,
                         principalSchema: "emr",
                         principalTable: "Patients",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_VitalSigns_VitalSigns_CorrectsVitalSignsId",
+                        column: x => x.CorrectsVitalSignsId,
+                        principalSchema: "emr",
+                        principalTable: "VitalSigns",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -14536,132 +14704,6 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "PurchaseInvoices",
-                schema: "billing",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Number = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    SupplierId = table.Column<Guid>(type: "uuid", nullable: false),
-                    FiscalPeriodId = table.Column<Guid>(type: "uuid", nullable: false),
-                    InvoiceDate = table.Column<DateOnly>(type: "date", nullable: false),
-                    Description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
-                    PayableAccountId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ExpenseAccountId = table.Column<Guid>(type: "uuid", nullable: false),
-                    TaxAccountId = table.Column<Guid>(type: "uuid", nullable: true),
-                    PurchaseInvoiceReferenceId = table.Column<Guid>(type: "uuid", nullable: true),
-                    LandedCostAllocationId = table.Column<Guid>(type: "uuid", nullable: true),
-                    SupplierInvoiceNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                    SupplierInvoiceKey = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                    MatchOverrideReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    MatchOverriddenBy = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
-                    MatchOverriddenAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ContractId = table.Column<Guid>(type: "uuid", nullable: true),
-                    DiscountRuleSetId = table.Column<Guid>(type: "uuid", nullable: true),
-                    HeaderDiscountType = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
-                    HeaderDiscountValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Subtotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    DiscountTotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    TaxTotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Amount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    Status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                    JournalEntryId = table.Column<Guid>(type: "uuid", nullable: true),
-                    VoidJournalEntryId = table.Column<Guid>(type: "uuid", nullable: true),
-                    AmountPaid = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    AmountCredited = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    CompanyId = table.Column<Guid>(type: "uuid", nullable: true),
-                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
-                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: true),
-                    ExchangeRate = table.Column<decimal>(type: "numeric(18,8)", precision: 18, scale: 8, nullable: false, defaultValue: 1m),
-                    ExchangeRateDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    ExchangeRateSource = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
-                    BaseAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    BaseAmountSettled = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_PurchaseInvoices", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_PurchaseInvoices_Accounts_ExpenseAccountId",
-                        column: x => x.ExpenseAccountId,
-                        principalSchema: "billing",
-                        principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PurchaseInvoices_Accounts_PayableAccountId",
-                        column: x => x.PayableAccountId,
-                        principalSchema: "billing",
-                        principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PurchaseInvoices_Accounts_TaxAccountId",
-                        column: x => x.TaxAccountId,
-                        principalSchema: "billing",
-                        principalTable: "Accounts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PurchaseInvoices_BillingSuppliers_SupplierId",
-                        column: x => x.SupplierId,
-                        principalSchema: "billing",
-                        principalTable: "BillingSuppliers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PurchaseInvoices_Branches_BranchId",
-                        column: x => x.BranchId,
-                        principalSchema: "billing",
-                        principalTable: "Branches",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PurchaseInvoices_Companies_CompanyId",
-                        column: x => x.CompanyId,
-                        principalSchema: "billing",
-                        principalTable: "Companies",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PurchaseInvoices_Contracts_ContractId",
-                        column: x => x.ContractId,
-                        principalSchema: "billing",
-                        principalTable: "Contracts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PurchaseInvoices_DiscountRuleSets_DiscountRuleSetId",
-                        column: x => x.DiscountRuleSetId,
-                        principalSchema: "billing",
-                        principalTable: "DiscountRuleSets",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PurchaseInvoices_LandedCostAllocations_LandedCostAllocation~",
-                        column: x => x.LandedCostAllocationId,
-                        principalSchema: "billing",
-                        principalTable: "LandedCostAllocations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_PurchaseInvoices_PurchaseInvoiceReferences_PurchaseInvoiceR~",
-                        column: x => x.PurchaseInvoiceReferenceId,
-                        principalSchema: "inventory",
-                        principalTable: "PurchaseInvoiceReferences",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "QualityInspectionLines",
                 schema: "inventory",
                 columns: table => new
@@ -15524,6 +15566,311 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "CustomerPaymentRefunds",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    CustomerPaymentId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CashAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Amount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CustomerPaymentRefunds", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_CustomerPaymentRefunds_Accounts_CashAccountId",
+                        column: x => x.CashAccountId,
+                        principalSchema: "billing",
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_CustomerPaymentRefunds_CustomerPayments_CustomerPaymentId",
+                        column: x => x.CustomerPaymentId,
+                        principalSchema: "billing",
+                        principalTable: "CustomerPayments",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "DiscountRules",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    DiscountRuleSetId = table.Column<Guid>(type: "uuid", nullable: false),
+                    SortOrder = table.Column<int>(type: "integer", nullable: false),
+                    Stage = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    ValueType = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    Value = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    ItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ItemCategoryId = table.Column<Guid>(type: "uuid", nullable: true),
+                    MinimumQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    MinimumAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DiscountRules", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_DiscountRules_DiscountRuleSets_DiscountRuleSetId",
+                        column: x => x.DiscountRuleSetId,
+                        principalSchema: "billing",
+                        principalTable: "DiscountRuleSets",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_DiscountRules_ItemCategories_ItemCategoryId",
+                        column: x => x.ItemCategoryId,
+                        principalSchema: "inventory",
+                        principalTable: "ItemCategories",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_DiscountRules_Items_ItemId",
+                        column: x => x.ItemId,
+                        principalSchema: "inventory",
+                        principalTable: "Items",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PurchaseInvoices",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    Number = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    SupplierId = table.Column<Guid>(type: "uuid", nullable: false),
+                    FiscalPeriodId = table.Column<Guid>(type: "uuid", nullable: false),
+                    InvoiceDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    Description = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    PayableAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ExpenseAccountId = table.Column<Guid>(type: "uuid", nullable: false),
+                    TaxAccountId = table.Column<Guid>(type: "uuid", nullable: true),
+                    PurchaseInvoiceReferenceId = table.Column<Guid>(type: "uuid", nullable: true),
+                    LandedCostAllocationId = table.Column<Guid>(type: "uuid", nullable: true),
+                    SupplierInvoiceNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    SupplierInvoiceKey = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    MatchOverrideReason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    MatchOverriddenBy = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                    MatchOverriddenAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ContractId = table.Column<Guid>(type: "uuid", nullable: true),
+                    DiscountRuleSetId = table.Column<Guid>(type: "uuid", nullable: true),
+                    HeaderDiscountType = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                    HeaderDiscountValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    Subtotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    DiscountTotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    TaxTotal = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    Amount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    Status = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    JournalEntryId = table.Column<Guid>(type: "uuid", nullable: true),
+                    VoidJournalEntryId = table.Column<Guid>(type: "uuid", nullable: true),
+                    AmountPaid = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    AmountCredited = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    CompanyId = table.Column<Guid>(type: "uuid", nullable: true),
+                    BranchId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CurrencyCode = table.Column<string>(type: "character varying(3)", maxLength: 3, nullable: true),
+                    ExchangeRate = table.Column<decimal>(type: "numeric(18,8)", precision: 18, scale: 8, nullable: false, defaultValue: 1m),
+                    ExchangeRateDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    ExchangeRateSource = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                    BaseAmount = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    BaseAmountSettled = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PurchaseInvoices", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoices_Accounts_ExpenseAccountId",
+                        column: x => x.ExpenseAccountId,
+                        principalSchema: "billing",
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoices_Accounts_PayableAccountId",
+                        column: x => x.PayableAccountId,
+                        principalSchema: "billing",
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoices_Accounts_TaxAccountId",
+                        column: x => x.TaxAccountId,
+                        principalSchema: "billing",
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoices_BillingSuppliers_SupplierId",
+                        column: x => x.SupplierId,
+                        principalSchema: "billing",
+                        principalTable: "BillingSuppliers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoices_Branches_BranchId",
+                        column: x => x.BranchId,
+                        principalSchema: "billing",
+                        principalTable: "Branches",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoices_Companies_CompanyId",
+                        column: x => x.CompanyId,
+                        principalSchema: "billing",
+                        principalTable: "Companies",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoices_Contracts_ContractId",
+                        column: x => x.ContractId,
+                        principalSchema: "billing",
+                        principalTable: "Contracts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoices_DiscountRuleSets_DiscountRuleSetId",
+                        column: x => x.DiscountRuleSetId,
+                        principalSchema: "billing",
+                        principalTable: "DiscountRuleSets",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoices_LandedCostAllocations_LandedCostAllocation~",
+                        column: x => x.LandedCostAllocationId,
+                        principalSchema: "billing",
+                        principalTable: "LandedCostAllocations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PurchaseInvoices_PurchaseInvoiceReferences_PurchaseInvoiceR~",
+                        column: x => x.PurchaseInvoiceReferenceId,
+                        principalSchema: "inventory",
+                        principalTable: "PurchaseInvoiceReferences",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PayerPlans",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    PayerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Code = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    NameEn = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    NameAr = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    VisitCopay = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    AnnualCap = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: true),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PayerPlans", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_PayerPlans_InsurancePayers_PayerId",
+                        column: x => x.PayerId,
+                        principalSchema: "billing",
+                        principalTable: "InsurancePayers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "RecurringSalesInvoiceLines",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    RecurringSalesInvoiceId = table.Column<Guid>(type: "uuid", nullable: false),
+                    LineNumber = table.Column<int>(type: "integer", nullable: false),
+                    ItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    Quantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    UnitPrice = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    DiscountType = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                    DiscountValue = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    RevenueAccountId = table.Column<Guid>(type: "uuid", nullable: true),
+                    TaxCodeId = table.Column<Guid>(type: "uuid", nullable: true),
+                    TaxGroupId = table.Column<Guid>(type: "uuid", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_RecurringSalesInvoiceLines", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_RecurringSalesInvoiceLines_Accounts_RevenueAccountId",
+                        column: x => x.RevenueAccountId,
+                        principalSchema: "billing",
+                        principalTable: "Accounts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_RecurringSalesInvoiceLines_Items_ItemId",
+                        column: x => x.ItemId,
+                        principalSchema: "inventory",
+                        principalTable: "Items",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_RecurringSalesInvoiceLines_RecurringSalesInvoices_Recurring~",
+                        column: x => x.RecurringSalesInvoiceId,
+                        principalSchema: "billing",
+                        principalTable: "RecurringSalesInvoices",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_RecurringSalesInvoiceLines_TaxCodes_TaxCodeId",
+                        column: x => x.TaxCodeId,
+                        principalSchema: "billing",
+                        principalTable: "TaxCodes",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_RecurringSalesInvoiceLines_TaxGroups_TaxGroupId",
+                        column: x => x.TaxGroupId,
+                        principalSchema: "billing",
+                        principalTable: "TaxGroups",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "AdmissionTransfers",
                 schema: "emr",
                 columns: table => new
@@ -15736,6 +16083,77 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "OutcomeMeasures",
+                schema: "emr",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    PatientId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EncounterId = table.Column<Guid>(type: "uuid", nullable: true),
+                    AdmissionId = table.Column<Guid>(type: "uuid", nullable: true),
+                    InstrumentCode = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    InstrumentVersion = table.Column<int>(type: "integer", nullable: false),
+                    Timepoint = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    Total = table.Column<decimal>(type: "numeric(9,2)", precision: 9, scale: 2, nullable: false),
+                    BandCode = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                    ContextCode = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                    Notes = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                    AssessedBy = table.Column<Guid>(type: "uuid", nullable: false),
+                    AssessedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    EnteredInErrorAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    EnteredInErrorBy = table.Column<Guid>(type: "uuid", nullable: true),
+                    EnteredInErrorReasonItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    EnteredInErrorReason = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_OutcomeMeasures", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_OutcomeMeasures_Admissions_AdmissionId",
+                        column: x => x.AdmissionId,
+                        principalSchema: "emr",
+                        principalTable: "Admissions",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_OutcomeMeasures_AppUsers_AssessedBy",
+                        column: x => x.AssessedBy,
+                        principalSchema: "shared",
+                        principalTable: "AppUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_OutcomeMeasures_ClinicalCatalogItems_EnteredInErrorReasonIt~",
+                        column: x => x.EnteredInErrorReasonItemId,
+                        principalSchema: "emr",
+                        principalTable: "ClinicalCatalogItems",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_OutcomeMeasures_Encounters_EncounterId",
+                        column: x => x.EncounterId,
+                        principalSchema: "emr",
+                        principalTable: "Encounters",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_OutcomeMeasures_Patients_PatientId",
+                        column: x => x.PatientId,
+                        principalSchema: "emr",
+                        principalTable: "Patients",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "AppointmentReminders",
                 schema: "emr",
                 columns: table => new
@@ -15853,6 +16271,73 @@ namespace GreenLand.Persistence.Migrations
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "FK_ClinicQueueEntries_Patients_PatientId",
+                        column: x => x.PatientId,
+                        principalSchema: "emr",
+                        principalTable: "Patients",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "FollowUps",
+                schema: "emr",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    PatientId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EncounterId = table.Column<Guid>(type: "uuid", nullable: true),
+                    SpecialtyItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Specialty = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
+                    RecommendedDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    ResponsibleProviderId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Reason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    Instructions = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                    AppointmentReference = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    AppointmentId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    CompletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_FollowUps", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_FollowUps_AppUsers_ResponsibleProviderId",
+                        column: x => x.ResponsibleProviderId,
+                        principalSchema: "shared",
+                        principalTable: "AppUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_FollowUps_Appointments_AppointmentId",
+                        column: x => x.AppointmentId,
+                        principalSchema: "emr",
+                        principalTable: "Appointments",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_FollowUps_ClinicalCatalogItems_SpecialtyItemId",
+                        column: x => x.SpecialtyItemId,
+                        principalSchema: "emr",
+                        principalTable: "ClinicalCatalogItems",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_FollowUps_Encounters_EncounterId",
+                        column: x => x.EncounterId,
+                        principalSchema: "emr",
+                        principalTable: "Encounters",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_FollowUps_Patients_PatientId",
                         column: x => x.PatientId,
                         principalSchema: "emr",
                         principalTable: "Patients",
@@ -16581,6 +17066,279 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "SupplierReturnLines",
+                schema: "inventory",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    SupplierReturnId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ItemId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Quantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    FromStatus = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    StockLotId = table.Column<Guid>(type: "uuid", nullable: true),
+                    LotNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    StockSerialId = table.Column<Guid>(type: "uuid", nullable: true),
+                    LocationId = table.Column<Guid>(type: "uuid", nullable: true),
+                    UnitCost = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
+                    ConditionNote = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_SupplierReturnLines", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_SupplierReturnLines_Items_ItemId",
+                        column: x => x.ItemId,
+                        principalSchema: "inventory",
+                        principalTable: "Items",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_SupplierReturnLines_StockLots_StockLotId",
+                        column: x => x.StockLotId,
+                        principalSchema: "inventory",
+                        principalTable: "StockLots",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_SupplierReturnLines_StockSerials_StockSerialId",
+                        column: x => x.StockSerialId,
+                        principalSchema: "inventory",
+                        principalTable: "StockSerials",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_SupplierReturnLines_SupplierReturns_SupplierReturnId",
+                        column: x => x.SupplierReturnId,
+                        principalSchema: "inventory",
+                        principalTable: "SupplierReturns",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_SupplierReturnLines_WarehouseLocations_LocationId",
+                        column: x => x.LocationId,
+                        principalSchema: "inventory",
+                        principalTable: "WarehouseLocations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "EnvironmentalExcursions",
+                schema: "pharmacy",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    CleanRoomWorkAreaId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ExcursionNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    DetectedByReadingId = table.Column<Guid>(type: "uuid", nullable: false),
+                    StartedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    EndedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    ResolvedByReadingId = table.Column<Guid>(type: "uuid", nullable: true),
+                    Decision = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    DecidedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
+                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DecisionNotes = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_EnvironmentalExcursions", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_EnvironmentalExcursions_AppUsers_DecidedByUserId",
+                        column: x => x.DecidedByUserId,
+                        principalSchema: "shared",
+                        principalTable: "AppUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_EnvironmentalExcursions_CleanRoomWorkAreas_CleanRoomWorkAre~",
+                        column: x => x.CleanRoomWorkAreaId,
+                        principalSchema: "pharmacy",
+                        principalTable: "CleanRoomWorkAreas",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_EnvironmentalExcursions_EnvironmentalReadings_DetectedByRea~",
+                        column: x => x.DetectedByReadingId,
+                        principalSchema: "pharmacy",
+                        principalTable: "EnvironmentalReadings",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_EnvironmentalExcursions_EnvironmentalReadings_ResolvedByRea~",
+                        column: x => x.ResolvedByReadingId,
+                        principalSchema: "pharmacy",
+                        principalTable: "EnvironmentalReadings",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "EnvironmentalReadingValues",
+                schema: "pharmacy",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    EnvironmentalReadingId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Parameter = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                    Value = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    IsBreach = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_EnvironmentalReadingValues", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_EnvironmentalReadingValues_EnvironmentalReadings_Environmen~",
+                        column: x => x.EnvironmentalReadingId,
+                        principalSchema: "pharmacy",
+                        principalTable: "EnvironmentalReadings",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "FloorStockReplenishmentLines",
+                schema: "pharmacy",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    FloorStockReplenishmentId = table.Column<Guid>(type: "uuid", nullable: false),
+                    MedicationProductId = table.Column<Guid>(type: "uuid", nullable: false),
+                    InventoryItemId = table.Column<Guid>(type: "uuid", nullable: false),
+                    OnHandQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    ParQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    MaxQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    ConsumedQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    RequestedQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    StockLotId = table.Column<Guid>(type: "uuid", nullable: true),
+                    LotNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    ExpiryDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    RequiresWitness = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_FloorStockReplenishmentLines", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_FloorStockReplenishmentLines_FloorStockReplenishments_Floor~",
+                        column: x => x.FloorStockReplenishmentId,
+                        principalSchema: "pharmacy",
+                        principalTable: "FloorStockReplenishments",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_FloorStockReplenishmentLines_Items_InventoryItemId",
+                        column: x => x.InventoryItemId,
+                        principalSchema: "inventory",
+                        principalTable: "Items",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_FloorStockReplenishmentLines_MedicationProducts_MedicationP~",
+                        column: x => x.MedicationProductId,
+                        principalSchema: "pharmacy",
+                        principalTable: "MedicationProducts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_FloorStockReplenishmentLines_StockLots_StockLotId",
+                        column: x => x.StockLotId,
+                        principalSchema: "inventory",
+                        principalTable: "StockLots",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "MedicationKitComponents",
+                schema: "pharmacy",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    KitInstanceId = table.Column<Guid>(type: "uuid", nullable: false),
+                    MedicationProductId = table.Column<Guid>(type: "uuid", nullable: false),
+                    InventoryItemId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Quantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    StockLotId = table.Column<Guid>(type: "uuid", nullable: true),
+                    LotNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    ExpiryDate = table.Column<DateOnly>(type: "date", nullable: true),
+                    InventoryTransactionId = table.Column<Guid>(type: "uuid", nullable: true),
+                    UsedQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    ReturnedQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
+                    RequiresWitness = table.Column<bool>(type: "boolean", nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_MedicationKitComponents", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_MedicationKitComponents_Items_InventoryItemId",
+                        column: x => x.InventoryItemId,
+                        principalSchema: "inventory",
+                        principalTable: "Items",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_MedicationKitComponents_MedicationKits_KitInstanceId",
+                        column: x => x.KitInstanceId,
+                        principalSchema: "pharmacy",
+                        principalTable: "MedicationKits",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_MedicationKitComponents_MedicationProducts_MedicationProduc~",
+                        column: x => x.MedicationProductId,
+                        principalSchema: "pharmacy",
+                        principalTable: "MedicationProducts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_MedicationKitComponents_StockLots_StockLotId",
+                        column: x => x.StockLotId,
+                        principalSchema: "inventory",
+                        principalTable: "StockLots",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "LandedCostCharges",
                 schema: "billing",
                 columns: table => new
@@ -16867,21 +17625,18 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "SupplierReturnLines",
-                schema: "inventory",
+                name: "PatientInsurances",
+                schema: "billing",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    SupplierReturnId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ItemId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Quantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    FromStatus = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
-                    StockLotId = table.Column<Guid>(type: "uuid", nullable: true),
-                    LotNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                    StockSerialId = table.Column<Guid>(type: "uuid", nullable: true),
-                    LocationId = table.Column<Guid>(type: "uuid", nullable: true),
-                    UnitCost = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: true),
-                    ConditionNote = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
+                    PatientId = table.Column<Guid>(type: "uuid", nullable: false),
+                    PlanId = table.Column<Guid>(type: "uuid", nullable: false),
+                    PayerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    MemberNumber = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: false),
+                    ValidFrom = table.Column<DateOnly>(type: "date", nullable: false),
+                    ValidTo = table.Column<DateOnly>(type: "date", nullable: true),
+                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     CreatedBy = table.Column<string>(type: "text", nullable: true),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -16893,60 +17648,40 @@ namespace GreenLand.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_SupplierReturnLines", x => x.Id);
+                    table.PrimaryKey("PK_PatientInsurances", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_SupplierReturnLines_Items_ItemId",
-                        column: x => x.ItemId,
-                        principalSchema: "inventory",
-                        principalTable: "Items",
+                        name: "FK_PatientInsurances_InsurancePayers_PayerId",
+                        column: x => x.PayerId,
+                        principalSchema: "billing",
+                        principalTable: "InsurancePayers",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_SupplierReturnLines_StockLots_StockLotId",
-                        column: x => x.StockLotId,
-                        principalSchema: "inventory",
-                        principalTable: "StockLots",
+                        name: "FK_PatientInsurances_Patients_PatientId",
+                        column: x => x.PatientId,
+                        principalSchema: "emr",
+                        principalTable: "Patients",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_SupplierReturnLines_StockSerials_StockSerialId",
-                        column: x => x.StockSerialId,
-                        principalSchema: "inventory",
-                        principalTable: "StockSerials",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_SupplierReturnLines_SupplierReturns_SupplierReturnId",
-                        column: x => x.SupplierReturnId,
-                        principalSchema: "inventory",
-                        principalTable: "SupplierReturns",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_SupplierReturnLines_WarehouseLocations_LocationId",
-                        column: x => x.LocationId,
-                        principalSchema: "inventory",
-                        principalTable: "WarehouseLocations",
+                        name: "FK_PatientInsurances_PayerPlans_PlanId",
+                        column: x => x.PlanId,
+                        principalSchema: "billing",
+                        principalTable: "PayerPlans",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
-                name: "EnvironmentalExcursions",
-                schema: "pharmacy",
+                name: "PayerPlanCoverages",
+                schema: "billing",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    CleanRoomWorkAreaId = table.Column<Guid>(type: "uuid", nullable: false),
-                    ExcursionNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    DetectedByReadingId = table.Column<Guid>(type: "uuid", nullable: false),
-                    StartedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    EndedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    ResolvedByReadingId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Decision = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    DecidedByUserId = table.Column<Guid>(type: "uuid", nullable: true),
-                    DecidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DecisionNotes = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                    PlanId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Category = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    CoveragePercent = table.Column<decimal>(type: "numeric(5,2)", precision: 5, scale: 2, nullable: false),
+                    RequiresApproval = table.Column<bool>(type: "boolean", nullable: false),
                     CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     CreatedBy = table.Column<string>(type: "text", nullable: true),
                     UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -16958,185 +17693,14 @@ namespace GreenLand.Persistence.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_EnvironmentalExcursions", x => x.Id);
+                    table.PrimaryKey("PK_PayerPlanCoverages", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_EnvironmentalExcursions_AppUsers_DecidedByUserId",
-                        column: x => x.DecidedByUserId,
-                        principalSchema: "shared",
-                        principalTable: "AppUsers",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_EnvironmentalExcursions_CleanRoomWorkAreas_CleanRoomWorkAre~",
-                        column: x => x.CleanRoomWorkAreaId,
-                        principalSchema: "pharmacy",
-                        principalTable: "CleanRoomWorkAreas",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_EnvironmentalExcursions_EnvironmentalReadings_DetectedByRea~",
-                        column: x => x.DetectedByReadingId,
-                        principalSchema: "pharmacy",
-                        principalTable: "EnvironmentalReadings",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_EnvironmentalExcursions_EnvironmentalReadings_ResolvedByRea~",
-                        column: x => x.ResolvedByReadingId,
-                        principalSchema: "pharmacy",
-                        principalTable: "EnvironmentalReadings",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "EnvironmentalReadingValues",
-                schema: "pharmacy",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    EnvironmentalReadingId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Parameter = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
-                    Value = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    IsBreach = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_EnvironmentalReadingValues", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_EnvironmentalReadingValues_EnvironmentalReadings_Environmen~",
-                        column: x => x.EnvironmentalReadingId,
-                        principalSchema: "pharmacy",
-                        principalTable: "EnvironmentalReadings",
+                        name: "FK_PayerPlanCoverages_PayerPlans_PlanId",
+                        column: x => x.PlanId,
+                        principalSchema: "billing",
+                        principalTable: "PayerPlans",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "FloorStockReplenishmentLines",
-                schema: "pharmacy",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    FloorStockReplenishmentId = table.Column<Guid>(type: "uuid", nullable: false),
-                    MedicationProductId = table.Column<Guid>(type: "uuid", nullable: false),
-                    InventoryItemId = table.Column<Guid>(type: "uuid", nullable: false),
-                    OnHandQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    ParQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    MaxQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    ConsumedQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    RequestedQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    StockLotId = table.Column<Guid>(type: "uuid", nullable: true),
-                    LotNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                    ExpiryDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    RequiresWitness = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_FloorStockReplenishmentLines", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_FloorStockReplenishmentLines_FloorStockReplenishments_Floor~",
-                        column: x => x.FloorStockReplenishmentId,
-                        principalSchema: "pharmacy",
-                        principalTable: "FloorStockReplenishments",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_FloorStockReplenishmentLines_Items_InventoryItemId",
-                        column: x => x.InventoryItemId,
-                        principalSchema: "inventory",
-                        principalTable: "Items",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_FloorStockReplenishmentLines_MedicationProducts_MedicationP~",
-                        column: x => x.MedicationProductId,
-                        principalSchema: "pharmacy",
-                        principalTable: "MedicationProducts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_FloorStockReplenishmentLines_StockLots_StockLotId",
-                        column: x => x.StockLotId,
-                        principalSchema: "inventory",
-                        principalTable: "StockLots",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "MedicationKitComponents",
-                schema: "pharmacy",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    KitInstanceId = table.Column<Guid>(type: "uuid", nullable: false),
-                    MedicationProductId = table.Column<Guid>(type: "uuid", nullable: false),
-                    InventoryItemId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Quantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    StockLotId = table.Column<Guid>(type: "uuid", nullable: true),
-                    LotNumber = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                    ExpiryDate = table.Column<DateOnly>(type: "date", nullable: true),
-                    InventoryTransactionId = table.Column<Guid>(type: "uuid", nullable: true),
-                    UsedQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    ReturnedQuantity = table.Column<decimal>(type: "numeric(18,4)", precision: 18, scale: 4, nullable: false),
-                    RequiresWitness = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
-                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
-                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                    DeletedBy = table.Column<string>(type: "text", nullable: true),
-                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_MedicationKitComponents", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_MedicationKitComponents_Items_InventoryItemId",
-                        column: x => x.InventoryItemId,
-                        principalSchema: "inventory",
-                        principalTable: "Items",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_MedicationKitComponents_MedicationKits_KitInstanceId",
-                        column: x => x.KitInstanceId,
-                        principalSchema: "pharmacy",
-                        principalTable: "MedicationKits",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
-                        name: "FK_MedicationKitComponents_MedicationProducts_MedicationProduc~",
-                        column: x => x.MedicationProductId,
-                        principalSchema: "pharmacy",
-                        principalTable: "MedicationProducts",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_MedicationKitComponents_StockLots_StockLotId",
-                        column: x => x.StockLotId,
-                        principalSchema: "inventory",
-                        principalTable: "StockLots",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -17186,6 +17750,37 @@ namespace GreenLand.Persistence.Migrations
                         principalTable: "PharmacyLocations",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "OutcomeMeasureResponses",
+                schema: "emr",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    OutcomeMeasureId = table.Column<Guid>(type: "uuid", nullable: false),
+                    ItemCode = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    Value = table.Column<decimal>(type: "numeric(9,2)", precision: 9, scale: 2, nullable: false),
+                    Mode = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_OutcomeMeasureResponses", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_OutcomeMeasureResponses_OutcomeMeasures_OutcomeMeasureId",
+                        column: x => x.OutcomeMeasureId,
+                        principalSchema: "emr",
+                        principalTable: "OutcomeMeasures",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -27125,6 +27720,158 @@ namespace GreenLand.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "InsuranceClaimBatches",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    PayerId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Number = table.Column<string>(type: "character varying(40)", maxLength: 40, nullable: false),
+                    PeriodFrom = table.Column<DateOnly>(type: "date", nullable: false),
+                    PeriodTo = table.Column<DateOnly>(type: "date", nullable: false),
+                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    ClaimedAmount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    RejectedAmount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    SalesInvoiceId = table.Column<Guid>(type: "uuid", nullable: true),
+                    SubmittedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    SettledAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_InsuranceClaimBatches", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_InsuranceClaimBatches_InsurancePayers_PayerId",
+                        column: x => x.PayerId,
+                        principalSchema: "billing",
+                        principalTable: "InsurancePayers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "PatientCharges",
+                schema: "billing",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    PatientId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EncounterId = table.Column<Guid>(type: "uuid", nullable: true),
+                    AppointmentId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ClinicalOrderId = table.Column<Guid>(type: "uuid", nullable: true),
+                    BillableServiceId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Category = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    Description = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
+                    Quantity = table.Column<decimal>(type: "numeric(18,3)", precision: 18, scale: 3, nullable: false),
+                    UnitPrice = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                    SourceKey = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),
+                    ChargedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    SalesInvoiceId = table.Column<Guid>(type: "uuid", nullable: true),
+                    VoidReasonItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    VoidReason = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                    VoidedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    PatientInsuranceId = table.Column<Guid>(type: "uuid", nullable: true),
+                    InsurancePayerId = table.Column<Guid>(type: "uuid", nullable: true),
+                    InsurerShare = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    CopayAmount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    ApprovalNumber = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: true),
+                    ClaimBatchId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ClaimRejectedAmount = table.Column<decimal>(type: "numeric(18,2)", precision: 18, scale: 2, nullable: false),
+                    ClaimRejectionReasonItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ClaimRejectionReason = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    CreatedBy = table.Column<string>(type: "text", nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    UpdatedBy = table.Column<string>(type: "text", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "boolean", nullable: false),
+                    DeletedAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    DeletedBy = table.Column<string>(type: "text", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "bytea", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PatientCharges", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_PatientCharges_Appointments_AppointmentId",
+                        column: x => x.AppointmentId,
+                        principalSchema: "emr",
+                        principalTable: "Appointments",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PatientCharges_BillableServices_BillableServiceId",
+                        column: x => x.BillableServiceId,
+                        principalSchema: "billing",
+                        principalTable: "BillableServices",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PatientCharges_ClinicalCatalogItems_ClaimRejectionReasonIte~",
+                        column: x => x.ClaimRejectionReasonItemId,
+                        principalSchema: "emr",
+                        principalTable: "ClinicalCatalogItems",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PatientCharges_ClinicalCatalogItems_VoidReasonItemId",
+                        column: x => x.VoidReasonItemId,
+                        principalSchema: "emr",
+                        principalTable: "ClinicalCatalogItems",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PatientCharges_ClinicalOrders_ClinicalOrderId",
+                        column: x => x.ClinicalOrderId,
+                        principalSchema: "emr",
+                        principalTable: "ClinicalOrders",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PatientCharges_Encounters_EncounterId",
+                        column: x => x.EncounterId,
+                        principalSchema: "emr",
+                        principalTable: "Encounters",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PatientCharges_InsuranceClaimBatches_ClaimBatchId",
+                        column: x => x.ClaimBatchId,
+                        principalSchema: "billing",
+                        principalTable: "InsuranceClaimBatches",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PatientCharges_InsurancePayers_InsurancePayerId",
+                        column: x => x.InsurancePayerId,
+                        principalSchema: "billing",
+                        principalTable: "InsurancePayers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PatientCharges_PatientInsurances_PatientInsuranceId",
+                        column: x => x.PatientInsuranceId,
+                        principalSchema: "billing",
+                        principalTable: "PatientInsurances",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PatientCharges_Patients_PatientId",
+                        column: x => x.PatientId,
+                        principalSchema: "emr",
+                        principalTable: "Patients",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "QuotationLines",
                 schema: "billing",
                 columns: table => new
@@ -28541,10 +29288,30 @@ namespace GreenLand.Persistence.Migrations
                 column: "AssessmentTypeItemId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Assessments_CorrectsAssessmentId",
+                schema: "emr",
+                table: "Assessments",
+                column: "CorrectsAssessmentId",
+                unique: true,
+                filter: "\"CorrectsAssessmentId\" IS NOT NULL AND \"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Assessments_EncounterId",
                 schema: "emr",
                 table: "Assessments",
                 column: "EncounterId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Assessments_EnteredInErrorBy",
+                schema: "emr",
+                table: "Assessments",
+                column: "EnteredInErrorBy");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Assessments_EnteredInErrorReasonItemId",
+                schema: "emr",
+                table: "Assessments",
+                column: "EnteredInErrorReasonItemId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Assessments_IsDeleted",
@@ -28839,6 +29606,59 @@ namespace GreenLand.Persistence.Migrations
                 table: "BenefitPlans",
                 column: "IsDeleted",
                 filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BillableServices_ActiveConsultationPerDepartment",
+                schema: "billing",
+                table: "BillableServices",
+                column: "DepartmentItemId",
+                unique: true,
+                filter: "\"DepartmentItemId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BillableServices_ActivePerImagingStudy",
+                schema: "billing",
+                table: "BillableServices",
+                column: "RadiologyStudyDefinitionId",
+                unique: true,
+                filter: "\"RadiologyStudyDefinitionId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BillableServices_ActivePerLabTest",
+                schema: "billing",
+                table: "BillableServices",
+                column: "LabTestDefinitionId",
+                unique: true,
+                filter: "\"LabTestDefinitionId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BillableServices_ActivePerProcedure",
+                schema: "billing",
+                table: "BillableServices",
+                column: "ProcedureDefinitionId",
+                unique: true,
+                filter: "\"ProcedureDefinitionId\" IS NOT NULL AND \"IsActive\" = true AND \"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BillableServices_Code",
+                schema: "billing",
+                table: "BillableServices",
+                column: "Code",
+                unique: true,
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BillableServices_IsDeleted",
+                schema: "billing",
+                table: "BillableServices",
+                column: "IsDeleted",
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_BillableServices_RevenueAccountId",
+                schema: "billing",
+                table: "BillableServices",
+                column: "RevenueAccountId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_BillingCostCenters_Code",
@@ -31123,6 +31943,14 @@ namespace GreenLand.Persistence.Migrations
                 column: "CustomerGroupId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Customers_PatientId",
+                schema: "billing",
+                table: "Customers",
+                column: "PatientId",
+                unique: true,
+                filter: "\"PatientId\" IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_CycleCountLines_CycleCountId",
                 schema: "inventory",
                 table: "CycleCountLines",
@@ -32435,6 +33263,99 @@ namespace GreenLand.Persistence.Migrations
                 column: "EnvironmentalReadingId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_EquipmentAssignments_CustodianUserId",
+                schema: "inventory",
+                table: "EquipmentAssignments",
+                column: "CustodianUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentAssignments_EquipmentUnitId_AssignedAt",
+                schema: "inventory",
+                table: "EquipmentAssignments",
+                columns: new[] { "EquipmentUnitId", "AssignedAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentAssignments_OneOpenPerUnit",
+                schema: "inventory",
+                table: "EquipmentAssignments",
+                column: "EquipmentUnitId",
+                unique: true,
+                filter: "\"ReleasedAt\" IS NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_AssetTag",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                column: "AssetTag",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_CustodianUserId",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                column: "CustodianUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_FixedAssetId",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                column: "FixedAssetId",
+                filter: "\"FixedAssetId\" IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_ItemId",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                column: "ItemId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_ItemId_SerialNumber",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                columns: new[] { "ItemId", "SerialNumber" },
+                unique: true,
+                filter: "\"SerialNumber\" IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_OrgUnitId",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                column: "OrgUnitId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_RoomId",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                column: "RoomId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_SourceDocumentLineId",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                column: "SourceDocumentLineId",
+                unique: true,
+                filter: "\"SourceDocumentLineId\" IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_Status",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                column: "Status");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_SupplierId",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                column: "SupplierId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EquipmentUnits_WarrantyExpiresOn",
+                schema: "inventory",
+                table: "EquipmentUnits",
+                column: "WarrantyExpiresOn",
+                filter: "\"Status\" NOT IN ('Retired', 'Scrapped')");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_ExchangeRates_CurrencyCode_EffectiveDate_RateType",
                 schema: "billing",
                 table: "ExchangeRates",
@@ -32828,6 +33749,14 @@ namespace GreenLand.Persistence.Migrations
                 schema: "pharmacy",
                 table: "FloorStockReplenishments",
                 column: "WitnessUserId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_FollowUps_AppointmentId",
+                schema: "emr",
+                table: "FollowUps",
+                column: "AppointmentId",
+                unique: true,
+                filter: "\"AppointmentId\" IS NOT NULL AND \"IsDeleted\" = false");
 
             migrationBuilder.CreateIndex(
                 name: "IX_FollowUps_EncounterId",
@@ -33327,6 +34256,33 @@ namespace GreenLand.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_InsuranceClaimBatches_IsDeleted",
+                schema: "billing",
+                table: "InsuranceClaimBatches",
+                column: "IsDeleted",
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_InsuranceClaimBatches_Number",
+                schema: "billing",
+                table: "InsuranceClaimBatches",
+                column: "Number",
+                unique: true,
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_InsuranceClaimBatches_PayerId_Status",
+                schema: "billing",
+                table: "InsuranceClaimBatches",
+                columns: new[] { "PayerId", "Status" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_InsuranceClaimBatches_SalesInvoiceId",
+                schema: "billing",
+                table: "InsuranceClaimBatches",
+                column: "SalesInvoiceId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_InsuranceEnrollmentDependents_EmployeeDependentId",
                 schema: "hr",
                 table: "InsuranceEnrollmentDependents",
@@ -33362,6 +34318,28 @@ namespace GreenLand.Persistence.Migrations
                 name: "IX_InsuranceEnrollments_IsDeleted",
                 schema: "hr",
                 table: "InsuranceEnrollments",
+                column: "IsDeleted",
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_InsurancePayers_Code",
+                schema: "billing",
+                table: "InsurancePayers",
+                column: "Code",
+                unique: true,
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_InsurancePayers_CustomerId",
+                schema: "billing",
+                table: "InsurancePayers",
+                column: "CustomerId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_InsurancePayers_IsDeleted",
+                schema: "billing",
+                table: "InsurancePayers",
                 column: "IsDeleted",
                 filter: "\"IsDeleted\" = false");
 
@@ -35291,6 +36269,14 @@ namespace GreenLand.Persistence.Migrations
                 columns: new[] { "WardId", "ShiftDate", "Shift" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_NursingTaskTypeSettings_TaskTypeItemId",
+                schema: "emr",
+                table: "NursingTaskTypeSettings",
+                column: "TaskTypeItemId",
+                unique: true,
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_NutritionComponentProfiles_NutritionComponentItemId_UnitIte~",
                 schema: "pharmacy",
                 table: "NutritionComponentProfiles",
@@ -35822,6 +36808,51 @@ namespace GreenLand.Persistence.Migrations
                 columns: new[] { "Status", "OccurredAt" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_OutcomeInstrumentSettings_InstrumentCode",
+                schema: "emr",
+                table: "OutcomeInstrumentSettings",
+                column: "InstrumentCode",
+                unique: true,
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OutcomeMeasureResponses_OutcomeMeasureId_ItemCode",
+                schema: "emr",
+                table: "OutcomeMeasureResponses",
+                columns: new[] { "OutcomeMeasureId", "ItemCode" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OutcomeMeasures_AdmissionId_InstrumentCode_Timepoint",
+                schema: "emr",
+                table: "OutcomeMeasures",
+                columns: new[] { "AdmissionId", "InstrumentCode", "Timepoint" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OutcomeMeasures_AssessedBy",
+                schema: "emr",
+                table: "OutcomeMeasures",
+                column: "AssessedBy");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OutcomeMeasures_EncounterId",
+                schema: "emr",
+                table: "OutcomeMeasures",
+                column: "EncounterId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OutcomeMeasures_EnteredInErrorReasonItemId",
+                schema: "emr",
+                table: "OutcomeMeasures",
+                column: "EnteredInErrorReasonItemId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OutcomeMeasures_PatientId_AssessedAt",
+                schema: "emr",
+                table: "OutcomeMeasures",
+                columns: new[] { "PatientId", "AssessedAt" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_OutpatientDispensingPolicies_FacilityId",
                 schema: "pharmacy",
                 table: "OutpatientDispensingPolicies",
@@ -35971,6 +37002,87 @@ namespace GreenLand.Persistence.Migrations
                 columns: new[] { "PatientId", "Status" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_AppointmentId",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "AppointmentId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_BillableServiceId",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "BillableServiceId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_ClaimBatchId",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "ClaimBatchId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_ClaimRejectionReasonItemId",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "ClaimRejectionReasonItemId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_ClinicalOrderId",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "ClinicalOrderId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_EncounterId",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "EncounterId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_InsurancePayerId_ClaimBatchId",
+                schema: "billing",
+                table: "PatientCharges",
+                columns: new[] { "InsurancePayerId", "ClaimBatchId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_IsDeleted",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "IsDeleted",
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_PatientId_Status",
+                schema: "billing",
+                table: "PatientCharges",
+                columns: new[] { "PatientId", "Status" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_PatientInsuranceId",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "PatientInsuranceId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_SalesInvoiceId",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "SalesInvoiceId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_SourceKey",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "SourceKey",
+                unique: true,
+                filter: "\"SourceKey\" IS NOT NULL AND \"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientCharges_VoidReasonItemId",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "VoidReasonItemId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_PatientConsents_ConsentTypeItemId",
                 schema: "emr",
                 table: "PatientConsents",
@@ -36073,6 +37185,33 @@ namespace GreenLand.Persistence.Migrations
                 schema: "emr",
                 table: "PatientDevices",
                 column: "SurgeonId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientInsurances_ActivePerPatient",
+                schema: "billing",
+                table: "PatientInsurances",
+                column: "PatientId",
+                unique: true,
+                filter: "\"IsActive\" = true AND \"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientInsurances_IsDeleted",
+                schema: "billing",
+                table: "PatientInsurances",
+                column: "IsDeleted",
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientInsurances_PayerId",
+                schema: "billing",
+                table: "PatientInsurances",
+                column: "PayerId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PatientInsurances_PlanId",
+                schema: "billing",
+                table: "PatientInsurances",
+                column: "PlanId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_PatientLeaflets_MedicationConceptId_Language",
@@ -36212,6 +37351,35 @@ namespace GreenLand.Persistence.Migrations
                 schema: "emr",
                 table: "Patients",
                 column: "PreferredLanguageItemId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PayerPlanCoverages_PlanId_Category",
+                schema: "billing",
+                table: "PayerPlanCoverages",
+                columns: new[] { "PlanId", "Category" },
+                unique: true,
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PayerPlans_Code",
+                schema: "billing",
+                table: "PayerPlans",
+                column: "Code",
+                unique: true,
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PayerPlans_IsDeleted",
+                schema: "billing",
+                table: "PayerPlans",
+                column: "IsDeleted",
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PayerPlans_PayerId",
+                schema: "billing",
+                table: "PayerPlans",
+                column: "PayerId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_PayrollAccountMappings_CostCenterId",
@@ -38522,6 +39690,55 @@ namespace GreenLand.Persistence.Migrations
                 schema: "inventory",
                 table: "QualityInspections",
                 column: "Status");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_QueueTasks_AssigneeId_Status",
+                schema: "workflow",
+                table: "QueueTasks",
+                columns: new[] { "AssigneeId", "Status" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_QueueTasks_CancelledBy",
+                schema: "workflow",
+                table: "QueueTasks",
+                column: "CancelledBy");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_QueueTasks_CompletedBy",
+                schema: "workflow",
+                table: "QueueTasks",
+                column: "CompletedBy");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_QueueTasks_IsDeleted",
+                schema: "workflow",
+                table: "QueueTasks",
+                column: "IsDeleted",
+                filter: "\"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_QueueTasks_QueueKey_Status_DueAt",
+                schema: "workflow",
+                table: "QueueTasks",
+                columns: new[] { "QueueKey", "Status", "DueAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_QueueTasks_SeriesId",
+                schema: "workflow",
+                table: "QueueTasks",
+                column: "SeriesId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_QueueTasks_SourceModule_SourceEntityType_SourceEntityId",
+                schema: "workflow",
+                table: "QueueTasks",
+                columns: new[] { "SourceModule", "SourceEntityType", "SourceEntityId" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_QueueTasks_Status_DueAt",
+                schema: "workflow",
+                table: "QueueTasks",
+                columns: new[] { "Status", "DueAt" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_QuotationLines_DiscountRuleSetId",
@@ -41240,10 +42457,30 @@ namespace GreenLand.Persistence.Migrations
                 column: "ConsciousnessLevelItemId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_VitalSigns_CorrectsVitalSignsId",
+                schema: "emr",
+                table: "VitalSigns",
+                column: "CorrectsVitalSignsId",
+                unique: true,
+                filter: "\"CorrectsVitalSignsId\" IS NOT NULL AND \"IsDeleted\" = false");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_VitalSigns_EncounterId",
                 schema: "emr",
                 table: "VitalSigns",
                 column: "EncounterId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_VitalSigns_EnteredInErrorBy",
+                schema: "emr",
+                table: "VitalSigns",
+                column: "EnteredInErrorBy");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_VitalSigns_EnteredInErrorReasonItemId",
+                schema: "emr",
+                table: "VitalSigns",
+                column: "EnteredInErrorReasonItemId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_VitalSigns_IsDeleted",
@@ -41263,6 +42500,12 @@ namespace GreenLand.Persistence.Migrations
                 schema: "emr",
                 table: "VitalSigns",
                 column: "RecordedBy");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Wards_ChargeNurseId",
+                schema: "emr",
+                table: "Wards",
+                column: "ChargeNurseId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Wards_Code",
@@ -42323,6 +43566,26 @@ namespace GreenLand.Persistence.Migrations
                 onDelete: ReferentialAction.Restrict);
 
             migrationBuilder.AddForeignKey(
+                name: "FK_InsuranceClaimBatches_SalesInvoices_SalesInvoiceId",
+                schema: "billing",
+                table: "InsuranceClaimBatches",
+                column: "SalesInvoiceId",
+                principalSchema: "billing",
+                principalTable: "SalesInvoices",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.Restrict);
+
+            migrationBuilder.AddForeignKey(
+                name: "FK_PatientCharges_SalesInvoices_SalesInvoiceId",
+                schema: "billing",
+                table: "PatientCharges",
+                column: "SalesInvoiceId",
+                principalSchema: "billing",
+                principalTable: "SalesInvoices",
+                principalColumn: "Id",
+                onDelete: ReferentialAction.Restrict);
+
+            migrationBuilder.AddForeignKey(
                 name: "FK_QuotationLines_Quotations_QuotationId",
                 schema: "billing",
                 table: "QuotationLines",
@@ -42348,14 +43611,14 @@ namespace GreenLand.Persistence.Migrations
             // the medication picker's `lower(name) LIKE '%term%'` simply becomes a sequential scan of
             // the whole catalogue, which is what makes this the step that silently loses things.
             //
-            // This is the SEVENTH baseline to carry them. The only thing that catches their omission is
+            // This is the EIGHTH baseline to carry them. The only thing that catches their omission is
             // MigrationBaselineTests.FreshDatabase_FromTheBaseline_HasTheSchema_TheLegacyMigrationsProduce,
             // which diffs a database built from this baseline against one built by every retired
             // migration in turn. It found six missing rows when HIS-134 forgot them.
             //
-            // The nine migrations this baseline retires after Baseline6 (ClinicAppointments through
-            // NotificationMessageKeys) were checked one by one for raw SQL; none carries any. An existing
-            // database gets them from migrate-baseline-6-idempotent.sql.
+            // The seven migrations this baseline retires after Baseline7 (PatientBilling through
+            // RehabOutcomeMeasures) were checked one by one for raw SQL; none carries any. An existing
+            // database gets them from migrate-baseline-7-idempotent.sql.
             migrationBuilder.Sql("""
                 CREATE INDEX IF NOT EXISTS "IX_MedicationConcepts_GenericNameEn_trgm" ON pharmacy."MedicationConcepts" USING gin (lower("GenericNameEn") gin_trgm_ops);
                 CREATE INDEX IF NOT EXISTS "IX_MedicationConcepts_GenericNameAr_trgm" ON pharmacy."MedicationConcepts" USING gin (lower("GenericNameAr") gin_trgm_ops);
@@ -42413,6 +43676,11 @@ namespace GreenLand.Persistence.Migrations
                 name: "FK_SalesOrders_Companies_CompanyId",
                 schema: "billing",
                 table: "SalesOrders");
+
+            migrationBuilder.DropForeignKey(
+                name: "FK_Customers_Patients_PatientId",
+                schema: "billing",
+                table: "Customers");
 
             migrationBuilder.DropForeignKey(
                 name: "FK_DeliveryNotes_Warehouses_WarehouseId",
@@ -42873,6 +44141,10 @@ namespace GreenLand.Persistence.Migrations
                 schema: "pharmacy");
 
             migrationBuilder.DropTable(
+                name: "EquipmentAssignments",
+                schema: "inventory");
+
+            migrationBuilder.DropTable(
                 name: "ExchangeRates",
                 schema: "billing");
 
@@ -43161,6 +44433,10 @@ namespace GreenLand.Persistence.Migrations
                 schema: "emr");
 
             migrationBuilder.DropTable(
+                name: "NursingTaskTypeSettings",
+                schema: "emr");
+
+            migrationBuilder.DropTable(
                 name: "NutritionOrderComponents",
                 schema: "pharmacy");
 
@@ -43213,6 +44489,14 @@ namespace GreenLand.Persistence.Migrations
                 schema: "outbox");
 
             migrationBuilder.DropTable(
+                name: "OutcomeInstrumentSettings",
+                schema: "emr");
+
+            migrationBuilder.DropTable(
+                name: "OutcomeMeasureResponses",
+                schema: "emr");
+
+            migrationBuilder.DropTable(
                 name: "OutpatientDispensingPolicies",
                 schema: "pharmacy");
 
@@ -43237,6 +44521,10 @@ namespace GreenLand.Persistence.Migrations
                 schema: "emr");
 
             migrationBuilder.DropTable(
+                name: "PatientCharges",
+                schema: "billing");
+
+            migrationBuilder.DropTable(
                 name: "PatientConsumptions",
                 schema: "inventory");
 
@@ -43251,6 +44539,10 @@ namespace GreenLand.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "PatientParameterFreshnessPolicies",
                 schema: "pharmacy");
+
+            migrationBuilder.DropTable(
+                name: "PayerPlanCoverages",
+                schema: "billing");
 
             migrationBuilder.DropTable(
                 name: "PayrollAccountMappings",
@@ -43439,6 +44731,10 @@ namespace GreenLand.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "QualityInspectionLines",
                 schema: "inventory");
+
+            migrationBuilder.DropTable(
+                name: "QueueTasks",
+                schema: "workflow");
 
             migrationBuilder.DropTable(
                 name: "QuotationLines",
@@ -43837,10 +45133,6 @@ namespace GreenLand.Persistence.Migrations
                 schema: "emr");
 
             migrationBuilder.DropTable(
-                name: "Appointments",
-                schema: "emr");
-
-            migrationBuilder.DropTable(
                 name: "ColdChainReviews",
                 schema: "pharmacy");
 
@@ -43887,6 +45179,10 @@ namespace GreenLand.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "EnvironmentalExcursions",
                 schema: "pharmacy");
+
+            migrationBuilder.DropTable(
+                name: "EquipmentUnits",
+                schema: "inventory");
 
             migrationBuilder.DropTable(
                 name: "ExpenseClaims",
@@ -44021,12 +45317,32 @@ namespace GreenLand.Persistence.Migrations
                 schema: "emr");
 
             migrationBuilder.DropTable(
+                name: "OutcomeMeasures",
+                schema: "emr");
+
+            migrationBuilder.DropTable(
                 name: "OutpatientPrescriptions",
                 schema: "pharmacy");
 
             migrationBuilder.DropTable(
                 name: "PathologyReports",
                 schema: "emr");
+
+            migrationBuilder.DropTable(
+                name: "Appointments",
+                schema: "emr");
+
+            migrationBuilder.DropTable(
+                name: "BillableServices",
+                schema: "billing");
+
+            migrationBuilder.DropTable(
+                name: "InsuranceClaimBatches",
+                schema: "billing");
+
+            migrationBuilder.DropTable(
+                name: "PatientInsurances",
+                schema: "billing");
 
             migrationBuilder.DropTable(
                 name: "PayrollBankBatches",
@@ -44309,10 +45625,6 @@ namespace GreenLand.Persistence.Migrations
                 schema: "emr");
 
             migrationBuilder.DropTable(
-                name: "ClinicSchedules",
-                schema: "emr");
-
-            migrationBuilder.DropTable(
                 name: "TemperatureExcursions",
                 schema: "inventory");
 
@@ -44359,6 +45671,14 @@ namespace GreenLand.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "OncologyProtocolDays",
                 schema: "pharmacy");
+
+            migrationBuilder.DropTable(
+                name: "ClinicSchedules",
+                schema: "emr");
+
+            migrationBuilder.DropTable(
+                name: "PayerPlans",
+                schema: "billing");
 
             migrationBuilder.DropTable(
                 name: "FacilityBankAccounts",
@@ -44535,6 +45855,10 @@ namespace GreenLand.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "OncologyProtocolVersions",
                 schema: "pharmacy");
+
+            migrationBuilder.DropTable(
+                name: "InsurancePayers",
+                schema: "billing");
 
             migrationBuilder.DropTable(
                 name: "PatientLeaflets",
@@ -44737,18 +46061,6 @@ namespace GreenLand.Persistence.Migrations
                 schema: "emr");
 
             migrationBuilder.DropTable(
-                name: "Patients",
-                schema: "emr");
-
-            migrationBuilder.DropTable(
-                name: "ClinicalCatalogItems",
-                schema: "emr");
-
-            migrationBuilder.DropTable(
-                name: "ClinicalCatalogs",
-                schema: "emr");
-
-            migrationBuilder.DropTable(
                 name: "Employees",
                 schema: "hr");
 
@@ -44795,6 +46107,18 @@ namespace GreenLand.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "Companies",
                 schema: "billing");
+
+            migrationBuilder.DropTable(
+                name: "Patients",
+                schema: "emr");
+
+            migrationBuilder.DropTable(
+                name: "ClinicalCatalogItems",
+                schema: "emr");
+
+            migrationBuilder.DropTable(
+                name: "ClinicalCatalogs",
+                schema: "emr");
 
             migrationBuilder.DropTable(
                 name: "Warehouses",
