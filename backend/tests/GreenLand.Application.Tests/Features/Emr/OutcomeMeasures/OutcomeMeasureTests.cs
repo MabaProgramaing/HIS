@@ -309,6 +309,10 @@ public class OutcomeMeasureTests : IDisposable
         Assert.Equal(14, before.LatestScore);
         Assert.False(before.Reached);
 
+        // The plan's creation time comes from the audit stamp, not the test clock: the next score is taken
+        // after it, so it is progress against the goal rather than part of the baseline.
+        var planCreatedAt = (await _fixture.DbContext.CarePlans.AsNoTracking().SingleAsync(c => c.Id == plan.Value)).CreatedAt;
+        _clock.UtcNow = planCreatedAt.AddHours(1);
         Assert.True((await Record("BERG", OutcomeTimepoint.Interim, Answers(berg, 4))).IsSuccess);
         var after = await Target();
         Assert.Equal(14, after!.BaselineScore);
