@@ -909,6 +909,12 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<NursingTaskTypeSetting> NursingTaskTypeSettings => Set<NursingTaskTypeSetting>();
 
+    public DbSet<OutcomeMeasure> OutcomeMeasures => Set<OutcomeMeasure>();
+
+    public DbSet<OutcomeMeasureResponse> OutcomeMeasureResponses => Set<OutcomeMeasureResponse>();
+
+    public DbSet<OutcomeInstrumentSetting> OutcomeInstrumentSettings => Set<OutcomeInstrumentSetting>();
+
     public DbSet<ClinicSchedule> ClinicSchedules => Set<ClinicSchedule>();
 
     public DbSet<Appointment> Appointments => Set<Appointment>();

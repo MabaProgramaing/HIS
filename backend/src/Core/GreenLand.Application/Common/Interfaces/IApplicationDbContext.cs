@@ -913,6 +913,12 @@ public interface IApplicationDbContext
 
     DbSet<NursingTaskTypeSetting> NursingTaskTypeSettings { get; }
 
+    DbSet<OutcomeMeasure> OutcomeMeasures { get; }
+
+    DbSet<OutcomeMeasureResponse> OutcomeMeasureResponses { get; }
+
+    DbSet<OutcomeInstrumentSetting> OutcomeInstrumentSettings { get; }
+
     DbSet<ClinicSchedule> ClinicSchedules { get; }
 
     DbSet<Appointment> Appointments { get; }

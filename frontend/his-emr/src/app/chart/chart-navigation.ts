@@ -48,6 +48,7 @@ export type ChartTab =
   | 'billing'
   | 'handovers'
   | 'nursingTasks'
+  | 'outcomeMeasures'
   | 'discharge'
   | 'triage'
   | 'fhirExport';
@@ -156,6 +157,11 @@ export const CHART_GROUPS: ChartGroup[] = [
         key: 'assessments',
         label: 'Assessments',
         permission: 'emr:assessments:read',
+      },
+      {
+        key: 'outcomeMeasures',
+        label: 'Rehab Outcomes',
+        permission: 'emr:outcome-measures:read',
       },
       { key: 'alerts', label: 'Alerts', permission: 'emr:alerts:read' },
     ],

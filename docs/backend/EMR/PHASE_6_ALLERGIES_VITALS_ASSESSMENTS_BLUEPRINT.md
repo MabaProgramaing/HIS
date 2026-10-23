@@ -21,7 +21,8 @@ handled internal organs (an open catalog) — pick the closed/open model per fie
 the real-world vocabulary is actually fixed. A specific scored-instrument framework (structured
 per-question forms, calculated composite scores) is deferred; document as a stated gap here,
 matching how the Clinical Note Template engine's `RepeatingSection`/`CalculatedValue` field types
-were deferred in Phase 5.
+were deferred in Phase 5. **Update 2026-10-23:** the rehabilitation instruments (FIM, Berg, Barthel, TUG) are now built on a
+scored-instrument framework, `OutcomeInstruments` / `OutcomeMeasure`; see `docs/PRODUCT_IMPROVEMENT_PROGRESS.md`.
 
 **"Clinical warning integration"** (Phase 6 title) is scoped to what Phase 6's own data can
 support honestly: a `Criticality`/`Severity` field on `Allergy` for critical-allergy prominence

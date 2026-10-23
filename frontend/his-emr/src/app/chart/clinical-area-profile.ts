@@ -49,6 +49,8 @@ const SHARED_TABS: readonly ChartTab[] = [
   'appointments',
   'billing',
   'nursingTasks',
+  // A rehabilitation hospital: functional outcome (FIM, Berg, Barthel, TUG) is followed on every chart.
+  'outcomeMeasures',
 ];
 
 /** The department-specific areas, on top of {@link ALWAYS_RELEVANT_TABS} and {@link SHARED_TABS}. */

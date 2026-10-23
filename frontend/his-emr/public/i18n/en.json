@@ -42,7 +42,8 @@
       "insurancePayers": "Insurance Payers",
       "insuranceClaims": "Insurance Claims",
       "nursingTasks": "Nursing Tasks",
-      "nursingTaskEscalation": "Nursing Task Escalation"
+      "nursingTaskEscalation": "Nursing Task Escalation",
+      "outcomeInstruments": "Outcome Instruments"
     },
     "navGroup": {
       "administration": "Administration",
@@ -2496,7 +2497,8 @@
       "appointments": "Appointments",
       "handovers": "Handovers",
       "billing": "Billing",
-      "nursingTasks": "Nursing Tasks"
+      "nursingTasks": "Nursing Tasks",
+      "rehabOutcomes": "Rehab Outcomes"
     },
     "enum": {
       "ABNegative": "AB−",
@@ -2951,7 +2953,8 @@
       "transferred": "Transferred: {{from}} → {{to}}",
       "triageRecorded": "Triage recorded (acuity {{acuity}})",
       "vitalSignsRecorded": "Vital signs recorded",
-      "woundAssessmentRecorded": "Wound assessment recorded: {{location}}"
+      "woundAssessmentRecorded": "Wound assessment recorded: {{location}}",
+      "outcomeMeasureRecorded": "{{instrument}} recorded: {{total}}"
     },
     "ins": {
       "title": "Health insurance",
@@ -3119,6 +3122,49 @@
       "ward": "Ward",
       "wardClear": "Nothing open on this ward.",
       "worklistSubtitle": "The ward's nursing tasks for the shift: escalated and overdue first"
+    },
+    "om": {
+      "noInstruments": "No outcome instruments are switched on.",
+      "noInstrumentsHint": "An administrator can switch them on under Outcome Instruments.",
+      "notYetRecorded": "Not recorded yet",
+      "off": "Switched off for this hospital — history only.",
+      "offLicence": "Off until the hospital confirms its FIM licence.",
+      "record": "Record",
+      "history": "History",
+      "hideHistory": "Hide history",
+      "recordHeading": "Record {{instrument}}",
+      "timepoint": "Timepoint",
+      "timepointAdmission": "Admission",
+      "timepointInterim": "Interim",
+      "timepointDischarge": "Discharge",
+      "timepointFollowUp": "Follow-up",
+      "mode": "Mode",
+      "answered": "{{answered}} of {{required}} scored",
+      "save": "Save score",
+      "historyHeading": "{{instrument}} — history",
+      "trendAria": "{{instrument}} over time",
+      "item": "Item",
+      "change": "Change",
+      "when": "When",
+      "result": "Result",
+      "interpretation": "Interpretation",
+      "by": "By",
+      "enteredInError": "Entered in error",
+      "markEnteredInError": "Mark entered in error",
+      "saved": "{{instrument}} saved.",
+      "withdrawn": "Score marked entered in error.",
+      "loadFailed": "Outcome measures could not be loaded.",
+      "settingsSubtitle": "Standardized instruments offered to clinicians. Items and scoring are fixed; switch an instrument on or off.",
+      "instrumentFacts": "{{items}} items · score {{min}}–{{max}} · version {{version}}",
+      "licenceNote": "Licensed instrument: switch it on only once the hospital holds a licence from UDSMR.",
+      "on": "On",
+      "offShort": "Off",
+      "switchOn": "Switch on",
+      "switchOff": "Switch off",
+      "switchedOn": "{{instrument}} switched on.",
+      "switchedOff": "{{instrument}} switched off.",
+      "cardTitle": "Rehab outcomes",
+      "noneRecorded": "No outcome measures recorded."
     }
   },
   "reports": {
