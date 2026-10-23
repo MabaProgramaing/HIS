@@ -100,6 +100,11 @@ public sealed class MarkOutcomeMeasureEnteredInErrorCommandValidator : AbstractV
     }
 }
 
+public sealed class SetOutcomeInstrumentActiveCommandValidator : AbstractValidator<SetOutcomeInstrumentActiveCommand>
+{
+    public SetOutcomeInstrumentActiveCommandValidator() => RuleFor(x => x.InstrumentCode).NotEmpty().MaximumLength(32);
+}
+
 // --- shared ---------------------------------------------------------------------------------------
 
 public static class OutcomeMeasureCatalog
