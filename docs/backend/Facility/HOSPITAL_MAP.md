@@ -29,9 +29,11 @@ adds what is missing, by code.
 Plan images live in `GreenLand.API/FacilityPlans/{building}/` and are served only through that
 endpoint, never as public files.
 
-`facility:map:read` is not granted to any seeded role except Administrator. Assign it to whoever
-should see the map. Inventory roles carry inventory codes only, and `InventoryRoleModelTests`
-enforces that.
+`facility:map:read` is granted to Administrator and to the six Inventory roles (Storekeeper,
+Purchasing Officer, Purchasing Manager, Receiving & QA Inspector, Department Requester, Inventory
+Controller). For those roles it is the one allowed non-inventory code
+(`IdentitySeeder.InventoryRoleCrossModuleAllowance`, enforced by `InventoryRoleModelTests`). Assign it
+to anyone else who should see the map, such as EMR ward staff, alongside `emr:adt:read` for bed status.
 
 ## Frontend
 
