@@ -6,6 +6,21 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-23 (later) — Hospital map: floors on/off, and the same map in Inventory
+
+* **Floor switches:** every floor on the map switches on and off independently. There are also "Show
+  all" and "Hide all" buttons, and clicking a floor in the summary shows only that floor. The camera
+  frames the floors that are on, the list follows them, and the choice is remembered per browser.
+* **Shared component:** the map is now `<gl-hospital-map>` in his-shared, hosted by EMR
+  (`/emr/hospital-map`) and Inventory (`/inventory/hospital-map`, new nav row). Its words are under
+  `hospitalMap.*` in each app's catalog, guarded by `hospital-map-keys.spec.ts`.
+* **Permission:** new `facility:map:read` opens the map. Bed status is added only for callers who also
+  hold `emr:adt:read`.
+* **Handoff:** for the Inventory team in `docs/backend/Facility/HOSPITAL_MAP.md`, covering linking
+  warehouses to spaces and adding an overlay.
+* **Fixed on the way:** the Inventory nav search showed raw keys (`nav.searchPlaceholder`); it now
+  reads `navSearch.*`.
+
 ## 2026-10-23 — Hospital building in 3D, and wards/rooms/beds from the architectural plans
 
 Source: MOH-P01-24 Greenland Hospital (Archicad, sheets A.02–A.08, 1:100, 2025-05-31). Traced by

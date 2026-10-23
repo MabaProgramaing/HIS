@@ -95,7 +95,7 @@ public class FacilityLayoutSeederTests : IDisposable
         await _fixture.DbContext.SaveChangesAsync();
         _fixture.DbContext.ChangeTracker.Clear();
 
-        var result = await new GetFacilityLayoutQueryHandler(_fixture.DbContext)
+        var result = await new GetFacilityLayoutQueryHandler(_fixture.DbContext, new FakeCurrentUserService())
             .Handle(new GetFacilityLayoutQuery(), CancellationToken.None);
 
         Assert.True(result.IsSuccess);
@@ -109,9 +109,28 @@ public class FacilityLayoutSeederTests : IDisposable
     }
 
     [Fact]
+    public async Task Layout_WithoutWardAccess_ShowsRoomsButNoBeds()
+    {
+        await FacilityLayoutSeeder.SeedAsync(_fixture.DbContext);
+        _fixture.DbContext.ChangeTracker.Clear();
+        var mapOnly = new FakeCurrentUserService { GrantedPermissions = ["facility:map:read"] };
+
+        var result = await new GetFacilityLayoutQueryHandler(_fixture.DbContext, mapOnly)
+            .Handle(new GetFacilityLayoutQuery(), CancellationToken.None);
+
+        Assert.Equal(232, result.Value.Spaces.Count);
+        Assert.All(result.Value.Spaces, s =>
+        {
+            Assert.Empty(s.Beds);
+            Assert.Null(s.Ward);
+            Assert.Null(s.RoomId);
+        });
+    }
+
+    [Fact]
     public async Task NoLayoutLoaded_IsNotFound()
     {
-        var result = await new GetFacilityLayoutQueryHandler(_fixture.DbContext)
+        var result = await new GetFacilityLayoutQueryHandler(_fixture.DbContext, new FakeCurrentUserService())
             .Handle(new GetFacilityLayoutQuery(), CancellationToken.None);
 
         Assert.True(result.IsFailure);

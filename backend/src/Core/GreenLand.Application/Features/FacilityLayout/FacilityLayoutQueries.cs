@@ -54,17 +54,18 @@ public sealed record FacilityLayoutDto(
     IReadOnlyList<FacilitySpaceDto> Spaces);
 
 /// <summary>
-/// A building with its floors, every labelled space and -- for the spaces that are ward rooms -- the
-/// beds and their current status, for the 3D map. Bed status only: who is in a bed stays on the ward
-/// board, behind its own screens. The first active building when no code is given.
+/// A building with its floors and every labelled space, for the 3D map any module can show
+/// (facility:map:read). For the spaces that are ward rooms it adds the beds and their current status
+/// -- but only to a caller who may see ward occupancy (emr:adt:read); everyone else gets the rooms
+/// without beds. Bed status only, never who is in a bed. The first active building when no code is given.
 /// </summary>
 public sealed record GetFacilityLayoutQuery(string? BuildingCode = null)
     : IQuery<Result<FacilityLayoutDto>>, IRequirePermission
 {
-    public string PermissionCode => "emr:adt:read";
+    public string PermissionCode => "facility:map:read";
 }
 
-public sealed class GetFacilityLayoutQueryHandler(IApplicationDbContext dbContext)
+public sealed class GetFacilityLayoutQueryHandler(IApplicationDbContext dbContext, ICurrentUserService currentUser)
     : IRequestHandler<GetFacilityLayoutQuery, Result<FacilityLayoutDto>>
 {
     public async Task<Result<FacilityLayoutDto>> Handle(GetFacilityLayoutQuery request, CancellationToken cancellationToken)
@@ -91,7 +92,10 @@ public sealed class GetFacilityLayoutQueryHandler(IApplicationDbContext dbContex
             .OrderBy(s => s.Code)
             .ToListAsync(cancellationToken);
 
-        var roomIds = spaces.Where(s => s.EmrRoomId != null).Select(s => s.EmrRoomId!.Value).ToList();
+        var showsWards = currentUser.HasPermission("emr:adt:read");
+        var roomIds = showsWards
+            ? spaces.Where(s => s.EmrRoomId != null).Select(s => s.EmrRoomId!.Value).ToList()
+            : [];
         var rooms = await (
                 from room in dbContext.Rooms.AsNoTracking()
                 where roomIds.Contains(room.Id)
@@ -121,7 +125,7 @@ public sealed class GetFacilityLayoutQueryHandler(IApplicationDbContext dbContex
         var spaceDtos = spaces
             .Select(s => new FacilitySpaceDto(
                 s.Id, floorCodes[s.FloorId], s.Code, s.DrawingNumber, s.NameEn, s.NameAr, s.Type.ToString(), s.AreaM2,
-                s.AnchorX, s.AnchorY, s.SourceNote, s.EmrRoomId,
+                s.AnchorX, s.AnchorY, s.SourceNote, showsWards ? s.EmrRoomId : null,
                 s.EmrRoomId is { } roomId && rooms.TryGetValue(roomId, out var ward) ? ward : null,
                 s.EmrRoomId is { } bedRoomId && beds.TryGetValue(bedRoomId, out var roomBeds) ? roomBeds : []))
             .ToList();
@@ -136,7 +140,7 @@ public sealed record FacilityFloorPlanDto(string BuildingCode, string PlanFile);
 /// <summary>Which plan image a floor uses. The controller serves the file; this only says which one, and to whom.</summary>
 public sealed record GetFacilityFloorPlanQuery(Guid FloorId) : IQuery<Result<FacilityFloorPlanDto>>, IRequirePermission
 {
-    public string PermissionCode => "emr:adt:read";
+    public string PermissionCode => "facility:map:read";
 }
 
 public sealed class GetFacilityFloorPlanQueryHandler(IApplicationDbContext dbContext)

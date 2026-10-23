@@ -124,6 +124,8 @@ export const appRoutes: Route[] = [
       },
       {
         path: 'hospital-map',
+        canActivate: [permissionGuard],
+        data: { permission: 'facility:map:read' },
         loadComponent: () => import('./facility/hospital-map.page').then((m) => m.HospitalMapPage),
       },
       {

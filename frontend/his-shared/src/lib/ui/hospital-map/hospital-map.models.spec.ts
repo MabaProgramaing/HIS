@@ -1,4 +1,4 @@
-import { FacilityBed, FacilitySpace, OCCUPANCY_COLORS, SPACE_TYPE_COLORS, bedSummary, markerColor, matchesSpace } from './facility.models';
+import { FacilityBed, FacilitySpace, OCCUPANCY_COLORS, SPACE_TYPE_COLORS, bedSummary, markerColor, matchesSpace } from './hospital-map.models';
 
 function space(overrides: Partial<FacilitySpace> = {}): FacilitySpace {
   return {

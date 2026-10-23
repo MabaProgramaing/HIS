@@ -9,7 +9,7 @@ namespace GreenLand.API.Controllers.FacilityLayout;
 /// <summary>
 /// The hospital building for the 3D map: its floors, spaces and ward beds, and each floor's plan
 /// image. Plan images live in <c>FacilityPlans/{building}/</c> next to the API and are only ever
-/// served from here, to a signed-in user with ward access.
+/// served from here, to a signed-in user allowed to see the map (facility:map:read).
 /// </summary>
 [ApiController]
 [Authorize]
