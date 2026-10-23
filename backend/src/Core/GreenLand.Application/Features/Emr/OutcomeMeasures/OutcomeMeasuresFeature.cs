@@ -33,18 +33,20 @@ public sealed record OutcomeMeasureDto(
     Guid Id, Guid PatientId, Guid? EncounterId, Guid? AdmissionId, string InstrumentCode, int InstrumentVersion, string Timepoint,
     decimal Total, IReadOnlyDictionary<string, decimal> Subscores, string? BandCode, string? ContextCode, string? Notes,
     DateTimeOffset AssessedAt, Guid AssessedBy, string? AssessedByName, IReadOnlyList<OutcomeResponseDto> Responses,
-    DateTimeOffset? EnteredInErrorAt, string? EnteredInErrorReason);
+    DateTimeOffset? EnteredInErrorAt, string? EnteredInErrorReason, Guid? FollowUpId = null);
 
 // --- requests -------------------------------------------------------------------------------------
 
 /// <summary>
 /// Records a complete administration of an instrument. The server scores it (total, subtotals, band) from the
 /// answers; the client's own running total is only a preview. Taken during an admission it belongs to that
-/// episode, which holds one admission and one discharge score per instrument.
+/// episode, which holds one admission and one discharge score per instrument. It belongs to the visit it was
+/// taken in (the patient's open visit when none is named) and, when taken at a follow-up, to that follow-up.
 /// </summary>
 public sealed record RecordOutcomeMeasureCommand(
     Guid PatientId, string InstrumentCode, OutcomeTimepoint Timepoint, IReadOnlyList<OutcomeResponseDto> Responses,
-    string? ContextCode = null, string? Notes = null, DateTimeOffset? AssessedAt = null, Guid? EncounterId = null)
+    string? ContextCode = null, string? Notes = null, DateTimeOffset? AssessedAt = null, Guid? EncounterId = null,
+    Guid? FollowUpId = null)
     : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => OutcomeMeasurePermissions.Write;
@@ -157,6 +159,31 @@ public sealed class RecordOutcomeMeasureCommandHandler(
         if (assessedAt > now.AddMinutes(5))
             return Result.Failure<Guid>(Error.Validation("OutcomeMeasure.InTheFuture", "An outcome measure cannot be taken in the future."));
 
+        var encounterId = request.EncounterId;
+        if (encounterId is { } named)
+        {
+            if (!await dbContext.Encounters.AsNoTracking().AnyAsync(e => e.Id == named && e.PatientId == request.PatientId, cancellationToken))
+                return Result.Failure<Guid>(Error.Validation("OutcomeMeasure.EncounterNotThePatients", "The visit is not this patient's."));
+        }
+        else
+        {
+            encounterId = await OpenVisitAsync(request.PatientId, cancellationToken);
+        }
+
+        if (request.FollowUpId is { } followUpId)
+        {
+            var followUp = await dbContext.FollowUps.AsNoTracking()
+                .Where(f => f.Id == followUpId && f.PatientId == request.PatientId)
+                .Select(f => new { f.Status })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (followUp is null)
+                return Result.Failure<Guid>(Error.Validation("OutcomeMeasure.FollowUpNotThePatients", "The follow-up is not this patient's."));
+
+            if (followUp.Status == FollowUpStatus.Cancelled)
+                return Result.Failure<Guid>(Error.Conflict("OutcomeMeasure.FollowUpCancelled", "The follow-up was cancelled."));
+        }
+
         var admissionId = await EpisodeAsync(request.PatientId, request.Timepoint, cancellationToken);
 
         if (admissionId is not null && request.Timepoint is OutcomeTimepoint.Admission or OutcomeTimepoint.Discharge)
@@ -178,8 +205,8 @@ public sealed class RecordOutcomeMeasureCommandHandler(
             measure = OutcomeMeasure.Record(
                 request.PatientId, instrument, request.Timepoint,
                 [.. request.Responses.Select(r => new OutcomeResponse(r.ItemCode, r.Value, string.IsNullOrWhiteSpace(r.Mode) ? null : r.Mode))],
-                userId, assessedAt, request.EncounterId, admissionId,
-                string.IsNullOrWhiteSpace(request.ContextCode) ? null : request.ContextCode, request.Notes);
+                userId, assessedAt, encounterId, admissionId,
+                string.IsNullOrWhiteSpace(request.ContextCode) ? null : request.ContextCode, request.Notes, request.FollowUpId);
         }
         catch (ArgumentException ex)
         {
@@ -190,6 +217,17 @@ public sealed class RecordOutcomeMeasureCommandHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(measure.Id);
+    }
+
+    /// <summary>The visit in progress (the most recent, should there be more than one).</summary>
+    private async Task<Guid?> OpenVisitAsync(Guid patientId, CancellationToken cancellationToken)
+    {
+        var open = await dbContext.Encounters.AsNoTracking()
+            .Where(e => e.PatientId == patientId && e.Status == EncounterStatus.InProgress)
+            .Select(e => new { e.Id, e.StartedAt })
+            .ToListAsync(cancellationToken);
+
+        return open.OrderByDescending(e => e.StartedAt).Select(e => (Guid?)e.Id).FirstOrDefault();
     }
 
     /// <summary>
@@ -310,7 +348,7 @@ public sealed class ListPatientOutcomeMeasuresQueryHandler(IApplicationDbContext
                     OutcomeMeasureCatalog.Subscores(m.InstrumentCode, m.Responses), m.BandCode, m.ContextCode, m.Notes, m.AssessedAt,
                     m.AssessedBy, users.GetValueOrDefault(m.AssessedBy),
                     [.. m.Responses.OrderBy(r => r.ItemCode, StringComparer.Ordinal).Select(r => new OutcomeResponseDto(r.ItemCode, r.Value, r.Mode))],
-                    m.EnteredInErrorAt, m.EnteredInErrorReason)),
+                    m.EnteredInErrorAt, m.EnteredInErrorReason, m.FollowUpId)),
         ]);
     }
 }

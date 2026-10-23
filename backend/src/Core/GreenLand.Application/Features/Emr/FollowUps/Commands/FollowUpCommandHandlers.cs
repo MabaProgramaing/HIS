@@ -41,6 +41,18 @@ public sealed class CreateFollowUpCommandHandler(IUnitOfWork unitOfWork, IApplic
             request.Reason,
             request.Instructions);
 
+        if (request.RequiredOutcomeInstruments is { Count: > 0 } instruments)
+        {
+            try
+            {
+                followUp.RequireOutcomeMeasures(instruments);
+            }
+            catch (ArgumentException ex)
+            {
+                return Result.Failure<Guid>(Error.Validation("FollowUp.UnknownInstrument", ex.Message));
+            }
+        }
+
         await unitOfWork.Repository<FollowUp>().AddAsync(followUp, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -195,6 +207,34 @@ public sealed class CancelFollowUpCommandHandler(IUnitOfWork unitOfWork)
         repository.Update(followUp);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        return Result.Success();
+    }
+}
+
+public sealed class SetFollowUpOutcomeMeasuresCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext)
+    : IRequestHandler<SetFollowUpOutcomeMeasuresCommand, Result>
+{
+    public async Task<Result> Handle(SetFollowUpOutcomeMeasuresCommand request, CancellationToken cancellationToken)
+    {
+        var followUp = await dbContext.FollowUps.FirstOrDefaultAsync(f => f.Id == request.FollowUpId, cancellationToken);
+        if (followUp is null)
+            return Result.Failure(Error.NotFound("FollowUp.NotFound", $"Follow-up '{request.FollowUpId}' was not found."));
+
+        try
+        {
+            followUp.RequireOutcomeMeasures(request.InstrumentCodes);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result.Failure(Error.Validation("FollowUp.UnknownInstrument", ex.Message));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result.Failure(Error.Conflict("FollowUp.Closed", ex.Message));
+        }
+
+        unitOfWork.Repository<FollowUp>().Update(followUp);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Success();
     }
 }

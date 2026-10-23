@@ -42,6 +42,13 @@ public sealed class CreateCarePlanCommandHandler(IUnitOfWork unitOfWork, IApplic
             return Result.Failure<Guid>(Error.Validation("CarePlan.InvalidRequest", ex.Message));
         }
 
+        if (!string.IsNullOrWhiteSpace(request.OutcomeInstrumentCode))
+        {
+            var target = CarePlanOutcomeTarget.Apply(carePlan, request.OutcomeInstrumentCode, request.OutcomeTargetScore, request.OutcomeTargetDate);
+            if (target.IsFailure)
+                return Result.Failure<Guid>(target.FirstError);
+        }
+
         var repository = unitOfWork.Repository<CarePlan>();
         await repository.AddAsync(carePlan, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);

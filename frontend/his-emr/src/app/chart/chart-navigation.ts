@@ -116,6 +116,11 @@ export const CHART_GROUPS: ChartGroup[] = [
         permission: 'emr:care-plans:read',
       },
       {
+        key: 'outcomeMeasures',
+        label: 'Rehab Outcomes',
+        permission: 'emr:outcome-measures:read',
+      },
+      {
         key: 'followUps',
         label: 'Follow-Ups',
         permission: 'emr:follow-ups:read',
@@ -157,11 +162,6 @@ export const CHART_GROUPS: ChartGroup[] = [
         key: 'assessments',
         label: 'Assessments',
         permission: 'emr:assessments:read',
-      },
-      {
-        key: 'outcomeMeasures',
-        label: 'Rehab Outcomes',
-        permission: 'emr:outcome-measures:read',
       },
       { key: 'alerts', label: 'Alerts', permission: 'emr:alerts:read' },
     ],

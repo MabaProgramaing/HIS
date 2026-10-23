@@ -45,7 +45,13 @@ export interface ChartTab<T> {
 
 export async function renderChartTab<T>(
   component: Type<T>,
-  options: { inputs: Record<string, unknown>; permissions: string[]; providers: Provider[] },
+  options: {
+    inputs: Record<string, unknown>;
+    permissions: string[];
+    providers: Provider[];
+    /** Runs once the test module is configured and before the tab is created (e.g. to seed a root service). */
+    before?: () => void;
+  },
 ): Promise<ChartTab<T>> {
   const toast: ToastSpy = { success: jest.fn(), error: jest.fn(), info: jest.fn(), warning: jest.fn() };
   const granted = new Set(options.permissions);
@@ -62,6 +68,7 @@ export async function renderChartTab<T>(
     ],
   });
 
+  options.before?.();
   const fixture = TestBed.createComponent(component);
   for (const [name, value] of Object.entries(options.inputs)) {
     fixture.componentRef.setInput(name, value);

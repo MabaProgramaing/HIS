@@ -15,7 +15,11 @@ public sealed record CreateCarePlanCommand(
     DateOnly? PlannedDate,
     DateOnly? ReviewDate,
     // Last, with a default, so every existing positional caller keeps compiling.
-    Guid? ResponsibleTeamItemId = null) : ICommand<Result<Guid>>, IRequirePermission
+    Guid? ResponsibleTeamItemId = null,
+    // A measured goal on a standardized outcome instrument (e.g. Berg 45 by a date); none when the code is null.
+    string? OutcomeInstrumentCode = null,
+    decimal? OutcomeTargetScore = null,
+    DateOnly? OutcomeTargetDate = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => "emr:care-plans:write";
 }

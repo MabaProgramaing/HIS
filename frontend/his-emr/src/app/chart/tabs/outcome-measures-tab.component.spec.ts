@@ -1,7 +1,11 @@
 import { of } from 'rxjs';
 import { OutcomeInstrument, OutcomeMeasure, compare, previewScore } from '../../outcome-measures/outcome-measure.models';
 import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.service';
-import { ChartTab, buttons, catalogItem, pick, press, renderChartTab, type } from '../../testing/chart-test-harness';
+import { OutcomeRecordRequests } from '../../outcome-measures/outcome-record-request.service';
+import { EncounterService } from '../../encounters/encounter.service';
+import { Encounter } from '../../encounters/encounter.models';
+import { TestBed } from '@angular/core/testing';
+import { ChartTab, buttons, catalogItem, page, pick, press, renderChartTab, type } from '../../testing/chart-test-harness';
 import { OutcomeMeasuresTabComponent } from './outcome-measures-tab.component';
 
 const levels = [0, 1, 2].map((value) => ({ value, labelEn: `${value} — level ${value}`, labelAr: `${value} — مستوى ${value}` }));
@@ -95,6 +99,7 @@ function measure(overrides: Partial<OutcomeMeasure>): OutcomeMeasure {
     ],
     enteredInErrorAt: null,
     enteredInErrorReason: null,
+    followUpId: null,
     ...overrides,
   };
 }
@@ -143,7 +148,13 @@ describe('OutcomeMeasuresTabComponent', () => {
   let service: Record<'instruments' | 'forPatient' | 'record' | 'markEnteredInError' | 'setActive', jest.Mock>;
   let tab: ChartTab<OutcomeMeasuresTabComponent>;
 
-  async function render(measures: OutcomeMeasure[] = [], permissions = ['emr:outcome-measures:read', 'emr:outcome-measures:write']) {
+  const openVisit = { id: 'enc-open', status: 'InProgress', startedAt: '2026-10-20T08:00:00Z', reason: 'Physiotherapy' } as Encounter;
+
+  async function render(
+    measures: OutcomeMeasure[] = [],
+    permissions = ['emr:outcome-measures:read', 'emr:outcome-measures:write'],
+    before?: () => void,
+  ) {
     service = {
       instruments: jest.fn(() =>
         of([
@@ -161,7 +172,11 @@ describe('OutcomeMeasuresTabComponent', () => {
     tab = await renderChartTab(OutcomeMeasuresTabComponent, {
       inputs: { patientId: 'p1' },
       permissions,
-      providers: [{ provide: OutcomeMeasureService, useValue: service }],
+      providers: [
+        { provide: OutcomeMeasureService, useValue: service },
+        { provide: EncounterService, useValue: { listForPatient: () => page([openVisit]) } },
+      ],
+      before,
     });
   }
 
@@ -232,6 +247,9 @@ describe('OutcomeMeasuresTabComponent', () => {
       ],
       contextCode: null,
       notes: null,
+      // Filed under the open visit unless another is chosen.
+      encounterId: 'enc-open',
+      followUpId: null,
     });
     expect(tab.toast.success).toHaveBeenCalledWith('BAL saved.');
   });
@@ -290,5 +308,21 @@ describe('OutcomeMeasuresTabComponent', () => {
 
     expect(buttons(tab.element, 'Record')).toHaveLength(0);
     expect(card('BAL').querySelector('.om-card__total')?.textContent).toContain('1 / 4');
+  });
+
+  it('opens the form a follow-up asked for, taken at that follow-up', async () => {
+    await render([], undefined, () =>
+      TestBed.inject(OutcomeRecordRequests).request({ instrumentCode: 'BAL', timepoint: 'FollowUp', followUpId: 'fu-1' }),
+    );
+
+    expect(tab.element.textContent).toContain('Taken at the follow-up that asked for it');
+    option('STAND', 2).click();
+    option('WALK', 2).click();
+    tab.element.querySelector<HTMLButtonElement>('[data-item="WALK"] .om-mode')?.click();
+    await tab.settle();
+    save().click();
+    await tab.settle();
+
+    expect(service.record).toHaveBeenCalledWith(expect.objectContaining({ instrumentCode: 'BAL', timepoint: 'FollowUp', followUpId: 'fu-1' }));
   });
 });

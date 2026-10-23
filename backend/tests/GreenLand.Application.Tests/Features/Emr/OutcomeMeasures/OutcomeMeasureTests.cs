@@ -2,6 +2,11 @@ using GreenLand.Application.Common.Constants;
 using GreenLand.Application.Common.Events;
 using GreenLand.Application.Features.Emr.Adt.Commands.AdmitPatient;
 using GreenLand.Application.Features.Emr.Adt.Commands.DischargeAdmission;
+using GreenLand.Application.Features.Emr.CarePlans;
+using GreenLand.Application.Features.Emr.CarePlans.Commands.CreateCarePlan;
+using GreenLand.Application.Features.Emr.CarePlans.DTOs;
+using GreenLand.Application.Features.Emr.FollowUps.Commands;
+using GreenLand.Application.Features.Emr.FollowUps.Queries;
 using GreenLand.Application.Features.Emr.ClinicalReference;
 using GreenLand.Application.Features.Emr.OutcomeMeasures;
 using GreenLand.Application.Tests.TestDoubles;
@@ -29,6 +34,7 @@ public class OutcomeMeasureTests : IDisposable
     private readonly Guid _patientId;
     private readonly Guid _therapistId;
     private readonly Guid _admissionId;
+    private readonly Guid _visitId;
     private readonly Guid _wrongEntryReasonId;
 
     public OutcomeMeasureTests()
@@ -63,6 +69,7 @@ public class OutcomeMeasureTests : IDisposable
         var reasons = db.ClinicalCatalogs.Single(c => c.Code == EnteredInError.ReasonCatalog).Id;
         _wrongEntryReasonId = db.ClinicalCatalogItems.First(i => i.CatalogId == reasons).Id;
         _patientId = patient.Id;
+        _visitId = visit.Id;
         _therapistId = therapist.Id;
         _admissionId = admitted.Value;
     }
@@ -204,5 +211,113 @@ public class OutcomeMeasureTests : IDisposable
         Assert.Equal(nameof(OutcomeMeasure), entry.SourceEntityType);
         Assert.Equal(id, entry.SourceEntityId);
         Assert.NotEqual(Guid.Empty, _therapistId);
+    }
+
+    [Fact]
+    public async Task AScore_BelongsToTheOpenVisit_AndOnlyToAVisitOfThisPatient()
+    {
+        Assert.True((await Record("BERG", OutcomeTimepoint.Admission, Answers(OutcomeInstruments.BergInstrument, 2))).IsSuccess);
+        Assert.Equal(_visitId, Assert.Single(await List()).EncounterId);
+
+        var otherPatient = Patient.Create(PersonName.Create("Rami", "Saleh"), new DateOnly(1970, 1, 1), BiologicalSex.Male);
+        var otherVisit = Encounter.Create(otherPatient.Id, EncounterType.Outpatient, "Clinic", "Main", Now);
+        _fixture.DbContext.Patients.Add(otherPatient);
+        _fixture.DbContext.Encounters.Add(otherVisit);
+        await _fixture.DbContext.SaveChangesAsync();
+        _fixture.DbContext.ChangeTracker.Clear();
+
+        var refused = await new RecordOutcomeMeasureCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock).Handle(
+            new RecordOutcomeMeasureCommand(_patientId, "BERG", OutcomeTimepoint.Interim, Answers(OutcomeInstruments.BergInstrument, 3),
+                EncounterId: otherVisit.Id),
+            CancellationToken.None);
+        Assert.Equal("OutcomeMeasure.EncounterNotThePatients", refused.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task AFollowUp_AsksForMeasures_AndShowsWhichWereTaken()
+    {
+        var created = await new CreateFollowUpCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
+            new CreateFollowUpCommand(_patientId, "Physiotherapy", new DateOnly(2026, 11, 20), RequiredOutcomeInstruments: ["BERG", "tug"]),
+            CancellationToken.None);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.FirstError.Message : null);
+
+        var unknown = await new CreateFollowUpCommandHandler(_fixture.UnitOfWork, _fixture.DbContext).Handle(
+            new CreateFollowUpCommand(_patientId, "Physiotherapy", new DateOnly(2026, 11, 20), RequiredOutcomeInstruments: ["MORSE"]),
+            CancellationToken.None);
+        Assert.Equal("FollowUp.UnknownInstrument", unknown.FirstError.Code);
+
+        // Taken at the follow-up: the follow-up timepoint, and only that.
+        var wrongTimepoint = await new RecordOutcomeMeasureCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock).Handle(
+            new RecordOutcomeMeasureCommand(_patientId, "BERG", OutcomeTimepoint.Interim, Answers(OutcomeInstruments.BergInstrument, 3),
+                FollowUpId: created.Value),
+            CancellationToken.None);
+        Assert.Equal("OutcomeMeasure.Invalid", wrongTimepoint.FirstError.Code);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+        var taken = await new RecordOutcomeMeasureCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock).Handle(
+            new RecordOutcomeMeasureCommand(_patientId, "BERG", OutcomeTimepoint.FollowUp, Answers(OutcomeInstruments.BergInstrument, 3),
+                FollowUpId: created.Value),
+            CancellationToken.None);
+        Assert.True(taken.IsSuccess, taken.IsFailure ? taken.FirstError.Message : null);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+        var followUp = Assert.Single((await new ListFollowUpsForPatientQueryHandler(_fixture.DbContext)
+            .Handle(new(_patientId), CancellationToken.None)).Value);
+        Assert.Equal(["BERG", "TUG"], followUp.RequiredOutcomeInstruments);
+        Assert.Equal(["BERG"], followUp.RecordedOutcomeInstruments);
+        Assert.Equal(created.Value, Assert.Single(await List()).FollowUpId);
+
+        // The list can be changed while the follow-up is open.
+        _fixture.DbContext.ChangeTracker.Clear();
+        Assert.True((await new SetFollowUpOutcomeMeasuresCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new SetFollowUpOutcomeMeasuresCommand(created.Value, ["BARTHEL"]), CancellationToken.None)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task ACarePlanGoal_IsAScoreOnTheInstrument_FollowedAgainstThePatientsScores()
+    {
+        var berg = OutcomeInstruments.BergInstrument;
+        _fixture.DbContext.ChangeTracker.Clear();
+        Assert.True((await new RecordOutcomeMeasureCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser, _clock).Handle(
+            new RecordOutcomeMeasureCommand(_patientId, "BERG", OutcomeTimepoint.Admission, Answers(berg, 1), AssessedAt: Now.AddDays(-10)),
+            CancellationToken.None)).IsSuccess);
+
+        var offScale = await new CreateCarePlanCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser).Handle(
+            new CreateCarePlanCommand(_patientId, "Falls", "Walk safely", "Balance training", null, null, null, null, null, null,
+                OutcomeInstrumentCode: "BERG", OutcomeTargetScore: 60),
+            CancellationToken.None);
+        Assert.Equal("CarePlan.InvalidTarget", offScale.FirstError.Code);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+        var plan = await new CreateCarePlanCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser).Handle(
+            new CreateCarePlanCommand(_patientId, "Falls", "Walk safely", "Balance training", null, null, null, null, null, null,
+                OutcomeInstrumentCode: "BERG", OutcomeTargetScore: 45, OutcomeTargetDate: new DateOnly(2026, 11, 30)),
+            CancellationToken.None);
+        Assert.True(plan.IsSuccess, plan.IsFailure ? plan.FirstError.Message : null);
+
+        async Task<CarePlanOutcomeTargetDto?> Target()
+        {
+            _fixture.DbContext.ChangeTracker.Clear();
+            var dto = new CarePlanDto(plan.Value, _patientId, null, "Falls", "Walk safely", null, "Balance training", null, null, null, null,
+                null, null, null, null, "Active", _therapistId);
+            return (await CarePlanOutcomeTarget.WithProgressAsync(_fixture.DbContext, [dto], CancellationToken.None)).Single().OutcomeTarget;
+        }
+
+        var before = await Target();
+        Assert.NotNull(before);
+        Assert.Equal(14, before.BaselineScore);
+        Assert.Equal(14, before.LatestScore);
+        Assert.False(before.Reached);
+
+        Assert.True((await Record("BERG", OutcomeTimepoint.Interim, Answers(berg, 4))).IsSuccess);
+        var after = await Target();
+        Assert.Equal(14, after!.BaselineScore);
+        Assert.Equal(56, after.LatestScore);
+        Assert.True(after.Reached);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+        Assert.True((await new SetCarePlanOutcomeTargetCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
+            .Handle(new SetCarePlanOutcomeTargetCommand(plan.Value, null, null, null), CancellationToken.None)).IsSuccess);
+        Assert.Null(await Target());
     }
 }

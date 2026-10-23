@@ -1,5 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -18,6 +18,8 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrWhenPipe } from '../../shared/local-time';
+import { OutcomeInstrumentEntry, OutcomeMeasure, bandByCode, bilingual } from '../../outcome-measures/outcome-measure.models';
+import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.service';
 
 /**
  * Screen 06 -- the encounter history. The encounter the patient is in right now is a different
@@ -106,6 +108,19 @@ import { EmrWhenPipe } from '../../shared/local-time';
                 <div><dt>{{ 'emr.s.location' | translate }}</dt><dd>{{ encounter.location || '—' }}</dd></div>
                 <div><dt>{{ 'emr.s.chiefComplaint2' | translate }}</dt><dd>{{ encounter.chiefComplaint || '—' }}</dd></div>
               </dl>
+              @if (canReadOutcomes()) {
+                <div class="encounters-tab__outcomes">
+                  <span class="encounters-tab__meta">{{ 'emr.om.inThisVisit' | translate }}</span>
+                  <div class="encounters-tab__measures">
+                    @for (chip of measuresFor(encounter.id); track chip.id) {
+                      <span class="encounters-tab__measure" [title]="chip.band">{{ chip.label }}</span>
+                    } @empty {
+                      <span class="encounters-tab__meta">{{ 'emr.om.noneInVisit' | translate }}</span>
+                    }
+                    <button type="button" class="pf-link" (click)="openTab.emit('outcomeMeasures')">{{ 'emr.om.openOutcomes' | translate }}</button>
+                  </div>
+                </div>
+              }
               @if (canWrite()) {
                 <div class="encounters-tab__actions">
                   <gl-button variant="secondary" (pressed)="complete(encounter)">{{ 'emr.s.complete' | translate }}</gl-button>
@@ -134,6 +149,9 @@ import { EmrWhenPipe } from '../../shared/local-time';
                 <th>{{ 'emr.s.reason' | translate }}</th>
                 <th>{{ 'emr.s.chiefComplaint2' | translate }}</th>
                 <th>{{ 'emr.s.disposition' | translate }}</th>
+                @if (canReadOutcomes()) {
+                  <th>{{ 'emr.om.outcomeMeasures' | translate }}</th>
+                }
                 <th>{{ 'emr.s.status' | translate }}</th>
               </tr>
             </ng-template>
@@ -146,6 +164,17 @@ import { EmrWhenPipe } from '../../shared/local-time';
                 <td>{{ encounter.reason }}</td>
                 <td>{{ encounter.chiefComplaint || '—' }}</td>
                 <td>{{ encounter.disposition ? dispositionLabel(encounter.disposition) : '—' }}</td>
+                @if (canReadOutcomes()) {
+                  <td>
+                    <div class="encounters-tab__measures">
+                      @for (chip of measuresFor(encounter.id); track chip.id) {
+                        <span class="encounters-tab__measure" [title]="chip.band">{{ chip.label }}</span>
+                      } @empty {
+                        —
+                      }
+                    </div>
+                  </td>
+                }
                 <td><his-emr-status-badge [value]="encounter.status" /></td>
               </tr>
             </ng-template>
@@ -210,6 +239,32 @@ export class EncountersTabComponent implements OnInit {
   @Input({ required: true }) patientId!: string;
 
   private readonly encounterService = inject(EncounterService);
+  private readonly outcomeMeasureService = inject(OutcomeMeasureService);
+
+  /** Asks the chart to open another tab (the outcome measures tab). */
+  readonly openTab = output<string>();
+
+  protected readonly canReadOutcomes = computed(() => this.permissionService.hasPermission('emr:outcome-measures:read'));
+  private readonly outcomeInstruments = signal<OutcomeInstrumentEntry[]>([]);
+  private readonly outcomeMeasures = signal<OutcomeMeasure[]>([]);
+
+  /** The outcome measures taken in each visit ("Berg 42 / 56"), entered-in-error ones left out. */
+  private readonly measuresByVisit = computed(() => {
+    const arabic = this.translate.currentLang() === 'ar';
+    const byVisit = new Map<string, { id: string; label: string; band: string }[]>();
+    for (const measure of this.outcomeMeasures()) {
+      const instrument = this.outcomeInstruments().find((e) => e.definition.code === measure.instrumentCode)?.definition;
+      if (!measure.encounterId || measure.enteredInErrorAt || !instrument) {
+        continue;
+      }
+      const band = bandByCode(instrument, measure.bandCode);
+      const value = instrument.kind === 'Timed' ? `${measure.total} s` : `${measure.total} / ${instrument.max}`;
+      const chips = byVisit.get(measure.encounterId) ?? [];
+      chips.push({ id: measure.id, label: `${instrument.shortName} \u2066${value}\u2069`, band: band ? bilingual(arabic, band.labelEn, band.labelAr) : '' });
+      byVisit.set(measure.encounterId, chips);
+    }
+    return byVisit;
+  });
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
@@ -298,6 +353,21 @@ export class EncountersTabComponent implements OnInit {
 
   ngOnInit(): void {
     this.load(true);
+
+    if (this.canReadOutcomes()) {
+      this.outcomeMeasureService.instruments().subscribe({
+        next: (instruments) => this.outcomeInstruments.set(instruments),
+        error: () => this.outcomeInstruments.set([]),
+      });
+      this.outcomeMeasureService.forPatient(this.patientId).subscribe({
+        next: (measures) => this.outcomeMeasures.set(measures),
+        error: () => this.outcomeMeasures.set([]),
+      });
+    }
+  }
+
+  protected measuresFor(encounterId: string): { id: string; label: string; band: string }[] {
+    return this.measuresByVisit().get(encounterId) ?? [];
   }
 
   protected loadMore(): void {

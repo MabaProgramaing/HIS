@@ -1,4 +1,5 @@
 using GreenLand.API.Extensions;
+using GreenLand.Application.Features.Emr.CarePlans;
 using GreenLand.Application.Features.Emr.CarePlans.Commands.CloseCarePlan;
 using GreenLand.Application.Features.Emr.CarePlans.Commands.CreateCarePlan;
 using GreenLand.Application.Features.Emr.CarePlans.Commands.RecordCarePlanProgress;
@@ -39,6 +40,15 @@ public sealed class CarePlansController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
+    /// <summary>Sets the plan's measured goal on an outcome instrument (e.g. Berg 45 by a date), or clears it with no instrument.</summary>
+    [HttpPut("{id:guid}/outcome-target")]
+    public async Task<IActionResult> SetOutcomeTarget(Guid id, [FromBody] CarePlanOutcomeTargetRequest request, CancellationToken cancellationToken)
+    {
+        var result = await sender.Send(
+            new SetCarePlanOutcomeTargetCommand(id, request.InstrumentCode, request.TargetScore, request.TargetDate), cancellationToken);
+        return result.ToActionResult(this);
+    }
+
     [HttpPut("{id:guid}/close")]
     public async Task<IActionResult> Close(Guid id, [FromBody] CloseCarePlanRequest request, CancellationToken cancellationToken)
     {
@@ -50,3 +60,5 @@ public sealed class CarePlansController(ISender sender) : ControllerBase
 public sealed record CarePlanProgressRequest(string Progress);
 
 public sealed record CloseCarePlanRequest(CarePlanStatus Status, string? Outcome);
+
+public sealed record CarePlanOutcomeTargetRequest(string? InstrumentCode, decimal? TargetScore, DateOnly? TargetDate);

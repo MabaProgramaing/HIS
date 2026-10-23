@@ -21,6 +21,9 @@ export interface FollowUp {
   appointmentStartAt: string | null;
   appointmentDepartment: string | null;
   appointmentStatus: string | null;
+  /** Outcome measures (instrument codes) this follow-up asks for, and those already taken at it. */
+  requiredOutcomeInstruments: string[] | null;
+  recordedOutcomeInstruments: string[] | null;
 }
 
 /** One follow-up on the calendar, with its patient named (GET /emr/follow-ups/calendar). */
@@ -52,6 +55,7 @@ export class FollowUpService {
     encounterId?: string | null;
     reason?: string | null;
     instructions?: string | null;
+    requiredOutcomeInstruments?: string[] | null;
   }): Observable<{ id: string }> {
     return this.apiClient.post<{ id: string }>('/emr/follow-ups', request, crypto.randomUUID());
   }
@@ -59,6 +63,11 @@ export class FollowUpService {
   /** Links an appointment the patient already has. Booking from the follow-up links it in the same step. */
   linkAppointment(id: string, appointmentId: string): Observable<void> {
     return this.apiClient.put<void>(`/emr/follow-ups/${id}/appointment`, { appointmentId });
+  }
+
+  /** Replaces the outcome measures the follow-up asks for; an empty list asks for none. */
+  setOutcomeMeasures(id: string, instrumentCodes: string[]): Observable<void> {
+    return this.apiClient.put<void>(`/emr/follow-ups/${id}/outcome-measures`, { instrumentCodes });
   }
 
   complete(id: string): Observable<void> {

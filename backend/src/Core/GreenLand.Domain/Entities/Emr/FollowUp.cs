@@ -33,6 +33,15 @@ public sealed class FollowUp : AuditableEntity
 
     public FollowUpStatus Status { get; private set; }
 
+    /// <summary>
+    /// The standardized outcome measures (<see cref="OutcomeInstruments"/> codes, comma-separated) to take at
+    /// this follow-up, e.g. "BERG,TUG". Null when none are asked for.
+    /// </summary>
+    public string? RequiredOutcomeInstrumentCodes { get; private set; }
+
+    public IReadOnlyList<string> RequiredOutcomeInstruments =>
+        RequiredOutcomeInstrumentCodes?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
+
     public DateTimeOffset? CompletedAt { get; private set; }
 
     private FollowUp()
@@ -67,6 +76,24 @@ public sealed class FollowUp : AuditableEntity
             Instructions = string.IsNullOrWhiteSpace(instructions) ? null : instructions.Trim(),
             Status = FollowUpStatus.Planned,
         };
+    }
+
+    /// <summary>Asks for these outcome measures at the follow-up (replacing any asked before); empty asks for none.</summary>
+    public void RequireOutcomeMeasures(IEnumerable<string> instrumentCodes)
+    {
+        EnsureOpen();
+
+        var codes = new List<string>();
+        foreach (var code in instrumentCodes)
+        {
+            var instrument = OutcomeInstruments.Find(code)
+                ?? throw new ArgumentException($"'{code}' is not an outcome instrument.", nameof(instrumentCodes));
+
+            if (!codes.Contains(instrument.Code))
+                codes.Add(instrument.Code);
+        }
+
+        RequiredOutcomeInstrumentCodes = codes.Count == 0 ? null : string.Join(',', codes);
     }
 
     /// <summary>An appointment was booked for this follow-up.</summary>

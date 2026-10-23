@@ -39,6 +39,16 @@ public sealed class CarePlan : AuditableEntity
 
     public CarePlanStatus Status { get; private set; }
 
+    /// <summary>
+    /// A measurable goal on a standardized outcome instrument (<see cref="OutcomeInstruments"/>), e.g. Berg 45 by
+    /// discharge: the chart follows the patient's scores against it. Null when the plan has no measured goal.
+    /// </summary>
+    public string? OutcomeInstrumentCode { get; private set; }
+
+    public decimal? OutcomeTargetScore { get; private set; }
+
+    public DateOnly? OutcomeTargetDate { get; private set; }
+
     public Guid CreatedByUserId { get; private set; }
 
     private CarePlan()
@@ -95,6 +105,35 @@ public sealed class CarePlan : AuditableEntity
 
         return carePlan;
     }
+
+    /// <summary>Sets the measured goal: a score on the instrument's own scale, reached by an optional date.</summary>
+    public void SetOutcomeTarget(OutcomeInstrument instrument, decimal targetScore, DateOnly? targetDate)
+    {
+        if (Status != CarePlanStatus.Active)
+            throw new InvalidOperationException($"Cannot change the goal of a care plan in status '{Status}'.");
+
+        if (targetScore < instrument.Min || targetScore > instrument.Max)
+            throw new ArgumentException(
+                $"A {instrument.ShortName} target is between {instrument.Min} and {instrument.Max}.", nameof(targetScore));
+
+        OutcomeInstrumentCode = instrument.Code;
+        OutcomeTargetScore = targetScore;
+        OutcomeTargetDate = targetDate;
+    }
+
+    public void ClearOutcomeTarget()
+    {
+        if (Status != CarePlanStatus.Active)
+            throw new InvalidOperationException($"Cannot change the goal of a care plan in status '{Status}'.");
+
+        OutcomeInstrumentCode = null;
+        OutcomeTargetScore = null;
+        OutcomeTargetDate = null;
+    }
+
+    /// <summary>Whether a score meets the measured goal (at or above it, or at or below it for a timed test).</summary>
+    public static bool Meets(OutcomeInstrument instrument, decimal score, decimal target) =>
+        instrument.HigherIsBetter ? score >= target : score <= target;
 
     public void RecordProgress(string progress)
     {

@@ -9705,6 +9705,17 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("OutcomeInstrumentCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateOnly?>("OutcomeTargetDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("OutcomeTargetScore")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("numeric(9,2)");
+
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid");
 
@@ -11990,6 +12001,10 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<DateOnly>("RecommendedDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("RequiredOutcomeInstrumentCodes")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<Guid?>("ResponsibleProviderId")
                         .HasColumnType("uuid");
 
@@ -13970,6 +13985,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<Guid?>("EnteredInErrorReasonItemId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("FollowUpId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("InstrumentCode")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -14015,6 +14033,8 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("EncounterId");
 
                     b.HasIndex("EnteredInErrorReasonItemId");
+
+                    b.HasIndex("FollowUpId");
 
                     b.HasIndex("PatientId", "AssessedAt");
 
@@ -52515,6 +52535,11 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
                         .WithMany()
                         .HasForeignKey("EnteredInErrorReasonItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Emr.FollowUp", null)
+                        .WithMany()
+                        .HasForeignKey("FollowUpId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
