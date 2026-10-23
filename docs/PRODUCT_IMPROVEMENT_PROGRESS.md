@@ -6,6 +6,26 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-23 — migration squash to Baseline8 (link 8)
+
+- **Routine squash, no schema change.**
+  - The squash trigger `MigrationsFolder_IsNotYetDueForARoutineSquash` (500,000 lines) was already red on
+    `main` (~522,000). The outcome-measures migration took the folder to 582,494 lines across 18 files,
+    one migration short of the 600,000 compile budget.
+  - `Baseline7` + the seven migrations after it (PatientBilling … RehabOutcomeMeasures) fold into
+    `20261023053244_Baseline8`. The folder is now **166,737 lines across 4 files**.
+- **Recipe from `docs/backend/Shared/migrations.md`:**
+  - id list and idempotent script generated before deleting anything;
+  - the six `pg_trgm` indexes carried again (none of the seven had raw SQL);
+  - `adopt-baseline-8.sql`;
+  - `MigrationBaselineTests` link 8;
+  - `deploy.yml` link 8 (scp list + `run_link`).
+- **Verified:**
+  - `~MigrationBaseline` 34/34 on Postgres, including the fresh-database schema equivalence and the adopt
+    chain.
+  - No model drift.
+  - Full backend suite.
+
 ## 2026-10-23 — rehabilitation outcome measures (FIM, Berg, Barthel, TUG)
 
 Closes the "scored-instrument framework" gap deferred in `PHASE_6_ALLERGIES_VITALS_ASSESSMENTS_BLUEPRINT.md` §1, for
