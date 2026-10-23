@@ -331,13 +331,19 @@ jobs:
           dotnet test tests/GreenLand.Application.Tests -c Release --no-build
           --logger "trx;LogFileName=application-full.trx" --results-directory TestResults
 
+      # The .trx files are for reading a failure, not part of the verdict: every test step above
+      # already decided pass or fail. So an upload that cannot happen must not turn a green run red --
+      # run 455 passed everything and failed here on "Artifact storage quota has been hit". Kept for a
+      # week rather than the 90-day default, which is what filled the quota: one upload per push.
       - name: Upload test results
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: backend-test-results
           path: backend/TestResults/*.trx
           if-no-files-found: ignore
+          retention-days: 7
 
   frontend:
     name: Frontend · affected projects lint, test, build
