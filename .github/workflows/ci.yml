@@ -149,7 +149,14 @@ jobs:
 
       # setup-dotnet installs into the runner's own tool cache, so it works on the box exactly as it
       # does on a hosted image -- the first run downloads the SDK, later runs find it cached.
+      #
+      # That only holds with DOTNET_INSTALL_DIR set. Without it the action's Linux default is
+      # /usr/share/dotnet, which the runner user cannot write: '10.0.x' floats, so the first run after
+      # an SDK release (10.0.402, run 452) tried to install there and failed with "Permission denied"
+      # before anything was built. The tool cache is the runner's own and writable.
       - uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           dotnet-version: '10.0.x'
 
