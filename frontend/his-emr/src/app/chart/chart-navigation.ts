@@ -1,9 +1,9 @@
 /**
- * The chart's two-level navigation (Master EMR Spec §9). Thirty-nine equally-weighted tabs in one
- * strip is unusable, so the clinical areas are grouped the way a clinician thinks about the chart
- * -- the overview, encounters, treatment and follow-up, the clinical picture, orders, drugs,
- * nursing, procedures, coordination, and the rest under "More" (the Figma profile's tab bar) --
- * and only the selected group's tabs are shown.
+ * The chart's section navigation (Master EMR Spec §9). Over forty equally-weighted areas in one
+ * strip is unusable, so they are grouped the way a clinician works through a patient -- the
+ * summary, the visit and stay, treatment and rehabilitation, the clinical assessment, orders and
+ * results, drugs, nursing, and the documentation -- in a side menu where every area is one search
+ * or one click away and a department's favourites sit on top (see chart-favorites.ts).
  */
 import { BiologicalSex } from '../patients/patient.models';
 
@@ -72,7 +72,7 @@ export interface ChartTabDefinition {
 export interface ChartGroup {
   key: string;
   label: string;
-  /** PrimeIcons class drawn before the label in the chart's tab bar. */
+  /** PrimeIcons class drawn before the group's name in the chart's section menu. */
   icon: string;
   tabs: ChartTabDefinition[];
 }
@@ -80,197 +80,55 @@ export interface ChartGroup {
 export const CHART_GROUPS: ChartGroup[] = [
   {
     key: 'summary',
-    label: 'Overview',
+    label: 'Summary',
     icon: 'pi-id-card',
     tabs: [
       { key: 'overview', label: 'Overview', permission: 'emr:patients:read' },
+      { key: 'timeline', label: 'Timeline', permission: 'emr:timeline:read' },
     ],
   },
   {
     key: 'stay',
-    label: 'Encounters',
+    label: 'Visits & Stay',
     icon: 'pi-clipboard',
     tabs: [
-      {
-        key: 'encounters',
-        label: 'Encounters',
-        permission: 'emr:encounters:read',
-      },
+      { key: 'encounters', label: 'Encounters', permission: 'emr:encounters:read' },
       { key: 'triage', label: 'Triage', permission: 'emr:triage:read' },
       { key: 'admissions', label: 'Admissions', permission: 'emr:adt:read' },
-      {
-        key: 'discharge',
-        label: 'Discharge',
-        permission: 'emr:discharge:read',
-      },
+      { key: 'discharge', label: 'Discharge', permission: 'emr:discharge:read' },
+      { key: 'appointments', label: 'Appointments', permission: 'emr:appointments:read' },
+      { key: 'followUps', label: 'Follow-Ups', permission: 'emr:follow-ups:read' },
     ],
   },
   {
     key: 'treatment',
-    label: 'Treatment & Follow-up',
+    label: 'Treatment & Rehab',
     icon: 'pi-calendar-plus',
     tabs: [
-      {
-        key: 'carePlans',
-        label: 'Care Plans',
-        permission: 'emr:care-plans:read',
-      },
-      {
-        key: 'outcomeMeasures',
-        label: 'Rehab Outcomes',
-        permission: 'emr:outcome-measures:read',
-      },
-      {
-        key: 'followUps',
-        label: 'Follow-Ups',
-        permission: 'emr:follow-ups:read',
-      },
-      {
-        key: 'appointments',
-        label: 'Appointments',
-        permission: 'emr:appointments:read',
-      },
-      {
-        key: 'billing',
-        label: 'Billing',
-        permission: 'billing:patient-charges:read',
-      },
+      { key: 'carePlans', label: 'Care Plans', permission: 'emr:care-plans:read' },
+      { key: 'outcomeMeasures', label: 'Rehab Outcomes', permission: 'emr:outcome-measures:read' },
+      { key: 'procedures', label: 'Procedures', permission: 'emr:procedures:read' },
+      { key: 'surgery', label: 'Surgery', permission: 'emr:surgery:read' },
+      { key: 'devices', label: 'Devices & Implants', permission: 'emr:devices:read' },
+      { key: 'referrals', label: 'Referrals', permission: 'emr:referrals:read' },
+      { key: 'consultations', label: 'Consultations', permission: 'emr:consultations:read' },
     ],
   },
   {
     key: 'clinical',
-    label: 'Clinical',
+    label: 'Clinical Assessment',
     icon: 'pi-plus-circle',
     tabs: [
       { key: 'problems', label: 'Problems', permission: 'emr:problems:read' },
-      {
-        key: 'diagnoses',
-        label: 'Diagnoses',
-        permission: 'emr:diagnoses:read',
-      },
-      {
-        key: 'allergies',
-        label: 'Allergies',
-        permission: 'emr:allergies:read',
-      },
-      {
-        key: 'history',
-        label: 'Medical History',
-        permission: 'emr:history:read',
-      },
-      {
-        key: 'assessments',
-        label: 'Assessments',
-        permission: 'emr:assessments:read',
-      },
+      { key: 'diagnoses', label: 'Diagnoses', permission: 'emr:diagnoses:read' },
+      { key: 'allergies', label: 'Allergies', permission: 'emr:allergies:read' },
       { key: 'alerts', label: 'Alerts', permission: 'emr:alerts:read' },
-    ],
-  },
-  {
-    key: 'orders',
-    label: 'Orders & Results',
-    icon: 'pi-file-check',
-    tabs: [
-      { key: 'orders', label: 'Orders', permission: 'emr:orders:read' },
-      {
-        key: 'labResults',
-        label: 'Laboratory',
-        permission: 'emr:lab-results:read',
-      },
-      { key: 'imaging', label: 'Radiology', permission: 'emr:imaging:read' },
-      {
-        key: 'pathology',
-        label: 'Pathology',
-        permission: 'emr:pathology:read',
-      },
-    ],
-  },
-  {
-    key: 'medications',
-    label: 'Medications',
-    icon: 'gl-pi-pill',
-    tabs: [
-      {
-        key: 'medications',
-        label: 'Medications',
-        permission: 'emr:medications:read',
-      },
-      {
-        key: 'medicationReconciliation',
-        label: 'Reconciliation',
-        permission: 'emr:medication-reconciliation:read',
-      },
-      { key: 'mar', label: 'MAR', permission: 'emr:mar:read' },
-    ],
-  },
-  {
-    key: 'nursing',
-    label: 'Nursing',
-    icon: 'pi-heart',
-    tabs: [
-      { key: 'nursingTasks', label: 'Nursing Tasks', permission: 'emr:nursing-tasks:read' },
       { key: 'vitals', label: 'Vital Signs', permission: 'emr:vitals:read' },
+      { key: 'assessments', label: 'Assessments', permission: 'emr:assessments:read' },
+      { key: 'anatomicalMap', label: 'Body Map', permission: 'emr:anatomical-findings:read' },
+      { key: 'history', label: 'Medical History', permission: 'emr:history:read' },
       { key: 'growth', label: 'Growth', permission: 'emr:vitals:read' },
-      {
-        key: 'intakeOutput',
-        label: 'Intake / Output',
-        permission: 'emr:intake-output:read',
-      },
-      {
-        key: 'woundAssessments',
-        label: 'Wounds',
-        permission: 'emr:wound-assessments:read',
-      },
-      {
-        key: 'handovers',
-        label: 'Handovers',
-        permission: 'emr:handover:read',
-      },
-      {
-        key: 'anatomicalMap',
-        label: 'Body Map',
-        permission: 'emr:anatomical-findings:read',
-      },
-    ],
-  },
-  {
-    key: 'procedures',
-    label: 'Procedures',
-    icon: 'pi-wrench',
-    tabs: [
-      {
-        key: 'procedures',
-        label: 'Procedures',
-        permission: 'emr:procedures:read',
-      },
-      { key: 'surgery', label: 'Surgery', permission: 'emr:surgery:read' },
-      {
-        key: 'immunizations',
-        label: 'Immunizations',
-        permission: 'emr:immunizations:read',
-      },
-      {
-        key: 'devices',
-        label: 'Devices & Implants',
-        permission: 'emr:devices:read',
-      },
-    ],
-  },
-  {
-    key: 'coordination',
-    label: 'Coordination',
-    icon: 'pi-sitemap',
-    tabs: [
-      {
-        key: 'referrals',
-        label: 'Referrals',
-        permission: 'emr:referrals:read',
-      },
-      {
-        key: 'consultations',
-        label: 'Consultations',
-        permission: 'emr:consultations:read',
-      },
+      { key: 'immunizations', label: 'Immunizations', permission: 'emr:immunizations:read' },
       {
         key: 'pregnancy',
         label: 'Pregnancy',
@@ -280,34 +138,50 @@ export const CHART_GROUPS: ChartGroup[] = [
     ],
   },
   {
-    // The design's "More": the record-keeping areas a clinician opens least often.
-    key: 'documentation',
-    label: 'More',
-    icon: 'pi-ellipsis-h',
+    key: 'orders',
+    label: 'Orders & Results',
+    icon: 'pi-file-check',
     tabs: [
-      {
-        key: 'clinicalNotes',
-        label: 'Clinical Notes',
-        permission: 'emr:clinical-notes:read',
-      },
-      { key: 'timeline', label: 'Timeline', permission: 'emr:timeline:read' },
-      {
-        key: 'documents',
-        label: 'Documents',
-        permission: 'emr:documents:read',
-      },
+      { key: 'orders', label: 'Orders', permission: 'emr:orders:read' },
+      { key: 'labResults', label: 'Laboratory', permission: 'emr:lab-results:read' },
+      { key: 'imaging', label: 'Radiology', permission: 'emr:imaging:read' },
+      { key: 'pathology', label: 'Pathology', permission: 'emr:pathology:read' },
+    ],
+  },
+  {
+    key: 'medications',
+    label: 'Medications',
+    icon: 'gl-pi-pill',
+    tabs: [
+      { key: 'medications', label: 'Medications', permission: 'emr:medications:read' },
+      { key: 'mar', label: 'MAR', permission: 'emr:mar:read' },
+      { key: 'medicationReconciliation', label: 'Reconciliation', permission: 'emr:medication-reconciliation:read' },
+    ],
+  },
+  {
+    key: 'nursing',
+    label: 'Nursing',
+    icon: 'pi-heart',
+    tabs: [
+      { key: 'nursingTasks', label: 'Nursing Tasks', permission: 'emr:nursing-tasks:read' },
+      { key: 'intakeOutput', label: 'Intake / Output', permission: 'emr:intake-output:read' },
+      { key: 'woundAssessments', label: 'Wounds', permission: 'emr:wound-assessments:read' },
+      { key: 'handovers', label: 'Handovers', permission: 'emr:handover:read' },
+    ],
+  },
+  {
+    // The record-keeping areas a clinician opens least often.
+    key: 'documentation',
+    label: 'Documentation',
+    icon: 'pi-folder',
+    tabs: [
+      { key: 'clinicalNotes', label: 'Clinical Notes', permission: 'emr:clinical-notes:read' },
+      { key: 'documents', label: 'Documents', permission: 'emr:documents:read' },
       { key: 'consents', label: 'Consents', permission: 'emr:consents:read' },
-      {
-        key: 'corrections',
-        label: 'Corrections',
-        permission: 'emr:record-corrections:read',
-      },
+      { key: 'billing', label: 'Billing', permission: 'billing:patient-charges:read' },
+      { key: 'corrections', label: 'Corrections', permission: 'emr:record-corrections:read' },
       { key: 'accessLog', label: 'Access Log', permission: 'emr:audit:read' },
-      {
-        key: 'fhirExport',
-        label: 'FHIR Export',
-        permission: 'emr:patients:read',
-      },
+      { key: 'fhirExport', label: 'FHIR Export', permission: 'emr:patients:read' },
     ],
   },
 ];

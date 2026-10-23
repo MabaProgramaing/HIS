@@ -1212,8 +1212,6 @@
       "awaitingPharmacistCheck": "Awaiting pharmacist check",
       "notSentToPharmacy": "Not sent to pharmacy",
       "responsibleTeamOtherNotInCatalog": "Responsible team (other — not in catalog)",
-      "focusOnArea": "Show only this area",
-      "showAllAreas": "Show all areas ({{count}} hidden)",
       "chooseDepartmentFirst": "Choose a department first — the reasons depend on it.",
       "addInjury": "Add injury",
       "attendingPhysician": "Attending physician",
@@ -1607,7 +1605,6 @@
       "acknowledgedBy": "Acknowledged by {{name}}",
       "awaitingAcknowledgement": "Awaiting acknowledgement",
       "interactiveBodyMap": "Interactive body map",
-      "chartAreas": "Chart areas",
       "chartSections": "Chart sections",
       "patientSummary": "Patient Summary",
       "noKnownAllergiesRecorded": "No known allergies recorded.",
@@ -2498,7 +2495,11 @@
       "handovers": "Handovers",
       "billing": "Billing",
       "nursingTasks": "Nursing Tasks",
-      "rehabOutcomes": "Rehab Outcomes"
+      "rehabOutcomes": "Rehab Outcomes",
+      "visitsStay": "Visits & Stay",
+      "treatmentRehab": "Treatment & Rehab",
+      "clinicalAssessment": "Clinical Assessment",
+      "documentation": "Documentation"
     },
     "enum": {
       "ABNegative": "AB−",
@@ -3191,6 +3192,27 @@
       "inThisVisit": "Outcome measures in this visit",
       "noneInVisit": "None recorded in this visit",
       "openOutcomes": "Rehab outcomes"
+    },
+    "chart": {
+      "sections": "Sections",
+      "jumpTo": "Go to",
+      "jumpToPlaceholder": "Find a section…",
+      "noSectionFound": "No section by that name.",
+      "departmentFavorites": "{{department}} favourites",
+      "myFavorites": "My favourites",
+      "favoritesHint": "Star any section to pin it here.",
+      "addFavorite": "Add {{section}} to favourites",
+      "removeFavorite": "Remove {{section}} from favourites",
+      "needsAttention": "Needs attention",
+      "actions": "Actions",
+      "patientActions": "Patient",
+      "recordActions": "Record",
+      "recordVitals": "Record vital signs",
+      "newOrder": "New lab or imaging order",
+      "prescribe": "Prescribe a medication",
+      "recordOutcome": "Record an outcome measure",
+      "writeNote": "Write a clinical note",
+      "planFollowUp": "Plan a follow-up"
     }
   },
   "reports": {

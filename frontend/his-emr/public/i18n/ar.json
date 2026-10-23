@@ -1212,8 +1212,6 @@
       "awaitingPharmacistCheck": "بانتظار مراجعة الصيدلاني",
       "notSentToPharmacy": "لم يُرسل للصيدلية",
       "responsibleTeamOtherNotInCatalog": "الفريق المسؤول (أخرى — غير موجود بالقائمة)",
-      "focusOnArea": "عرض هذا القسم فقط",
-      "showAllAreas": "عرض كل الأقسام ({{count}} مخفي)",
       "chooseDepartmentFirst": "اختر القسم أولاً — الأسباب بتعتمد عليه.",
       "addInjury": "إضافة إصابة",
       "attendingPhysician": "الطبيب المعالج",
@@ -1607,7 +1605,6 @@
       "acknowledgedBy": "استلمه {{name}}",
       "awaitingAcknowledgement": "بانتظار الاستلام",
       "interactiveBodyMap": "خريطة الجسم التفاعلية",
-      "chartAreas": "أقسام الملف الطبي",
       "chartSections": "أجزاء الملف الطبي",
       "patientSummary": "ملخص المريض",
       "noKnownAllergiesRecorded": "لا توجد حساسية معروفة مسجلة.",
@@ -2498,7 +2495,11 @@
       "handovers": "التسليمات",
       "billing": "الفوترة",
       "nursingTasks": "مهام التمريض",
-      "rehabOutcomes": "مقاييس التأهيل"
+      "rehabOutcomes": "مقاييس التأهيل",
+      "visitsStay": "الزيارة والإقامة",
+      "treatmentRehab": "العلاج والتأهيل",
+      "clinicalAssessment": "التقييم السريري",
+      "documentation": "التوثيق"
     },
     "enum": {
       "ABNegative": "AB سالب",
@@ -3191,6 +3192,27 @@
       "inThisVisit": "مقاييس التأهيل في هذه الزيارة",
       "noneInVisit": "لم يُسجَّل أي مقياس في هذه الزيارة",
       "openOutcomes": "مقاييس التأهيل"
+    },
+    "chart": {
+      "sections": "الأقسام",
+      "jumpTo": "انتقل إلى",
+      "jumpToPlaceholder": "ابحث عن قسم…",
+      "noSectionFound": "لا يوجد قسم بهذا الاسم.",
+      "departmentFavorites": "مفضلة {{department}}",
+      "myFavorites": "مفضلتي",
+      "favoritesHint": "اضغط النجمة بجانب أي قسم لإضافته هنا.",
+      "addFavorite": "إضافة {{section}} إلى المفضلة",
+      "removeFavorite": "إزالة {{section}} من المفضلة",
+      "needsAttention": "يحتاج انتباهاً",
+      "actions": "إجراءات",
+      "patientActions": "المريض",
+      "recordActions": "تسجيل",
+      "recordVitals": "تسجيل علامات حيوية",
+      "newOrder": "طلب مختبر أو أشعة",
+      "prescribe": "وصف دواء",
+      "recordOutcome": "تسجيل مقياس تأهيل",
+      "writeNote": "كتابة ملاحظة سريرية",
+      "planFollowUp": "تخطيط متابعة"
     }
   },
   "reports": {
