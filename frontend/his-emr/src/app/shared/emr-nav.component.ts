@@ -107,7 +107,7 @@ export class EmrNavComponent {
       label: 'Hospital Map',
       icon: 'pi-map',
       routerLink: '/hospital-map',
-      permission: 'emr:adt:read',
+      permission: 'facility:map:read',
     },
     {
       label: 'ED Board',

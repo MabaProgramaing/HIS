@@ -9,6 +9,12 @@ export const appRoutes: Route[] = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       {
+        path: 'hospital-map',
+        canActivate: [permissionGuard],
+        data: { permission: 'facility:map:read' },
+        loadComponent: () => import('./hospital-map/hospital-map.page').then((m) => m.HospitalMapPage),
+      },
+      {
         path: 'dashboard',
         loadChildren: () =>
           import('./routes/dashboard.routes').then((m) => m.DASHBOARD_ROUTES),

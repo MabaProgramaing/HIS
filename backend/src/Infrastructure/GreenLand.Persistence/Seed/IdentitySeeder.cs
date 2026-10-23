@@ -56,6 +56,14 @@ public static class IdentitySeeder
         ("admin:audit:read", "Read the security audit trail.")
     ];
 
+    // The building map is shared by every module that needs to find a room (EMR, Inventory, ...), so
+    // it is its own code rather than an EMR one: holding it shows floors, rooms, their use and the plan
+    // images. Bed status on the map additionally needs emr:adt:read.
+    private static readonly (string Code, string Description)[] FacilityPermissions =
+    [
+        ("facility:map:read", "View the hospital building map: floors, rooms, their use and the floor plans."),
+    ];
+
     internal static readonly (string Code, string Description)[] EmrPermissions =
     [
         ("emr:reference-data:read", "Use clinical reference lookups (autocomplete) in EMR forms."),
@@ -1166,7 +1174,7 @@ public static class IdentitySeeder
     /// </para>
     /// </summary>
     internal static IEnumerable<(string Code, string Description)> PermissionCatalog =>
-        ModulePermissions.Concat(AdminPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
+        ModulePermissions.Concat(AdminPermissions).Concat(FacilityPermissions).Concat(EmrPermissions).Concat(HrPermissions).Concat(InventoryPermissions)
             .Concat(BillingPermissions).Concat(AuditLogPermissions).Concat(WorkflowPermissions).Concat(PharmacyPermissions);
 
     internal static readonly string[] IntentionallyUnassignedPharmacyPermissions =

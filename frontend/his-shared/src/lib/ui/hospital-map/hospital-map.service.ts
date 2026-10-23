@@ -1,10 +1,10 @@
 import { Injectable, inject } from '@angular/core';
-import { ApiClient } from '@greenland/his-shared';
+import { ApiClient } from '../../http/api-client.service';
 import { Observable } from 'rxjs';
-import { FacilityLayout } from './facility.models';
+import { FacilityLayout } from './hospital-map.models';
 
 @Injectable({ providedIn: 'root' })
-export class FacilityService {
+export class HospitalMapService {
   private readonly apiClient = inject(ApiClient);
 
   getLayout(building?: string): Observable<FacilityLayout> {

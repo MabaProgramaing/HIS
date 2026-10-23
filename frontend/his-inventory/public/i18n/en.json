@@ -693,7 +693,8 @@
     "asns": "Shipping Notices",
     "alertRules": "Alert rules",
     "reportsHub": "Reports",
-    "procurementWizard": "Procurement wizard"
+    "procurementWizard": "Procurement wizard",
+    "hospitalMap": "Hospital Map"
   },
   "navSearch": {
     "placeholder": "Search the menu…",
@@ -3446,6 +3447,76 @@
         "sent": "Sent",
         "failed": "Failed"
       }
+    }
+  },
+  "hospitalMap": {
+    "title": "Hospital Map",
+    "hint": "The building in 3D from its architectural plans. Drag to rotate, scroll or pinch to zoom, and select a marker for the room's details. Ward rooms show live bed occupancy.",
+    "loading": "Loading the building…",
+    "emptyTitle": "No building layout has been loaded",
+    "emptyHint": "The layout is loaded from the hospital's architectural plans when the system starts.",
+    "loadFailed": "The building could not be loaded.",
+    "retry": "Try again",
+    "floors": "Floors — select to switch each one on or off",
+    "spacing": "Floor spacing",
+    "walls": "Walls",
+    "resetView": "Reset view",
+    "viewportLabel": "3D model of the hospital building",
+    "webglUnavailable": "This browser cannot show 3D graphics. The spaces are still listed beside the map.",
+    "legend": "Legend",
+    "beds": "Beds",
+    "spaces": "Spaces",
+    "occupancy": {
+      "free": "All free",
+      "partial": "Some free",
+      "full": "Full",
+      "closed": "Out of service"
+    },
+    "search": "Search spaces",
+    "searchPlaceholder": "Search by room number or name",
+    "clearSelection": "Clear selection",
+    "use": "Use",
+    "area": "Area",
+    "areaValue": "{{value}} m²",
+    "drawingNumber": "Plan number",
+    "ward": "Ward",
+    "bedsFree": "{{available}} of {{total}} beds free",
+    "bedCode": "Bed {{code}}",
+    "openWardBoard": "Open the ward board",
+    "inferredNote": "This room has no clear label on the plan, so its number was inferred. Confirm it with the architect.",
+    "floorSummary": "Floors",
+    "spaceCount": "{{count}} spaces",
+    "noMatches": "No space matches this search.",
+    "type": {
+      "PatientRoom": "Patient room",
+      "Isolation": "Isolation room",
+      "NurseStation": "Nurse station",
+      "Clinic": "Clinic",
+      "Therapy": "Therapy",
+      "Diagnostic": "Diagnostics",
+      "Pharmacy": "Pharmacy & medication",
+      "Office": "Office",
+      "StaffArea": "Staff area",
+      "Waiting": "Reception & waiting",
+      "Circulation": "Corridors & lobbies",
+      "VerticalCirculation": "Stairs, lifts & shafts",
+      "Toilet": "Toilets",
+      "Storage": "Storage",
+      "Utility": "Utilities & services",
+      "FoodService": "Kitchen & dining",
+      "Prayer": "Prayer",
+      "Recreation": "Recreation",
+      "Workshop": "Workshop",
+      "Outdoor": "Outdoor"
+    },
+    "showAll": "Show all",
+    "hideAll": "Hide all",
+    "noFloorsOn": "All floors are switched off. Switch a floor on above to see it.",
+    "spacesShown": "Spaces on the floors shown",
+    "bedStatus": {
+      "Available": "Available",
+      "Occupied": "Occupied",
+      "OutOfService": "Out of service"
     }
   }
 }

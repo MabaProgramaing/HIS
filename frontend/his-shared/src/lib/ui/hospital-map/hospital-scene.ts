@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { FacilityFloor, FacilityLayout, FacilitySpace, MINOR_SPACE_TYPES, markerColor } from './facility.models';
+import { FacilityFloor, FacilityLayout, FacilitySpace, MINOR_SPACE_TYPES, markerColor } from './hospital-map.models';
 
 /**
  * Wall lines on the plan are wall faces; each becomes a thin panel this thick (metres). Walls are
@@ -26,7 +26,7 @@ interface FloorView {
  * The hospital in 3D: each floor is a slab carrying its own plan drawing, the traced wall lines
  * stand up as walls, and every labelled space is a marker -- coloured by use, or by bed occupancy
  * for ward rooms. Floors stack at their real elevations, optionally pulled apart ("explode") so
- * the lower ones stay visible, or one floor is isolated. Renders on demand only: nothing runs
+ * the lower ones stay visible, and any floors can be switched off. Renders on demand only: nothing runs
  * while nobody is moving the camera.
  *
  * Coordinates: the plan's x (east) is the scene's x, the plan's y (south) is the scene's z, height
@@ -52,7 +52,8 @@ export class HospitalScene {
   private centerZ = 0;
   private minElevation = 0;
   private explode = 1.6;
-  private isolated: string | null = null;
+  /** Floors switched on; null = all of them. */
+  private visibleFloors: ReadonlySet<string> | null = null;
   private wallsVisible = true;
   private selectedCode: string | null = null;
   private renderQueued = false;
@@ -169,8 +170,9 @@ export class HospitalScene {
     this.layoutFloors();
   }
 
-  isolate(floorCode: string | null): void {
-    this.isolated = floorCode;
+  /** Shows exactly these floors (null = all) and frames them. */
+  setVisibleFloors(floorCodes: ReadonlySet<string> | null): void {
+    this.visibleFloors = floorCodes;
     this.layoutFloors();
     this.resetView();
   }
@@ -199,11 +201,13 @@ export class HospitalScene {
   }
 
   resetView(): void {
-    const target = new THREE.Vector3(0, this.isolated ? this.floorY(this.isolated) : this.stackMiddle(), 0);
+    // Far enough back to frame the floors that are on, whatever the spacing.
+    const ys = this.floors.filter((v) => this.isVisible(v.floor.code)).map((v) => this.floorY(v.floor.code));
+    const low = ys.length ? Math.min(...ys) : 0;
+    const high = ys.length ? Math.max(...ys) : 0;
+    const target = new THREE.Vector3(0, (low + high) / 2, 0);
     this.controls.target.copy(target);
-    // Far enough back to frame the whole stack (or the one floor) whatever the spacing.
-    const span = this.isolated ? 0 : this.stackHeight();
-    const distance = this.isolated ? 38 : Math.max(52, span * 1.25 + 38);
+    const distance = ys.length <= 1 ? 38 : Math.max(52, (high - low) * 1.25 + 38);
     this.camera.position.copy(target).add(new THREE.Vector3(0.55, 0.62, 0.75).normalize().multiplyScalar(distance));
     this.controls.update();
     this.requestRender();
@@ -275,7 +279,7 @@ export class HospitalScene {
 
   private layoutFloors(): void {
     for (const view of this.floors) {
-      view.group.visible = this.isolated === null || view.floor.code === this.isolated;
+      view.group.visible = this.isVisible(view.floor.code);
       view.group.position.y = this.floorY(view.floor.code);
     }
     this.placeSelection();
@@ -287,16 +291,8 @@ export class HospitalScene {
     return floor ? (floor.elevationM - this.minElevation) * this.explode : 0;
   }
 
-  private stackHeight(): number {
-    if (this.floors.length === 0) return 0;
-    const ys = this.floors.map((v) => this.floorY(v.floor.code));
-    return Math.max(...ys) - Math.min(...ys);
-  }
-
-  private stackMiddle(): number {
-    if (this.floors.length === 0) return 0;
-    const ys = this.floors.map((v) => this.floorY(v.floor.code));
-    return (Math.min(...ys) + Math.max(...ys)) / 2;
+  private isVisible(code: string): boolean {
+    return this.visibleFloors === null || this.visibleFloors.has(code);
   }
 
   private markerPosition(spaceCode: string): THREE.Vector3 | null {
@@ -310,7 +306,7 @@ export class HospitalScene {
   private placeSelection(): void {
     const position = this.selectedCode ? this.markerPosition(this.selectedCode) : null;
     const floorCode = this.selectedCode ? this.floors.find((v) => v.spaces.some((s) => s.code === this.selectedCode))?.floor.code : null;
-    this.selection.visible = !!position && (this.isolated === null || this.isolated === floorCode);
+    this.selection.visible = !!position && !!floorCode && this.isVisible(floorCode);
     if (position) this.selection.position.copy(position).setY(position.y + 0.05);
   }
 
