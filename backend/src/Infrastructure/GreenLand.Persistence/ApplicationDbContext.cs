@@ -4,6 +4,7 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Common;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.FacilityLayout;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
@@ -888,6 +889,12 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<Ward> Wards => Set<Ward>();
 
     public DbSet<Room> Rooms => Set<Room>();
+
+    public DbSet<FacilityBuilding> FacilityBuildings => Set<FacilityBuilding>();
+
+    public DbSet<FacilityFloor> FacilityFloors => Set<FacilityFloor>();
+
+    public DbSet<FacilitySpace> FacilitySpaces => Set<FacilitySpace>();
 
     public DbSet<Bed> Beds => Set<Bed>();
 

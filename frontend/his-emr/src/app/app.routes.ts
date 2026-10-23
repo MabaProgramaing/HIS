@@ -123,6 +123,10 @@ export const appRoutes: Route[] = [
         loadComponent: () => import('./clinical-reference/reference-data.page').then((m) => m.ReferenceDataPage),
       },
       {
+        path: 'hospital-map',
+        loadComponent: () => import('./facility/hospital-map.page').then((m) => m.HospitalMapPage),
+      },
+      {
         path: 'icu-board',
         loadComponent: () => import('./adt/icu-board.page').then((m) => m.IcuBoardPage),
       },

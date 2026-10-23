@@ -303,6 +303,11 @@ try
         // Two dispense label sizes so the first print on a fresh install has a template (HIS-053).
         await PharmacyLabelTemplateSeeder.SeedAsync(dbContext);
 
+        // The hospital's own building, traced from its architectural plans: floors, every labelled
+        // space, and the inpatient wards, rooms and beds. Real structure, not demo data -- additive per
+        // code, so the hospital's later changes to a ward or bed are never overwritten.
+        await FacilityLayoutSeeder.SeedAsync(dbContext);
+
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.
         if (app.Environment.IsDevelopment())
