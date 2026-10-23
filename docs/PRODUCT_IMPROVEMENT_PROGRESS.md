@@ -6,6 +6,34 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-23 — Hospital building in 3D, and wards/rooms/beds from the architectural plans
+
+Source: MOH-P01-24 Greenland Hospital (Archicad, sheets A.02–A.08, 1:100, 2025-05-31). Traced by
+`tools/facility/build_greenland_layout.py` into `Datasets/greenland-hospital-layout.json.gz` (floors,
+wall lines, 232 labelled spaces) and `GreenLand.API/FacilityPlans/GLH/*.webp` (one plan image per floor).
+
+* **Data:** new `facility` schema — `Buildings`, `Floors` (level, elevation, plan placement, wall lines),
+  `Spaces` (floor-prefixed code, number as drawn, en/ar name, use, area, label position, link to the
+  ward room). `FacilityLayoutSeeder` runs in every environment, additive per code.
+* **Wards:** `IPD-F1` (First Floor, 8 rooms, 17 beds) and `IPD-F2` (Second Floor, 7 rooms, 15 beds), with
+  rooms coded like `F1-628` and beds `A`, `B`, `C`… — counted from the bed symbols on the plans.
+* **3D map:** EMR → Reports → Hospital Map (`/emr/hospital-map`, `emr:adt:read`).
+  * Floors are stacked at their elevations, each with its drawing; the traced walls are cut away at 1.4 m.
+  * Every space has a marker, coloured by use; ward rooms are coloured by live bed occupancy.
+  * Controls: isolate a floor, adjust floor spacing, toggle walls, search, and select a room for its
+    details and beds.
+  * A list view gives the same data without WebGL.
+* **Security:** plan images and walls are served only through the API, to signed-in users. They are not
+  public static files.
+
+Open questions for the architect / owner (the map flags each affected room):
+* Each ward sheet says "20 Beds", but 17 beds are drawn on the First Floor and 15 on the Second.
+* The First and Second Floor sheets share room numbers 601–643, so codes are floor-prefixed.
+  A stamp reading 513 appears on F2 and one reading 630 on GF.
+* Two two-bed bays have no room stamp and were numbered 630 and 636. The nurse station uses 610
+  from beside its stamp, and the B1 east stair was numbered 304.
+* Floor height is assumed to be 3.6 m, because no sections were supplied.
+
 ## 2026-10-23 — simpler patient chart: pinned banner, section menu, favourites (phase 1)
 
 The product owner found the whole patient chart too complex: a tall patient card, ten group tabs, a row of

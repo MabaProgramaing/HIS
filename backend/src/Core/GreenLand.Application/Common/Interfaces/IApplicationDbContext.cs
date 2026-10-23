@@ -1,5 +1,6 @@
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.FacilityLayout;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
@@ -892,6 +893,12 @@ public interface IApplicationDbContext
     DbSet<Ward> Wards { get; }
 
     DbSet<Room> Rooms { get; }
+
+    DbSet<FacilityBuilding> FacilityBuildings { get; }
+
+    DbSet<FacilityFloor> FacilityFloors { get; }
+
+    DbSet<FacilitySpace> FacilitySpaces { get; }
 
     DbSet<Bed> Beds { get; }
 
