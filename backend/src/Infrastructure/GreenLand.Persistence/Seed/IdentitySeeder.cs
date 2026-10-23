@@ -923,7 +923,7 @@ public static class IdentitySeeder
         // requisitions write/approve, contracts write/approve, quotations write/award, and
         // adjustments write/authorize. The same reasoning splits raising a disposal from approving it.
         ("Storekeeper", "Day-to-day warehouse operations: receive, issue, move, count, and raise the corrections those turn up.",
-            ["module:inventory", "inventory:dashboard:read",
+            ["module:inventory", "inventory:dashboard:read", "facility:map:read",
              "inventory:items:read", "inventory:item-categories:read", "inventory:item-tags:read",
              "inventory:units-of-measure:read", "inventory:unit-conversions:read", "inventory:stock-lots:read",
              "inventory:warehouses:read", "inventory:warehouse-locations:read",
@@ -945,7 +945,7 @@ public static class IdentitySeeder
         // approve a contract, or amend/confirm/close a PO -- a buyer who can also approve their own
         // orders is the most common purchasing-fraud shape, and those codes live on the manager below.
         ("Purchasing Officer", "Raises requisitions, runs RFQs, captures quotations and places purchase orders -- without approving any of them.",
-            ["module:inventory", "inventory:dashboard:read",
+            ["module:inventory", "inventory:dashboard:read", "facility:map:read",
              "inventory:items:read", "inventory:manufacturers:read", "inventory:reports:read", "inventory:ledger:read",
              "inventory:suppliers:read", "inventory:suppliers:write",
              "inventory:supplier-items:read", "inventory:supplier-items:write",
@@ -961,7 +961,7 @@ public static class IdentitySeeder
         // holds cost:view, because judging whether a price is acceptable needs the cost basis a buyer
         // does not require. quotations:award-expired stays off it -- see the exception list below.
         ("Purchasing Manager", "Approves requisitions, awards quotations, approves contracts and closes purchase orders -- segregated from raising them.",
-            ["module:inventory", "inventory:dashboard:read",
+            ["module:inventory", "inventory:dashboard:read", "facility:map:read",
              "inventory:items:read", "inventory:reports:read", "inventory:analytics:read", "inventory:cost:view",
              "inventory:suppliers:read", "inventory:suppliers:scorecard",
              "inventory:requisitions:read", "inventory:requisitions:approve",
@@ -974,7 +974,7 @@ public static class IdentitySeeder
         // quarantine:release because releasing quarantined stock is the same judgement as passing the
         // inspection that quarantined it, not a separate approval stage.
         ("Receiving & QA Inspector", "Inspects deliveries, quarantines and releases stock, raises supplier returns, and monitors cold chain.",
-            ["module:inventory", "inventory:dashboard:read",
+            ["module:inventory", "inventory:dashboard:read", "facility:map:read",
              "inventory:items:read", "inventory:warehouses:read", "inventory:stock-lots:read", "inventory:reports:read",
              "inventory:goods-receipts:read", "inventory:goods-receipts:write",
              "inventory:asn:read", "inventory:asn:receive",
@@ -987,7 +987,7 @@ public static class IdentitySeeder
         // The narrowest role: a ward or theatre clerk who asks central stores for stock and reserves
         // what a scheduled case needs. Read-only elsewhere, and no access to purchasing at all.
         ("Department Requester", "Requests stock from central stores and reserves it for a patient or procedure.",
-            ["module:inventory", "inventory:dashboard:read",
+            ["module:inventory", "inventory:dashboard:read", "facility:map:read",
              "inventory:items:read", "inventory:reports:read", "inventory:parlevels:read",
              "inventory:department-requisitions:read", "inventory:department-requisitions:write",
              "inventory:reservations:read", "inventory:reservations:write"]),
@@ -996,7 +996,7 @@ public static class IdentitySeeder
         // disposals the Storekeeper raises -- holding neither :write -- and owns recalls, classification,
         // par levels and consignment settlement.
         ("Inventory Controller", "Authorizes adjustments, approves disposals, manages recalls, classification and replenishment policy.",
-            ["module:inventory", "inventory:dashboard:read",
+            ["module:inventory", "inventory:dashboard:read", "facility:map:read",
              "inventory:items:read", "inventory:warehouses:read", "inventory:stock-lots:read",
              "inventory:ledger:read", "inventory:ledger:write", "inventory:cycle-counts:read",
              "inventory:reports:read", "inventory:analytics:read", "inventory:cost:view",
@@ -1201,6 +1201,17 @@ public static class IdentitySeeder
     /// anything else, so a copy-paste from an inventory role cannot quietly give a pharmacist stock
     /// authority.
     /// </summary>
+    /// <summary>
+    /// Non-inventory codes an inventory role may carry, with the reason. InventoryRoleModelTests refuses
+    /// anything else.
+    /// </summary>
+    internal static readonly string[] InventoryRoleCrossModuleAllowance =
+    [
+        // The hospital building map, so stores and departments can be found where they physically are
+        // (read-only: floors, rooms, their use and the plans; no bed status, which needs emr:adt:read).
+        "facility:map:read",
+    ];
+
     internal static readonly string[] PharmacyRoleCrossModuleAllowance =
     [
         // The shared alert rules (HIS-041/057) are managed on the inventory settings page.

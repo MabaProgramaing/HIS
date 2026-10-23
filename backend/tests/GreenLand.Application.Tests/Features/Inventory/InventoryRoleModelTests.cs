@@ -126,6 +126,12 @@ public class InventoryRoleModelTests
     }
 
     [Fact]
+    public void EveryInventoryRole_CanOpenTheHospitalMap()
+    {
+        Assert.All(InventoryRoles, role => Assert.Contains("facility:map:read", role.Codes));
+    }
+
+    [Fact]
     public void InventoryRoles_GrantNoPermissionOutsideTheirModule()
     {
         // A supply-chain job should not quietly carry HR or billing access. Catches a copy-paste from
@@ -133,7 +139,8 @@ public class InventoryRoleModelTests
         var strays = InventoryRoles
             .SelectMany(r => r.Codes.Select(code => (r.Name, code)))
             .Where(x => !x.code.StartsWith("inventory:", StringComparison.Ordinal)
-                        && x.code != "module:inventory")
+                        && x.code != "module:inventory"
+                        && !IdentitySeeder.InventoryRoleCrossModuleAllowance.Contains(x.code))
             .ToList();
 
         Assert.True(
