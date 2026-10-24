@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Shared.AppUsers.Commands.AssignRoleToUser;
 using GreenLand.Application.Features.Shared.AppUsers.Commands.CreateAppUser;
 using GreenLand.Application.Features.Shared.AppUsers.Commands.RemoveRoleFromUser;
@@ -37,10 +38,12 @@ public sealed class AppUsersController(ISender sender) : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] int pageNumber, [FromQuery] int pageSize, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(
+        [FromQuery] int pageNumber, [FromQuery] int pageSize, [FromQuery] string? search,
+        [FromQuery] DeletedFilter deletedFilter, CancellationToken cancellationToken)
     {
         var result = await sender.Send(
-            new ListAppUsersQuery(pageNumber == 0 ? 1 : pageNumber, pageSize == 0 ? 20 : pageSize), cancellationToken);
+            new ListAppUsersQuery(pageNumber == 0 ? 1 : pageNumber, pageSize == 0 ? 20 : pageSize, search, deletedFilter), cancellationToken);
 
         return result.ToActionResult(this);
     }

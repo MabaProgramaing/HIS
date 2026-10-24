@@ -1,0 +1,21 @@
+.gl-table-filter-panel__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gl-space-2, 0.5rem);
+  margin-bottom: var(--gl-space-4, 1rem);
+}
+
+.gl-table-filter-panel__chip {
+  background: var(--gl-color-surface-muted, #f1f3f5);
+  color: var(--gl-color-text-muted, #495057);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+  font-size: var(--gl-font-size-sm, 0.8125rem);
+}
+
+.gl-table-filter-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-4, 1rem);
+}

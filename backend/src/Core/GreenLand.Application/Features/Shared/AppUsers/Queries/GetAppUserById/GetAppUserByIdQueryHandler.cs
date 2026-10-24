@@ -23,7 +23,9 @@ public sealed class GetAppUserByIdQueryHandler(IApplicationDbContext dbContext)
                 u.ContactInfo.PhoneNumber,
                 u.IsActive,
                 u.CreatedAt,
-                u.Roles.Select(r => r.Name).ToList()))
+                u.Roles.Select(r => r.Name).ToList(),
+                u.IsDeleted,
+                u.DeletedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null

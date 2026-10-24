@@ -38,6 +38,8 @@ public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUs
         var module = request.Path.Value?.Contains("/inventory/", StringComparison.OrdinalIgnoreCase) == true ? "inventory"
             : request.Path.Value?.Contains("/pharmacy/", StringComparison.OrdinalIgnoreCase) == true ? "pharmacy"
             : request.Path.Value?.Contains("/billing/", StringComparison.OrdinalIgnoreCase) == true ? "billing"
+            : request.Path.Value?.Contains("/app-users", StringComparison.OrdinalIgnoreCase) == true ? "shared"
+            : request.Path.Value?.Contains("/roles", StringComparison.OrdinalIgnoreCase) == true ? "shared"
             : null;
 
         if (!string.Equals(request.Query[ExportModeAccessor.FormatParameter], ExportModeAccessor.CsvFormat, StringComparison.OrdinalIgnoreCase)
@@ -75,8 +77,15 @@ public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUs
         var language = ExportLanguage.FromAcceptLanguage(request.Headers.AcceptLanguage.ToString());
         var (name, csv) = Serialise(rows, request.Path.Value!, module, language);
 
+        var eventType = module switch
+        {
+            "billing" => AuditEventTypes.BillingExport,
+            "shared" => AuditEventTypes.SharedExport,
+            _ => AuditEventTypes.InventoryExport,
+        };
+
         await auditService.RecordAsync(
-            module == "billing" ? AuditEventTypes.BillingExport : AuditEventTypes.InventoryExport, AuditResults.Success,
+            eventType, AuditResults.Success,
             actorUserId: currentUser.UserId,
             ipAddress: context.HttpContext.Connection.RemoteIpAddress?.ToString(),
             metadata: $"{{\"path\":\"{request.Path.Value}\",\"query\":\"{request.QueryString.Value}\",\"rows\":{rows.Count}}}",
@@ -114,7 +123,12 @@ public sealed class CsvExportResultFilter(IAuditService auditService, ICurrentUs
     private (string Name, string Csv) Serialise(IReadOnlyList<object> rows, string path, string module, string language)
     {
         var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var name = segments.SkipWhile(s => !s.Equals(module, StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault() ?? "export";
+
+        // "shared" admin endpoints (app-users, roles, ...) have no path segment named after the module the
+        // way /inventory/*, /pharmacy/* and /billing/* do, so the file takes the path's last segment instead.
+        var name = module == "shared"
+            ? segments.LastOrDefault() ?? "export"
+            : segments.SkipWhile(s => !s.Equals(module, StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault() ?? "export";
 
         var builder = new StringBuilder();
         var rowType = rows.FirstOrDefault()?.GetType();

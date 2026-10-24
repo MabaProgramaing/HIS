@@ -9,4 +9,6 @@ public sealed record AppUserDto(
     string? PhoneNumber,
     bool IsActive,
     DateTimeOffset CreatedAt,
-    IReadOnlyCollection<string> Roles);
+    IReadOnlyCollection<string> Roles,
+    bool IsDeleted,
+    DateTimeOffset? DeletedAt);

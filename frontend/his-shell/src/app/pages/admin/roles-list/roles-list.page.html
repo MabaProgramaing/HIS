@@ -48,7 +48,17 @@
     [pageIndex]="pageIndex()"
     [loading]="loading()"
     [clickableRows]="true"
+    [title]="'Roles'"
+    [searchable]="true"
+    [search]="search()"
+    [columnPicker]="true"
+    [tableId]="'admin-roles-list'"
+    [exportRequest]="exportRequest()"
+    [statusFilterConfig]="true"
+    [statusFilter]="statusFilter()"
     (pageChange)="onPageChange($event)"
     (rowClick)="onRowClick($event)"
+    (searchChange)="onSearchChange($event)"
+    (statusFilterChange)="onStatusFilterChange($event)"
   />
 </gl-admin-page-layout>
