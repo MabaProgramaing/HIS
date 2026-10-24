@@ -39,64 +39,71 @@ const SEARCH_DEBOUNCE_MS = 300;
   template: `
     <div class="gl-table-toolbar">
       @if (title()) {
-        <h2 class="gl-table-toolbar__title">{{ title() }}</h2>
+        <div class="gl-table-toolbar__heading">
+          <h2 class="gl-table-toolbar__title">{{ title() }}</h2>
+          @if (description()) {
+            <p class="gl-table-toolbar__description">{{ description() }}</p>
+          }
+        </div>
       }
 
-      @if (searchable()) {
-        <p-iconfield class="gl-table-toolbar__search">
-          <p-inputicon styleClass="pi pi-search" />
-          <input
-            pInputText
-            [placeholder]="searchPlaceholder()"
-            [ngModel]="search()"
-            (ngModelChange)="onSearchInput($event)"
-            [ngModelOptions]="{ standalone: true }"
-          />
-        </p-iconfield>
-      }
-
-      <div class="gl-table-toolbar__actions">
-        @if (statusFilter()) {
-          <gl-table-status-filter [value]="statusFilter()!" (valueChange)="statusFilterChange.emit($event)" />
+      <div class="gl-table-toolbar__controls">
+        @if (searchable()) {
+          <p-iconfield class="gl-table-toolbar__search">
+            <p-inputicon styleClass="pi pi-search" />
+            <input
+              pInputText
+              [placeholder]="searchPlaceholder()"
+              [ngModel]="search()"
+              (ngModelChange)="onSearchInput($event)"
+              [ngModelOptions]="{ standalone: true }"
+            />
+          </p-iconfield>
         }
 
-        @if (showFiltersButton()) {
-          <span class="gl-table-toolbar__filters-btn">
+        <div class="gl-table-toolbar__actions">
+          @if (statusFilter()) {
+            <gl-table-status-filter [value]="statusFilter()!" (valueChange)="statusFilterChange.emit($event)" />
+          }
+
+          @if (showFiltersButton()) {
+            <span class="gl-table-toolbar__filters-btn">
+              <p-button
+                type="button"
+                [text]="true"
+                severity="secondary"
+                icon="pi pi-filter"
+                [attr.aria-label]="filtersLabel()"
+                [title]="filtersLabel()"
+                (onClick)="filtersOpen.set(true)"
+              />
+              @if (activeFilterSummary().length) {
+                <span class="gl-table-toolbar__filters-count">{{ activeFilterSummary().length }}</span>
+              }
+            </span>
+          }
+
+          @if (showColumnPicker()) {
+            <gl-table-column-picker
+              [columns]="columns()"
+              [visibleKeys]="visibleKeys()"
+              (visibleKeysChange)="visibleKeysChange.emit($event)"
+            />
+          }
+
+          @if (exportRequest()) {
             <p-button
               type="button"
               [text]="true"
               severity="secondary"
-              icon="pi pi-filter"
-              [attr.aria-label]="filtersLabel()"
-              [title]="filtersLabel()"
-              (onClick)="filtersOpen.set(true)"
+              icon="pi pi-download"
+              [attr.aria-label]="exportLabel()"
+              [title]="exportLabel()"
+              [loading]="exportService.exporting()"
+              (onClick)="exportService.download(exportRequest()!)"
             />
-            @if (activeFilterSummary().length) {
-              <span class="gl-table-toolbar__filters-count">{{ activeFilterSummary().length }}</span>
-            }
-          </span>
-        }
-
-        @if (showColumnPicker()) {
-          <gl-table-column-picker
-            [columns]="columns()"
-            [visibleKeys]="visibleKeys()"
-            (visibleKeysChange)="visibleKeysChange.emit($event)"
-          />
-        }
-
-        @if (exportRequest()) {
-          <p-button
-            type="button"
-            [text]="true"
-            severity="secondary"
-            icon="pi pi-download"
-            [attr.aria-label]="exportLabel()"
-            [title]="exportLabel()"
-            [loading]="exportService.exporting()"
-            (onClick)="exportService.download(exportRequest()!)"
-          />
-        }
+          }
+        </div>
       </div>
     </div>
 
@@ -117,6 +124,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 })
 export class TableToolbarComponent<T> {
   readonly title = input<string | null>(null);
+  readonly description = input<string | null>(null);
 
   readonly searchable = input(false);
   readonly search = input('');

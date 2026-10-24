@@ -27,119 +27,125 @@ import type { DataTableColumn, RecordStatusFilter, SortChange, SortDirection, Ta
  *   already use (`pRowToggler` mutates the table's own expansion state; this component never reads
  *   it back, same as those).
  *
- * What this deliberately does NOT own: the page-level result-count bar, empty/loading/error states,
- * or cursor "load more" paging -- `his-inventory-list-page` already centralises that one level up,
- * and the two layers compose (a page can wrap this table in that, or in its own card, unchanged).
+ * Owns a card around the whole thing (title/description, the toolbar row, and the table itself) so
+ * they read as one widget instead of a toolbar floating above an unrelated table -- the header
+ * feedback this went through twice before landing here. What it still deliberately does NOT own:
+ * the page-level result-count bar, empty/loading/error states, or cursor "load more" paging --
+ * `his-inventory-list-page` already centralises that one level up, and the two layers compose (a
+ * page can wrap this table's card in that, unchanged).
  */
 @Component({
   selector: 'gl-data-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ButtonModule, NgTemplateOutlet, TableColumnFilterComponent, TableModule, TableToolbarComponent],
   template: `
-    <gl-table-toolbar
-      [title]="title()"
-      [searchable]="searchable()"
-      [search]="search()"
-      (searchChange)="searchChange.emit($event)"
-      [showFiltersButton]="showFiltersButton()"
-      [filtersTemplate]="filtersTemplateRef()"
-      [activeFilterSummary]="activeFilterSummary()"
-      (clearFilters)="clearFilters.emit()"
-      [showColumnPicker]="columnPicker()"
-      [columns]="columns()"
-      [visibleKeys]="visibleKeys()"
-      (visibleKeysChange)="onVisibleKeysChange($event)"
-      [exportRequest]="exportRequest()"
-      [statusFilter]="statusFilterConfig() ? statusFilter() : null"
-      (statusFilterChange)="statusFilterChange.emit($event)"
-    />
+    <div class="gl-data-table-card">
+      <gl-table-toolbar
+        [title]="title()"
+        [description]="description()"
+        [searchable]="searchable()"
+        [search]="search()"
+        (searchChange)="searchChange.emit($event)"
+        [showFiltersButton]="showFiltersButton()"
+        [filtersTemplate]="filtersTemplateRef()"
+        [activeFilterSummary]="activeFilterSummary()"
+        (clearFilters)="clearFilters.emit()"
+        [showColumnPicker]="columnPicker()"
+        [columns]="columns()"
+        [visibleKeys]="visibleKeys()"
+        (visibleKeysChange)="onVisibleKeysChange($event)"
+        [exportRequest]="exportRequest()"
+        [statusFilter]="statusFilterConfig() ? statusFilter() : null"
+        (statusFilterChange)="statusFilterChange.emit($event)"
+      />
 
-    <p-table
-      [value]="tableValue()"
-      [lazy]="lazy()"
-      [paginator]="lazy() && totalCount() > pageSize()"
-      [rows]="pageSize()"
-      [first]="pageIndex() * pageSize()"
-      [totalRecords]="totalCount()"
-      [loading]="loading()"
-      [customSort]="true"
-      [sortField]="sortKey()"
-      [sortOrder]="sortDirection() === 'desc' ? -1 : 1"
-      [rowHover]="clickableRows()"
-      [tableStyleClass]="clickableRows() ? 'gl-data-table--clickable' : ''"
-      [dataKey]="rowKey()"
-      [scrollable]="scrollable()"
-      [scrollHeight]="scrollHeight()"
-      [expandedRowKeys]="expandedRowKeys()"
-      (onLazyLoad)="onLazyLoad($event)"
-    >
-      <ng-template #header>
-        <tr>
-          @if (expandable()) {
-            <th style="width: 2.5rem"></th>
-          }
-          @for (column of visibleColumns(); track column.key) {
-            <th [pSortableColumn]="column.sortable ? column.key : undefined">
-              <span class="gl-data-table__header-cell">
-                <span class="gl-data-table__header-text">
-                  {{ column.header }}
-                  @if (column.sortable) {
-                    <p-sort-icon [field]="column.key" />
+      <p-table
+        [value]="tableValue()"
+        [lazy]="lazy()"
+        [paginator]="lazy() && totalCount() > pageSize()"
+        [rows]="pageSize()"
+        [first]="pageIndex() * pageSize()"
+        [totalRecords]="totalCount()"
+        [loading]="loading()"
+        [customSort]="true"
+        [sortField]="sortKey()"
+        [sortOrder]="sortDirection() === 'desc' ? -1 : 1"
+        [rowHover]="clickableRows()"
+        [tableStyleClass]="clickableRows() ? 'gl-data-table--clickable' : ''"
+        [dataKey]="rowKey()"
+        [scrollable]="scrollable()"
+        [scrollHeight]="scrollHeight()"
+        [expandedRowKeys]="expandedRowKeys()"
+        (onLazyLoad)="onLazyLoad($event)"
+      >
+        <ng-template #header>
+          <tr>
+            @if (expandable()) {
+              <th style="width: 2.5rem"></th>
+            }
+            @for (column of visibleColumns(); track column.key) {
+              <th [pSortableColumn]="column.sortable ? column.key : undefined">
+                <span class="gl-data-table__header-cell">
+                  <span class="gl-data-table__header-text">
+                    {{ column.header }}
+                    @if (column.sortable) {
+                      <p-sort-icon [field]="column.key" />
+                    }
+                  </span>
+                  @if (column.filterable) {
+                    <gl-table-column-filter
+                      [value]="columnFilters()[column.key] || ''"
+                      (valueChange)="onColumnFilterChange(column.key, $event)"
+                    />
                   }
                 </span>
-                @if (column.filterable) {
-                  <gl-table-column-filter
-                    [value]="columnFilters()[column.key] || ''"
-                    (valueChange)="onColumnFilterChange(column.key, $event)"
-                  />
-                }
-              </span>
-            </th>
-          }
-        </tr>
-      </ng-template>
-      <ng-template #body let-row let-expanded="expanded">
-        <tr (click)="rowClick.emit(row)">
-          @if (expandable()) {
-            <td>
-              <p-button
-                type="button"
-                [pRowToggler]="row"
-                [text]="true"
-                [rounded]="true"
-                size="small"
-                [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
-              />
-            </td>
-          }
-          @for (column of visibleColumns(); track column.key) {
-            <td>
-              @if (cellTemplateFor(column); as tpl) {
-                <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
-              } @else {
-                {{ cellValue(row, column) }}
-              }
-            </td>
-          }
-        </tr>
-      </ng-template>
-      @if (expandable()) {
-        <ng-template #expandedrow let-row>
-          <tr>
-            <td [attr.colspan]="visibleColumns().length + 1">
-              @if (expansionTemplateRef(); as tpl) {
-                <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
-              }
-            </td>
+              </th>
+            }
           </tr>
         </ng-template>
-      }
-      <ng-template #emptymessage>
-        <tr>
-          <td [attr.colspan]="visibleColumns().length + (expandable() ? 1 : 0)" class="gl-data-table__empty">{{ emptyMessage() }}</td>
-        </tr>
-      </ng-template>
-    </p-table>
+        <ng-template #body let-row let-expanded="expanded">
+          <tr (click)="rowClick.emit(row)">
+            @if (expandable()) {
+              <td>
+                <p-button
+                  type="button"
+                  [pRowToggler]="row"
+                  [text]="true"
+                  [rounded]="true"
+                  size="small"
+                  [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
+                />
+              </td>
+            }
+            @for (column of visibleColumns(); track column.key) {
+              <td>
+                @if (cellTemplateFor(column); as tpl) {
+                  <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
+                } @else {
+                  {{ cellValue(row, column) }}
+                }
+              </td>
+            }
+          </tr>
+        </ng-template>
+        @if (expandable()) {
+          <ng-template #expandedrow let-row>
+            <tr>
+              <td [attr.colspan]="visibleColumns().length + 1">
+                @if (expansionTemplateRef(); as tpl) {
+                  <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
+                }
+              </td>
+            </tr>
+          </ng-template>
+        }
+        <ng-template #emptymessage>
+          <tr>
+            <td [attr.colspan]="visibleColumns().length + (expandable() ? 1 : 0)" class="gl-data-table__empty">{{ emptyMessage() }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
   `,
   styleUrl: './data-table.component.scss',
 })
@@ -167,6 +173,8 @@ export class DataTableComponent<T> {
   readonly tableId = input<string | null>(null);
 
   readonly title = input<string | null>(null);
+  /** A one-line subtitle under the title explaining what this table is for. */
+  readonly description = input<string | null>(null);
 
   readonly searchable = input(false);
   readonly search = input('');
