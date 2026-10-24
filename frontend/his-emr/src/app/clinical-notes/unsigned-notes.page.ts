@@ -5,6 +5,7 @@ import { ToastService } from '@greenland/his-shared';
 import { WorklistColumn, WorklistPageComponent } from '../shared/worklist-page.component';
 import { UnsignedNoteWorklistItem } from './clinical-note.models';
 import { ClinicalNoteService } from './clinical-note.service';
+import { localDateTime } from '../shared/local-time';
 
 /** Screen 52 worklist -- documentation written but not yet signed, oldest first. */
 @Component({
@@ -39,7 +40,7 @@ export class UnsignedNotesPage {
     { header: this.translate.instant('emr.s.note'), value: (row) => row.title },
     { header: this.translate.instant('emr.s.type'), value: (row) => row.noteType },
     { header: this.translate.instant('emr.s.author'), value: (row) => row.authorName ?? '—' },
-    { header: this.translate.instant('emr.s.authored'), value: (row) => row.authoredAt.slice(0, 16).replace('T', ' ') },
+    { header: this.translate.instant('emr.s.authored'), value: (row) => localDateTime(row.authoredAt) },
     { header: this.translate.instant('emr.s.status'), value: (row) => row.status, kind: 'status' },
   ];
 

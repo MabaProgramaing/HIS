@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Emr.ClinicalReference;
+using GreenLand.Application.Features.Emr.FollowUps.Commands;
 using GreenLand.Application.Features.Emr.Queue;
 using GreenLand.Application.Features.Billing.PatientBilling;
 using GreenLand.Domain.Entities.Emr;
@@ -23,7 +24,8 @@ public sealed record BookAppointmentCommand(
     DateTimeOffset StartAt,
     int? DurationMinutes = null,
     Guid? ReasonItemId = null,
-    string? Notes = null) : ICommand<Result<Guid>>, IRequirePermission
+    string? Notes = null,
+    Guid? FollowUpId = null) : ICommand<Result<Guid>>, IRequirePermission
 {
     public string PermissionCode => AppointmentPermissions.Write;
 }
@@ -261,6 +263,26 @@ public sealed class BookAppointmentCommandHandler(IUnitOfWork unitOfWork, IAppli
 
         await unitOfWork.Repository<Appointment>().AddAsync(appointment, cancellationToken);
 
+        // Booked from a follow-up: the follow-up is scheduled by this appointment, in the same save.
+        if (request.FollowUpId is { } followUpId)
+        {
+            var followUp = await dbContext.FollowUps.FirstOrDefaultAsync(f => f.Id == followUpId, cancellationToken);
+
+            if (followUp is null || followUp.PatientId != request.PatientId)
+                return Result.Failure<Guid>(Error.Validation("Appointment.InvalidFollowUp", "The follow-up is not this patient's."));
+
+            try
+            {
+                followUp.LinkAppointment(appointment.Id);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Result.Failure<Guid>(Error.Conflict("FollowUp.InvalidStatus", ex.Message));
+            }
+
+            unitOfWork.Repository<FollowUp>().Update(followUp);
+        }
+
         try
         {
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -398,6 +420,7 @@ public sealed class CancelAppointmentCommandHandler(IUnitOfWork unitOfWork, IApp
         }
 
         repository.Update(appointment);
+        await FollowUpAppointments.ReleaseForAppointmentAsync(dbContext, unitOfWork, appointment.Id, cancellationToken);
 
         // Cancelled after arrival: the patient leaves the waiting room's queue too.
         var entry = await dbContext.ClinicQueueEntries.FirstOrDefaultAsync(e => e.AppointmentId == appointment.Id, cancellationToken);
@@ -413,7 +436,7 @@ public sealed class CancelAppointmentCommandHandler(IUnitOfWork unitOfWork, IApp
     }
 }
 
-public sealed class MarkAppointmentNoShowCommandHandler(IUnitOfWork unitOfWork, IDateTimeProvider clock)
+public sealed class MarkAppointmentNoShowCommandHandler(IUnitOfWork unitOfWork, IApplicationDbContext dbContext, IDateTimeProvider clock)
     : IRequestHandler<MarkAppointmentNoShowCommand, Result>
 {
     public async Task<Result> Handle(MarkAppointmentNoShowCommand request, CancellationToken cancellationToken)
@@ -434,6 +457,7 @@ public sealed class MarkAppointmentNoShowCommandHandler(IUnitOfWork unitOfWork, 
         }
 
         repository.Update(appointment);
+        await FollowUpAppointments.ReleaseForAppointmentAsync(dbContext, unitOfWork, appointment.Id, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
@@ -469,6 +493,7 @@ public sealed class CompleteAppointmentCommandHandler(IUnitOfWork unitOfWork, IA
         }
 
         repository.Update(appointment);
+        await FollowUpAppointments.CompleteForAppointmentAsync(dbContext, unitOfWork, appointment.Id, now, cancellationToken);
 
         // The visit opened: in the queue the patient is now with the doctor, against that visit.
         var entry = await dbContext.ClinicQueueEntries.FirstOrDefaultAsync(e => e.AppointmentId == appointment.Id, cancellationToken);

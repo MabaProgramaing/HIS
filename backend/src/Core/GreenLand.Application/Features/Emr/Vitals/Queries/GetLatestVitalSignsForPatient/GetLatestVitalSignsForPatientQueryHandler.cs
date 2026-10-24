@@ -16,7 +16,7 @@ public sealed class GetLatestVitalSignsForPatientQueryHandler(IApplicationDbCont
     public async Task<Result<VitalSignsDto?>> Handle(GetLatestVitalSignsForPatientQuery request, CancellationToken cancellationToken)
     {
         var latest = await dbContext.VitalSigns.AsNoTracking()
-            .Where(v => v.PatientId == request.PatientId)
+            .Where(v => v.PatientId == request.PatientId && v.EnteredInErrorAt == null)
             .OrderByDescending(v => v.RecordedAt)
             .FirstOrDefaultAsync(cancellationToken);
 

@@ -1,5 +1,6 @@
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.FacilityLayout;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
@@ -843,6 +844,8 @@ public interface IApplicationDbContext
 
     DbSet<WorkflowTask> WorkflowTasks { get; }
 
+    DbSet<QueueTask> QueueTasks { get; }
+
     DbSet<WorkflowApprovalDecision> WorkflowApprovalDecisions { get; }
 
     DbSet<WorkflowAuditEvent> WorkflowAuditEvents { get; }
@@ -891,6 +894,12 @@ public interface IApplicationDbContext
 
     DbSet<Room> Rooms { get; }
 
+    DbSet<FacilityBuilding> FacilityBuildings { get; }
+
+    DbSet<FacilityFloor> FacilityFloors { get; }
+
+    DbSet<FacilitySpace> FacilitySpaces { get; }
+
     DbSet<Bed> Beds { get; }
 
     DbSet<Admission> Admissions { get; }
@@ -908,6 +917,14 @@ public interface IApplicationDbContext
     DbSet<PatientConsent> PatientConsents { get; }
 
     DbSet<FollowUp> FollowUps { get; }
+
+    DbSet<NursingTaskTypeSetting> NursingTaskTypeSettings { get; }
+
+    DbSet<OutcomeMeasure> OutcomeMeasures { get; }
+
+    DbSet<OutcomeMeasureResponse> OutcomeMeasureResponses { get; }
+
+    DbSet<OutcomeInstrumentSetting> OutcomeInstrumentSettings { get; }
 
     DbSet<ClinicSchedule> ClinicSchedules { get; }
 

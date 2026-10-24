@@ -779,18 +779,18 @@ form[class*='-tab__inline-form'],
   }
 }
 
-// --- Patient banner + chart navigation ------------------------------------
-// Only the navigation rows stay pinned; the banner scrolls away and a one-line identity strip takes
-// its place in the pinned bar, so patient identity is never off screen (spec §7, §85).
+// --- Patient banner -------------------------------------------------------
+// The compact banner stays pinned under the site header so patient identity is never off screen
+// (spec §7, §85); the chart's section menu pins itself just below it.
 
 .patient-chart__sticky {
   position: sticky;
   // Below the site's own 70px header, never over it.
   top: 70px;
 
-  // On a short viewport (phone landscape, a split window) the header is a large fraction of the
-  // screen, and pinning it leaves nothing to read. It scrolls away there instead.
-  @media (max-height: 640px) {
+  // On a short or narrow viewport (a phone, a split window) the banner wraps to a large fraction of
+  // the screen, and pinning it leaves nothing to read. It scrolls away there instead.
+  @media (max-height: 640px), (max-width: 767px) {
     position: static;
   }
 
@@ -798,64 +798,8 @@ form[class*='-tab__inline-form'],
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-2);
-  padding-bottom: var(--gl-space-2);
+  padding-bottom: var(--gl-space-3);
   background: var(--gl-color-surface);
-}
-
-// The identity strip shown in the pinned bar once the patient card has scrolled away.
-.pstrip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  padding: 8px 14px;
-  border: 1px solid var(--gl-color-border);
-  border-radius: 10px;
-  background: var(--gl-color-bg);
-  font-size: 13px;
-}
-
-.pstrip__avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--gl-color-accent-light);
-  color: var(--gl-color-primary);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.pstrip__name {
-  font-weight: 700;
-}
-
-.pstrip__mrn {
-  padding: 0 10px;
-  border-radius: 50px;
-  background: color-mix(in srgb, var(--gl-color-accent) 20%, transparent);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 20px;
-}
-
-.pstrip__allergy {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 10px;
-  border-radius: 50px;
-  background: var(--gl-color-danger-bg);
-  color: var(--gl-color-danger-fg);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 20px;
-
-  .pi {
-    font-size: 10px;
-  }
 }
 
 // --- Patient form ----------------------------------------------------------
@@ -3827,6 +3771,9 @@ body {
 
 .pf-card__head {
   display: flex;
+  // A narrow card (the chart's side rail beside the section menu) puts its button on its own line
+  // rather than drawing it over the title.
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   min-width: 0;
@@ -4059,4 +4006,233 @@ body {
 
 .p-autocomplete:has(.p-autocomplete-dropdown) .p-autocomplete-input {
   border-inline-end: 0;
+}
+
+// Correcting / withdrawing a recorded observation (vital signs, assessments): the original is never
+// edited -- it is withdrawn as entered in error and stays in the history, struck through.
+.vitals-tab__correcting,
+.vitals-tab__withdraw,
+.assessments-tab__correcting,
+.assessments-tab__withdraw {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--gl-color-warning-border);
+  border-inline-start: 4px solid var(--gl-color-warning-fg);
+  border-radius: 10px;
+  background: var(--gl-color-warning-bg);
+}
+
+.vitals-tab__correcting-title,
+.assessments-tab__correcting-title {
+  margin: 0;
+  font-weight: 700;
+}
+
+.vitals-tab__withdraw-actions,
+.assessments-tab__withdraw-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.vitals-tab__row--withdrawn td,
+.assessments-tab__row--withdrawn td {
+  color: var(--gl-color-text-muted);
+}
+
+.vitals-tab__row--withdrawn td.gl-numeric,
+.assessments-tab__row--withdrawn .assessments-tab__result {
+  text-decoration: line-through;
+}
+
+.vitals-tab__when {
+  display: block;
+  white-space: nowrap;
+}
+
+.vitals-tab__tag,
+.assessments-tab__tag {
+  display: inline-flex;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 50px;
+  background: var(--gl-color-info-bg);
+  color: var(--gl-color-info-fg);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vitals-tab__tag--withdrawn,
+.assessments-tab__tag--withdrawn {
+  background: var(--gl-color-danger-bg, var(--gl-color-warning-bg));
+  color: var(--gl-color-danger-fg, var(--gl-color-warning-fg));
+}
+
+.vitals-tab__row-actions,
+.assessments-tab__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.vitals-tab__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.vitals-tab__reason {
+  display: block;
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+.vitals-tab__row-actions {
+  min-width: 150px;
+}
+
+.follow-ups-tab__appt {
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Outcome measures a follow-up asks for: done ones ticked, pending ones with a "record" shortcut. */
+.follow-ups-tab__measures {
+  min-width: 260px;
+}
+
+.follow-ups-tab__measure-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.follow-ups-tab__measure {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--gl-color-warning-border);
+  border-radius: 999px;
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.follow-ups-tab__measure--done {
+  padding-inline-end: 10px;
+  border-color: var(--gl-color-success-border);
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-success-fg);
+}
+
+.follow-ups-tab__measure-record,
+.follow-ups-tab__measure-edit {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gl-color-primary);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.follow-ups-tab__measure-edit {
+  background: transparent;
+  color: var(--gl-color-primary);
+  text-decoration: underline;
+}
+
+/* A care plan's measured goal: baseline, latest and target on one bar. */
+.care-plan-goal {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--gl-color-border);
+  border-inline-start: 4px solid var(--gl-color-primary);
+  border-radius: 10px;
+}
+
+.care-plan-goal--reached {
+  border-inline-start-color: var(--gl-color-success);
+}
+
+.care-plan-goal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.care-plan-goal__bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--gl-color-border);
+  overflow: hidden;
+}
+
+.care-plan-goal__fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--gl-color-primary);
+}
+
+.care-plan-goal--reached .care-plan-goal__fill {
+  background: var(--gl-color-success);
+}
+
+.care-plan-goal__reached {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--gl-color-success-bg);
+  color: var(--gl-color-success-fg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.care-plan-goal__meta {
+  color: var(--gl-color-text-muted);
+  font-size: 13px;
+}
+
+.care-plan-goal__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+
+/* Outcome measures taken during a visit, listed under it. */
+.encounters-tab__measures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.encounters-tab__measure {
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gl-color-border);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.encounters-tab__outcomes {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
 }

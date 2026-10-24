@@ -150,6 +150,8 @@ try
         .AddCheck<GreenLand.Application.Common.HealthChecks.StockExpiryHeartbeatHealthCheck>("stock-expiry-sweep", tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.AppointmentReminderHeartbeatHealthCheck>(
             GreenLand.Application.Common.HealthChecks.AppointmentReminderHeartbeatHealthCheck.JobName, tags: ["ready"])
+        .AddCheck<GreenLand.Application.Common.HealthChecks.QueueTaskEscalationHeartbeatHealthCheck>(
+            GreenLand.Application.Common.HealthChecks.QueueTaskEscalationHeartbeatHealthCheck.JobName, tags: ["ready"])
         .AddCheck<GreenLand.Application.Common.HealthChecks.WebhookDeliveryHeartbeatHealthCheck>(
             GreenLand.Application.Common.HealthChecks.WebhookDeliveryHeartbeatHealthCheck.JobName, tags: ["ready"]);
 
@@ -227,6 +229,7 @@ try
     builder.Services.AddHostedService<GreenLand.API.Services.StockExpiryHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.AppointmentReminderHostedService>();
+    builder.Services.AddHostedService<GreenLand.API.Services.QueueTaskEscalationHostedService>();
 
     builder.Services.AddHostedService<GreenLand.API.Services.ReferenceDataBootstrapper>();
 
@@ -299,6 +302,11 @@ try
 
         // Two dispense label sizes so the first print on a fresh install has a template (HIS-053).
         await PharmacyLabelTemplateSeeder.SeedAsync(dbContext);
+
+        // The hospital's own building, traced from its architectural plans: floors, every labelled
+        // space, and the inpatient wards, rooms and beds. Real structure, not demo data -- additive per
+        // code, so the hospital's later changes to a ward or bed are never overwritten.
+        await FacilityLayoutSeeder.SeedAsync(dbContext);
 
         // Demo data, not reference data -- Development only, so a real deployment starts with an
         // empty inventory the hospital populates itself.

@@ -1,0 +1,303 @@
+// The chart's section menu: search, favourites, then the folded groups. A side column on a wide
+// screen; on a narrow one it folds behind a single button that names the open section.
+:host {
+  display: block;
+}
+
+.chart-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+  padding: var(--gl-space-3);
+  border: 1px solid var(--gl-color-border);
+  border-radius: 12px;
+  background: var(--gl-color-bg);
+}
+
+.chart-nav__toggle {
+  display: none;
+  align-items: center;
+  gap: var(--gl-space-3);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--gl-space-2);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--gl-color-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  }
+}
+
+.chart-nav__toggle-label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.25;
+
+  small {
+    color: var(--gl-color-text-muted);
+    font-size: 11px;
+    font-weight: 600;
+  }
+}
+
+.chart-nav__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2);
+}
+
+.chart-nav__label {
+  margin: 0 var(--gl-space-1);
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chart-nav__search {
+  position: relative;
+
+  .pi {
+    position: absolute;
+    inset-inline-start: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--gl-color-text-muted);
+    font-size: 14px;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 40px;
+    padding-inline: 36px 12px;
+    border: 1px solid var(--gl-color-border);
+    border-radius: 8px;
+    background: var(--gl-color-surface);
+    color: var(--gl-color-text);
+    font: inherit;
+    font-size: 14px;
+
+    &:focus-visible {
+      outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+      outline-offset: 0;
+    }
+  }
+}
+
+.chart-nav__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chart-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 8px;
+
+  &:hover {
+    background: var(--gl-color-accent-lighter);
+  }
+}
+
+.chart-nav__item--active {
+  background: var(--gl-color-accent-light);
+
+  .chart-nav__link {
+    color: var(--gl-color-primary);
+    font-weight: 600;
+  }
+}
+
+.chart-nav__link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-2);
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--gl-color-text);
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: -2px;
+  }
+}
+
+.chart-nav__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chart-nav__context {
+  color: var(--gl-color-text-muted);
+  font-size: 12px;
+}
+
+.chart-nav__count {
+  flex: 0 0 auto;
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--gl-color-neutral-bg);
+  color: var(--gl-color-neutral-fg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+
+.chart-nav__count--attention {
+  background: var(--gl-color-warning-bg);
+  color: var(--gl-color-warning-fg);
+}
+
+.chart-nav__star {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--gl-color-primary);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+  }
+}
+
+.chart-nav__star--on {
+  color: var(--gl-color-warning-fg);
+}
+
+.chart-nav__favorites {
+  padding: var(--gl-space-1);
+  border: 1px solid var(--gl-color-warning-border);
+  border-radius: 10px;
+  background: var(--gl-color-warning-bg);
+
+  .chart-nav__item:hover {
+    background: var(--gl-color-bg);
+  }
+}
+
+.chart-nav__favorites-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 8px;
+  color: var(--gl-color-warning-fg);
+  font-size: 12px;
+  font-weight: 700;
+
+  .pi {
+    font-size: 12px;
+  }
+}
+
+.chart-nav__hint,
+.chart-nav__empty {
+  margin: 4px 8px 8px;
+  color: var(--gl-color-text-muted);
+  font-size: 13px;
+}
+
+.chart-nav__group {
+  padding-top: 2px;
+  border-top: 1px solid var(--gl-color-border);
+}
+
+.chart-nav__group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  width: 100%;
+  min-height: 42px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--gl-color-text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-accent-lighter);
+    color: var(--gl-color-text);
+  }
+
+  &:focus-visible {
+    outline: var(--gl-focus-ring-width) solid var(--gl-focus-ring-color);
+    outline-offset: -2px;
+  }
+}
+
+.chart-nav__group-icon {
+  font-size: 15px;
+}
+
+.chart-nav__group-label {
+  flex: 1;
+}
+
+.chart-nav__chevron {
+  font-size: 11px;
+  transition: transform 0.15s ease;
+}
+
+.chart-nav__chevron--folded {
+  transform: rotate(-90deg);
+
+  :host-context([dir='rtl']) & {
+    transform: rotate(90deg);
+  }
+}
+
+// Narrow screens: one button names the open section; the menu opens under it on demand.
+@media (max-width: 1023px) {
+  .chart-nav__toggle {
+    display: flex;
+  }
+
+  .chart-nav__body {
+    display: none;
+  }
+
+  .chart-nav__body--open {
+    display: flex;
+    padding-top: var(--gl-space-2);
+    border-top: 1px solid var(--gl-color-border);
+  }
+}

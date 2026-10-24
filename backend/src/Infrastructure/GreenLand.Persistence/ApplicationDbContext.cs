@@ -4,6 +4,7 @@ using GreenLand.Application.Common.Models;
 using GreenLand.Domain.Common;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.FacilityLayout;
 using GreenLand.Domain.Entities.Hr;
 using GreenLand.Domain.Entities.Integration;
 using GreenLand.Domain.Entities.Inventory;
@@ -842,6 +843,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<WorkflowTask> WorkflowTasks => Set<WorkflowTask>();
 
+    public DbSet<QueueTask> QueueTasks => Set<QueueTask>();
+
     public DbSet<WorkflowApprovalDecision> WorkflowApprovalDecisions => Set<WorkflowApprovalDecision>();
 
     public DbSet<WorkflowAuditEvent> WorkflowAuditEvents => Set<WorkflowAuditEvent>();
@@ -887,6 +890,12 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<Room> Rooms => Set<Room>();
 
+    public DbSet<FacilityBuilding> FacilityBuildings => Set<FacilityBuilding>();
+
+    public DbSet<FacilityFloor> FacilityFloors => Set<FacilityFloor>();
+
+    public DbSet<FacilitySpace> FacilitySpaces => Set<FacilitySpace>();
+
     public DbSet<Bed> Beds => Set<Bed>();
 
     public DbSet<Admission> Admissions => Set<Admission>();
@@ -904,6 +913,14 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<PatientConsent> PatientConsents => Set<PatientConsent>();
 
     public DbSet<FollowUp> FollowUps => Set<FollowUp>();
+
+    public DbSet<NursingTaskTypeSetting> NursingTaskTypeSettings => Set<NursingTaskTypeSetting>();
+
+    public DbSet<OutcomeMeasure> OutcomeMeasures => Set<OutcomeMeasure>();
+
+    public DbSet<OutcomeMeasureResponse> OutcomeMeasureResponses => Set<OutcomeMeasureResponse>();
+
+    public DbSet<OutcomeInstrumentSetting> OutcomeInstrumentSettings => Set<OutcomeInstrumentSetting>();
 
     public DbSet<ClinicSchedule> ClinicSchedules => Set<ClinicSchedule>();
 

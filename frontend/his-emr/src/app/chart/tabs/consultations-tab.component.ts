@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -15,11 +14,12 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 @Component({
   selector: 'his-emr-consultations-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SlicePipe, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="consultations-tab">
       <his-emr-section [heading]="'emr.s.awaitingAnAnswer' | translate" [count]="loading() ? null : openConsultations().length">
@@ -97,7 +97,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                 <td class="consultations-tab__name">{{ consultation.requestedSpecialty }}</td>
                 <td>{{ consultation.clinicalQuestion }}</td>
                 <td><his-emr-status-badge [value]="consultation.priority" kind="severity" /></td>
-                <td>{{ consultation.requestedAt | slice: 0 : 16 }}</td>
+                <td>{{ consultation.requestedAt | emrWhen }}</td>
                 <td><his-emr-status-badge [value]="consultation.status" /></td>
                 <td class="consultations-tab__actions-col">
                   @if (canWrite()) {
@@ -122,7 +122,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
               <header class="consultations-tab__answer-head">
                 <span class="consultations-tab__name">{{ consultation.requestedSpecialty }}</span>
                 <his-emr-status-badge [value]="consultation.status" />
-                <span class="consultations-tab__meta">{{ consultation.requestedAt | slice: 0 : 10 }}</span>
+                <span class="consultations-tab__meta">{{ consultation.requestedAt | emrWhen: 'date' }}</span>
               </header>
               <p class="consultations-tab__question">{{ consultation.clinicalQuestion }}</p>
               @if (consultation.response) {
@@ -233,7 +233,7 @@ export class ConsultationsTabComponent implements OnInit {
   protected readonly accepting = signal(false);
 
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({ label: `${localDay(encounter.startedAt)} — ${encounter.reason}`, value: encounter.id })),
   );
 
   private nextCursor: string | null = null;

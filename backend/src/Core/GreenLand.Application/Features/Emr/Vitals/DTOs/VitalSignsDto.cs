@@ -22,4 +22,7 @@ public sealed record VitalSignsDto(
     IReadOnlyList<string> AbnormalFlags,
     Guid? ConsciousnessLevelItemId = null,
     string? RecordedByName = null,
-    bool? IsOnSupplementalOxygen = null);
+    bool? IsOnSupplementalOxygen = null,
+    Guid? CorrectsVitalSignsId = null,
+    DateTimeOffset? EnteredInErrorAt = null,
+    string? EnteredInErrorReason = null);

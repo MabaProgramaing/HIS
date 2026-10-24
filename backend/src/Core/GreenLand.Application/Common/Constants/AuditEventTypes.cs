@@ -66,6 +66,9 @@ public static class AuditEventTypes
     /// system in portable form, with the endpoint, the query string and the row count in the metadata.</summary>
     public const string InventoryExport = "inventory.export";
     public const string BillingExport = "billing.export";
+
+    /// <summary>A shared/admin list (e.g. Users, Roles) exported as a file (<c>?format=csv</c>), same reasoning as <see cref="InventoryExport"/>.</summary>
+    public const string SharedExport = "shared.export";
 }
 
 public static class AuditResults

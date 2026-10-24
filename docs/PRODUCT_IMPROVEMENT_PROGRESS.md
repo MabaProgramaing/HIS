@@ -6,6 +6,325 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-23 (later) — Hospital map: floors on/off, and the same map in Inventory
+
+* **Floor switches:** every floor on the map switches on and off independently. There are also "Show
+  all" and "Hide all" buttons, and clicking a floor in the summary shows only that floor. The camera
+  frames the floors that are on, the list follows them, and the choice is remembered per browser.
+* **Shared component:** the map is now `<gl-hospital-map>` in his-shared, hosted by EMR
+  (`/emr/hospital-map`) and Inventory (`/inventory/hospital-map`, new nav row). Its words are under
+  `hospitalMap.*` in each app's catalog, guarded by `hospital-map-keys.spec.ts`.
+* **Permission:** new `facility:map:read` opens the map. Bed status is added only for callers who also
+  hold `emr:adt:read`.
+* **Handoff:** for the Inventory team in `docs/backend/Facility/HOSPITAL_MAP.md`, covering linking
+  warehouses to spaces and adding an overlay.
+* **Fixed on the way:** the Inventory nav search showed raw keys (`nav.searchPlaceholder`); it now
+  reads `navSearch.*`.
+
+## 2026-10-23 — Hospital building in 3D, and wards/rooms/beds from the architectural plans
+
+Source: MOH-P01-24 Greenland Hospital (Archicad, sheets A.02–A.08, 1:100, 2025-05-31). Traced by
+`tools/facility/build_greenland_layout.py` into `Datasets/greenland-hospital-layout.json.gz` (floors,
+wall lines, 232 labelled spaces) and `GreenLand.API/FacilityPlans/GLH/*.webp` (one plan image per floor).
+
+* **Data:** new `facility` schema — `Buildings`, `Floors` (level, elevation, plan placement, wall lines),
+  `Spaces` (floor-prefixed code, number as drawn, en/ar name, use, area, label position, link to the
+  ward room). `FacilityLayoutSeeder` runs in every environment, additive per code.
+* **Wards:** `IPD-F1` (First Floor, 8 rooms, 17 beds) and `IPD-F2` (Second Floor, 7 rooms, 15 beds), with
+  rooms coded like `F1-628` and beds `A`, `B`, `C`… — counted from the bed symbols on the plans.
+* **3D map:** EMR → Reports → Hospital Map (`/emr/hospital-map`, `emr:adt:read`).
+  * Floors are stacked at their elevations, each with its drawing; the traced walls are cut away at 1.4 m.
+  * Every space has a marker, coloured by use; ward rooms are coloured by live bed occupancy.
+  * Controls: isolate a floor, adjust floor spacing, toggle walls, search, and select a room for its
+    details and beds.
+  * A list view gives the same data without WebGL.
+* **Security:** plan images and walls are served only through the API, to signed-in users. They are not
+  public static files.
+
+Open questions for the architect / owner (the map flags each affected room):
+* Each ward sheet says "20 Beds", but 17 beds are drawn on the First Floor and 15 on the Second.
+* The First and Second Floor sheets share room numbers 601–643, so codes are floor-prefixed.
+  A stamp reading 513 appears on F2 and one reading 630 on GF.
+* Two two-bed bays have no room stamp and were numbered 630 and 636. The nurse station uses 610
+  from beside its stamp, and the B1 east stair was numbered 304.
+* Floor height is assumed to be 3.6 m, because no sections were supplied.
+
+## 2026-10-23 — simpler patient chart: pinned banner, section menu, favourites (phase 1)
+
+The product owner found the whole patient chart too complex: a tall patient card, ten group tabs, a row of
+sub-tabs, and a department filter that hid areas. Phase 1 was agreed on an interactive prototype; the
+overview's content was explicitly kept unchanged.
+
+- **Banner:**
+  - `PatientHeaderComponent` is two short lines that stay pinned under the site header: the name and
+    handling status (deceased, inactive, VIP, confidential); then MRN, sex, age, blood group and phone,
+    and where the patient is now (bed and stay day, else the open visit's department and clinician).
+  - Safety chips are unchanged: worst allergy, isolation, critical alerts or results, high-acuity triage.
+  - One **Actions** menu replaces the button column:
+    - **Record:** vital signs, new order, prescribe, outcome measure, clinical note, follow-up. Each opens
+      its section and appears only with the write permission.
+    - **Patient:** edit, book an appointment, admit or change bed, print summary, break-glass.
+  - The identity strip that replaced the card on scroll is gone; the banner itself stays.
+  - On a phone or a short screen the banner scrolls away.
+- **Section menu** (`ChartSectionNavComponent`), replacing the group and sub-tab rows:
+  - Eight groups: Summary, Visits & Stay, Treatment & Rehab, Clinical Assessment, Orders & Results,
+    Medications, Nursing, Documentation (`CHART_GROUPS`).
+  - A group is folded unless it holds the open section or the clinician unfolded it.
+  - **Go to** search over every section, in either language, tolerant of Arabic spelling (hamza, taa
+    marbuta, diacritics); Enter opens the first match.
+  - Counts come from the chart context already loaded: allergies, alerts, and unacknowledged critical
+    results. Counts that need action (critical) are also shown on their folded group.
+  - Pinned beside the content on a wide screen; on a narrow one it folds behind one button naming the open
+    section.
+- **Favourites instead of hiding:**
+  - `clinical-area-profile.ts` (which hid areas by department) is replaced by `chart-favorites.ts`: a short
+    list per department (e.g. Physiotherapy: outcomes, care plans, follow-ups, assessments, body map,
+    appointments).
+  - Each clinician stars or unstars sections. Their list is kept per user and per department in the
+    browser (`localStorage`).
+  - Nothing a user may read is hidden any more.
+- **Overview:** content unchanged. Card headers now wrap their button under the title when the column is
+  narrow (the column is narrower beside the menu).
+- **Verified:**
+  - New specs for the section menu (folding, attention on a folded group, search in both languages,
+    stars) and the favourites (defaults, per-user/department storage, corrupt entries).
+  - his-emr lint, tests and build.
+  - Screenshots in English and Arabic at 1440 px and 390 px: overview, scrolled, search, Actions menu,
+    starring, phone menu; no horizontal overflow on the phone.
+- **Next (not built):**
+  - Counts for every section need a chart-summary endpoint.
+  - Favourites could move to the server-side user preferences to follow a clinician across devices.
+  - Phases 2–3 (simpler overview, one pattern for all tabs) await the product owner.
+
+## 2026-10-23 — outcome measures linked to visits, follow-ups and care plans
+
+The product owner could not find the outcome measures where therapists work: the tab sat under "Clinical"
+and nothing tied a score to a visit, a follow-up or a care plan. Decisions taken with the product owner:
+**measurable care-plan goal**, and **follow-ups ask for specific measures**.
+
+- **Placement:** the **Rehab Outcomes** tab moves to the **Treatment & Follow-up** group, between Care Plans
+  and Follow-Ups.
+- **Visits:**
+  - A measure is filed under the visit it was taken in. The form offers the patient's visits, defaulting
+    to the open one, and the server falls back to the open visit; a visit of another patient is refused.
+  - The Encounters tab lists the measures taken in each visit, both on the current visit and as a column
+    of the history.
+- **Follow-ups:**
+  - `FollowUp.RequiredOutcomeInstrumentCodes` holds the measures to take at the follow-up. They are chosen
+    when planning it and can be changed while it is open (`PUT emr/follow-ups/{id}/outcome-measures`).
+  - Each row shows them as chips: ticked when taken, with a **Record** shortcut when pending. The shortcut
+    opens the outcome form on that instrument at the follow-up timepoint.
+  - `OutcomeMeasure.FollowUpId` holds the link; only the follow-up timepoint may carry it.
+- **Care plans:**
+  - `CarePlan.OutcomeInstrumentCode` / `OutcomeTargetScore` / `OutcomeTargetDate` hold a measured goal on
+    the instrument's own scale, e.g. Berg ≥ 45 by a date, or TUG ≤ 14 s. It is set at creation or later
+    (`PUT emr/care-plans/{id}/outcome-target`).
+  - The plan shows where the patient started (last score before the plan, else the first after), the
+    latest score, a progress bar and **Goal reached** when the latest score meets the target.
+  - Reaching the goal does not close the plan; the clinician still closes it.
+- **Migration:** `OutcomeMeasureLinks` (additive).
+- **Verified:**
+  - Application tests: visit link and foreign visit refused; follow-up asks, records and lists taken
+    measures; follow-up link only at the follow-up timepoint; care-plan goal validated on the instrument's
+    scale with baseline/latest/reached computed and the goal cleared.
+  - New UI specs for the follow-up, care-plan and visit links.
+  - his-emr 89 tests, lint and build.
+  - Screenshots in Arabic.
+
+## 2026-10-23 — migration squash to Baseline8 (link 8)
+
+- **Routine squash, no schema change.**
+  - The squash trigger `MigrationsFolder_IsNotYetDueForARoutineSquash` (500,000 lines) was already red on
+    `main` (~522,000). The outcome-measures migration took the folder to 582,494 lines across 18 files,
+    one migration short of the 600,000 compile budget.
+  - `Baseline7` + the seven migrations after it (PatientBilling … RehabOutcomeMeasures) fold into
+    `20261023053244_Baseline8`. The folder is now **166,737 lines across 4 files**.
+- **Recipe from `docs/backend/Shared/migrations.md`:**
+  - id list and idempotent script generated before deleting anything;
+  - the six `pg_trgm` indexes carried again (none of the seven had raw SQL);
+  - `adopt-baseline-8.sql`;
+  - `MigrationBaselineTests` link 8;
+  - `deploy.yml` link 8 (scp list + `run_link`).
+- **Verified:**
+  - `~MigrationBaseline` 34/34 on Postgres, including the fresh-database schema equivalence and the adopt
+    chain.
+  - No model drift.
+  - Full backend suite.
+
+## 2026-10-23 — rehabilitation outcome measures (FIM, Berg, Barthel, TUG)
+
+Closes the "scored-instrument framework" gap deferred in `PHASE_6_ALLERGIES_VITALS_ASSESSMENTS_BLUEPRINT.md` §1, for
+the standardized rehabilitation instruments the hospital uses. Decisions taken with the product owner:
+generic framework; instruments fixed in code (admin only switches them on/off); a dedicated chart tab with
+admission → discharge comparison; FIM built but **off until the hospital confirms its UDSMR licence**.
+
+- **Instruments are fixed, versioned definitions** (`OutcomeInstruments`, Domain):
+  - Each definition holds its items and their allowed scores (bilingual), item modes, subtotals,
+    interpretation bands and timed trials. Nothing is editable, so scores stay comparable with the
+    literature and with each other. A new instrument is a new definition and needs no new screen.
+  - **FIM** (version 1): 18 items, levels 1–7, with no blanks allowed ("1 if not testable").
+    - Modes: L walk/wheelchair/both, N auditory/visual/both, O vocal/nonvocal/both.
+    - Subtotals: motor 13–91 and cognitive 5–35; total 18–126.
+    - The UDSMR copyright notice is shown with the instrument.
+  - **Berg Balance Scale**: 14 items scored 0–4, total 0–56. Bands: 0–20 high, 21–40 medium, 41–56 low
+    fall risk.
+  - **Barthel Index**: 10 items, each limited to its published scores (e.g. bathing 0/5; transfers and
+    mobility 0/5/10/15), total 0–100. Bands: 0–20 total, 21–60 severe, 61–90 moderate, 91–99 slight
+    dependency; 100 independent.
+  - **TUG**: 1–3 trials; the result is their mean to 0.1 s. The walking aid is required (coded).
+    Below 12 s is within normal limits; 12 s or more is increased fall risk.
+- **`OutcomeMeasure`** (`emr.OutcomeMeasures` + `emr.OutcomeMeasureResponses`):
+  - Stores every answer, plus the server-scored total and band as of that time, against the instrument
+    version.
+  - Each measure belongs to the admission (rehabilitation episode) it was taken in. A discharge or
+    follow-up score taken after the patient left belongs to the episode just ended.
+  - One admission score and one discharge score per instrument per episode; interim and follow-up scores
+    are unlimited.
+  - Never edited: a wrong one is marked entered in error with a coded reason, then taken again.
+  - Recording writes the clinical timeline through a domain event.
+- **`OutcomeInstrumentSetting`**: per-instrument on/off. With no setting row, an instrument is on unless it
+  requires a licence.
+- **API** `api/v1/emr/outcome-measures`:
+  - `instruments`
+  - `instruments/{code}/active`
+  - `patient/{id}`
+  - `POST` to record
+  - `{id}/entered-in-error`
+- **Permissions:** `emr:outcome-measures:read|write|manage` (seeded; **assign them to the therapy roles at
+  go-live**).
+- **Migration:** `RehabOutcomeMeasures` (additive).
+- **UI:**
+  - New chart tab **Rehab Outcomes**, in the Clinical group and on every department's chart. One card per
+    instrument shows the latest score, the coloured band, and admission → discharge with the change
+    (TUG improves downwards).
+  - The recording form scores each item by choosing one of its options, with a live total, subtotals and
+    band, and saves only when complete.
+  - History per instrument: trend chart, item-by-item admission vs discharge table, and the list with
+    entered-in-error.
+  - Patient overview gets a **Rehab outcomes** card.
+  - Settings page **Outcome Instruments** (manage permission) switches instruments on and off, with the
+    FIM licence note.
+- **Verified:**
+  - Domain tests (scoring, bands at boundaries, completeness).
+  - Application tests (FIM off by default, episode linking, one admission score per episode,
+    entered-in-error then re-record, invalid answers refused, timeline).
+  - Full backend suite.
+  - his-emr lint, tests (82) and build.
+  - Screenshots en/ar at desktop and mobile (RTL numbers kept in reading order).
+
+## 2026-10-09 — critical-path UI tests, and the bugs they found
+
+- **Component tests for the four highest-risk chart screens** (his-emr had 9 spec files, none of them for a
+  clinical write). Each tab renders for real: template, PrimeNG controls, the English catalogue. Only its
+  edges are mocked (domain services, permissions, toasts, reference lookup), and interactions go through
+  the DOM. Harness: `his-emr/src/app/testing/chart-test-harness.ts`, excluded from the app build.
+  - Prescribing (`medications-tab`, 8 specs): coded ids sent rather than text; cannot be filed without a
+    frequency; duplicate-drug warning; critical preflight finding shown; preflight outage never blocks;
+    failure keeps the draft; discontinue needs a coded reason; read-only without permission.
+  - Orders (`orders-tab`, 6): nothing placed before the basket is submitted; a lab order needs a catalogued
+    test; partial failure; cancel vs discontinue, each with a reason; read-only.
+  - MAR (`mar-tab`, 8): the wristband must match before charting; the confirmation names drug, dose, route
+    and local time; a declined confirmation charts nothing; identity is asked again per dose; undispensed
+    dose warning; not-given needs a reason; correction keeps the original; read-only.
+  - ADT (`admissions-tab`, 6): admit needs a bed plus a coded diagnosis; transfer needs a bed and takes a
+    coded reason; discharge names what is outstanding and needs confirmation; cancel needs a reason;
+    read-only.
+  - Mutation-checked: breaking the component makes the specs fail.
+  - The his-emr jest config now runs every spec in `Asia/Hebron`.
+- **Bugs found and fixed:**
+  - **Orders basket, partial failure.** Basket submission used one `forkJoin`, so when one order failed,
+    the ones already placed stayed in the basket. A retry placed them a second time (e.g. a duplicate
+    CBC). Each order is now placed independently, and only the failed ones remain to retry, with a
+    "{placed} placed; {failed} still in the basket" message.
+  - **Every clinical timestamp showed UTC (three hours off on the ward).**
+    - 42 places across 25 screens cut the time out of the API's UTC instant (`| slice: 0 : 16`,
+      `.slice(0, 16)`). These covered the MAR, the give-dose confirmation ("scheduled 09:00" for a 12:00
+      dose), vitals, orders, admissions/transfers, critical labs, notes, the due-medications round, the
+      theatre list, etc.
+    - They are replaced by `shared/local-time.ts` (`emrWhen` pipe, `localDateTime`, `localClock`,
+      `localDay`). The display string is wrapped in an invisible LTR isolate, so Arabic keeps
+      "2026-10-09 12:00" in reading order.
+    - A guard spec fails on any new UTC cut.
+  - **Procedures form.** "Performed at" was pre-filled with the UTC clock in a local `datetime-local`
+    input, so an untouched default saved a time three hours early. It now uses `toLocalInput(new Date())`.
+- **Follow-up done (same day): the day of an instant is the local day.**
+  - Checked each field against the backend type. All 54 `*At` fields cut to a day are `DateTimeOffset`
+    instants, which were showing the UTC date (yesterday from local midnight to 02:00/03:00). They now go
+    through `emrWhen: 'date'` / `localDay`. This covers tables, encounter pickers, the census, the patient
+    list, the profile cards (`formatDay`) and template versions.
+  - Kept as they are, as true calendar dates:
+    - `startDate` / `endDate` (`DateOnly`).
+    - `plannedDischargeAt`, a chosen day stored as UTC midnight.
+  - `localDay` returns a `yyyy-MM-dd` value unchanged, so a date of birth is never shifted.
+  - The guard spec now also rejects a day cut from any `*At` field (`plannedDischargeAt` exempt).
+
+## 2026-10-09 — nursing tasks on a shared queue-task platform
+
+- **Shared platform, not an EMR task engine (spec §62).**
+  - New `workflow.QueueTasks` (`QueueTask` entity, Workflow module), a sibling of the approval-bound
+    `WorkflowTask`.
+  - A queue task belongs to a source (module, entity type, id), sits on a queue key and may have an
+    assignee. It carries a due time, a grace period, an optional repeat (every N minutes until a time)
+    and a two-level escalation state.
+  - Completing or cancelling a repeating task creates the next occurrence in the same series;
+    cancelling may stop the whole series. Cancellation reasons are coded (`reason-task-cancellation`).
+  - `EscalateOverdueQueueTasksCommand` (minute sweep `QueueTaskEscalationHostedService`, heartbeat +
+    `/health/ready` check `queue-task-escalation-sweep`):
+    - Level 1 at the due time (category `sla-reminder`).
+    - Level 2 after due + grace (category `escalation`, cannot be muted).
+    - Recipients come from the owning module's `IQueueTaskEscalationPolicy`; the platform owns only the
+      timing.
+  - **Module owner review suggested:** this is new code in the Workflow module.
+- **EMR nursing tasks (manual, by nurse or doctor).**
+  - Created from the patient chart's new *Nursing tasks* tab. The type is picked from the bilingual
+    `nursing-task-type` catalog (15 items); instructions are the only free text.
+  - The patient must be admitted; the task is queued on the patient's ward (`emr:ward:{id}`).
+  - Ward worklist page (*Nursing Tasks*): open tasks, escalated and overdue first; done in the last 12h.
+    Actions: claim, hand back, assign (supervisor), complete with a note, cancel with a reason.
+    Refreshes every minute.
+  - Charge nurse: `Ward.ChargeNurseId`. A supervisor takes or hands over charge on the worklist.
+  - Escalation policy:
+    - Level 1 → the assignee, else the charge nurse, else the supervisors.
+    - Level 2 → the charge nurse, else every holder of `emr:nursing-tasks:supervise`.
+  - Grace per task type (*Nursing Task Escalation* settings page, default 30 min, max 24h).
+  - ADT hooks:
+    - Transfer moves open tasks to the new ward's queue.
+    - Discharge or admission cancellation cancels them (`PATIENT-DISCHARGED`, whole series).
+  - Permissions `emr:nursing-tasks:read|write|supervise` (seeded; **assign them to nursing roles at
+    go-live**).
+- Migration `NursingTasksOnSharedQueue` (additive).
+- Verified:
+  - Backend suites.
+  - Frontend lint, test and build.
+  - Screenshots of the worklist (en, ar, mobile), the chart tab and the settings page.
+
+## 2026-10-09 — observation corrections and follow-up appointments
+
+- **Vital signs and assessments are corrected, never edited (Decision 1, option b).**
+  - The overwriting `PUT emr/vital-signs/{id}` and `PUT emr/assessments/{id}` are gone, with their commands
+    (`UpdateReading`, `UpdateFindings`).
+  - `PUT …/{id}/entered-in-error` withdraws a row with a coded reason (new `reason-entered-in-error`
+    catalog, bilingual). `POST …/{id}/corrections` withdraws it and records the replacement in one save:
+    same visit, same observation time, `CorrectsVitalSignsId` / `CorrectsAssessmentId` pointing back
+    (unique, so a row is corrected once).
+  - Withdrawn rows stay in the chart history, struck through with their reason, and are excluded from
+    every consumer: latest vitals, early-warning trend, ICU board, growth charts, prescribing preflight
+    weight, pharmacy patient-parameter and compounding weight/height, FHIR bulk export. A single FHIR
+    Observation reports `entered-in-error` / `corrected`.
+  - The correction validator keeps the HIS-225 typo bounds of the record validator (bounds tests now
+    cover record + correction).
+- **Follow-ups link a real appointment (Decision 3).**
+  - `FollowUp.AppointmentId` (FK, one follow-up per appointment). Free-text `ScheduleFollowUp` removed;
+    `AppointmentReference` stays read-only for old rows.
+  - Booking from the follow-up (`BookAppointmentCommand.FollowUpId`, the booking page's
+    `?followUpId=`) schedules it in the same save; `PUT emr/follow-ups/{id}/appointment` links an
+    existing booked appointment of the same patient.
+  - Appointment completed → follow-up completed; cancelled or no-show → follow-up back to Planned (in the
+    appointment handlers' own save).
+- Migration `ObservationCorrectionsAndFollowUpAppointments` (additive).
+- Also fixed: the his-emr i18n guard failed on `'emr.ins.stage' + s` in the insurance claims page
+  (from PR #135); now a template literal.
+
 ## Method
 
 Each area was audited for **API capability the UI never reaches**: every frontend service method
@@ -31,7 +350,8 @@ exposing it, it is recorded under *Decisions* instead of being wired up.
 | EMR · Fluid balance totals | VERIFIED (bug fix) | Day and shift balance computed server-side for the whole day; day navigation fixed for UTC+2/+3 |
 | EMR · Finding ↔ diagnosis link | VERIFIED | Suspected/confirmed diagnosis per anatomical finding, chosen from the patient's own diagnoses |
 | EMR · Newborn → baby's chart link | VERIFIED | Each newborn on a recorded delivery links to (or opens) the baby's own chart |
-| EMR · Vital signs / assessments edit | DECISION NEEDED | See *Decisions* |
+| EMR · Vital signs / assessments correction | DONE (2026-10-09) | Decision 1 taken as (b): in-place `PUT` removed; entered-in-error (coded reason) + correction that supersedes, both rows kept |
+| EMR · Follow-up ↔ appointment | DONE (2026-10-09) | Decision 3: follow-up links a real `Appointment`; booked from the follow-up; attended → completed, cancelled/no-show → planned again |
 | AI assistant (general CRUD agent) | DECISION NEEDED | See *Decisions* |
 | Pharmacy · product list / search 500 | FIXED | Every product picker failed (EF could not translate an OrderBy over the DTO) |
 | Pharmacy · controlled-drug destruction chain | DONE (server-verified) | Collect → move to destruction store → destroy with a second witness, on Controlled Custody |
@@ -859,7 +1179,7 @@ Focus moved to the Workflow app (`/workflow`).
   cross-facility permission, so a site's finance clerk sees only their site's unposted movements.
 
 
-1. **In-place edit of vital signs and assessments.** `PUT emr/vital-signs/{id}` and
+1. **RESOLVED 2026-10-09 (option b) — In-place edit of vital signs and assessments.** `PUT emr/vital-signs/{id}` and
    `PUT emr/assessments/{id}` overwrite a recorded observation with no trace. The record's own
    governance (`RecordCorrectionRequest`: *"Signed clinical records are never quietly edited"*) and
    the MAR's supersede-don't-rewrite design argue against exposing them. `UpdateReading` also skips
@@ -875,7 +1195,7 @@ Focus moved to the Workflow app (`/workflow`).
    MediatR queries (which already enforce `IRequirePermission`), then write actions limited to
    non-clinical entities (appointments booking/moving) through the same commands, with an
    "action source = AI" audit tag.
-3. **Follow-up "appointment reference" is free text.** `FollowUp.AppointmentReference` predates the
+3. **RESOLVED 2026-10-09 — Follow-up "appointment reference" is free text.** `FollowUp.AppointmentReference` predates the
    appointments module; the structured-data policy says it should be a link to an `Appointment`.
    Changing it is a schema + workflow decision (book from the follow-up, auto-link, migrate old text).
 4. **No retry for a failed workflow instance.** A failed instance stays failed. For example, step

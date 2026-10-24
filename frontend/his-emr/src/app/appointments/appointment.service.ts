@@ -57,6 +57,8 @@ export class AppointmentService {
     durationMinutes?: number | null;
     reasonItemId?: string | null;
     notes?: string | null;
+    /** Booked for this follow-up: the follow-up is scheduled by the same request. */
+    followUpId?: string | null;
   }): Observable<string> {
     return this.apiClient.post<string>('/emr/appointments', request, crypto.randomUUID());
   }

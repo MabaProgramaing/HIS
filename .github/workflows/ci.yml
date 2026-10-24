@@ -149,7 +149,14 @@ jobs:
 
       # setup-dotnet installs into the runner's own tool cache, so it works on the box exactly as it
       # does on a hosted image -- the first run downloads the SDK, later runs find it cached.
+      #
+      # That only holds with DOTNET_INSTALL_DIR set. Without it the action's Linux default is
+      # /usr/share/dotnet, which the runner user cannot write: '10.0.x' floats, so the first run after
+      # an SDK release (10.0.402, run 452) tried to install there and failed with "Permission denied"
+      # before anything was built. The tool cache is the runner's own and writable.
       - uses: actions/setup-dotnet@v6
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.tool_cache }}/dotnet
         with:
           dotnet-version: '10.0.x'
 
@@ -324,13 +331,19 @@ jobs:
           dotnet test tests/GreenLand.Application.Tests -c Release --no-build
           --logger "trx;LogFileName=application-full.trx" --results-directory TestResults
 
+      # The .trx files are for reading a failure, not part of the verdict: every test step above
+      # already decided pass or fail. So an upload that cannot happen must not turn a green run red --
+      # run 455 passed everything and failed here on "Artifact storage quota has been hit". Kept for a
+      # week rather than the 90-day default, which is what filled the quota: one upload per push.
       - name: Upload test results
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: backend-test-results
           path: backend/TestResults/*.trx
           if-no-files-found: ignore
+          retention-days: 7
 
   frontend:
     name: Frontend · affected projects lint, test, build

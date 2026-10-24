@@ -19,6 +19,7 @@ import { ClinicalNoteTemplateService } from './clinical-note-template.service';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 import { EmrEnumPipe } from '../shared/enum-label';
+import { EmrWhenPipe } from '../shared/local-time';
 
 interface DesignerField {
   id: string;
@@ -37,7 +38,7 @@ interface DesignerField {
 @Component({
   selector: 'his-emr-note-templates-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     ClinicalLookupComponent,
     AppShellLayoutComponent,
     ButtonComponent,
@@ -131,7 +132,7 @@ interface DesignerField {
               <p class="note-templates__empty">{{ 'emr.s.loadingActiveVersion' | translate }}</p>
             } @else if (activeVersion(); as version) {
               <p class="note-templates__hint">
-                {{ 'emr.s.activeVersionPublished' | translate: { version: version.versionNumber, date: version.publishedAt.substring(0, 10) } }}
+                {{ 'emr.s.activeVersionPublished' | translate: { version: version.versionNumber, date: (version.publishedAt | emrWhen: 'date') } }}
               </p>
               <pre class="note-templates__json">{{ formatJson(version.fieldDefinitionsJson) }}</pre>
             } @else {

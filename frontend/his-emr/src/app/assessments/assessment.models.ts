@@ -9,6 +9,12 @@ export interface Assessment {
   notes: string | null;
   assessedBy: string;
   assessedAt: string;
+  assessmentTypeItemId?: string | null;
+  /** The assessment this one corrects. */
+  correctsAssessmentId?: string | null;
+  /** Set when the assessment was withdrawn as entered in error; it no longer counts. */
+  enteredInErrorAt?: string | null;
+  enteredInErrorReason?: string | null;
 }
 
 export interface RecordAssessmentRequest {
@@ -22,8 +28,9 @@ export interface RecordAssessmentRequest {
   notes: string | null;
 }
 
-export interface UpdateAssessmentRequest {
-  id: string;
+/** A correction: the original is withdrawn with a coded reason and this result replaces it. */
+export interface CorrectAssessmentRequest {
+  reasonItemId: string;
   score: number | null;
   interpretation: string | null;
   findings: string;

@@ -73,6 +73,18 @@ export const appRoutes: Route[] = [
         path: 'insurance-claims',
         loadComponent: () => import('./patient-billing/insurance-claims.page').then((m) => m.InsuranceClaimsPage),
       },
+      {
+        path: 'nursing-tasks',
+        loadComponent: () => import('./nursing-tasks/ward-nursing-worklist.page').then((m) => m.WardNursingWorklistPage),
+      },
+      {
+        path: 'outcome-instruments',
+        loadComponent: () => import('./outcome-measures/outcome-instruments.page').then((m) => m.OutcomeInstrumentsPage),
+      },
+      {
+        path: 'nursing-task-settings',
+        loadComponent: () => import('./nursing-tasks/nursing-task-settings.page').then((m) => m.NursingTaskSettingsPage),
+      },
       { path: 'queue', loadComponent: () => import('./queue/clinic-queue.page').then((m) => m.ClinicQueuePage) },
       { path: 'queue-display', loadComponent: () => import('./queue/queue-display.page').then((m) => m.QueueDisplayPage) },
       {
@@ -109,6 +121,12 @@ export const appRoutes: Route[] = [
       {
         path: 'reference-data',
         loadComponent: () => import('./clinical-reference/reference-data.page').then((m) => m.ReferenceDataPage),
+      },
+      {
+        path: 'hospital-map',
+        canActivate: [permissionGuard],
+        data: { permission: 'facility:map:read' },
+        loadComponent: () => import('./facility/hospital-map.page').then((m) => m.HospitalMapPage),
       },
       {
         path: 'icu-board',

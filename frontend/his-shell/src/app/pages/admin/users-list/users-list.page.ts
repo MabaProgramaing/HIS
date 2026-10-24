@@ -15,10 +15,12 @@ import {
   type AppError,
   type AppUserSummary,
   type DataTableColumn,
+  type RecordStatusFilter,
   type RoleSummary,
 } from '@greenland/his-shared';
 
 const PAGE_SIZE = 20;
+const EXPORT_PAGE_SIZE = 200;
 
 @Component({
   selector: 'his-shell-users-list-page',
@@ -53,13 +55,40 @@ export class UsersListPage {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly availableRoles = signal<readonly RoleSummary[]>([]);
 
+  protected readonly search = signal('');
+  /** Users can't be soft-deleted today (only deactivated), so this never leaves 'ActiveOnly' in practice -- kept for symmetry with roles-list and the day a delete path is added. */
+  protected readonly statusFilter = signal<RecordStatusFilter>('ActiveOnly');
+  protected readonly columnFilters = signal<Record<string, string>>({});
+
   protected readonly columns: readonly DataTableColumn<AppUserSummary>[] = [
-    { key: 'username', header: 'Username' },
+    { key: 'username', header: 'Username', alwaysVisible: true, filterable: true },
     { key: 'name', header: 'Name', cell: (row) => `${row.firstName} ${row.lastName}` },
-    { key: 'email', header: 'Email' },
-    { key: 'roles', header: 'Roles', cell: (row) => row.roles.join(', ') || '—' },
-    { key: 'isActive', header: 'Status', cell: (row) => (row.isActive ? 'Active' : 'Disabled') },
+    { key: 'email', header: 'Email', filterable: true },
+    { key: 'roles', header: 'Roles', cell: (row) => row.roles.join(', ') || '—', filterable: true },
+    {
+      key: 'isActive',
+      header: 'Status',
+      cell: (row) => (row.isDeleted ? 'Deleted' : row.isActive ? 'Active' : 'Disabled'),
+    },
   ];
+
+  protected readonly exportRequest = computed(() => {
+    const filters = this.columnFilters();
+
+    return {
+      path: '/app-users',
+      params: {
+        pageNumber: 1,
+        pageSize: EXPORT_PAGE_SIZE,
+        search: this.search() || undefined,
+        deletedFilter: this.statusFilter(),
+        usernameFilter: filters['username'] || undefined,
+        emailFilter: filters['email'] || undefined,
+        rolesFilter: filters['roles'] || undefined,
+      },
+      name: 'users',
+    };
+  });
 
   protected readonly form = this.fb.nonNullable.group({
     username: ['', Validators.required],
@@ -79,6 +108,24 @@ export class UsersListPage {
 
   protected onPageChange(pageIndex: number): void {
     this.pageIndex.set(pageIndex);
+    this.loadUsers();
+  }
+
+  protected onSearchChange(search: string): void {
+    this.search.set(search);
+    this.pageIndex.set(0);
+    this.loadUsers();
+  }
+
+  protected onStatusFilterChange(statusFilter: RecordStatusFilter): void {
+    this.statusFilter.set(statusFilter);
+    this.pageIndex.set(0);
+    this.loadUsers();
+  }
+
+  protected onColumnFiltersChange(columnFilters: Record<string, string>): void {
+    this.columnFilters.set(columnFilters);
+    this.pageIndex.set(0);
     this.loadUsers();
   }
 
@@ -123,16 +170,24 @@ export class UsersListPage {
   private loadUsers(): void {
     this.loading.set(true);
 
-    this.usersService.list(this.pageIndex() + 1, PAGE_SIZE).subscribe({
-      next: (page) => {
-        this.users.set(page.items);
-        this.totalCount.set(page.totalCount);
-        this.loading.set(false);
-      },
-      error: (error: AppError) => {
-        this.loading.set(false);
-        this.errorMessage.set(error.detail);
-      },
-    });
+    const filters = this.columnFilters();
+
+    this.usersService
+      .list(this.pageIndex() + 1, PAGE_SIZE, this.search() || undefined, this.statusFilter(), {
+        usernameFilter: filters['username'],
+        emailFilter: filters['email'],
+        rolesFilter: filters['roles'],
+      })
+      .subscribe({
+        next: (page) => {
+          this.users.set(page.items);
+          this.totalCount.set(page.totalCount);
+          this.loading.set(false);
+        },
+        error: (error: AppError) => {
+          this.loading.set(false);
+          this.errorMessage.set(error.detail);
+        },
+      });
   }
 }

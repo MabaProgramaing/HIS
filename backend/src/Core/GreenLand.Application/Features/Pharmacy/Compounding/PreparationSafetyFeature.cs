@@ -150,7 +150,7 @@ public sealed class GetChartParametersQueryHandler(IApplicationDbContext dbConte
     {
         // Materialized before ordering: SQLite cannot ORDER BY a DateTimeOffset.
         var vitals = await dbContext.VitalSigns.AsNoTracking()
-            .Where(v => v.PatientId == request.PatientId && (v.WeightKg != null || v.HeightCm != null))
+            .Where(v => v.PatientId == request.PatientId && (v.WeightKg != null || v.HeightCm != null) && v.EnteredInErrorAt == null)
             .Select(v => new { v.Id, v.HeightCm, v.WeightKg, v.RecordedAt })
             .ToListAsync(cancellationToken);
 

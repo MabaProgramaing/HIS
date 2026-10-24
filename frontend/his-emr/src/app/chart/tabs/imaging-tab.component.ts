@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -21,6 +20,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 /**
  * Screens 20 and 21 -- radiology worklist and report viewer. Studies that have been performed but
@@ -32,11 +32,10 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-imaging-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
-    SlicePipe,
     SelectModule,
     TableModule,
     CheckboxModule,
@@ -61,7 +60,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
             <ng-template #body let-study>
               <tr class="gl-row--warning">
                 <td class="imaging-tab__name">{{ study.modality | emrEnum }} — {{ study.bodyPart }}</td>
-                <td>{{ study.performedAt ? (study.performedAt | slice: 0 : 16) : '—' }}</td>
+                <td>{{ study.performedAt ? (study.performedAt | emrWhen) : '—' }}</td>
                 <td>{{ study.indication }}</td>
                 <td class="imaging-tab__actions-col">
                   @if (canWrite()) {
@@ -156,8 +155,8 @@ import { EmrEnumPipe } from '../../shared/enum-label';
               >
                 <td class="imaging-tab__name">{{ study.modality | emrEnum }}</td>
                 <td>{{ study.bodyPart }}{{ study.laterality !== 'NotApplicable' ? ' (' + study.laterality + ')' : '' }}</td>
-                <td>{{ study.requestedAt ? (study.requestedAt | slice: 0 : 10) : '—' }}</td>
-                <td>{{ study.performedAt ? (study.performedAt | slice: 0 : 10) : '—' }}</td>
+                <td>{{ study.requestedAt ? (study.requestedAt | emrWhen: 'date') : '—' }}</td>
+                <td>{{ study.performedAt ? (study.performedAt | emrWhen: 'date') : '—' }}</td>
                 <td><his-emr-status-badge [value]="study.status" /></td>
                 <td>
                   @if (study.report) {
@@ -212,8 +211,8 @@ import { EmrEnumPipe } from '../../shared/enum-label';
           <dl class="imaging-tab__report-meta">
             <div><dt>{{ 'emr.s.status' | translate }}</dt><dd>{{ study.status | emrEnum }}</dd></div>
             <div><dt>{{ 'emr.s.clinicalIndicationField' | translate }}</dt><dd>{{ study.indication }}</dd></div>
-            <div><dt>{{ 'emr.s.ordered' | translate }}</dt><dd>{{ study.requestedAt ? (study.requestedAt | slice: 0 : 16) : '—' }}</dd></div>
-            <div><dt>{{ 'emr.s.performed' | translate }}</dt><dd>{{ study.performedAt ? (study.performedAt | slice: 0 : 16) : '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.ordered' | translate }}</dt><dd>{{ study.requestedAt ? (study.requestedAt | emrWhen) : '—' }}</dd></div>
+            <div><dt>{{ 'emr.s.performed' | translate }}</dt><dd>{{ study.performedAt ? (study.performedAt | emrWhen) : '—' }}</dd></div>
             @if (study.studyInstanceUid) {
               <div><dt>{{ 'emr.s.studyUid' | translate }}</dt><dd class="imaging-tab__code">{{ study.studyInstanceUid }}</dd></div>
             }

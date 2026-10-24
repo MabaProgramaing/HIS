@@ -1,5 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.API.Middleware;
+using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Shared.Roles.Commands.CreateRole;
 using GreenLand.Application.Features.Shared.Roles.Commands.DeleteRole;
 using GreenLand.Application.Features.Shared.Roles.Commands.UpdateRole;
@@ -31,10 +32,14 @@ public sealed class RolesController(ISender sender) : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] int pageNumber, [FromQuery] int pageSize, CancellationToken cancellationToken)
+    public async Task<IActionResult> List(
+        [FromQuery] int pageNumber, [FromQuery] int pageSize, [FromQuery] string? search,
+        [FromQuery] DeletedFilter deletedFilter, [FromQuery] string? nameFilter, [FromQuery] string? descriptionFilter,
+        CancellationToken cancellationToken)
     {
         var result = await sender.Send(
-            new ListRolesQuery(pageNumber == 0 ? 1 : pageNumber, pageSize == 0 ? 20 : pageSize), cancellationToken);
+            new ListRolesQuery(pageNumber == 0 ? 1 : pageNumber, pageSize == 0 ? 20 : pageSize, search, deletedFilter, nameFilter, descriptionFilter),
+            cancellationToken);
 
         return result.ToActionResult(this);
     }

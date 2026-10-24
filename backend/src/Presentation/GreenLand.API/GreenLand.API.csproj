@@ -44,4 +44,10 @@
     <ProjectReference Include="..\..\Infrastructure\GreenLand.Identity\GreenLand.Identity.csproj" />
   </ItemGroup>
 
+  <!-- Floor-plan images for the 3D hospital map. Served only through FacilityController (signed-in
+       users with ward access), never as static files: a hospital's plans are not public. -->
+  <ItemGroup>
+    <None Include="FacilityPlans\**\*.webp" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

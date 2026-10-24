@@ -12,4 +12,11 @@ public sealed record FollowUpDto(
     string? Instructions,
     string? AppointmentReference,
     string Status,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    Guid? AppointmentId = null,
+    DateTimeOffset? AppointmentStartAt = null,
+    string? AppointmentDepartment = null,
+    string? AppointmentStatus = null,
+    // Outcome measures this follow-up asks for, and those already taken at it (entered-in-error ones excluded).
+    IReadOnlyList<string>? RequiredOutcomeInstruments = null,
+    IReadOnlyList<string>? RecordedOutcomeInstruments = null);

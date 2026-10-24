@@ -1,6 +1,5 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -15,6 +14,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 /**
  * Screen 08 -- encounter diagnoses. Distinct from the problem list: these are what was concluded
@@ -25,11 +25,10 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-diagnoses-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     ButtonComponent,
     InputComponent,
-    SlicePipe,
     SelectModule,
     TableModule,
     ClinicalLookupComponent,
@@ -119,7 +118,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                 <td class="diagnoses-tab__code">{{ diagnosis.codeSystem }}:{{ diagnosis.code }}</td>
                 <td class="diagnoses-tab__description">{{ diagnosis.codeDisplay || diagnosis.clinicalText }}</td>
                 <td><his-emr-status-badge [value]="diagnosis.diagnosisType" /></td>
-                <td>{{ diagnosis.diagnosedAt | slice: 0 : 10 }}</td>
+                <td>{{ diagnosis.diagnosedAt | emrWhen: 'date' }}</td>
                 <td class="diagnoses-tab__meta">{{ encounterLabel(diagnosis.encounterId) }}</td>
                 <td><his-emr-status-badge [value]="diagnosis.status" /></td>
                 <td class="diagnoses-tab__actions-col">
@@ -155,7 +154,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                   <td class="diagnoses-tab__code">{{ diagnosis.codeSystem }}:{{ diagnosis.code }}</td>
                   <td>{{ diagnosis.codeDisplay || diagnosis.clinicalText }}</td>
                   <td>{{ diagnosis.diagnosisType | emrEnum }}</td>
-                  <td>{{ diagnosis.diagnosedAt | slice: 0 : 10 }}</td>
+                  <td>{{ diagnosis.diagnosedAt | emrWhen: 'date' }}</td>
                   <td><his-emr-status-badge [value]="diagnosis.status" /></td>
                 </tr>
               </ng-template>
@@ -198,7 +197,7 @@ export class DiagnosesTabComponent implements OnInit {
   protected readonly diagnosisItem = signal<ClinicalLookupItem | null>(null);
   protected readonly encounterOptions = computed(() =>
     this.encounters().map((encounter) => ({
-      label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
+      label: `${localDay(encounter.startedAt)} — ${encounter.reason}${encounter.status === 'InProgress' ? ' (open)' : ''}`,
       value: encounter.id,
     })),
   );
@@ -232,7 +231,7 @@ export class DiagnosesTabComponent implements OnInit {
 
   protected encounterLabel(encounterId: string): string {
     const encounter = this.encounters().find((candidate) => candidate.id === encounterId);
-    return encounter ? `${encounter.startedAt.slice(0, 10)} · ${encounter.encounterType}` : '—';
+    return encounter ? `${localDay(encounter.startedAt)} · ${encounter.encounterType}` : '—';
   }
 
   protected updateStatus(diagnosis: Diagnosis, status: DiagnosisStatus): void {

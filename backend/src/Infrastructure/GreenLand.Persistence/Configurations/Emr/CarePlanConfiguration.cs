@@ -18,6 +18,8 @@ public sealed class CarePlanConfiguration : IEntityTypeConfiguration<CarePlan>
         builder.Property(c => c.ProblemDescription).HasMaxLength(500).IsRequired();
         builder.Property(c => c.Goal).HasMaxLength(500).IsRequired();
         builder.Property(c => c.Target).HasMaxLength(500);
+        builder.Property(c => c.OutcomeInstrumentCode).HasMaxLength(32);
+        builder.Property(c => c.OutcomeTargetScore).HasPrecision(9, 2);
         builder.Property(c => c.Intervention).HasMaxLength(2000).IsRequired();
         builder.Property(c => c.ResponsiblePersonId);
         builder.Property(c => c.ResponsibleTeam).HasMaxLength(200);

@@ -8,4 +8,51 @@
     color: var(--gl-color-text-muted);
     padding: var(--gl-space-8);
   }
+
+  // Header: a visible band of its own, not blended into the body -- called out twice now, so this
+  // uses the stronger tinted-canvas token (not the barely-off-white surface one) against the white
+  // card the table now sits in (see .gl-data-table-card below), with a solid matching border.
+  .p-datatable-thead > tr > th {
+    background: var(--gl-color-canvas, #eef2f7);
+    color: var(--gl-color-text, #1f2937);
+    font-weight: var(--gl-font-weight-semibold, 600);
+    border-bottom: 2px solid var(--gl-color-border-strong, #cfd6df);
+  }
+
+  // Alternating rows: a plain surface, then a faint brand-tinted gradient, so a wide row of text
+  // still reads as "row 4" at a glance instead of one undifferentiated block.
+  .p-datatable-tbody > tr:nth-child(odd) {
+    background: var(--gl-color-bg, #ffffff);
+  }
+
+  .p-datatable-tbody > tr:nth-child(even) {
+    background: linear-gradient(135deg, var(--gl-color-canvas, #eef2f7) 0%, var(--gl-color-primary-light, #e4f2fb) 100%);
+  }
+
+  .p-datatable-tbody > tr:hover {
+    background: var(--gl-color-surface-hover, #eef3f9);
+  }
+}
+
+// The card everything else sits inside -- the toolbar and the table used to float as two
+// loosely-related blocks on the page's own tinted background; this makes them read as one widget.
+.gl-data-table-card {
+  background: var(--gl-color-bg, #ffffff);
+  border: 1px solid var(--gl-color-border, #e3e8ef);
+  border-radius: var(--gl-radius-lg, 0.875rem);
+  box-shadow: var(--gl-shadow-card, 0 1px 2px rgb(15 23 42 / 0.04), 0 2px 8px rgb(15 23 42 / 0.05));
+  padding: var(--gl-card-padding, 1.5rem);
+}
+
+.gl-data-table__header-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-2, 0.5rem);
+}
+
+.gl-data-table__header-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1, 0.25rem);
 }

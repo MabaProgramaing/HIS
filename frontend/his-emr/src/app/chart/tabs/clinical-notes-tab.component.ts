@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
@@ -32,6 +31,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 /**
  * v1 dynamic form renderer only understands the simple scalar field types (spec §24's control
@@ -56,12 +56,11 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
 @Component({
   selector: 'his-emr-clinical-notes-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     ReactiveFormsModule,
     FormsModule,
     ButtonComponent,
     InputComponent,
-    SlicePipe,
     SelectModule,
     TableModule,
     CheckboxModule,
@@ -93,7 +92,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
                 <td class="clinical-notes-tab__name">{{ note.title }}</td>
                 <td>{{ note.noteType | emrEnum }}</td>
                 <td>{{ note.author }}</td>
-                <td>{{ note.authoredAt | slice: 0 : 16 }}</td>
+                <td>{{ note.authoredAt | emrWhen }}</td>
                 <td><his-emr-status-badge [value]="note.status" /></td>
                 <td class="clinical-notes-tab__actions-col">
                   <gl-button variant="secondary" (pressed)="viewNote(note.id)">{{ 'emr.s.open' | translate }}</gl-button>
@@ -150,7 +149,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
             </ng-template>
             <ng-template #body let-note>
               <tr [class.gl-row--inactive]="note.status === 'EnteredInError'">
-                <td>{{ note.authoredAt | slice: 0 : 16 }}</td>
+                <td>{{ note.authoredAt | emrWhen }}</td>
                 <td>{{ note.noteType | emrEnum }}</td>
                 <td class="clinical-notes-tab__name">{{ note.title }}</td>
                 <td>{{ note.author }}</td>
@@ -328,7 +327,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
       @if (selectedNote(); as note) {
         <his-emr-section
           [heading]="note.title"
-          [subtitle]="'emr.s.noteTypeAuthoredAt' | translate: { type: note.noteType, time: note.authoredAt.slice(0, 16).replace('T', ' ') }"
+          [subtitle]="'emr.s.noteTypeAuthoredAt' | translate: { type: note.noteType, time: (note.authoredAt | emrWhen) }"
         >
           <div section-actions class="clinical-notes-tab__detail-actions">
             <his-emr-status-badge [value]="note.status" />
@@ -358,7 +357,7 @@ function isSupportedFieldType(type: string): type is SupportedFieldType {
             <ul class="clinical-notes-tab__amendments">
               @for (amendment of note.amendments; track amendment.id) {
                 <li>
-                  <strong>{{ amendment.amendmentType | emrEnum }}</strong> ({{ amendment.amendedAt | slice: 0 : 16 }}): {{ amendment.amendedText }}
+                  <strong>{{ amendment.amendmentType | emrEnum }}</strong> ({{ amendment.amendedAt | emrWhen }}): {{ amendment.amendedText }}
                   <em>— {{ amendment.reason }}</em>
                 </li>
               }
@@ -498,8 +497,8 @@ export class ClinicalNotesTabComponent implements OnInit {
     this.encounters().map((encounter) => ({
       label:
         encounter.status === 'InProgress'
-          ? this.translate.instant('emr.s.openEncounterOption', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
-          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
+          ? this.translate.instant('emr.s.openEncounterOption', { date: localDay(encounter.startedAt), reason: encounter.reason })
+          : `${localDay(encounter.startedAt)} — ${encounter.reason}`,
       value: encounter.id,
     })),
   );
@@ -549,7 +548,7 @@ export class ClinicalNotesTabComponent implements OnInit {
 
   protected encounterLabel(encounterId: string): string {
     const encounter = this.encounters().find((candidate) => candidate.id === encounterId);
-    return encounter ? `${encounter.startedAt.slice(0, 10)} · ${encounter.encounterType}` : '—';
+    return encounter ? `${localDay(encounter.startedAt)} · ${encounter.encounterType}` : '—';
   }
 
   /** Closing the editor with unsaved text would silently discard documentation (spec §76). */

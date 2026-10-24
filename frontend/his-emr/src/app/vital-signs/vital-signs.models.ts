@@ -19,6 +19,13 @@ export interface VitalSigns {
   recordedBy: string;
   recordedByName: string | null;
   abnormalFlags: string[];
+  consciousnessLevelItemId?: string | null;
+  isOnSupplementalOxygen?: boolean | null;
+  /** The reading this one corrects. */
+  correctsVitalSignsId?: string | null;
+  /** Set when the reading was withdrawn as entered in error; it no longer counts. */
+  enteredInErrorAt?: string | null;
+  enteredInErrorReason?: string | null;
 }
 
 export interface RecordVitalSignsRequest {
@@ -39,8 +46,9 @@ export interface RecordVitalSignsRequest {
   notes: string | null;
 }
 
-export interface UpdateVitalSignsRequest {
-  id: string;
+/** A correction: the original is withdrawn with a coded reason and these values replace it. */
+export interface CorrectVitalSignsRequest {
+  reasonItemId: string;
   temperatureCelsius: number | null;
   systolicBloodPressure: number | null;
   diastolicBloodPressure: number | null;
@@ -52,5 +60,6 @@ export interface UpdateVitalSignsRequest {
   painScore: number | null;
   bloodGlucose: number | null;
   consciousnessScore: string | null;
+  consciousnessLevelItemId: string | null;
   notes: string | null;
 }

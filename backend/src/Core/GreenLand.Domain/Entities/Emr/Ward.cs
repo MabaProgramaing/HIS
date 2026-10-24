@@ -23,6 +23,11 @@ public sealed class Ward : AuditableEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>The nurse in charge this shift (see <see cref="TakeCharge"/>).</summary>
+    public Guid? ChargeNurseId { get; private set; }
+
+    public DateTimeOffset? ChargeNurseSince { get; private set; }
+
     private Ward()
     {
     }
@@ -55,6 +60,25 @@ public sealed class Ward : AuditableEntity
 
         if (careLevel is { } level)
             CareLevel = level;
+    }
+
+    /// <summary>
+    /// The nurse in charge of the ward this shift: whoever last took charge. Late ward work escalates to
+    /// them; with nobody in charge it goes to everyone who may supervise nursing work.
+    /// </summary>
+    public void TakeCharge(Guid nurseId, DateTimeOffset at)
+    {
+        if (nurseId == Guid.Empty)
+            throw new ArgumentException("A nurse is required.", nameof(nurseId));
+
+        ChargeNurseId = nurseId;
+        ChargeNurseSince = at;
+    }
+
+    public void ClearCharge()
+    {
+        ChargeNurseId = null;
+        ChargeNurseSince = null;
     }
 
     public void Activate() => IsActive = true;

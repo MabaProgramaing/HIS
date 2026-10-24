@@ -1,68 +1,151 @@
-import { ChangeDetectionStrategy, Component, computed, contentChildren, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, contentChildren, effect, inject, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { ButtonModule } from 'primeng/button';
 import { TableModule, type TableLazyLoadEvent } from 'primeng/table';
 import { TranslateService } from '@ngx-translate/core';
 import { DataTableCellDirective } from './data-table-cell.directive';
-import type { DataTableColumn, SortChange, SortDirection } from './data-table.models';
+import { DataTableExpansionDirective } from './table-expansion.directive';
+import { DataTableFiltersDirective } from './table-filters.directive';
+import { TableColumnFilterComponent } from './table-column-filter.component';
+import { TableToolbarComponent } from './table-toolbar.component';
+import { loadVisibleColumnKeys, saveVisibleColumnKeys } from './table-column-visibility.util';
+import type { DataTableColumn, RecordStatusFilter, SortChange, SortDirection, TableExportRequest } from './data-table.models';
 
 /**
- * Server-side paged/sorted table -- it never slices `items` itself, it just tells the caller
- * (via pageChange/sortChange) what page and sort order was requested, matching the backend's
- * offset-pagination + keyset-pagination split. Thin wrapper over PrimeNG's p-table in lazy mode;
- * onLazyLoad fires on init and on every page/sort change combined, so pageChange/sortChange only
- * re-emit when the corresponding value actually changed, to match the old, more granular API.
+ * The one table every list page in the system renders through -- a thin wrapper over PrimeNG's
+ * `p-table` that standardises the chrome around it (title, search, a Filters panel, a Columns
+ * visibility picker, CSV export, and the existing/deleted/all status filter) while leaving the
+ * table body's per-column rendering to the host via `columns()` + the `glCell` escape-hatch
+ * directive, same as before this grew the rest of the chrome.
+ *
+ * Two independent axes the host chooses per table, each opt-in and backward compatible:
+ * - `lazy` (default true): server-paged/sorted, exactly as before -- the table never slices
+ *   `items()` itself, it just reports page/sort requests via `pageChange`/`sortChange`. Set it
+ *   false for a small, already-whole-array table (e.g. a reference list with no paging).
+ * - `expandable` + a projected `<ng-template glExpansion let-row>`: adds a leading chevron column
+ *   that opens PrimeNG's own row-expansion panel, same mechanism the few hand-rolled consumers
+ *   already use (`pRowToggler` mutates the table's own expansion state; this component never reads
+ *   it back, same as those).
+ *
+ * Owns a card around the whole thing (title/description, the toolbar row, and the table itself) so
+ * they read as one widget instead of a toolbar floating above an unrelated table -- the header
+ * feedback this went through twice before landing here. What it still deliberately does NOT own:
+ * the page-level result-count bar, empty/loading/error states, or cursor "load more" paging --
+ * `his-inventory-list-page` already centralises that one level up, and the two layers compose (a
+ * page can wrap this table's card in that, unchanged).
  */
 @Component({
   selector: 'gl-data-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TableModule, NgTemplateOutlet],
+  imports: [ButtonModule, NgTemplateOutlet, TableColumnFilterComponent, TableModule, TableToolbarComponent],
   template: `
-    <p-table
-      [value]="tableValue()"
-      [lazy]="true"
-      [paginator]="totalCount() > pageSize()"
-      [rows]="pageSize()"
-      [first]="pageIndex() * pageSize()"
-      [totalRecords]="totalCount()"
-      [loading]="loading()"
-      [customSort]="true"
-      [sortField]="sortKey()"
-      [sortOrder]="sortDirection() === 'desc' ? -1 : 1"
-      [rowHover]="clickableRows()"
-      [tableStyleClass]="clickableRows() ? 'gl-data-table--clickable' : ''"
-      (onLazyLoad)="onLazyLoad($event)"
-    >
-      <ng-template #header>
-        <tr>
-          @for (column of columns(); track column.key) {
-            <th [pSortableColumn]="column.sortable ? column.key : undefined">
-              {{ column.header }}
-              @if (column.sortable) {
-                <p-sort-icon [field]="column.key" />
-              }
-            </th>
-          }
-        </tr>
-      </ng-template>
-      <ng-template #body let-row>
-        <tr (click)="rowClick.emit(row)">
-          @for (column of columns(); track column.key) {
-            <td>
-              @if (cellTemplateFor(column); as tpl) {
-                <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
-              } @else {
-                {{ cellValue(row, column) }}
-              }
-            </td>
-          }
-        </tr>
-      </ng-template>
-      <ng-template #emptymessage>
-        <tr>
-          <td [attr.colspan]="columns().length" class="gl-data-table__empty">{{ emptyMessage() }}</td>
-        </tr>
-      </ng-template>
-    </p-table>
+    <div class="gl-data-table-card">
+      <gl-table-toolbar
+        [title]="title()"
+        [description]="description()"
+        [searchable]="searchable()"
+        [search]="search()"
+        (searchChange)="searchChange.emit($event)"
+        [showFiltersButton]="showFiltersButton()"
+        [filtersTemplate]="filtersTemplateRef()"
+        [activeFilterSummary]="activeFilterSummary()"
+        (clearFilters)="clearFilters.emit()"
+        [showColumnPicker]="columnPicker()"
+        [columns]="columns()"
+        [visibleKeys]="visibleKeys()"
+        (visibleKeysChange)="onVisibleKeysChange($event)"
+        [exportRequest]="exportRequest()"
+        [statusFilter]="statusFilterConfig() ? statusFilter() : null"
+        (statusFilterChange)="statusFilterChange.emit($event)"
+      />
+
+      <p-table
+        [value]="tableValue()"
+        [lazy]="lazy()"
+        [paginator]="lazy() && totalCount() > pageSize()"
+        [rows]="pageSize()"
+        [first]="pageIndex() * pageSize()"
+        [totalRecords]="totalCount()"
+        [loading]="loading()"
+        [customSort]="true"
+        [sortField]="sortKey()"
+        [sortOrder]="sortDirection() === 'desc' ? -1 : 1"
+        [rowHover]="clickableRows()"
+        [tableStyleClass]="clickableRows() ? 'gl-data-table--clickable' : ''"
+        [dataKey]="rowKey()"
+        [scrollable]="scrollable()"
+        [scrollHeight]="scrollHeight()"
+        [expandedRowKeys]="expandedRowKeys()"
+        (onLazyLoad)="onLazyLoad($event)"
+      >
+        <ng-template #header>
+          <tr>
+            @if (expandable()) {
+              <th style="width: 2.5rem"></th>
+            }
+            @for (column of visibleColumns(); track column.key) {
+              <th [pSortableColumn]="column.sortable ? column.key : undefined">
+                <span class="gl-data-table__header-cell">
+                  <span class="gl-data-table__header-text">
+                    {{ column.header }}
+                    @if (column.sortable) {
+                      <p-sort-icon [field]="column.key" />
+                    }
+                  </span>
+                  @if (column.filterable) {
+                    <gl-table-column-filter
+                      [value]="columnFilters()[column.key] || ''"
+                      (valueChange)="onColumnFilterChange(column.key, $event)"
+                    />
+                  }
+                </span>
+              </th>
+            }
+          </tr>
+        </ng-template>
+        <ng-template #body let-row let-expanded="expanded">
+          <tr (click)="rowClick.emit(row)">
+            @if (expandable()) {
+              <td>
+                <p-button
+                  type="button"
+                  [pRowToggler]="row"
+                  [text]="true"
+                  [rounded]="true"
+                  size="small"
+                  [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
+                />
+              </td>
+            }
+            @for (column of visibleColumns(); track column.key) {
+              <td>
+                @if (cellTemplateFor(column); as tpl) {
+                  <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
+                } @else {
+                  {{ cellValue(row, column) }}
+                }
+              </td>
+            }
+          </tr>
+        </ng-template>
+        @if (expandable()) {
+          <ng-template #expandedrow let-row>
+            <tr>
+              <td [attr.colspan]="visibleColumns().length + 1">
+                @if (expansionTemplateRef(); as tpl) {
+                  <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
+                }
+              </td>
+            </tr>
+          </ng-template>
+        }
+        <ng-template #emptymessage>
+          <tr>
+            <td [attr.colspan]="visibleColumns().length + (expandable() ? 1 : 0)" class="gl-data-table__empty">{{ emptyMessage() }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
   `,
   styleUrl: './data-table.component.scss',
 })
@@ -76,13 +159,91 @@ export class DataTableComponent<T> {
   readonly sortDirection = input<SortDirection | null>(null);
   readonly loading = input(false);
   readonly clickableRows = input(false);
+  readonly rowKey = input('id');
+
+  /** Server-paged/sorted (the original behaviour) when true; a plain, already-whole array when false. */
+  readonly lazy = input(true);
+
+  readonly scrollable = input(false);
+  readonly scrollHeight = input<string | undefined>(undefined);
+
+  readonly expandable = input(false);
+
+  /** A unique, stable id for this table (e.g. `'admin-roles-list'`) -- enables persisting the Columns picker's choice. Omit to keep it session-only. */
+  readonly tableId = input<string | null>(null);
+
+  readonly title = input<string | null>(null);
+  /** A one-line subtitle under the title explaining what this table is for. */
+  readonly description = input<string | null>(null);
+
+  readonly searchable = input(false);
+  readonly search = input('');
+  readonly searchChange = output<string>();
+
+  readonly showFiltersButton = input(false);
+  readonly activeFilterSummary = input<readonly string[]>([]);
+  readonly clearFilters = output<void>();
+
+  /** Per-column filter values, keyed by `DataTableColumn.key` -- only columns with `filterable: true` show the icon. */
+  readonly columnFilters = input<Readonly<Record<string, string>>>({});
+  readonly columnFiltersChange = output<Record<string, string>>();
+
+  readonly columnPicker = input(false);
+
+  readonly exportRequest = input<TableExportRequest | null>(null);
+
+  /** Whether this table offers the Existing/Deleted/All control at all -- most tables don't. */
+  readonly statusFilterConfig = input(false);
+  readonly statusFilter = input<RecordStatusFilter>('ActiveOnly');
+  readonly statusFilterChange = output<RecordStatusFilter>();
 
   readonly pageChange = output<number>();
   readonly sortChange = output<SortChange>();
   readonly rowClick = output<T>();
 
   private readonly cellTemplates = contentChildren(DataTableCellDirective);
+  private readonly expansionTemplates = contentChildren(DataTableExpansionDirective);
+  private readonly filterTemplates = contentChildren(DataTableFiltersDirective);
+
   private readonly translate = inject(TranslateService);
+
+  protected readonly expandedRowKeys = signal<Record<string, boolean>>({});
+
+  protected readonly visibleKeys = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * False until the one-time derivation below has run. `visibleColumns` falls back to the plain
+   * default set while this is false, rather than to `visibleKeys` (still empty at that point) --
+   * otherwise the table would render with zero columns for the first tick after the real columns
+   * arrive (signal `input()` values aren't available at construction time, so this can't be seeded
+   * synchronously in the constructor).
+   */
+  private readonly columnsReady = signal(false);
+
+  constructor() {
+    effect(() => {
+      const columns = this.columns();
+
+      if (this.columnsReady() || columns.length === 0) {
+        return;
+      }
+
+      this.visibleKeys.set(this.deriveInitialVisibleKeys(columns));
+      this.columnsReady.set(true);
+    });
+  }
+
+  protected readonly visibleColumns = computed(() => {
+    const columns = this.columns();
+
+    return this.columnsReady()
+      ? columns.filter((column) => this.visibleKeys().has(column.key))
+      : columns.filter((column) => column.alwaysVisible || column.defaultVisible !== false);
+  });
+
+  protected readonly expansionTemplateRef = computed(() => this.expansionTemplates()[0]?.templateRef ?? null);
+
+  protected readonly filtersTemplateRef = computed(() => this.filterTemplates()[0]?.templateRef ?? null);
 
   // Falls back to the previous hardcoded string when the host app's own i18n catalog
   // doesn't define the key yet (this component is shared across every module app) --
@@ -111,6 +272,10 @@ export class DataTableComponent<T> {
   }
 
   protected onLazyLoad(event: TableLazyLoadEvent): void {
+    if (!this.lazy()) {
+      return;
+    }
+
     const first = event.first ?? 0;
     const newPageIndex = Math.floor(first / this.pageSize());
 
@@ -127,5 +292,46 @@ export class DataTableComponent<T> {
         this.sortChange.emit({ key: sortField, direction });
       }
     }
+  }
+
+  protected onColumnFilterChange(key: string, value: string): void {
+    const next = { ...this.columnFilters() };
+
+    if (value) {
+      next[key] = value;
+    } else {
+      delete next[key];
+    }
+
+    this.columnFiltersChange.emit(next);
+  }
+
+  protected onVisibleKeysChange(keys: ReadonlySet<string>): void {
+    this.visibleKeys.set(keys);
+
+    const tableId = this.tableId();
+
+    if (tableId) {
+      saveVisibleColumnKeys(tableId, keys);
+    }
+  }
+
+  private deriveInitialVisibleKeys(columns: readonly DataTableColumn<T>[]): ReadonlySet<string> {
+    const tableId = this.tableId();
+    const persisted = tableId ? loadVisibleColumnKeys(tableId) : null;
+
+    if (persisted) {
+      const keys = new Set(persisted.filter((key) => columns.some((column) => column.key === key)));
+
+      for (const column of columns) {
+        if (column.alwaysVisible) {
+          keys.add(column.key);
+        }
+      }
+
+      return keys;
+    }
+
+    return new Set(columns.filter((column) => column.alwaysVisible || column.defaultVisible !== false).map((column) => column.key));
   }
 }

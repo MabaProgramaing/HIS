@@ -1,6 +1,5 @@
 import { TranslatePipe } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, output, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
@@ -26,6 +25,7 @@ import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { severityTone } from '../../shared/clinical-status';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
 
 /**
  * Screen 09 -- allergies. Active reactions are the safety-critical half of this screen, so they
@@ -37,10 +37,9 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-allergies-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
     InputTextModule,
     ReactiveFormsModule,
-    SlicePipe,
     ButtonComponent,
     InputComponent,
     SelectModule,
@@ -153,7 +152,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                 <td><his-emr-status-badge [value]="allergy.severity" kind="severity" /></td>
                 <td><his-emr-status-badge [value]="allergy.criticality" kind="severity" /></td>
                 <td><his-emr-status-badge [value]="allergy.verificationStatus" /></td>
-                <td>{{ allergy.recordedAt | slice: 0 : 10 }}</td>
+                <td>{{ allergy.recordedAt | emrWhen: 'date' }}</td>
                 <td class="allergies-tab__actions-col">
                   @if (allergy.verificationStatus === 'Unconfirmed') {
                     <gl-button variant="secondary" (pressed)="verify(allergy)">{{ 'emr.s.verify' | translate }}</gl-button>
@@ -192,7 +191,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
                   <td><his-emr-status-badge [value]="allergy.severity" kind="severity" /></td>
                   <td><his-emr-status-badge [value]="allergy.status" /></td>
                   <td><his-emr-status-badge [value]="allergy.verificationStatus" /></td>
-                  <td>{{ allergy.recordedAt | slice: 0 : 10 }}</td>
+                  <td>{{ allergy.recordedAt | emrWhen: 'date' }}</td>
                   <td class="allergies-tab__actions-col">
                     <gl-button variant="secondary" (pressed)="reactivate(allergy)">{{ 'emr.s.reactivate' | translate }}</gl-button>
                   </td>

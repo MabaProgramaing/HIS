@@ -44,7 +44,11 @@ abstract final class Gap {
 /// paddings were in use before this, which is the kind of difference nobody can name and everybody
 /// can see.
 abstract final class Shape {
-  static const cardRadius = 14.0;
+  static const cardRadius = 16.0;
+
+  /// The top corners of a bottom sheet and the corners of a dialog: larger than a card's, so a
+  /// surface laid over the page reads as over it rather than another card in the list.
+  static const sheetRadius = 24.0;
 
   /// A tappable square in a grid -- a day on the preferences calendar.
   static const cellRadius = 12.0;
@@ -61,17 +65,38 @@ abstract final class Shape {
 /// next shift, the credential warning -- still agrees with the plain ones beside it.
 final cardShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Shape.cardRadius));
 
+const fontFamily = 'IBMPlexSansArabic';
+
+/// The lift under a card. Barely there: enough that a white card separates from the warm page
+/// without the hairline having to do it alone, not so much that an amber outline stops being the
+/// thing that stands out.
+List<BoxShadow> cardShadow(Brightness brightness) => brightness == Brightness.light
+    ? const [BoxShadow(color: Color(0x0F12403E), blurRadius: 12, offset: Offset(0, 2))]
+    : const [];
+
 ThemeData buildTheme(Brightness brightness) {
+  final light = brightness == Brightness.light;
   final scheme = ColorScheme.fromSeed(
     seedColor: seedColor,
     brightness: brightness,
+  ).copyWith(
+    // The seed's generated primary drifts away from the brand teal; buttons should be the teal.
+    primary: light ? seedColor : const Color(0xFF7FC4BE),
+    onPrimary: light ? Colors.white : const Color(0xFF0F1716),
+    surface: light ? Colors.white : const Color(0xFF172120),
+    outlineVariant: light ? const Color(0xFFE3E7E6) : const Color(0xFF26302F),
   );
 
-  final background =
-      brightness == Brightness.light ? const Color(0xFFFCFBF8) : scheme.surface;
+  final background = light ? const Color(0xFFFCFBF8) : const Color(0xFF0F1716);
+  final fieldFill = light ? const Color(0xFFF7F8F7) : const Color(0xFF1C2726);
+  final fieldBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(Shape.cellRadius),
+    borderSide: BorderSide(color: scheme.outlineVariant),
+  );
 
   return ThemeData(
     colorScheme: scheme,
+    fontFamily: fontFamily,
     scaffoldBackgroundColor: background,
 
     // One surface from the status bar down. Material's default tints the bar a step away from the
@@ -92,7 +117,7 @@ ThemeData buildTheme(Brightness brightness) {
     // out, and it cannot while every card beside it is lifted off the page.
     cardTheme: CardThemeData(
       elevation: 0,
-      color: background,
+      color: scheme.surface,
       surfaceTintColor: Colors.transparent,
       margin: EdgeInsets.zero,
       shape: cardShape,
@@ -107,15 +132,56 @@ ThemeData buildTheme(Brightness brightness) {
       indicatorColor: shiftFill,
     ),
 
-    inputDecorationTheme: const InputDecorationTheme(
-      border: OutlineInputBorder(),
+    inputDecorationTheme: InputDecorationTheme(
       filled: true,
+      fillColor: fieldFill,
+      border: fieldBorder,
+      enabledBorder: fieldBorder,
+      focusedBorder: fieldBorder.copyWith(
+        borderSide: BorderSide(color: scheme.primary, width: 1.5),
+      ),
+      errorBorder: fieldBorder.copyWith(borderSide: const BorderSide(color: unavailableInk)),
+      focusedErrorBorder: fieldBorder.copyWith(
+        borderSide: const BorderSide(color: unavailableInk, width: 1.5),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(64, 48),
+        shape: const StadiumBorder(),
+        side: BorderSide(color: scheme.outline),
+        textStyle: const TextStyle(fontFamily: fontFamily, fontWeight: FontWeight.w600),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Shape.pillRadius)),
+      side: BorderSide(color: scheme.outlineVariant),
+      backgroundColor: scheme.surface,
+      selectedColor: shiftFill,
+      checkmarkColor: shiftInk,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Shape.sheetRadius)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Shape.sheetRadius)),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Shape.cellRadius)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(52),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(fontFamily: fontFamily, fontSize: 16, fontWeight: FontWeight.w700),
       ),
     ),
 

@@ -25,6 +25,7 @@ import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { localDay } from '../../shared/local-time';
 
 /**
  * Screens 10 and 11 -- the medication list and prescribing. What the patient is on right now is
@@ -489,8 +490,8 @@ export class MedicationsTabComponent implements OnInit {
     return this.encounters().map((encounter) => ({
       label:
         encounter.status === 'InProgress'
-          ? this.translate.instant('emr.s.encounterOptionOpen', { date: encounter.startedAt.slice(0, 10), reason: encounter.reason })
-          : `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`,
+          ? this.translate.instant('emr.s.encounterOptionOpen', { date: localDay(encounter.startedAt), reason: encounter.reason })
+          : `${localDay(encounter.startedAt)} — ${encounter.reason}`,
       value: encounter.id,
     }));
   });

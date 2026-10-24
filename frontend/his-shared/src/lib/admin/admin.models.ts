@@ -8,6 +8,8 @@ export interface AppUserSummary {
   isActive: boolean;
   createdAt: string;
   roles: readonly string[];
+  isDeleted: boolean;
+  deletedAt: string | null;
 }
 
 export interface RoleSummary {
@@ -15,6 +17,8 @@ export interface RoleSummary {
   name: string;
   description: string;
   permissionCodes: readonly string[];
+  isDeleted: boolean;
+  deletedAt: string | null;
 }
 
 export interface PermissionSummary {

@@ -1,6 +1,5 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -20,6 +19,7 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 interface CompareRow {
   name: string;
@@ -31,7 +31,7 @@ interface CompareRow {
 @Component({
   selector: 'his-emr-medication-reconciliation-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SlicePipe, SelectModule, TableModule, SectionCardComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="medication-reconciliation-tab">
       <his-emr-section
@@ -133,7 +133,7 @@ interface CompareRow {
                 <td>
                   @if (row.decision; as decision) {
                     {{ decision.classification | emrEnum }}
-                    <small>{{ decision.performedAt | slice: 0 : 10 }}{{ decision.notes ? ' — ' + decision.notes : '' }}</small>
+                    <small>{{ decision.performedAt | emrWhen: 'date' }}{{ decision.notes ? ' — ' + decision.notes : '' }}</small>
                   } @else if (row.home && !row.hospital) {
                     <strong>{{ 'emr.s.noDecisionRecorded' | translate }}</strong>
                   } @else {
@@ -172,7 +172,7 @@ interface CompareRow {
             </ng-template>
             <ng-template #body let-reconciliation>
               <tr>
-                <td>{{ reconciliation.performedAt | slice: 0 : 10 }}</td>
+                <td>{{ reconciliation.performedAt | emrWhen: 'date' }}</td>
                 <td class="medication-reconciliation-tab__name">{{ medicationName(reconciliation.medicationOrderId) }}</td>
                 <td>{{ reconciliation.transitionType | emrEnum }}</td>
                 <td>{{ reconciliation.classification | emrEnum }}</td>
@@ -208,7 +208,7 @@ export class MedicationReconciliationTabComponent implements OnInit {
   protected readonly classificationOptions = MEDICATION_RECONCILIATION_CLASSIFICATION_OPTIONS;
 
   protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${encounter.startedAt.slice(0, 10)} — ${encounter.reason}`, value: encounter.id })),
+    this.encounters().map((encounter) => ({ label: `${localDay(encounter.startedAt)} — ${encounter.reason}`, value: encounter.id })),
   );
 
   protected readonly medicationOptions = computed(() =>

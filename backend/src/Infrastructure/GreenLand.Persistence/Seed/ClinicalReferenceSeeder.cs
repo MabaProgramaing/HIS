@@ -129,6 +129,44 @@ public static class ClinicalReferenceSeeder
                 ("ML", "mL", null), ("L", "L", null), ("CM", "cm", null), ("MMHG", "mmHg", null),
                 ("BPM", "bpm", null), ("CELSIUS", "°C", null), ("PERCENT", "%", null), ("MMOLL", "mmol/L", null),
             }),
+            ("nursing-task-type", "Nursing Task Types", "أنواع مهام التمريض", new (string, string, string?)[]
+            {
+                ("REPOSITION", "Reposition patient (pressure care)", "تغيير وضعية المريض (العناية بنقاط الضغط)"),
+                ("VITALS-CHECK", "Vital signs check", "قياس العلامات الحيوية"),
+                ("GLUCOSE-CHECK", "Blood glucose check", "قياس سكر الدم"),
+                ("WOUND-DRESSING", "Wound dressing change", "تغيير ضماد الجرح"),
+                ("IV-SITE-CHECK", "IV cannula site check", "فحص موضع الكانيولا الوريدية"),
+                ("CATHETER-CARE", "Urinary catheter care", "العناية بالقسطرة البولية"),
+                ("FLUID-BALANCE", "Fluid balance review", "مراجعة توازن السوائل"),
+                ("FALL-RISK-CHECK", "Fall-risk safety check", "فحص السلامة من خطر السقوط"),
+                ("PAIN-REASSESS", "Pain reassessment", "إعادة تقييم الألم"),
+                ("MOUTH-CARE", "Mouth care", "العناية بالفم"),
+                ("HYGIENE", "Personal hygiene / bed bath", "النظافة الشخصية / الحمام في السرير"),
+                ("MOBILISE", "Mobilise patient", "تحريك المريض ومساعدته على المشي"),
+                ("SPECIMEN", "Collect specimen", "جمع عينة"),
+                ("EDUCATION", "Patient / family education", "تثقيف المريض أو الأسرة"),
+                ("OTHER", "Other nursing task", "مهمة تمريضية أخرى"),
+            }),
+            ("reason-task-cancellation", "Nursing Task Cancellation Reasons", "أسباب إلغاء مهام التمريض", new (string, string, string?)[]
+            {
+                ("NO-LONGER-NEEDED", "No longer clinically needed", "لم تعد ضرورية سريرياً"),
+                ("PATIENT-OFF-WARD", "Patient off the ward", "المريض خارج القسم"),
+                ("PATIENT-REFUSED", "Patient refused", "رفض المريض"),
+                ("DUPLICATE", "Duplicate task", "مهمة مكررة"),
+                ("ENTERED-IN-ERROR", "Created in error", "أُنشئت بالخطأ"),
+                ("PATIENT-DISCHARGED", "Patient discharged", "خرج المريض"),
+                ("OTHER", "Other", "أخرى"),
+            }),
+            ("reason-entered-in-error", "Entered-in-Error Reasons", "أسباب الإدخال الخاطئ", new (string, string, string?)[]
+            {
+                ("WRONG-PATIENT", "Recorded on the wrong patient", "سُجّل على المريض الخطأ"),
+                ("WRONG-VALUE", "Wrong value entered", "قيمة خاطئة"),
+                ("WRONG-UNIT", "Wrong unit of measure", "وحدة قياس خاطئة"),
+                ("WRONG-TIME", "Wrong date or time", "تاريخ أو وقت خاطئ"),
+                ("DUPLICATE", "Duplicate entry", "إدخال مكرر"),
+                ("DEVICE-ERROR", "Measurement device error", "خطأ في جهاز القياس"),
+                ("OTHER", "Other", "أخرى"),
+            }),
             ("reason-cancellation", "Cancellation Reasons", "أسباب الإلغاء", new (string, string, string?)[]
             {
                 ("PATIENT-REFUSED", "Patient refused", "رفض المريض"),

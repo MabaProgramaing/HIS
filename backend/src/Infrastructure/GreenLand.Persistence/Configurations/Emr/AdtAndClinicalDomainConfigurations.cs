@@ -20,6 +20,7 @@ public sealed class WardConfiguration : IEntityTypeConfiguration<Ward>
         builder.Property(x => x.NameAr).HasMaxLength(200);
         builder.Property(x => x.CreatedAt).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
+        builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ChargeNurseId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => x.Code).IsUnique();
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
@@ -254,6 +255,8 @@ public sealed class FollowUpConfiguration : IEntityTypeConfiguration<FollowUp>
         builder.Property(x => x.Reason).HasMaxLength(1000);
         builder.Property(x => x.Instructions).HasMaxLength(2000);
         builder.Property(x => x.AppointmentReference).HasMaxLength(200);
+        builder.Property(x => x.RequiredOutcomeInstrumentCodes).HasMaxLength(200);
+        builder.Ignore(x => x.RequiredOutcomeInstruments);
         builder.Property(x => x.Status).IsRequired().HasConversion<string>().HasMaxLength(16);
         builder.Property(x => x.CreatedAt).IsRequired();
         builder.Property(x => x.RowVersion).IsConcurrencyToken();
@@ -262,7 +265,10 @@ public sealed class FollowUpConfiguration : IEntityTypeConfiguration<FollowUp>
         builder.HasOne<Encounter>().WithMany().HasForeignKey(x => x.EncounterId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.SpecialtyItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ResponsibleProviderId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
 
+        // One follow-up per appointment.
+        builder.HasIndex(x => x.AppointmentId).IsUnique().HasFilter("\"AppointmentId\" IS NOT NULL AND \"IsDeleted\" = false");
         builder.HasIndex(x => new { x.PatientId, x.Status });
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
     }
@@ -329,5 +335,18 @@ public sealed class TriageAssessmentConfiguration : IEntityTypeConfiguration<Tri
 
         builder.HasIndex(x => new { x.PatientId, x.EncounterId });
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}
+
+public sealed class NursingTaskTypeSettingConfiguration : IEntityTypeConfiguration<NursingTaskTypeSetting>
+{
+    public void Configure(EntityTypeBuilder<NursingTaskTypeSetting> builder)
+    {
+        builder.ToTable("NursingTaskTypeSettings", "emr");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+        builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.TaskTypeItemId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.TaskTypeItemId).IsUnique().HasFilter("\"IsDeleted\" = false");
     }
 }

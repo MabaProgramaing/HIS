@@ -384,7 +384,7 @@ export class InsuranceClaimsPage {
     this.translate.currentLang();
     return [
       { value: null, label: this.translate.instant('emr.ins.allClaims') },
-      ...(['Draft', 'Submitted', 'Settled'] as ClaimBatchStatus[]).map((s) => ({ value: s, label: this.translate.instant('emr.ins.stage' + s) })),
+      ...(['Draft', 'Submitted', 'Settled'] as ClaimBatchStatus[]).map((s) => ({ value: s, label: this.translate.instant(`emr.ins.stage${s}`) })),
     ];
   });
 

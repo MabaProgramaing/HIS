@@ -55,6 +55,8 @@ export function isFamily(row: InventoryNavRow): row is InventoryNavFamily {
 export const INVENTORY_NAV_ROWS: readonly InventoryNavRow[] = [
   // Where the module opens, and the one row that is not a family.
   { key: 'nav.dashboard', icon: 'pi-home', routerLink: '/dashboard', permission: 'inventory:dashboard:read' },
+  // The building itself, shared with the EMR: where every department and store physically is.
+  { key: 'nav.hospitalMap', icon: 'pi-map', routerLink: '/hospital-map', permission: 'facility:map:read' },
 
   {
     key: 'navHub.catalogue',

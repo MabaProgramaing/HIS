@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { TableModule } from 'primeng/table';
@@ -14,6 +13,7 @@ import { BIOLOGICAL_SEX_OPTIONS, calculateAge, PatientSearchResult } from './pat
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
 import { PatientService } from './patient.service';
+import { EmrWhenPipe } from '../shared/local-time';
 
 /**
  * Screen 02 -- patient search. One box searches every identifier the searcher might be holding
@@ -27,14 +27,13 @@ import { PatientService } from './patient.service';
 @Component({
   selector: 'his-emr-patient-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [EmrWhenPipe, 
     TranslatePipe,
     ClinicalLookupComponent,
     AppShellLayoutComponent,
     ButtonComponent,
     PageHeaderComponent,
     FormsModule,
-    SlicePipe,
     RouterLink,
     EmrNavComponent,
     TableModule,
@@ -253,7 +252,7 @@ import { PatientService } from './patient.service';
                   </td>
                   <td class="plist__nowrap">
                     @if (patient.lastEncounterAt) {
-                      <span dir="ltr">{{ patient.lastEncounterAt | slice: 0 : 10 }}</span>
+                      <span dir="ltr">{{ patient.lastEncounterAt | emrWhen: 'date' }}</span>
                       <span class="plist__sub">{{ encounterTypeKey(patient.lastEncounterType) | translate }}</span>
                     } @else {
                       <span class="plist__muted">{{ 'emr.s.neverSeen' | translate }}</span>

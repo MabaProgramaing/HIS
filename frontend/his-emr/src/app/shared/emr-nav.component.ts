@@ -77,6 +77,12 @@ export class EmrNavComponent {
       permission: 'emr:queue:read',
     },
     {
+      label: 'Nursing Tasks',
+      icon: 'pi-check-square',
+      routerLink: '/nursing-tasks',
+      permission: 'emr:nursing-tasks:read',
+    },
+    {
       label: 'Insurance Claims',
       icon: 'pi-send',
       routerLink: '/insurance-claims',
@@ -96,6 +102,12 @@ export class EmrNavComponent {
       icon: 'pi-building',
       routerLink: '/ward-board',
       permission: 'emr:adt:read',
+    },
+    {
+      label: 'Hospital Map',
+      icon: 'pi-map',
+      routerLink: '/hospital-map',
+      permission: 'facility:map:read',
     },
     {
       label: 'ED Board',
@@ -180,6 +192,18 @@ export class EmrNavComponent {
       icon: 'pi-tags',
       routerLink: '/service-prices',
       permission: 'billing:services:manage',
+    },
+    {
+      label: 'Outcome Instruments',
+      icon: 'pi-chart-bar',
+      routerLink: '/outcome-instruments',
+      permission: 'emr:outcome-measures:manage',
+    },
+    {
+      label: 'Nursing Task Escalation',
+      icon: 'pi-stopwatch',
+      routerLink: '/nursing-task-settings',
+      permission: 'emr:nursing-tasks:supervise',
     },
     {
       label: 'Insurance Payers',

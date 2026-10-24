@@ -10,7 +10,6 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { SlicePipe } from '@angular/common';
 import { Problem } from '../../problems/problem.models';
 import { ProblemService } from '../../problems/problem.service';
 import { MedicationOrder } from '../../medication-orders/medication-order.models';
@@ -49,6 +48,11 @@ import {
   RailTone,
 } from '../profile/rail-list-card.component';
 import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrWhenPipe } from '../../shared/local-time';
+import { PermissionService } from '@greenland/his-shared';
+import { OutcomesCardComponent } from '../profile/outcomes-card.component';
+import { OutcomeInstrumentEntry, OutcomeMeasure } from '../../outcome-measures/outcome-measure.models';
+import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.service';
 
 /**
  * Screen 04 -- the patient profile overview (Figma "Patient-Profile"). It answers, without
@@ -62,15 +66,15 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-overview-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, 
     TranslatePipe,
-    SlicePipe,
     EncounterCardComponent,
     InjuryCardComponent,
     TreatmentCardComponent,
     HighlightsCardComponent,
     VitalsCardComponent,
     RailListCardComponent,
+    OutcomesCardComponent,
   ],
   template: `
     <div class="profile">
@@ -105,7 +109,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
               <div>
                 <dt>{{ 'emr.s.admitted' | translate }}</dt>
                 <dd>
-                  {{ admission.admittedAt | slice: 0 : 10 }} ({{
+                  {{ admission.admittedAt | emrWhen: 'date' }} ({{
                     'emr.s.stayDay'
                       | translate
                         : { day: lengthOfStayDays(admission.admittedAt) + 1 }
@@ -154,6 +158,14 @@ import { EmrEnumPipe } from '../../shared/enum-label';
           [vitals]="latestVitals()"
           (openTab)="openTab.emit($event)"
         />
+
+        @if (canReadOutcomes()) {
+          <his-emr-outcomes-card
+            [instruments]="outcomeInstruments()"
+            [measures]="outcomeMeasures()"
+            (openTab)="openTab.emit($event)"
+          />
+        }
 
         <his-emr-rail-list-card
           titleKey="emr.s.recentTestsImaging"
@@ -272,6 +284,12 @@ export class OverviewTabComponent implements OnInit {
   private readonly carePlanService = inject(CarePlanService);
   private readonly referralService = inject(ReferralService);
   private readonly translate = inject(TranslateService);
+  private readonly outcomeMeasureService = inject(OutcomeMeasureService);
+  private readonly permissionService = inject(PermissionService);
+
+  protected readonly canReadOutcomes = computed(() => this.permissionService.hasPermission('emr:outcome-measures:read'));
+  protected readonly outcomeInstruments = signal<OutcomeInstrumentEntry[]>([]);
+  protected readonly outcomeMeasures = signal<OutcomeMeasure[]>([]);
 
   protected readonly lengthOfStayDays = lengthOfStayDays;
 
@@ -444,6 +462,17 @@ export class OverviewTabComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    if (this.canReadOutcomes()) {
+      this.outcomeMeasureService.instruments().subscribe({
+        next: (instruments) => this.outcomeInstruments.set(instruments),
+        error: () => this.outcomeInstruments.set([]),
+      });
+      this.outcomeMeasureService.forPatient(this.patientId).subscribe({
+        next: (measures) => this.outcomeMeasures.set(measures),
+        error: () => this.outcomeMeasures.set([]),
+      });
+    }
+
     this.problemService.listForPatient(this.patientId, 'Active').subscribe({
       next: (problems) => this.activeProblems.set(problems),
       error: () => this.activeProblems.set([]),

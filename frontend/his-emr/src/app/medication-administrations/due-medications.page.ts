@@ -5,6 +5,7 @@ import { ToastService } from '@greenland/his-shared';
 import { WorklistColumn, WorklistPageComponent } from '../shared/worklist-page.component';
 import { DueMedicationWorklistItem, MedicationAdministrationService } from './medication-administration.service';
 import { enumLabel } from '../shared/enum-label';
+import { localDateTime } from '../shared/local-time';
 
 /** Screen 52 worklist -- the nursing medication round: doses due within the hour, and any already late. */
 @Component({
@@ -45,7 +46,7 @@ export class DueMedicationsPage {
     { header: this.translate.instant('emr.s.medication'), value: (row) => row.medicationName },
     { header: this.translate.instant('emr.s.dose'), value: (row) => row.dose ?? '—' },
     { header: this.translate.instant('emr.s.route'), value: (row) => enumLabel(this.translate, row.route, (raw) => raw) },
-    { header: this.translate.instant('emr.s.due'), value: (row) => row.scheduledAt.slice(0, 16).replace('T', ' ') },
+    { header: this.translate.instant('emr.s.due'), value: (row) => localDateTime(row.scheduledAt) },
     { header: this.translate.instant('emr.s.doseState'), value: (row) => (row.isOverdue ? 'Late' : 'Due'), kind: 'status' },
   ];
 

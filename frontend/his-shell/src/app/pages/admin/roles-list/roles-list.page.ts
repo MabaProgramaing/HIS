@@ -14,10 +14,12 @@ import {
   type AppError,
   type DataTableColumn,
   type PermissionSummary,
+  type RecordStatusFilter,
   type RoleSummary,
 } from '@greenland/his-shared';
 
 const PAGE_SIZE = 20;
+const EXPORT_PAGE_SIZE = 200;
 
 @Component({
   selector: 'his-shell-roles-list-page',
@@ -51,11 +53,33 @@ export class RolesListPage {
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly permissions = signal<readonly PermissionSummary[]>([]);
 
+  protected readonly search = signal('');
+  protected readonly statusFilter = signal<RecordStatusFilter>('ActiveOnly');
+  protected readonly columnFilters = signal<Record<string, string>>({});
+
   protected readonly columns: readonly DataTableColumn<RoleSummary>[] = [
-    { key: 'name', header: 'Name' },
-    { key: 'description', header: 'Description' },
+    { key: 'name', header: 'Name', alwaysVisible: true, filterable: true },
+    { key: 'description', header: 'Description', filterable: true },
     { key: 'permissionCodes', header: 'Permissions', cell: (row) => `${row.permissionCodes.length} granted` },
+    { key: 'status', header: 'Status', cell: (row) => (row.isDeleted ? 'Deleted' : 'Active') },
   ];
+
+  protected readonly exportRequest = computed(() => {
+    const filters = this.columnFilters();
+
+    return {
+      path: '/roles',
+      params: {
+        pageNumber: 1,
+        pageSize: EXPORT_PAGE_SIZE,
+        search: this.search() || undefined,
+        deletedFilter: this.statusFilter(),
+        nameFilter: filters['name'] || undefined,
+        descriptionFilter: filters['description'] || undefined,
+      },
+      name: 'roles',
+    };
+  });
 
   protected readonly form = this.fb.nonNullable.group({
     name: ['', Validators.required],
@@ -72,6 +96,24 @@ export class RolesListPage {
 
   protected onPageChange(pageIndex: number): void {
     this.pageIndex.set(pageIndex);
+    this.loadRoles();
+  }
+
+  protected onSearchChange(search: string): void {
+    this.search.set(search);
+    this.pageIndex.set(0);
+    this.loadRoles();
+  }
+
+  protected onStatusFilterChange(statusFilter: RecordStatusFilter): void {
+    this.statusFilter.set(statusFilter);
+    this.pageIndex.set(0);
+    this.loadRoles();
+  }
+
+  protected onColumnFiltersChange(columnFilters: Record<string, string>): void {
+    this.columnFilters.set(columnFilters);
+    this.pageIndex.set(0);
     this.loadRoles();
   }
 
@@ -116,16 +158,23 @@ export class RolesListPage {
   private loadRoles(): void {
     this.loading.set(true);
 
-    this.rolesService.list(this.pageIndex() + 1, PAGE_SIZE).subscribe({
-      next: (page) => {
-        this.roles.set(page.items);
-        this.totalCount.set(page.totalCount);
-        this.loading.set(false);
-      },
-      error: (error: AppError) => {
-        this.loading.set(false);
-        this.errorMessage.set(error.detail);
-      },
-    });
+    const filters = this.columnFilters();
+
+    this.rolesService
+      .list(this.pageIndex() + 1, PAGE_SIZE, this.search() || undefined, this.statusFilter(), {
+        nameFilter: filters['name'],
+        descriptionFilter: filters['description'],
+      })
+      .subscribe({
+        next: (page) => {
+          this.roles.set(page.items);
+          this.totalCount.set(page.totalCount);
+          this.loading.set(false);
+        },
+        error: (error: AppError) => {
+          this.loading.set(false);
+          this.errorMessage.set(error.detail);
+        },
+      });
   }
 }

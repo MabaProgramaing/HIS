@@ -18,7 +18,9 @@ public sealed class GetRoleByIdQueryHandler(IApplicationDbContext dbContext)
                 r.Id,
                 r.Name,
                 r.Description,
-                r.Permissions.Select(p => p.Code).ToList()))
+                r.Permissions.Select(p => p.Code).ToList(),
+                r.IsDeleted,
+                r.DeletedAt))
             .FirstOrDefaultAsync(cancellationToken);
 
         return dto is null

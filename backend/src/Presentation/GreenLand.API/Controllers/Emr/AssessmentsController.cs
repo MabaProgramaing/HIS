@@ -1,6 +1,6 @@
 using GreenLand.API.Extensions;
 using GreenLand.Application.Features.Emr.Assessments.Commands.RecordAssessment;
-using GreenLand.Application.Features.Emr.Assessments.Commands.UpdateAssessment;
+using GreenLand.Application.Features.Emr.Assessments.Commands.CorrectAssessment;
 using GreenLand.Application.Features.Emr.Assessments.Queries.ListAssessmentsForPatient;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -28,13 +28,19 @@ public sealed class AssessmentsController(ISender sender) : ControllerBase
         return result.ToActionResult(this);
     }
 
-    [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateAssessmentCommand command, CancellationToken cancellationToken)
-    {
-        if (id != command.Id)
-            return BadRequest();
+    /// <summary>
+    /// Corrects an assessment: the original is marked entered in error (coded reason) and the corrected one
+    /// replaces it. Recorded assessments are never edited in place.
+    /// </summary>
+    [HttpPost("{id:guid}/corrections")]
+    public async Task<IActionResult> Correct(Guid id, [FromBody] CorrectAssessmentRequest request, CancellationToken cancellationToken)
+        => (await sender.Send(
+            new CorrectAssessmentCommand(id, request.ReasonItemId, request.Score, request.Interpretation, request.Findings, request.Notes),
+            cancellationToken)).ToActionResult(this);
 
-        var result = await sender.Send(command, cancellationToken);
-        return result.ToActionResult(this);
-    }
+    [HttpPut("{id:guid}/entered-in-error")]
+    public async Task<IActionResult> MarkEnteredInError(Guid id, [FromBody] EnteredInErrorRequest request, CancellationToken cancellationToken)
+        => (await sender.Send(new MarkAssessmentEnteredInErrorCommand(id, request.ReasonItemId), cancellationToken)).ToActionResult(this);
 }
+
+public sealed record CorrectAssessmentRequest(Guid ReasonItemId, decimal? Score, string? Interpretation, string Findings, string? Notes);

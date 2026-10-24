@@ -112,17 +112,18 @@ describe('InventoryNavComponent', () => {
     expect(items[1].tabs).toBeTruthy();
   });
 
-  it('renders twelve rows for a user who holds everything', () => {
+  it('renders thirteen rows for a user who holds everything', () => {
     // The whole point of the change is this number: 50 rows became 12, and no page was lost -- the
-    // tab counts below add back up to the original 50 entries.
+    // tab counts below add back up to the original 50 entries. The hospital map (shared with the
+    // EMR) is the thirteenth row and the 51st page.
     const items = createWith(allEntries.map((entry) => entry.permission));
 
-    expect(items).toHaveLength(12);
+    expect(items).toHaveLength(13);
 
     const pages = items.flatMap((item) => item.tabs?.map((tab) => tab.routerLink) ?? [item.routerLink]);
 
-    expect(pages).toHaveLength(50);
-    expect(new Set(pages).size).toBe(50);
+    expect(pages).toHaveLength(51);
+    expect(new Set(pages).size).toBe(51);
   });
 
   it('carries a visible tab queue count up onto its family row', () => {
@@ -175,8 +176,8 @@ describe('InventoryNavComponent', () => {
   it('files every page under exactly one row, and loses none of them', () => {
     const links = allEntries.map((entry) => entry.routerLink);
 
-    expect(links).toHaveLength(50);
-    expect(new Set(links).size).toBe(50);
+    expect(links).toHaveLength(51);
+    expect(new Set(links).size).toBe(51);
     expect(INVENTORY_NAV_ROWS.filter(isFamily)).toHaveLength(11);
   });
 
