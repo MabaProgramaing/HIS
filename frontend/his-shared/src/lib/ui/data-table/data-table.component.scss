@@ -8,4 +8,40 @@
     color: var(--gl-color-text-muted);
     padding: var(--gl-space-8);
   }
+
+  // Header: a visible band of its own, not blended into the body -- the thing the first round of
+  // feedback on this table called out by name.
+  .p-datatable-thead > tr > th {
+    background: var(--gl-color-surface, #f7f9fc);
+    color: var(--gl-color-text, #1f2937);
+    font-weight: var(--gl-font-weight-semibold, 600);
+    border-bottom: 2px solid var(--gl-color-border, #e3e8ef);
+  }
+
+  // Alternating rows: a plain surface, then a faint brand-tinted gradient, so a wide row of text
+  // still reads as "row 4" at a glance instead of one undifferentiated block.
+  .p-datatable-tbody > tr:nth-child(odd) {
+    background: var(--gl-color-bg, #ffffff);
+  }
+
+  .p-datatable-tbody > tr:nth-child(even) {
+    background: linear-gradient(135deg, var(--gl-color-canvas, #eef2f7) 0%, var(--gl-color-primary-light, #e4f2fb) 100%);
+  }
+
+  .p-datatable-tbody > tr:hover {
+    background: var(--gl-color-surface-hover, #eef3f9);
+  }
+}
+
+.gl-data-table__header-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gl-space-2, 0.5rem);
+}
+
+.gl-data-table__header-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-1, 0.25rem);
 }

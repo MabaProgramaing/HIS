@@ -5,6 +5,13 @@ import type { OffsetPagedResponse } from '../models/offset-paged-response.model'
 import type { RecordStatusFilter } from '../ui/data-table/data-table.models';
 import type { AppUserSummary, CreateAppUserRequest, UpdateAppUserRequest } from './admin.models';
 
+/** The per-column filters the Users list's filterable columns (Username/Email/Roles) narrow on, ANDed on top of `search`. */
+export interface AppUserColumnFilters {
+  usernameFilter?: string;
+  emailFilter?: string;
+  rolesFilter?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AppUsersAdminService {
   private readonly apiClient = inject(ApiClient);
@@ -14,8 +21,17 @@ export class AppUsersAdminService {
     pageSize: number,
     search?: string,
     deletedFilter?: RecordStatusFilter,
+    columnFilters?: AppUserColumnFilters,
   ): Observable<OffsetPagedResponse<AppUserSummary>> {
-    return this.apiClient.get<OffsetPagedResponse<AppUserSummary>>('/app-users', { pageNumber, pageSize, search, deletedFilter });
+    return this.apiClient.get<OffsetPagedResponse<AppUserSummary>>('/app-users', {
+      pageNumber,
+      pageSize,
+      search,
+      deletedFilter,
+      usernameFilter: columnFilters?.usernameFilter || undefined,
+      emailFilter: columnFilters?.emailFilter || undefined,
+      rolesFilter: columnFilters?.rolesFilter || undefined,
+    });
   }
 
   getById(id: string): Observable<AppUserSummary> {

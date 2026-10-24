@@ -6,6 +6,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { DataTableCellDirective } from './data-table-cell.directive';
 import { DataTableExpansionDirective } from './table-expansion.directive';
 import { DataTableFiltersDirective } from './table-filters.directive';
+import { TableColumnFilterComponent } from './table-column-filter.component';
 import { TableToolbarComponent } from './table-toolbar.component';
 import { loadVisibleColumnKeys, saveVisibleColumnKeys } from './table-column-visibility.util';
 import type { DataTableColumn, RecordStatusFilter, SortChange, SortDirection, TableExportRequest } from './data-table.models';
@@ -33,7 +34,7 @@ import type { DataTableColumn, RecordStatusFilter, SortChange, SortDirection, Ta
 @Component({
   selector: 'gl-data-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, NgTemplateOutlet, TableModule, TableToolbarComponent],
+  imports: [ButtonModule, NgTemplateOutlet, TableColumnFilterComponent, TableModule, TableToolbarComponent],
   template: `
     <gl-table-toolbar
       [title]="title()"
@@ -79,10 +80,20 @@ import type { DataTableColumn, RecordStatusFilter, SortChange, SortDirection, Ta
           }
           @for (column of visibleColumns(); track column.key) {
             <th [pSortableColumn]="column.sortable ? column.key : undefined">
-              {{ column.header }}
-              @if (column.sortable) {
-                <p-sort-icon [field]="column.key" />
-              }
+              <span class="gl-data-table__header-cell">
+                <span class="gl-data-table__header-text">
+                  {{ column.header }}
+                  @if (column.sortable) {
+                    <p-sort-icon [field]="column.key" />
+                  }
+                </span>
+                @if (column.filterable) {
+                  <gl-table-column-filter
+                    [value]="columnFilters()[column.key] || ''"
+                    (valueChange)="onColumnFilterChange(column.key, $event)"
+                  />
+                }
+              </span>
             </th>
           }
         </tr>
@@ -164,6 +175,10 @@ export class DataTableComponent<T> {
   readonly showFiltersButton = input(false);
   readonly activeFilterSummary = input<readonly string[]>([]);
   readonly clearFilters = output<void>();
+
+  /** Per-column filter values, keyed by `DataTableColumn.key` -- only columns with `filterable: true` show the icon. */
+  readonly columnFilters = input<Readonly<Record<string, string>>>({});
+  readonly columnFiltersChange = output<Record<string, string>>();
 
   readonly columnPicker = input(false);
 
@@ -269,6 +284,18 @@ export class DataTableComponent<T> {
         this.sortChange.emit({ key: sortField, direction });
       }
     }
+  }
+
+  protected onColumnFilterChange(key: string, value: string): void {
+    const next = { ...this.columnFilters() };
+
+    if (value) {
+      next[key] = value;
+    } else {
+      delete next[key];
+    }
+
+    this.columnFiltersChange.emit(next);
   }
 
   protected onVisibleKeysChange(keys: ReadonlySet<string>): void {

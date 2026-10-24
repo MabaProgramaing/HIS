@@ -7,11 +7,11 @@
 }
 
 .gl-table-filter-panel__chip {
-  background: var(--gl-color-surface-muted, #f1f3f5);
-  color: var(--gl-color-text-muted, #495057);
+  background: var(--gl-color-surface, #f7f9fc);
+  color: var(--gl-color-text-muted, #5b6472);
   border-radius: 999px;
   padding: 0.25rem 0.75rem;
-  font-size: var(--gl-font-size-sm, 0.8125rem);
+  font-size: var(--gl-font-size-sm, 0.875rem);
 }
 
 .gl-table-filter-panel__body {

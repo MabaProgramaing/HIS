@@ -22,6 +22,25 @@ public sealed class ListAppUsersQueryHandler(IApplicationDbContext dbContext)
                 u.Name.LastName.Contains(search) || u.ContactInfo.Email.Contains(search));
         }
 
+        // Per-column header filters: narrower than Search, ANDed on top of it rather than replacing it.
+        if (!string.IsNullOrWhiteSpace(request.UsernameFilter))
+        {
+            var filter = request.UsernameFilter.Trim();
+            query = query.Where(u => u.Username.Contains(filter));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.EmailFilter))
+        {
+            var filter = request.EmailFilter.Trim();
+            query = query.Where(u => u.ContactInfo.Email.Contains(filter));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.RolesFilter))
+        {
+            var filter = request.RolesFilter.Trim();
+            query = query.Where(u => u.Roles.Any(r => r.Name.Contains(filter)));
+        }
+
         query = query.OrderBy(u => u.Username).ThenBy(u => u.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);

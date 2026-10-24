@@ -59,6 +59,44 @@ public sealed class ListRolesQueryHandlerTests : IDisposable
         Assert.Equal("Nurse", role.Name);
     }
 
+    [Fact]
+    public async Task NameFilter_NarrowsToTheMatchingRole_OnTopOfAnyOtherFilter()
+    {
+        await SeedOneActiveAndOneDeletedRoleAsync();
+
+        var result = await Handler().Handle(new ListRolesQuery(NameFilter: "Nur"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var role = Assert.Single(result.Value.Items);
+        Assert.Equal("Nurse", role.Name);
+    }
+
+    [Fact]
+    public async Task DescriptionFilter_NarrowsOnDescriptionAlone_NotName()
+    {
+        await SeedOneActiveAndOneDeletedRoleAsync();
+
+        // Case matches the seed on purpose: Contains() is case-insensitive under Postgres (production)
+        // but case-sensitive under SQLite (this fixture) -- this test is about field scoping, not casing.
+        var result = await Handler().Handle(new ListRolesQuery(DescriptionFilter: "Ward"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var role = Assert.Single(result.Value.Items);
+        Assert.Equal("Nurse", role.Name);
+    }
+
+    [Fact]
+    public async Task NameFilterAndDescriptionFilter_AreAndedTogether_NotOred()
+    {
+        await SeedOneActiveAndOneDeletedRoleAsync();
+
+        var result = await Handler().Handle(
+            new ListRolesQuery(NameFilter: "Nurse", DescriptionFilter: "no longer used"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value.Items);
+    }
+
     private async Task SeedOneActiveAndOneDeletedRoleAsync()
     {
         var kept = Role.Create("Nurse", "Ward nurse");
