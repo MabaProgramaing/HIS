@@ -2832,7 +2832,8 @@
     "terminationReason": "Reason",
     "terminateConfirmTitle": "Terminate this contract?",
     "terminateConfirmMessage": "Its prices stop applying to new orders. Orders already raised under it are unaffected.",
-    "actionError": "Could not complete that"
+    "actionError": "Could not complete that",
+    "itemPlaceholder": "Type a code or name to search..."
   },
   "specReports": {
     "subtitle": "Stock aging, turnover, purchasing and open commitments. Values use the maintained weighted-average cost, and lines with no recorded cost are shown as unknown rather than zero.",

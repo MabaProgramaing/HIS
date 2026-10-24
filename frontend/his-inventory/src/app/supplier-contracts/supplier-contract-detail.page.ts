@@ -3,7 +3,13 @@ import { Observable } from 'rxjs';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AutocompleteComponent,
+  ConfirmDialogService,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -19,12 +25,20 @@ import { RecordActions } from '../shared/record-actions';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryRowActionsComponent } from '../shared/inventory-row-actions.component';
 import { SupplierContractDetail } from './supplier-contract.models';
+
+/** One item as the contract-line picker shows it: the label a buyer recognises, the id the API wants. */
+interface ContractLineItemOption {
+  readonly id: string;
+  readonly label: string;
+}
+import { ItemService } from '../items/item.service';
 import { SupplierContractService } from './supplier-contract.service';
 
 @Component({
   selector: 'his-inventory-supplier-contract-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AutocompleteComponent,
     InventoryPageComponent,
     InventoryDetailPageComponent,
     RecordActionsComponent,
@@ -194,9 +208,15 @@ import { SupplierContractService } from './supplier-contract.service';
         </div>
       }
 
-      <!-- 5 fields, so the standard width. The item picker is deliberately a free id field rather
-           than a catalogue search: contract lines are entered against a supplier's own part list,
-           and a search that returns every item in the hospital is slower than pasting the id. -->
+      <!-- 5 fields, so the standard width.
+
+           The item picker used to be a free-text id field, with a comment arguing that a catalogue
+           search "returns every item in the hospital" and is slower than pasting the id. That
+           premise was wrong about the tooling: gl-autocomplete queries the server per keystroke and
+           shows the matches, so it never fetches the catalogue. What the field actually asked for
+           was a GUID, typed by hand, with no way to tell a wrong one from a right one -- and the
+           structured-data rule exists for exactly this: reference data goes through a searchable
+           lookup that displays the label and submits the identifier. -->
       <his-inventory-form-dialog
         [(visible)]="addingLine"
         [header]="'supplierContracts.addLine' | translate"
@@ -206,10 +226,17 @@ import { SupplierContractService } from './supplier-contract.service';
         (submitted)="submitLine()"
       >
         <div [formGroup]="lineForm" class="inventory-control-grid">
-          <label class="inventory-field" for="line-item">
-            {{ 'common.item' | translate }} <span aria-hidden="true">*</span>
-            <input id="line-item" pInputText formControlName="itemId" />
-          </label>
+          <gl-autocomplete
+            formControlName="item"
+            [label]="'common.item' | translate"
+            [required]="true"
+            [suggestions]="itemSuggestions()"
+            optionLabel="label"
+            [forceSelection]="true"
+            [showClear]="true"
+            [placeholder]="'supplierContracts.itemPlaceholder' | translate"
+            (queryChange)="searchItems($event)"
+          />
           <label class="inventory-field" for="line-price">
             {{ 'supplierContracts.contractPrice' | translate }} <span aria-hidden="true">*</span>
             <input id="line-price" pInputText type="number" min="0" step="0.0001" formControlName="contractPrice" />
@@ -303,6 +330,7 @@ export class SupplierContractDetailPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly route = inject(ActivatedRoute);
+  private readonly itemService = inject(ItemService);
 
   protected readonly permissionService = inject(PermissionService);
   protected readonly detail = signal<SupplierContractDetail | null>(null);
@@ -371,16 +399,31 @@ export class SupplierContractDetailPage {
   protected readonly addingLine = signal(false);
 
   protected readonly lineForm = this.formBuilder.nonNullable.group({
-    itemId: ['', Validators.required],
+    item: this.formBuilder.control<ContractLineItemOption | null>(null, Validators.required),
     contractPrice: [null as number | null, [Validators.required, Validators.min(0)]],
     effectiveFrom: [null as Date | null, Validators.required],
     effectiveTo: [null as Date | null],
     minimumOrderQuantity: [null as number | null],
   });
 
+  /**
+   * Matching items for the picker, refreshed per keystroke from the server rather than held locally.
+   * Twenty is the page size on purpose: this is a "find the one you mean" list, not a catalogue
+   * browse, and a longer list is slower to scan rather than more useful.
+   */
+  protected readonly itemSuggestions = signal<ContractLineItemOption[]>([]);
+
+  protected searchItems(query: string): void {
+    this.itemService.list(query || null, null, 20).subscribe((page) =>
+      this.itemSuggestions.set(
+        page.items.map((item) => ({ id: item.id, label: `${item.code} — ${item.name}` })),
+      ),
+    );
+  }
+
   protected startAddLine(): void {
     this.lineForm.reset({
-      itemId: '',
+      item: null,
       contractPrice: null,
       effectiveFrom: new Date(),
       effectiveTo: null,
@@ -402,7 +445,7 @@ export class SupplierContractDetailPage {
       this.contractService.addLine(
         data.header.id,
         {
-          itemId: value.itemId,
+          itemId: value.item?.id ?? '',
           contractPrice: value.contractPrice ?? 0,
           effectiveFrom: this.toIsoDate(value.effectiveFrom) ?? '',
           effectiveTo: this.toIsoDate(value.effectiveTo),
