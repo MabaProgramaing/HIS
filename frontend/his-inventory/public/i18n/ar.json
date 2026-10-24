@@ -908,7 +908,10 @@
       "deactivatedToast": "تم إلغاء تفعيل المورّد.",
       "statusUpdateError": "فشل تحديث حالة المورّد.",
       "loadError": "تعذّر تحميل الموردين"
-    }
+    },
+    "codePlaceholder": "مثال: SUP-0012",
+    "namePlaceholder": "مثال: Gulf Medical Supplies",
+    "arabicNamePlaceholder": "مثال: الخليج للمستلزمات الطبية"
   },
   "issuesList": {
     "subtitle": "المخزون المصروف إلى الأقسام والطالبين، مستمد من دفتر أستاذ المخزون.",
@@ -1072,7 +1075,11 @@
       "putawayNone": "لا يوجد موقع في هذا المستودع يمكنه استيعابها.",
       "putawayError": "تعذّر إنتاج الاقتراح.",
       "locationCode": "الرمز"
-    }
+    },
+    "codePlaceholder": "مثال: MAIN",
+    "namePlaceholder": "مثال: المخزن الرئيسي",
+    "locationCodePlaceholder": "مثال: A-01-03",
+    "locationNamePlaceholder": "مثال: ممر A، خانة 1، رف 3"
   },
   "ledger": {
     "title": "المخزون ودفتر الأستاذ",
@@ -1255,7 +1262,10 @@
     "activatedToast": "تم تفعيل الشركة المصنّعة.",
     "statusUpdateError": "تعذّر تحديث حالة الشركة المصنّعة.",
     "emptyTitle": "لا توجد جهات تصنيع",
-    "emptySubtitle": "أضف جهة تصنيع لتتمكن الدفعات من تسجيل الجهة المصنّعة."
+    "emptySubtitle": "أضف جهة تصنيع لتتمكن الدفعات من تسجيل الجهة المصنّعة.",
+    "codePlaceholder": "مثال: ACME",
+    "namePlaceholder": "مثال: Acme Medical Devices",
+    "arabicNamePlaceholder": "مثال: أكمي للأجهزة الطبية"
   },
   "adjustments": {
     "title": "تسويات المخزون",
@@ -2076,7 +2086,12 @@
       "loadError": "تعذّر تحميل الأطقم.",
       "emptyTitle": "لا توجد أطقم معرّفة بعد",
       "emptySubtitle": "أنشئ طقمًا لتجميع الأصناف التي تُصرف معًا دائمًا."
-    }
+    },
+    "templateNamePlaceholder": "مثال: استئصال الزائدة الدودية",
+    "templateArabicNamePlaceholder": "مثال: استئصال الزائدة الدودية",
+    "kitCodePlaceholder": "مثال: KIT-LAP-01",
+    "kitNamePlaceholder": "مثال: طقم أدوات تنظير البطن",
+    "kitArabicNamePlaceholder": "مثال: طقم أدوات تنظير البطن"
   },
   "consumption": {
     "subtitle": "البضاعة المسجلة كمستخدمة على المرضى، حسب ما تبلغه الأنظمة السريرية.",
@@ -2659,7 +2674,10 @@
     },
     "deactivateConfirmTitle": "سحب هذا الرمز من الخدمة؟",
     "deactivateConfirmMessage": "الرمز \"{{code}}\" لن يعود يُقرأ على الماسح. يبقى السجل محفوظاً ليمكن قراءة الاستلامات السابقة المسجلة عليه.",
-    "deactivate": "إيقاف"
+    "deactivate": "إيقاف",
+    "codePlaceholder": "امسحه ضوئياً أو اكتب الأرقام",
+    "templateCodePlaceholder": "مثال: SHELF-50X25",
+    "templateNamePlaceholder": "مثال: ملصق رف 50×25 مم"
   },
   "coldChain": {
     "subtitle": "هل حافظت الثلاجة عليه، لا هل وصل بارداً فقط.",

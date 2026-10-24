@@ -65,16 +65,16 @@ import { ManufacturerService } from './manufacturer.service';
           @if (!editingId()) {
             <label class="inventory-field" for="mfr-code">
               {{ 'common.code' | translate }} <span aria-hidden="true">*</span>
-              <input id="mfr-code" pInputText formControlName="code" />
+              <input id="mfr-code" pInputText formControlName="code" [placeholder]="'manufacturers.codePlaceholder' | translate" />
             </label>
           }
           <label class="inventory-field" for="mfr-name">
             {{ 'common.name' | translate }} <span aria-hidden="true">*</span>
-            <input id="mfr-name" pInputText formControlName="name" />
+            <input id="mfr-name" pInputText formControlName="name" [placeholder]="'manufacturers.namePlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="mfr-arabic-name">
             {{ 'common.arabicName' | translate }}
-            <input id="mfr-arabic-name" pInputText formControlName="arabicName" class="gl-rtl-field" />
+            <input id="mfr-arabic-name" pInputText formControlName="arabicName" class="gl-rtl-field" [placeholder]="'manufacturers.arabicNamePlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="mfr-country">
             {{ 'manufacturers.country' | translate }}

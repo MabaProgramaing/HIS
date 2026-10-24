@@ -908,7 +908,10 @@
       "deactivatedToast": "Supplier deactivated.",
       "statusUpdateError": "Failed to update supplier status.",
       "loadError": "Could not load suppliers"
-    }
+    },
+    "codePlaceholder": "e.g. SUP-0012",
+    "namePlaceholder": "e.g. Gulf Medical Supplies",
+    "arabicNamePlaceholder": "مثال: الخليج للمستلزمات الطبية"
   },
   "issuesList": {
     "subtitle": "Stock issued out to departments and requesters, drawn from the inventory ledger.",
@@ -1072,7 +1075,11 @@
       "putawayNone": "No location in this warehouse can take it.",
       "putawayError": "The suggestion could not be produced.",
       "locationCode": "Code"
-    }
+    },
+    "codePlaceholder": "e.g. MAIN",
+    "namePlaceholder": "e.g. Main Store",
+    "locationCodePlaceholder": "e.g. A-01-03",
+    "locationNamePlaceholder": "e.g. Aisle A, Bay 1, Shelf 3"
   },
   "ledger": {
     "title": "Stock & Ledger",
@@ -1255,7 +1262,10 @@
     "activatedToast": "Manufacturer activated.",
     "statusUpdateError": "Failed to update the manufacturer status.",
     "emptyTitle": "No manufacturers",
-    "emptySubtitle": "Add a manufacturer so lots can record who made the goods."
+    "emptySubtitle": "Add a manufacturer so lots can record who made the goods.",
+    "codePlaceholder": "e.g. ACME",
+    "namePlaceholder": "e.g. Acme Medical Devices",
+    "arabicNamePlaceholder": "مثال: أكمي للأجهزة الطبية"
   },
   "adjustments": {
     "title": "Inventory Adjustments",
@@ -2076,7 +2086,12 @@
       "loadError": "Kits could not be loaded.",
       "emptyTitle": "No kits defined yet",
       "emptySubtitle": "Create a kit to group items that are always picked together."
-    }
+    },
+    "templateNamePlaceholder": "e.g. Appendectomy",
+    "templateArabicNamePlaceholder": "مثال: استئصال الزائدة الدودية",
+    "kitCodePlaceholder": "e.g. KIT-LAP-01",
+    "kitNamePlaceholder": "e.g. Laparoscopy instrument kit",
+    "kitArabicNamePlaceholder": "مثال: طقم أدوات تنظير البطن"
   },
   "consumption": {
     "subtitle": "Stock recorded as used on patients, reported by the clinical systems.",
@@ -2659,7 +2674,10 @@
     },
     "deactivateConfirmTitle": "Retire this barcode?",
     "deactivateConfirmMessage": "\"{{code}}\" will stop resolving at the scanner. The record is kept so past receipts booked against it can still be read.",
-    "deactivate": "Deactivate"
+    "deactivate": "Deactivate",
+    "codePlaceholder": "Scan it, or type the digits",
+    "templateCodePlaceholder": "e.g. SHELF-50X25",
+    "templateNamePlaceholder": "e.g. Shelf label 50x25mm"
   },
   "coldChain": {
     "subtitle": "Whether the fridge held it, not just whether it arrived cold.",

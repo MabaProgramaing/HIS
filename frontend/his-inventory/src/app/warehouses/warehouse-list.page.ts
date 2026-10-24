@@ -105,12 +105,12 @@ import { WarehouseService } from './warehouse.service';
               @if (!editingWarehouseId()) {
                 <label class="inventory-field">
                   {{ 'common.code' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="code" />
+                  <input pInputText formControlName="code" [placeholder]="'warehouses.codePlaceholder' | translate" />
                 </label>
               }
               <label class="inventory-field">
                 {{ 'common.name' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
+                <input pInputText formControlName="name" [placeholder]="'warehouses.namePlaceholder' | translate" />
               </label>
               <label class="inventory-field">
                 {{ 'items.form.nameArLabel' | translate }}
@@ -298,12 +298,12 @@ import { WarehouseService } from './warehouse.service';
               @if (!editingLocationId()) {
                 <label class="inventory-field">
                   {{ 'common.code' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="code" />
+                  <input pInputText formControlName="code" [placeholder]="'warehouses.locationCodePlaceholder' | translate" />
                 </label>
               }
               <label class="inventory-field">
                 {{ 'common.name' | translate }} <span class="warehouse-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
+                <input pInputText formControlName="name" [placeholder]="'warehouses.locationNamePlaceholder' | translate" />
               </label>
               <label class="inventory-field">
                 {{ 'items.form.nameArLabel' | translate }}

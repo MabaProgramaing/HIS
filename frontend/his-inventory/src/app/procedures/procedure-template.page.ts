@@ -241,12 +241,12 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
 
           <label class="inventory-field" for="template-name">
             {{ 'common.name' | translate }}
-            <input id="template-name" pInputText formControlName="name" />
+            <input id="template-name" pInputText formControlName="name" [placeholder]="'procedures.templateNamePlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="template-arabic-name">
             {{ 'common.arabicName' | translate }}
-            <input id="template-arabic-name" pInputText formControlName="arabicName" />
+            <input id="template-arabic-name" pInputText formControlName="arabicName" [placeholder]="'procedures.templateArabicNamePlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="template-department">
@@ -275,15 +275,15 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
         <div [formGroup]="kitForm" class="inventory-control-grid">
           <label class="inventory-field" for="kit-code">
             {{ 'common.code' | translate }} <span aria-hidden="true">*</span>
-            <input id="kit-code" pInputText formControlName="code" />
+            <input id="kit-code" pInputText formControlName="code" [placeholder]="'procedures.kitCodePlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="kit-name">
             {{ 'common.name' | translate }} <span aria-hidden="true">*</span>
-            <input id="kit-name" pInputText formControlName="name" />
+            <input id="kit-name" pInputText formControlName="name" [placeholder]="'procedures.kitNamePlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="kit-arabic-name">
             {{ 'common.arabicName' | translate }}
-            <input id="kit-arabic-name" pInputText formControlName="arabicName" />
+            <input id="kit-arabic-name" pInputText formControlName="arabicName" [placeholder]="'procedures.kitArabicNamePlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="kit-notes">
             {{ 'common.notes' | translate }}

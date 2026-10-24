@@ -68,16 +68,16 @@ import { SupplierService } from './supplier.service';
           @if (!editingSupplierId()) {
             <label class="inventory-field" for="supplier-code">
               {{ 'common.code' | translate }} <span aria-hidden="true">*</span>
-              <input id="supplier-code" pInputText formControlName="code" />
+              <input id="supplier-code" pInputText formControlName="code" [placeholder]="'suppliers.codePlaceholder' | translate" />
             </label>
           }
           <label class="inventory-field" for="supplier-name">
             {{ 'common.name' | translate }} <span aria-hidden="true">*</span>
-            <input id="supplier-name" pInputText formControlName="name" />
+            <input id="supplier-name" pInputText formControlName="name" [placeholder]="'suppliers.namePlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="supplier-arabic-name">
             {{ 'items.form.nameArLabel' | translate }}
-            <input id="supplier-arabic-name" pInputText formControlName="arabicName" class="gl-rtl-field" />
+            <input id="supplier-arabic-name" pInputText formControlName="arabicName" class="gl-rtl-field" [placeholder]="'suppliers.arabicNamePlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="supplier-email">
             {{ 'suppliers.list.contactEmail' | translate }}

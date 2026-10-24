@@ -309,7 +309,7 @@ import { BarcodeService } from './barcode.service';
 
           <label class="inventory-field" for="bc-code">
             {{ 'barcodes.code' | translate }}
-            <input id="bc-code" pInputText formControlName="code" />
+            <input id="bc-code" pInputText formControlName="code" [placeholder]="'barcodes.codePlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="bc-type">
@@ -351,12 +351,12 @@ import { BarcodeService } from './barcode.service';
         <div [formGroup]="templateForm" class="barcodes__form">
           <label class="inventory-field" for="lt-code">
             {{ 'barcodes.code' | translate }}
-            <input id="lt-code" pInputText formControlName="code" />
+            <input id="lt-code" pInputText formControlName="code" [placeholder]="'barcodes.templateCodePlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="lt-name">
             {{ 'common.name' | translate }}
-            <input id="lt-name" pInputText formControlName="name" />
+            <input id="lt-name" pInputText formControlName="name" [placeholder]="'barcodes.templateNamePlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="lt-purpose">
