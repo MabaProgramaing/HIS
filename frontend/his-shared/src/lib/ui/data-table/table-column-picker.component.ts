@@ -19,11 +19,11 @@ import type { DataTableColumn } from './data-table.models';
   template: `
     <p-button
       type="button"
+      [text]="true"
       severity="secondary"
-      [outlined]="true"
-      size="small"
       icon="pi pi-table"
-      [label]="label()"
+      [attr.aria-label]="label()"
+      [title]="label()"
       (onClick)="popover.toggle($event)"
     />
     <p-popover #popover>

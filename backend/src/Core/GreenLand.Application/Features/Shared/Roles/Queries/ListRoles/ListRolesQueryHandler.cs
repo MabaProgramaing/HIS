@@ -20,6 +20,19 @@ public sealed class ListRolesQueryHandler(IApplicationDbContext dbContext)
             query = query.Where(r => r.Name.Contains(search) || r.Description.Contains(search));
         }
 
+        // Per-column header filters: narrower than Search, ANDed on top of it rather than replacing it.
+        if (!string.IsNullOrWhiteSpace(request.NameFilter))
+        {
+            var filter = request.NameFilter.Trim();
+            query = query.Where(r => r.Name.Contains(filter));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.DescriptionFilter))
+        {
+            var filter = request.DescriptionFilter.Trim();
+            query = query.Where(r => r.Description.Contains(filter));
+        }
+
         query = query.OrderBy(r => r.Name).ThenBy(r => r.Id);
 
         var totalCount = await query.CountAsync(cancellationToken);

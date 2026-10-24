@@ -56,9 +56,11 @@
     [exportRequest]="exportRequest()"
     [statusFilterConfig]="true"
     [statusFilter]="statusFilter()"
+    [columnFilters]="columnFilters()"
     (pageChange)="onPageChange($event)"
     (rowClick)="onRowClick($event)"
     (searchChange)="onSearchChange($event)"
     (statusFilterChange)="onStatusFilterChange($event)"
+    (columnFiltersChange)="onColumnFiltersChange($event)"
   />
 </gl-admin-page-layout>

@@ -1,0 +1,22 @@
+:host ::ng-deep .gl-table-column-filter__btn {
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+
+  .p-button-icon {
+    font-size: 0.75rem;
+  }
+}
+
+.gl-table-column-filter__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-2, 0.5rem);
+  min-width: 14rem;
+}
+
+.gl-table-column-filter__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--gl-space-2, 0.5rem);
+}

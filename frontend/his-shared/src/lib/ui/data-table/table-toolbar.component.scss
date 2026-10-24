@@ -1,29 +1,31 @@
 .gl-table-toolbar {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--gl-space-3, 0.75rem);
   margin-bottom: var(--gl-space-4, 1rem);
 }
 
-.gl-table-toolbar__title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--gl-space-3, 0.75rem);
+.gl-table-toolbar__title {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: var(--gl-font-size-lg, 1.0625rem);
+  font-weight: var(--gl-font-weight-semibold, 600);
+  color: var(--gl-color-text, #1f2937);
 }
 
-.gl-table-toolbar__title {
-  margin: 0;
-  font-size: var(--gl-font-size-lg, 1.125rem);
-  font-weight: 600;
+.gl-table-toolbar__search {
+  flex: 1 1 12rem;
+  min-width: 10rem;
+  max-width: 22rem;
 }
 
 .gl-table-toolbar__actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-shrink: 0;
   align-items: center;
-  gap: var(--gl-space-2, 0.5rem);
+  gap: var(--gl-space-1, 0.25rem);
+  margin-inline-start: auto;
 }
 
 .gl-table-toolbar__filters-btn {
@@ -33,19 +35,16 @@
 
 .gl-table-toolbar__filters-count {
   position: absolute;
-  top: -0.4rem;
-  inset-inline-end: -0.4rem;
+  top: -0.2rem;
+  inset-inline-end: -0.2rem;
   min-width: 1.1rem;
   height: 1.1rem;
   padding: 0 0.25rem;
   border-radius: 999px;
-  background: var(--gl-color-primary, #2563eb);
-  color: var(--gl-color-on-primary, #fff);
+  background: var(--gl-color-primary, #2f6f9f);
+  color: var(--gl-color-text-on-primary, #fff);
   font-size: 0.65rem;
   line-height: 1.1rem;
   text-align: center;
-}
-
-.gl-table-toolbar__search {
-  width: min(22rem, 100%);
+  pointer-events: none;
 }

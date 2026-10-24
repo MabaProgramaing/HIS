@@ -9,6 +9,8 @@ export interface DataTableColumn<T> {
   defaultVisible?: boolean;
   /** Included in a CSV export's header row. Default true -- set false for a column that only makes sense on screen (e.g. a row-actions column). */
   exportable?: boolean;
+  /** Shows a per-column filter icon in the header. The table only tracks the typed value (`columnFilters`/`columnFiltersChange`) -- the host decides what it means against its own backend. */
+  filterable?: boolean;
 }
 
 export type SortDirection = 'asc' | 'desc';
