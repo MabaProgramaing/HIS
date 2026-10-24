@@ -360,6 +360,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             <p-select
               inputId="csg-supplier"
               formControlName="supplierId"
+              [placeholder]="'common.supplierPlaceholder' | translate"
               [options]="supplierOptions()"
               optionLabel="label"
               optionValue="value"
@@ -373,6 +374,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
             <p-select
               inputId="csg-warehouse"
               formControlName="warehouseId"
+              [placeholder]="'common.warehousePlaceholder' | translate"
               [options]="warehouseOptions()"
               optionLabel="label"
               optionValue="value"
@@ -392,12 +394,12 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
 
           <label class="inventory-field" for="csg-from">
             {{ 'consignment.effectiveFrom' | translate }}
-            <p-datepicker inputId="csg-from" formControlName="effectiveFrom" dateFormat="yy-mm-dd" [showIcon]="true" />
+            <p-datepicker inputId="csg-from" formControlName="effectiveFrom" [placeholder]="'common.datePlaceholder' | translate" dateFormat="yy-mm-dd" [showIcon]="true" />
           </label>
 
           <label class="inventory-field" for="csg-to">
             {{ 'consignment.effectiveTo' | translate }}
-            <p-datepicker inputId="csg-to" formControlName="effectiveTo" dateFormat="yy-mm-dd" [showIcon]="true" [showClear]="true" />
+            <p-datepicker inputId="csg-to" formControlName="effectiveTo" [placeholder]="'common.datePlaceholder' | translate" dateFormat="yy-mm-dd" [showIcon]="true" [showClear]="true" />
           </label>
 
           <label class="inventory-field" for="csg-settlement">
@@ -450,7 +452,7 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
 
           <label class="inventory-field" for="csg-dispute-reason">
             {{ 'requisitions58.reason' | translate }}
-            <input id="csg-dispute-reason" pInputText formControlName="reason" />
+            <input id="csg-dispute-reason" pInputText formControlName="reason" [placeholder]="'common.reasonPlaceholder' | translate" />
           </label>
         </div>
       </his-inventory-form-dialog>

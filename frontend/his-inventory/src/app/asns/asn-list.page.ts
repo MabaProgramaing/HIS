@@ -170,7 +170,7 @@ import { asnStatusSeverity, toDateOnly } from './asn.shared';
 
         <label class="inventory-field" for="asn-notes">
           {{ 'common.notes' | translate }}
-          <textarea id="asn-notes" pTextarea rows="2" formControlName="notes"></textarea>
+          <textarea id="asn-notes" pTextarea rows="2" formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate"></textarea>
         </label>
       </div>
     </his-inventory-form-dialog>

@@ -429,6 +429,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
               <p-select
                 inputId="par-item"
                 formControlName="itemId"
+                [placeholder]="'common.itemPlaceholder' | translate"
                 [options]="itemOptions()"
                 optionLabel="label"
                 optionValue="value"
@@ -442,6 +443,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
               <p-select
                 inputId="par-warehouse"
                 formControlName="warehouseId"
+                [placeholder]="'common.warehousePlaceholder' | translate"
                 [options]="warehouseOptions()"
                 optionLabel="label"
                 optionValue="value"
@@ -477,7 +479,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
 
           <label class="inventory-field" for="par-notes">
             {{ 'replenishment.notes' | translate }}
-            <input id="par-notes" pInputText formControlName="notes" />
+            <input id="par-notes" pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
           </label>
 
           <p-message severity="info" [closable]="false">
@@ -529,7 +531,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
         <div [formGroup]="acceptForm" class="inventory-control-grid">
           <label class="inventory-field" for="accept-quantity">
             {{ 'replenishment.orderQuantity' | translate }} <span aria-hidden="true">*</span>
-            <input id="accept-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" />
+            <input id="accept-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
           </label>
 
           @if (quantityOverridden()) {
@@ -559,7 +561,7 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
         <div [formGroup]="dismissForm" class="inventory-control-grid">
           <label class="inventory-field" for="dismiss-reason">
             {{ 'replenishment.dismissReason' | translate }} <span aria-hidden="true">*</span>
-            <input id="dismiss-reason" pInputText formControlName="reason" />
+            <input id="dismiss-reason" pInputText formControlName="reason" [placeholder]="'common.reasonPlaceholder' | translate" />
           </label>
         </div>
 

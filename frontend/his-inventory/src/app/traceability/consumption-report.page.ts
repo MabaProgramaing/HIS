@@ -146,7 +146,7 @@ import { TraceabilityService } from './traceability.service';
 
             <label class="inventory-field" for="reverse-reason">
               {{ 'requisitions58.reason' | translate }}
-              <input id="reverse-reason" pInputText formControlName="reason" />
+              <input id="reverse-reason" pInputText formControlName="reason" [placeholder]="'common.reasonPlaceholder' | translate" />
             </label>
 
             <label class="inventory-checkbox" for="reverse-return">

@@ -242,6 +242,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             <p-select
               inputId="return-item"
               formControlName="itemId"
+              [placeholder]="'common.itemPlaceholder' | translate"
               [options]="itemOptions()"
               optionLabel="label"
               optionValue="value"
@@ -255,6 +256,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             <p-select
               inputId="return-warehouse"
               formControlName="warehouseId"
+              [placeholder]="'common.warehousePlaceholder' | translate"
               [options]="warehouseOptions()"
               optionLabel="label"
               optionValue="value"
@@ -263,7 +265,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
 
           <label class="inventory-field" for="return-quantity">
             {{ 'common.quantity' | translate }}
-            <input id="return-quantity" pInputText type="number" min="0" formControlName="quantity" />
+            <input id="return-quantity" pInputText type="number" min="0" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="return-condition">
@@ -295,7 +297,7 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
 
           <label class="inventory-field" for="return-reason">
             {{ 'requisitions58.reason' | translate }}
-            <input id="return-reason" pInputText formControlName="reason" />
+            <input id="return-reason" pInputText formControlName="reason" [placeholder]="'common.reasonPlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="return-source-ref">

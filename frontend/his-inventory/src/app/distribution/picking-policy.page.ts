@@ -217,7 +217,7 @@ import { PickingPolicyService } from './picking-policy.service';
 
           <label class="inventory-field" for="policy-notes">
             {{ 'common.notes' | translate }}
-            <input id="policy-notes" pInputText formControlName="notes" />
+            <input id="policy-notes" pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
           </label>
 
         </div>
@@ -241,6 +241,7 @@ import { PickingPolicyService } from './picking-policy.service';
             <p-select
               inputId="preview-item"
               formControlName="itemId"
+              [placeholder]="'common.itemPlaceholder' | translate"
               [options]="itemOptions()"
               optionLabel="label"
               optionValue="value"
@@ -254,6 +255,7 @@ import { PickingPolicyService } from './picking-policy.service';
             <p-select
               inputId="preview-warehouse"
               formControlName="warehouseId"
+              [placeholder]="'common.warehousePlaceholder' | translate"
               [options]="warehouseOptions()"
               optionLabel="label"
               optionValue="value"
@@ -262,7 +264,7 @@ import { PickingPolicyService } from './picking-policy.service';
 
           <label class="inventory-field" for="preview-quantity">
             {{ 'common.quantity' | translate }} <span aria-hidden="true">*</span>
-            <input id="preview-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" />
+            <input id="preview-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="preview-shelf-life">

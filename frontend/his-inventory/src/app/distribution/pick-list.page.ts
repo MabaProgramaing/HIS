@@ -274,7 +274,7 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
 
             <label class="inventory-field" for="unavailable-reason">
               {{ 'requisitions58.reason' | translate }}
-              <input id="unavailable-reason" pInputText formControlName="reason" />
+              <input id="unavailable-reason" pInputText formControlName="reason" [placeholder]="'common.reasonPlaceholder' | translate" />
             </label>
           </div>
         }

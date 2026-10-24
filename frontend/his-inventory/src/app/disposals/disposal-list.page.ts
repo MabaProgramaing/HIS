@@ -249,6 +249,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             <p-select
               inputId="disposal-item"
               formControlName="itemId"
+              [placeholder]="'common.itemPlaceholder' | translate"
               [options]="itemOptions()"
               optionLabel="label"
               optionValue="value"
@@ -262,6 +263,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             <p-select
               inputId="disposal-warehouse"
               formControlName="warehouseId"
+              [placeholder]="'common.warehousePlaceholder' | translate"
               [options]="warehouseOptions()"
               optionLabel="label"
               optionValue="value"
@@ -281,7 +283,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
 
           <label class="inventory-field" for="disposal-quantity">
             {{ 'common.quantity' | translate }}
-            <input id="disposal-quantity" pInputText type="number" min="0" formControlName="quantity" />
+            <input id="disposal-quantity" pInputText type="number" min="0" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="disposal-reason">
@@ -289,6 +291,7 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             <p-select
               inputId="disposal-reason"
               formControlName="reason"
+              [placeholder]="'common.choosePlaceholder' | translate"
               [options]="reasonOptions()"
               optionLabel="label"
               optionValue="value"

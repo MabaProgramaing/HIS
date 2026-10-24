@@ -139,7 +139,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
 
                   <label class="inventory-field" [attr.for]="'xfr-form-line-qty-' + i">
                     {{ 'common.quantity' | translate }}
-                    <input [id]="'xfr-form-line-qty-' + i" pInputText type="number" formControlName="quantity" />
+                    <input [id]="'xfr-form-line-qty-' + i" pInputText type="number" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
                   </label>
 
                   @if (permissionService.hasPermission('inventory:transfers:write')) {

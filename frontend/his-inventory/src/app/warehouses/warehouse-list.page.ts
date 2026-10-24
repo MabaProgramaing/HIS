@@ -124,6 +124,7 @@ import { WarehouseService } from './warehouse.service';
                   optionLabel="label"
                   optionValue="value"
                   formControlName="type"
+                  [placeholder]="'common.choosePlaceholder' | translate"
                 />
               </label>
               <label class="warehouse-page__field warehouse-page__field--checkbox" for="warehouse-dept-destination">
@@ -435,6 +436,7 @@ import { WarehouseService } from './warehouse.service';
             <p-select
               inputId="putaway-item"
               formControlName="itemId"
+              [placeholder]="'common.itemPlaceholder' | translate"
               [options]="itemOptions()"
               optionLabel="label"
               optionValue="value"
@@ -445,7 +447,7 @@ import { WarehouseService } from './warehouse.service';
 
           <label class="inventory-field" for="putaway-quantity">
             {{ 'common.quantity' | translate }} <span aria-hidden="true">*</span>
-            <input id="putaway-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" />
+            <input id="putaway-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
           </label>
 
           <p-button

@@ -267,7 +267,7 @@ import { udiPairValidator } from '../udi.validator';
 
         <label class="inventory-field" for="identification-barcode-type">
           {{ 'barcodes.type' | translate }}
-          <p-select inputId="identification-barcode-type" formControlName="type" [options]="barcodeTypes">
+          <p-select inputId="identification-barcode-type" formControlName="type" [placeholder]="'common.choosePlaceholder' | translate" [options]="barcodeTypes">
             <ng-template #selectedItem let-option>{{ 'barcodes.typeValue.' + option | translate }}</ng-template>
             <ng-template #item let-option>{{ 'barcodes.typeValue.' + option | translate }}</ng-template>
           </p-select>

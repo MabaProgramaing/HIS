@@ -167,7 +167,7 @@ import { RequisitionService } from './requisition.service';
         <div [formGroup]="decisionForm" class="inventory-control-grid">
           <label class="inventory-field" for="decision-note">
             {{ 'requisitions.decisionNote' | translate }} <span aria-hidden="true">*</span>
-            <input id="decision-note" pInputText formControlName="note" />
+            <input id="decision-note" pInputText formControlName="note" [placeholder]="'common.notesPlaceholder' | translate" />
           </label>
         </div>
 
@@ -226,6 +226,7 @@ import { RequisitionService } from './requisition.service';
             <p-select
               inputId="edit-priority"
               formControlName="priority"
+              [placeholder]="'common.choosePlaceholder' | translate"
               [options]="priorityOptions()"
               optionLabel="label"
               optionValue="value"

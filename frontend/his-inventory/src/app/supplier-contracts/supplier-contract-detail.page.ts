@@ -243,11 +243,11 @@ import { SupplierContractService } from './supplier-contract.service';
           </label>
           <label class="inventory-field" for="line-from">
             {{ 'supplierContracts.effectiveFrom' | translate }} <span aria-hidden="true">*</span>
-            <p-datepicker inputId="line-from" formControlName="effectiveFrom" dateFormat="yy-mm-dd" [showIcon]="true" />
+            <p-datepicker inputId="line-from" formControlName="effectiveFrom" [placeholder]="'common.datePlaceholder' | translate" dateFormat="yy-mm-dd" [showIcon]="true" />
           </label>
           <label class="inventory-field" for="line-to">
             {{ 'supplierContracts.effectiveTo' | translate }}
-            <p-datepicker inputId="line-to" formControlName="effectiveTo" dateFormat="yy-mm-dd" [showIcon]="true" />
+            <p-datepicker inputId="line-to" formControlName="effectiveTo" [placeholder]="'common.datePlaceholder' | translate" dateFormat="yy-mm-dd" [showIcon]="true" />
           </label>
           <label class="inventory-field" for="line-moq">
             {{ 'supplierContracts.minimumOrderQuantity' | translate }}
@@ -299,7 +299,7 @@ import { SupplierContractService } from './supplier-contract.service';
           </label>
           <label class="inventory-field" for="reprice-from">
             {{ 'supplierContracts.effectiveFrom' | translate }} <span aria-hidden="true">*</span>
-            <p-datepicker inputId="reprice-from" formControlName="effectiveFrom" dateFormat="yy-mm-dd" [showIcon]="true" />
+            <p-datepicker inputId="reprice-from" formControlName="effectiveFrom" [placeholder]="'common.datePlaceholder' | translate" dateFormat="yy-mm-dd" [showIcon]="true" />
           </label>
         </div>
       </his-inventory-form-dialog>
@@ -315,7 +315,7 @@ import { SupplierContractService } from './supplier-contract.service';
         <div [formGroup]="terminateForm" class="inventory-control-grid">
           <label class="inventory-field" for="terminate-reason">
             {{ 'supplierContracts.terminationReason' | translate }} <span aria-hidden="true">*</span>
-            <input id="terminate-reason" pInputText formControlName="reason" />
+            <input id="terminate-reason" pInputText formControlName="reason" [placeholder]="'common.reasonPlaceholder' | translate" />
           </label>
         </div>
       </his-inventory-form-dialog>

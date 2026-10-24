@@ -57,7 +57,7 @@ import { AdjustmentService } from './adjustment.service';
               </label>
               <label class="inventory-field" for="adj-note">
                 {{ 'adjustments.noteLabel' | translate }}
-                <input id="adj-note" pInputText formControlName="note" />
+                <input id="adj-note" pInputText formControlName="note" [placeholder]="'common.notesPlaceholder' | translate" />
               </label>
             </div>
           </section>

@@ -245,6 +245,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             <p-select
               inputId="recall-item"
               formControlName="itemId"
+              [placeholder]="'common.itemPlaceholder' | translate"
               [options]="itemOptions()"
               optionLabel="label"
               optionValue="value"
@@ -282,7 +283,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
 
           <label class="inventory-field" for="recall-reason">
             {{ 'requisitions58.reason' | translate }}
-            <input id="recall-reason" pInputText formControlName="reason" />
+            <input id="recall-reason" pInputText formControlName="reason" [placeholder]="'common.reasonPlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="recall-notice">

@@ -74,7 +74,7 @@ import { CycleCountService } from './cycle-count.service';
 
             <label class="inventory-field" for="cc-form-notes">
               {{ 'cycleCounts.form.notes' | translate }}
-              <textarea id="cc-form-notes" rows="2" formControlName="notes"></textarea>
+              <textarea id="cc-form-notes" rows="2" formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate"></textarea>
             </label>
 
             <h2 class="inventory-section-title">{{ 'cycleCounts.form.sectionItemsToCount' | translate }}</h2>

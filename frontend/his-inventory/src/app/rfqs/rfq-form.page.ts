@@ -66,7 +66,7 @@ import { RfqService } from './rfq.service';
 
             <label class="inventory-field">
               {{ 'rfqs.notes' | translate }}
-              <input pInputText formControlName="notes" />
+              <input pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
             </label>
 
             <h2 class="inventory-section-title">{{ 'rfqs.lines' | translate }}</h2>
@@ -99,7 +99,7 @@ import { RfqService } from './rfq.service';
                   </label>
                   <label class="inventory-field">
                     {{ 'rfqs.quantity' | translate }}
-                    <input pInputText type="number" step="0.0001" formControlName="quantity" />
+                    <input pInputText type="number" step="0.0001" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
                   </label>
                   <label class="inventory-field">
                     {{ 'rfqs.specNotes' | translate }}

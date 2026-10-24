@@ -298,6 +298,7 @@ import { BarcodeService } from './barcode.service';
             <p-select
               inputId="bc-item"
               formControlName="itemId"
+              [placeholder]="'common.itemPlaceholder' | translate"
               [options]="itemOptions()"
               optionLabel="label"
               optionValue="value"
@@ -316,6 +317,7 @@ import { BarcodeService } from './barcode.service';
             <p-select
               inputId="bc-type"
               formControlName="type"
+              [placeholder]="'common.choosePlaceholder' | translate"
               [options]="typeOptions()"
               optionLabel="label"
               optionValue="value"

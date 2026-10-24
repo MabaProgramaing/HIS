@@ -254,6 +254,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             <p-select
               inputId="reservation-item"
               formControlName="itemId"
+              [placeholder]="'common.itemPlaceholder' | translate"
               [options]="itemOptions()"
               optionLabel="label"
               optionValue="value"
@@ -267,6 +268,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             <p-select
               inputId="reservation-warehouse"
               formControlName="warehouseId"
+              [placeholder]="'common.warehousePlaceholder' | translate"
               [options]="warehouseOptions()"
               optionLabel="label"
               optionValue="value"
@@ -275,7 +277,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
 
           <label class="inventory-field" for="reservation-quantity">
             {{ 'common.quantity' | translate }}
-            <input id="reservation-quantity" pInputText type="number" min="0" formControlName="quantity" />
+            <input id="reservation-quantity" pInputText type="number" min="0" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="reservation-type">
@@ -283,6 +285,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             <p-select
               inputId="reservation-type"
               formControlName="type"
+              [placeholder]="'common.choosePlaceholder' | translate"
               [options]="typeOptions()"
               optionLabel="label"
               optionValue="value"
@@ -311,7 +314,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
 
           <label class="inventory-field" for="reservation-notes">
             {{ 'common.notes' | translate }}
-            <input id="reservation-notes" pInputText formControlName="notes" />
+            <input id="reservation-notes" pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
           </label>
         </div>
       </his-inventory-form-dialog>
@@ -342,6 +345,7 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
                 min="0"
                 [max]="reservation.remainingQuantity"
                 formControlName="quantity"
+                [placeholder]="'common.quantityPlaceholder' | translate"
               />
             </label>
           </div>

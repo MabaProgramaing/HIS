@@ -273,7 +273,7 @@ import { asnStatusSeverity, toDateOnly } from './asn.shared';
 
         <label class="inventory-field" for="asn-receive-notes">
           {{ 'common.notes' | translate }}
-          <input id="asn-receive-notes" pInputText formControlName="notes" />
+          <input id="asn-receive-notes" pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
         </label>
       </div>
     </his-inventory-form-dialog>

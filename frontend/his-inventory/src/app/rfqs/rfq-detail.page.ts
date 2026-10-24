@@ -459,7 +459,7 @@ import { RfqService } from './rfq.service';
           </label>
           <label class="inventory-field" for="amend-notes">
             {{ 'common.notes' | translate }}
-            <input id="amend-notes" pInputText formControlName="notes" />
+            <input id="amend-notes" pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
           </label>
         </div>
       </his-inventory-form-dialog>

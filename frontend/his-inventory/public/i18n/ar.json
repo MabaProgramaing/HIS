@@ -77,7 +77,9 @@
     "percentPlaceholder": "مثال: 15",
     "datePlaceholder": "سنة-شهر-يوم",
     "referencePlaceholder": "مثال: REF-2048",
-    "choosePlaceholder": "اختر واحداً..."
+    "choosePlaceholder": "اختر واحداً...",
+    "itemPlaceholder": "اختر صنفاً...",
+    "supplierPlaceholder": "اختر مورّداً..."
   },
   "cycleCounts": {
     "form": {

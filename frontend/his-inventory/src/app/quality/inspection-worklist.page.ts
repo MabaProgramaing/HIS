@@ -271,7 +271,7 @@ import { QualityInspectionService } from './quality.service';
 
                     <label class="inspection-worklist__field inspection-worklist__field--grow" [attr.for]="'qi-notes-' + i">
                       {{ 'common.notes' | translate }}
-                      <input [id]="'qi-notes-' + i" pInputText formControlName="notes" />
+                      <input [id]="'qi-notes-' + i" pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
                     </label>
                   </div>
 
@@ -286,7 +286,7 @@ import { QualityInspectionService } from './quality.service';
 
             <label class="inventory-field" for="qi-notes">
               {{ 'quality.form.inspectionNotes' | translate }}
-              <input id="qi-notes" pInputText formControlName="notes" />
+              <input id="qi-notes" pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
             </label>
           </div>
         }

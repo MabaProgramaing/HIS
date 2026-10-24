@@ -264,12 +264,13 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
                 min="0"
                 [max]="line.outstandingQuantity"
                 formControlName="quantity"
+                [placeholder]="'common.quantityPlaceholder' | translate"
               />
             </label>
 
             <label class="inventory-field" for="write-off-reason">
               {{ 'requisitions58.reason' | translate }}
-              <input id="write-off-reason" pInputText formControlName="reason" />
+              <input id="write-off-reason" pInputText formControlName="reason" [placeholder]="'common.reasonPlaceholder' | translate" />
             </label>
           </div>
         }

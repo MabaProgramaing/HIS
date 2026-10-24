@@ -129,12 +129,12 @@ import { QuarantineService } from './quality.service';
 
             <label class="inventory-field" for="quarantine-quantity">
               {{ 'common.quantity' | translate }}
-              <input id="quarantine-quantity" pInputText type="number" min="0" [max]="row.quantity" formControlName="quantity" />
+              <input id="quarantine-quantity" pInputText type="number" min="0" [max]="row.quantity" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
             </label>
 
             <label class="inventory-field" for="quarantine-reason">
               {{ 'quality.quarantine.reason' | translate }}
-              <input id="quarantine-reason" pInputText formControlName="reason" />
+              <input id="quarantine-reason" pInputText formControlName="reason" [placeholder]="'common.reasonPlaceholder' | translate" />
             </label>
 
           </div>

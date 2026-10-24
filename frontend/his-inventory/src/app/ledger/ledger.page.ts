@@ -306,12 +306,12 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
             <div [formGroup]="postForm" class="ledger-page__post-form">
               <label class="inventory-field" for="ledger-post-type">
                 {{ 'ledger.type' | translate }} <span class="ledger-page__required" aria-hidden="true">*</span>
-                <p-select inputId="ledger-post-type" formControlName="type" [options]="transactionTypes" />
+                <p-select inputId="ledger-post-type" formControlName="type" [placeholder]="'common.choosePlaceholder' | translate" [options]="transactionTypes" />
               </label>
 
               <label class="inventory-field">
                 {{ 'common.quantity' | translate }} <span class="ledger-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" formControlName="quantity" />
+                <input pInputText type="number" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
               </label>
               <label class="inventory-field">
                 {{ 'warehouseTransfers.form.referenceNumber' | translate }}

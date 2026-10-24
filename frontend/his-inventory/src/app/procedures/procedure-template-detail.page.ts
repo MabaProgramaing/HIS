@@ -314,6 +314,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             <p-select
               inputId="line-item"
               formControlName="itemId"
+              [placeholder]="'common.itemPlaceholder' | translate"
               [options]="itemOptions()"
               optionLabel="label"
               optionValue="value"

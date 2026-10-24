@@ -301,6 +301,7 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
             <p-select
               inputId="cc-warehouse"
               formControlName="warehouseId"
+              [placeholder]="'common.warehousePlaceholder' | translate"
               [options]="warehouseOptions()"
               optionLabel="label"
               optionValue="value"
@@ -337,7 +338,7 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
 
           <label class="inventory-field" for="cc-notes">
             {{ 'replenishment.notes' | translate }}
-            <input id="cc-notes" pInputText formControlName="notes" />
+            <input id="cc-notes" pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
           </label>
 
           <p-message severity="info" [closable]="false">

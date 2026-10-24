@@ -210,6 +210,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             <p-select
               inputId="requisition-item"
               formControlName="itemId"
+              [placeholder]="'common.itemPlaceholder' | translate"
               [options]="itemOptions()"
               optionLabel="label"
               optionValue="value"
@@ -220,7 +221,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
 
           <label class="inventory-field" for="requisition-quantity">
             {{ 'common.quantity' | translate }}
-            <input id="requisition-quantity" pInputText type="number" min="0" formControlName="quantity" />
+            <input id="requisition-quantity" pInputText type="number" min="0" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
           </label>
 
           <label class="inventory-field" for="requisition-priority">
@@ -228,6 +229,7 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             <p-select
               inputId="requisition-priority"
               formControlName="priority"
+              [placeholder]="'common.choosePlaceholder' | translate"
               [options]="priorityOptions()"
               optionLabel="label"
               optionValue="value"

@@ -221,7 +221,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
                   <span class="transfer-detail__movement-hint">
                     {{ 'transfers58.maximum' | translate }}: {{ movementMaximum(i) | number: '1.0-4' }}
                   </span>
-                  <input pInputText type="number" min="0" [max]="movementMaximum(i)" formControlName="quantity" />
+                  <input pInputText type="number" min="0" [max]="movementMaximum(i)" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
                 </div>
               }
             </div>
@@ -257,7 +257,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
 
             <label class="inventory-field" for="resolve-note">
               {{ 'common.notes' | translate }}
-              <input id="resolve-note" pInputText formControlName="note" />
+              <input id="resolve-note" pInputText formControlName="note" [placeholder]="'common.notesPlaceholder' | translate" />
             </label>
           </div>
         }

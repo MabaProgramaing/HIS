@@ -66,7 +66,7 @@ import { RequisitionService } from './requisition.service';
 
             <label class="inventory-field" for="req-priority">
               {{ 'requisitions.priority' | translate }}
-              <p-select inputId="req-priority" formControlName="priority" [options]="priorities">
+              <p-select inputId="req-priority" formControlName="priority" [placeholder]="'common.choosePlaceholder' | translate" [options]="priorities">
                 <ng-template #selectedItem let-v>{{ 'requisitionPriority.' + v | translate }}</ng-template>
                 <ng-template #item let-v>{{ 'requisitionPriority.' + v | translate }}</ng-template>
               </p-select>
@@ -107,7 +107,7 @@ import { RequisitionService } from './requisition.service';
                   </label>
                   <label class="inventory-field">
                     {{ 'requisitions.quantity' | translate }}
-                    <input pInputText type="number" step="0.0001" formControlName="quantity" />
+                    <input pInputText type="number" step="0.0001" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
                   </label>
                   <label class="inventory-field">
                     {{ 'requisitions.estimatedUnitCost' | translate }}

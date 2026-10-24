@@ -287,7 +287,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
           </label>
           <label class="inventory-field" for="kit-notes">
             {{ 'common.notes' | translate }}
-            <input id="kit-notes" pInputText formControlName="notes" />
+            <input id="kit-notes" pInputText formControlName="notes" [placeholder]="'common.notesPlaceholder' | translate" />
           </label>
         </div>
       </his-inventory-form-dialog>
@@ -309,6 +309,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
             <p-select
               inputId="component-item"
               formControlName="itemId"
+              [placeholder]="'common.itemPlaceholder' | translate"
               [options]="itemOptions()"
               optionLabel="label"
               optionValue="value"
@@ -318,7 +319,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
           </label>
           <label class="inventory-field" for="component-quantity">
             {{ 'common.quantity' | translate }} <span aria-hidden="true">*</span>
-            <input id="component-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" />
+            <input id="component-quantity" pInputText type="number" min="0.0001" step="0.0001" formControlName="quantity" [placeholder]="'common.quantityPlaceholder' | translate" />
           </label>
           <label class="inventory-field" for="component-uom">
             {{ 'items.list.columnUom' | translate }} <span aria-hidden="true">*</span>
@@ -334,7 +335,7 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
           </label>
           <label class="inventory-field" for="component-note">
             {{ 'common.notes' | translate }}
-            <input id="component-note" pInputText formControlName="note" />
+            <input id="component-note" pInputText formControlName="note" [placeholder]="'common.notesPlaceholder' | translate" />
           </label>
           <label class="inventory-checkbox" for="component-mandatory">
             <p-checkbox inputId="component-mandatory" formControlName="isMandatory" [binary]="true" />

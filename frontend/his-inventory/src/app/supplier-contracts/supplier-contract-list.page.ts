@@ -257,6 +257,7 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
             optionLabel="label"
             optionValue="value"
             formControlName="supplierId"
+            [placeholder]="'common.supplierPlaceholder' | translate"
           />
         </div>
 
@@ -268,12 +269,12 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
 
         <div class="inventory-field">
           <label for="new-from">{{ 'supplierContracts.effectiveFrom' | translate }}</label>
-          <p-datepicker inputId="new-from" formControlName="effectiveFrom" dateFormat="yy-mm-dd" appendTo="body" />
+          <p-datepicker inputId="new-from" formControlName="effectiveFrom" [placeholder]="'common.datePlaceholder' | translate" dateFormat="yy-mm-dd" appendTo="body" />
         </div>
 
         <div class="inventory-field">
           <label for="new-to">{{ 'supplierContracts.effectiveTo' | translate }}</label>
-          <p-datepicker inputId="new-to" formControlName="effectiveTo" dateFormat="yy-mm-dd" appendTo="body" />
+          <p-datepicker inputId="new-to" formControlName="effectiveTo" [placeholder]="'common.datePlaceholder' | translate" dateFormat="yy-mm-dd" appendTo="body" />
           <p class="contracts__hint">{{ 'supplierContracts.effectiveToHint' | translate }}</p>
         </div>
 
