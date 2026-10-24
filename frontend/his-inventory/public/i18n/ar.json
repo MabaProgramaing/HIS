@@ -79,7 +79,8 @@
     "referencePlaceholder": "مثال: REF-2048",
     "choosePlaceholder": "اختر واحداً...",
     "itemPlaceholder": "اختر صنفاً...",
-    "supplierPlaceholder": "اختر مورّداً..."
+    "supplierPlaceholder": "اختر مورّداً...",
+    "category": "الفئة"
   },
   "cycleCounts": {
     "form": {
@@ -802,7 +803,8 @@
       "packageConditionNotePlaceholder": "ما الخطأ الذي وُجد فيها",
       "recordedTemperaturePlaceholder": "مثال: 4.5",
       "lotNumberPlaceholder": "كما هو مطبوع على الكرتون",
-      "discrepancyDescriptionPlaceholder": "ما يختلف عن الأمر"
+      "discrepancyDescriptionPlaceholder": "ما يختلف عن الأمر",
+      "lotNumber": "رقم الدفعة"
     },
     "detail": {
       "deliveryHeader": "التسليم",

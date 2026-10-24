@@ -79,7 +79,8 @@
     "referencePlaceholder": "e.g. REF-2048",
     "choosePlaceholder": "Choose one...",
     "itemPlaceholder": "Choose an item...",
-    "supplierPlaceholder": "Choose a supplier..."
+    "supplierPlaceholder": "Choose a supplier...",
+    "category": "Category"
   },
   "cycleCounts": {
     "form": {
@@ -802,7 +803,8 @@
       "packageConditionNotePlaceholder": "What was wrong with it",
       "recordedTemperaturePlaceholder": "e.g. 4.5",
       "lotNumberPlaceholder": "As printed on the carton",
-      "discrepancyDescriptionPlaceholder": "What differs from the order"
+      "discrepancyDescriptionPlaceholder": "What differs from the order",
+      "lotNumber": "Lot Number"
     },
     "detail": {
       "deliveryHeader": "Delivery",

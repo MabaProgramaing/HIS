@@ -47,9 +47,9 @@ export class InventoryNavComponent {
   protected readonly searchText = computed(() => {
     this.translate.currentLang();
     return {
-      placeholder: this.translate.instant('nav.searchPlaceholder'),
-      noResults: this.translate.instant('nav.noResults'),
-      clear: this.translate.instant('nav.clearSearch'),
+      placeholder: this.translate.instant('navSearch.placeholder'),
+      noResults: this.translate.instant('navSearch.noResults'),
+      clear: this.translate.instant('navSearch.clear'),
     };
   });
 
