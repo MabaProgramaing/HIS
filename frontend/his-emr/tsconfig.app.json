@@ -12,5 +12,10 @@
     "jest.config.cts",
     "src/test-setup.ts",
     "src/app/testing/**"
+  ],
+  "references": [
+    {
+      "path": "../his-shared"
+    }
   ]
 }
