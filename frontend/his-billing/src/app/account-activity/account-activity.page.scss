@@ -22,29 +22,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.aa-page__totals-row {
-  font-weight: 700;
-  border-top: 2px solid var(--gl-color-border);
-}
-
-.aa-page__entry-link {
-  background: none;
-  border: none;
-  padding: 0;
-  margin-inline-end: var(--gl-space-2);
-  color: var(--gl-color-primary);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .aa-page__hand-keyed {
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-sm);
-}
-
-.aa-page__detail-row {
-  background: var(--gl-color-surface);
 }
 
 .aa-page__lines {

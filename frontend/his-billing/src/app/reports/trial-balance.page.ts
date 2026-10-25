@@ -1,26 +1,25 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { BillingExportService } from '../shared/billing-export.service';
 import { Company, CompanyService } from '../shared/company.service';
-import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, type DataTableColumn } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
 import { FiscalYearService } from '../fiscal-years/fiscal-year.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { TrialBalance } from './trial-balance.models';
+import { TrialBalance, TrialBalanceLine } from './trial-balance.models';
 import { TrialBalanceService } from './trial-balance.service';
 
 @Component({
   selector: 'his-billing-trial-balance-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DecimalPipe, FormsModule, RouterLink, CardModule, SelectModule, TableModule, TagModule, TranslatePipe],
+  imports: [AppShellLayoutComponent, BillingNavComponent, ButtonModule, DataTableCellDirective, DataTableComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TranslatePipe],
+  providers: [DecimalPipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -72,38 +71,22 @@ import { TrialBalanceService } from './trial-balance.service';
             @if (trialBalance()!.lines.length === 0) {
               <p class="tb-page__subtitle">{{ 'reports.trialBalance.noActivity' | translate }}</p>
             } @else {
-              <p-table [value]="trialBalance()!.lines" dataKey="accountId" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.account' | translate }}</th>
-                    <th>{{ 'common.type' | translate }}</th>
-                    <th>{{ 'common.debit' | translate }}</th>
-                    <th>{{ 'common.credit' | translate }}</th>
-                    <th>{{ 'common.balance' | translate }}</th>
-                  </tr>
+              <gl-data-table
+                [items]="trialBalance()!.lines"
+                [columns]="columns()"
+                [lazy]="false"
+                [rowKey]="'accountId'"
+                [clickableRows]="true"
+                [totals]="totals(trialBalance()!)"
+                (rowClick)="goToActivity($event)"
+              >
+                <ng-template glCell="accountType" let-line>{{ ('reports.accountType.' + line.accountType) | translate }}</ng-template>
+                <ng-template glCell="totalDebit" let-line>{{ line.totalDebit | number: '1.2-2' }}</ng-template>
+                <ng-template glCell="totalCredit" let-line>{{ line.totalCredit | number: '1.2-2' }}</ng-template>
+                <ng-template glCell="balance" let-line>
+                  {{ line.balance | number: '1.2-2' }} <span class="tb-page__normal-balance">{{ ('reports.normalBalance.' + line.normalBalance) | translate }}</span>
                 </ng-template>
-                <ng-template #body let-line>
-                  <tr class="tb-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
-                    <td class="tb-page__code">{{ line.accountCode }}</td>
-                    <td>{{ line.accountName }}</td>
-                    <td>{{ ('reports.accountType.' + line.accountType) | translate }}</td>
-                    <td>{{ line.totalDebit | number: '1.2-2' }}</td>
-                    <td>{{ line.totalCredit | number: '1.2-2' }}</td>
-                    <td>{{ line.balance | number: '1.2-2' }} <span class="tb-page__normal-balance">{{ ('reports.normalBalance.' + line.normalBalance) | translate }}</span></td>
-                  </tr>
-                </ng-template>
-                <ng-template #footer>
-                  <tr class="tb-page__totals-row">
-                    <td colspan="3">{{ 'common.total' | translate }}</td>
-                    <td>{{ trialBalance()!.totalDebit | number: '1.2-2' }}</td>
-                    <td>{{ trialBalance()!.totalCredit | number: '1.2-2' }}</td>
-                    <td>
-                      <p-tag [severity]="isBalanced() ? 'success' : 'danger'" [value]="(isBalanced() ? 'reports.shared.balanced' : 'reports.trialBalance.outOfBalance') | translate" />
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
               @if (trialBalance()!.reportingCurrencyCode; as code) {
                 <p class="tb-page__subtitle">
                   {{ 'reports.trialBalance.alsoIn' | translate: { code: code, debit: (trialBalance()!.totalDebitReportingCurrency | number: '1.2-2'), credit: (trialBalance()!.totalCreditReportingCurrency | number: '1.2-2') } }}
@@ -120,6 +103,9 @@ import { TrialBalanceService } from './trial-balance.service';
 export class TrialBalancePage {
   private readonly trialBalanceService = inject(TrialBalanceService);
   private readonly fiscalYearService = inject(FiscalYearService);
+  private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
+  private readonly router = inject(Router);
 
   protected readonly exporter = inject(BillingExportService);
 
@@ -136,23 +122,38 @@ export class TrialBalancePage {
   protected readonly trialBalance = signal<TrialBalance | null>(null);
   protected readonly loading = signal(false);
 
+  protected readonly columns = computed<DataTableColumn<TrialBalanceLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'accountCode', header: this.translate.instant('common.code') },
+      { key: 'accountName', header: this.translate.instant('common.account') },
+      { key: 'accountType', header: this.translate.instant('common.type') },
+      { key: 'totalDebit', header: this.translate.instant('common.debit') },
+      { key: 'totalCredit', header: this.translate.instant('common.credit') },
+      { key: 'balance', header: this.translate.instant('common.balance') },
+    ];
+  });
+
+  protected totals(tb: TrialBalance): Record<string, string> {
+    return {
+      totalDebit: this.decimalPipe.transform(tb.totalDebit, '1.2-2') ?? '',
+      totalCredit: this.decimalPipe.transform(tb.totalCredit, '1.2-2') ?? '',
+      balance: this.translate.instant(tb.totalDebit === tb.totalCredit ? 'reports.shared.balanced' : 'reports.trialBalance.outOfBalance'),
+    };
+  }
+
   /** Since-inception "from" for the account-activity drill-down (spec §75) -- this report's own scope --
    * through the selected period's own end date. */
-  protected activityParams(accountId: string): Record<string, string> {
+  protected goToActivity(line: TrialBalanceLine): void {
     const to = this.fiscalPeriods().find((p) => p.id === this.selectedFiscalPeriodId())?.endDate ?? '';
-    const params: Record<string, string> = { accountId, from: '1900-01-01', to };
+    const params: Record<string, string> = { accountId: line.accountId, from: '1900-01-01', to };
 
     if (this.companyId()) {
       params['companyId'] = this.companyId()!;
     }
 
-    return params;
+    this.router.navigate(['/account-activity'], { queryParams: params });
   }
-
-  protected readonly isBalanced = computed(() => {
-    const tb = this.trialBalance();
-    return tb !== null && tb.totalDebit === tb.totalCredit;
-  });
 
   constructor() {
     inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));

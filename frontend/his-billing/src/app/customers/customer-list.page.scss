@@ -67,10 +67,6 @@
   @include layout.form-actions;
 }
 
-.cust-page__actions-col {
-  @include layout.actions-col;
-}
-
 .cust-page__code {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
