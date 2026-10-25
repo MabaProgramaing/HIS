@@ -10,18 +10,6 @@
   }
 }
 
-.pl-page__header {
-  @include page.page-header;
-}
-
-.pl-page__subtitle {
-  @include page.page-subtitle;
-}
-
-.pl-page__empty {
-  @include page.empty-state;
-}
-
 .pl-page__form {
   @include layout.form-stack;
 }
@@ -59,17 +47,6 @@
   @include layout.form-actions;
   justify-content: space-between;
   align-items: center;
-}
-
-.pl-page__code {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--gl-color-text-muted);
-}
-
-.pl-page__amount-col {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 .pl-page__resolved {
