@@ -2,10 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Candidate } from '../candidates/candidate.models';
 import { CandidateService } from '../candidates/candidate.service';
@@ -19,7 +18,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-application-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, DecimalPipe, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, ReactiveFormsModule, SelectModule, DataTableComponent, HrNavComponent, DecimalPipe, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -101,39 +100,18 @@ const PAGE_SIZE = 20;
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'applications.list.table.title' | translate }}</h2>
-
-            <p-table [value]="applications()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'applications.list.table.applicationNumber' | translate }}</th>
-                  <th>{{ 'applications.list.table.candidate' | translate }}</th>
-                  <th>{{ 'applications.list.table.requisition' | translate }}</th>
-                  <th>{{ 'applications.list.table.stage' | translate }}</th>
-                  <th>{{ 'applications.list.table.applied' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-app>
-                <tr (click)="open(app)" class="master-data-page__row">
-                  <td>{{ app.applicationNumber }}</td>
-                  <td>{{ app.candidateName }}</td>
-                  <td>{{ app.requisitionNumber }}</td>
-                  <td>{{ stageLabel(app.stage) }}</td>
-                  <td>{{ app.appliedAt.substring(0, 10) }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">{{ 'applications.list.table.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
-
-            @if (totalCount() > 0) {
-              <div class="master-data-page__form-actions">
-                <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-                <span>{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-                <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-              </div>
-            }
+            <gl-data-table
+              [items]="applications()"
+              [columns]="columns()"
+              [totalCount]="totalCount()"
+              [pageSize]="pageSize"
+              [pageIndex]="pageNumber() - 1"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'applications.list.table.title' | translate"
+              (pageChange)="onPageChange($event)"
+              (rowClick)="open($event)"
+            />
           </section>
         </div>
       </div>
@@ -164,7 +142,18 @@ export class ApplicationListPage {
   protected readonly creating = signal(false);
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
-  protected readonly totalPages = signal(1);
+  protected readonly pageSize = PAGE_SIZE;
+
+  protected readonly columns = computed<DataTableColumn<JobApplication>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('applications.list.table.applicationNumber'), alwaysVisible: true, cell: (row) => row.applicationNumber },
+      { key: 'candidate', header: this.translate.instant('applications.list.table.candidate'), cell: (row) => row.candidateName },
+      { key: 'requisition', header: this.translate.instant('applications.list.table.requisition'), cell: (row) => row.requisitionNumber },
+      { key: 'stage', header: this.translate.instant('applications.list.table.stage'), cell: (row) => this.stageLabel(row.stage) },
+      { key: 'applied', header: this.translate.instant('applications.list.table.applied'), cell: (row) => row.appliedAt.substring(0, 10) },
+    ];
+  });
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
     candidateId: [null as string | null, Validators.required],
@@ -178,18 +167,9 @@ export class ApplicationListPage {
     this.load();
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
-      this.load();
-    }
-  }
-
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-      this.load();
-    }
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
+    this.load();
   }
 
   protected open(app: JobApplication): void {
@@ -232,7 +212,6 @@ export class ApplicationListPage {
       next: (page) => {
         this.applications.set([...page.items]);
         this.totalCount.set(page.totalCount);
-        this.totalPages.set(Math.max(page.totalPages, 1));
       },
       error: () => this.toastService.error(this.translate.instant('applications.toast.loadFailed')),
     });

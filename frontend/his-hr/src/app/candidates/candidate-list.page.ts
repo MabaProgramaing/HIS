@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Candidate, RECRUITMENT_SOURCES } from './candidate.models';
 import { CandidateService } from './candidate.service';
@@ -21,7 +23,9 @@ const PAGE_SIZE = 20;
     FormsModule,
     RouterLink,
     CheckboxModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -32,59 +36,39 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="contract-list">
-        <header class="contract-list__header">
-          <h1>{{ 'candidates.list.title' | translate }}</h1>
-          <gl-button routerLink="/candidates/new">{{ 'candidates.list.new' | translate }}</gl-button>
-        </header>
-
-        <div class="contract-list__filters">
-          <gl-input [label]="'candidates.list.searchLabel' | translate" [(ngModel)]="searchInput" (keyup.enter)="onSearch()" />
-          <gl-button variant="secondary" (pressed)="onSearch()">{{ 'common.search' | translate }}</gl-button>
-          <label class="contract-list__field" for="candidate-hide-blacklisted">
-            <p-checkbox inputId="candidate-hide-blacklisted" [binary]="true" [(ngModel)]="hideBlacklisted" (ngModelChange)="load()" />
-            {{ 'candidates.list.hideBlacklisted' | translate }}
-          </label>
-        </div>
-
-        <p-table [value]="candidates()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'candidates.list.columnNumber' | translate }}</th>
-              <th>{{ 'common.name' | translate }}</th>
-              <th>{{ 'candidates.list.columnEmail' | translate }}</th>
-              <th>{{ 'candidates.list.columnSource' | translate }}</th>
-              <th>{{ 'candidates.list.columnSpecialty' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="candidates()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'candidates.list.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFilters()"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="edit($event)"
+        >
+          <gl-button toolbar-actions routerLink="/candidates/new">{{ 'candidates.list.new' | translate }}</gl-button>
+          <ng-template glFilters>
+            <gl-input [label]="'candidates.list.searchLabel' | translate" [(ngModel)]="searchInput" (keyup.enter)="onSearch()" />
+            <gl-button variant="secondary" (pressed)="onSearch()">{{ 'common.search' | translate }}</gl-button>
+            <label class="contract-list__field" for="candidate-hide-blacklisted">
+              <p-checkbox inputId="candidate-hide-blacklisted" [binary]="true" [(ngModel)]="hideBlacklisted" (ngModelChange)="load()" />
+              {{ 'candidates.list.hideBlacklisted' | translate }}
+            </label>
           </ng-template>
-          <ng-template #body let-candidate>
-            <tr (click)="edit(candidate)" class="contract-list__row">
-              <td class="contract-list__code">{{ candidate.candidateNumber }}</td>
-              <td>{{ candidate.fullName }}</td>
-              <td>{{ candidate.email }}</td>
-              <td>{{ sourceKey(candidate.recruitmentSource) | translate }}</td>
-              <td>{{ candidate.specialty ?? '—' }}</td>
-              <td>
-                @if (candidate.isBlacklisted) {
-                  <span class="contract-list__status" data-status="Rejected">{{ 'candidates.status.blacklisted' | translate }}</span>
-                } @else {
-                  <span class="contract-list__status" data-status="Published">{{ 'common.active' | translate }}</span>
-                }
-              </td>
-            </tr>
+          <ng-template glCell="status" let-candidate>
+            @if (candidate.isBlacklisted) {
+              <span class="contract-list__status" data-status="Rejected">{{ 'candidates.status.blacklisted' | translate }}</span>
+            } @else {
+              <span class="contract-list__status" data-status="Published">{{ 'common.active' | translate }}</span>
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="6" class="contract-list__loading">{{ 'candidates.list.noResults' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
-
-        @if (totalCount() > 0) {
-          <div class="contract-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-            <span class="contract-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-          </div>
-        }
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -100,11 +84,30 @@ export class CandidateListPage {
   protected readonly loading = signal(false);
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
-  protected readonly totalPages = signal(1);
+  protected readonly pageSize = PAGE_SIZE;
 
   protected searchInput = '';
   protected hideBlacklisted = false;
   private search: string | null = null;
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    if (this.search) summary.push(this.search);
+    if (this.hideBlacklisted) summary.push(this.translate.instant('candidates.list.hideBlacklisted'));
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<Candidate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('candidates.list.columnNumber'), alwaysVisible: true, cell: (row) => row.candidateNumber },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.fullName },
+      { key: 'email', header: this.translate.instant('candidates.list.columnEmail'), cell: (row) => row.email },
+      { key: 'source', header: this.translate.instant('candidates.list.columnSource'), cell: (row) => this.translate.instant(this.sourceKey(row.recruitmentSource)) },
+      { key: 'specialty', header: this.translate.instant('candidates.list.columnSpecialty'), cell: (row) => row.specialty ?? '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();
@@ -121,18 +124,17 @@ export class CandidateListPage {
     this.load();
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
-      this.load();
-    }
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
+    this.load();
   }
 
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-      this.load();
-    }
+  protected clearFilters(): void {
+    this.search = null;
+    this.searchInput = '';
+    this.hideBlacklisted = false;
+    this.pageNumber.set(1);
+    this.load();
   }
 
   protected edit(candidate: Candidate): void {
@@ -148,7 +150,6 @@ export class CandidateListPage {
         next: (page) => {
           this.candidates.set([...page.items]);
           this.totalCount.set(page.totalCount);
-          this.totalPages.set(Math.max(page.totalPages, 1));
           this.loading.set(false);
         },
         error: () => {

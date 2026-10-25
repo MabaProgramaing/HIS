@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -18,7 +20,10 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-employee-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule,
+    DataTableComponent, DataTableFiltersDirective, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -26,85 +31,60 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="employee-list">
-        <header class="employee-list__header">
-          <h1>{{ 'employees.list.title' | translate }}</h1>
-          <gl-button routerLink="/employees/new">{{ 'employees.list.new' | translate }}</gl-button>
-        </header>
-
-        <div class="employee-list__filters">
-          <gl-input
-            [label]="'common.search' | translate"
-            [placeholder]="'employees.list.searchPlaceholder' | translate"
-            [ngModel]="search()"
-            (ngModelChange)="onSearchChange($event)"
-          />
-
-          <label class="employee-list__field" for="emp-sel-1">
-            {{ 'common.facility' | translate }}
-            <p-select
-                inputId="emp-sel-1"
-                [ngModel]="facilityId()"
-                (ngModelChange)="onFacilityChange($event)"
-                [options]="facilities()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'employees.list.allFacilities' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-
-          @if (facilityId()) {
-            <label class="employee-list__field" for="emp-sel-2">
-              {{ 'employees.fields.orgUnit' | translate }}
+        <gl-data-table
+          [items]="employees()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'employees.list.title' | translate"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFilters()"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="edit($event)"
+        >
+          <gl-button toolbar-actions routerLink="/employees/new">{{ 'employees.list.new' | translate }}</gl-button>
+          <ng-template glFilters>
+            <label class="employee-list__field" for="emp-sel-1">
+              {{ 'common.facility' | translate }}
               <p-select
-                inputId="emp-sel-2"
-                [ngModel]="orgUnitId()"
-                (ngModelChange)="onOrgUnitChange($event)"
-                [options]="orgUnits()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'employees.list.allOrgUnits' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-          }
-        </div>
+                  inputId="emp-sel-1"
+                  [ngModel]="facilityId()"
+                  (ngModelChange)="onFacilityChange($event)"
+                  [options]="facilities()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [placeholder]="'employees.list.allFacilities' | translate"
+                  [showClear]="true"
+                  fluid
+                />
+              </label>
 
-        <p-table [value]="employees()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'employees.list.columnEmployeeNumber' | translate }}</th>
-              <th>{{ 'common.name' | translate }}</th>
-              <th>{{ 'employees.list.columnPosition' | translate }}</th>
-              <th>{{ 'employees.list.columnJob' | translate }}</th>
-              <th>{{ 'employees.list.columnManager' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+            @if (facilityId()) {
+              <label class="employee-list__field" for="emp-sel-2">
+                {{ 'employees.fields.orgUnit' | translate }}
+                <p-select
+                  inputId="emp-sel-2"
+                  [ngModel]="orgUnitId()"
+                  (ngModelChange)="onOrgUnitChange($event)"
+                  [options]="orgUnits()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [placeholder]="'employees.list.allOrgUnits' | translate"
+                  [showClear]="true"
+                  fluid
+                />
+              </label>
+            }
           </ng-template>
-          <ng-template #body let-employee>
-            <tr (click)="edit(employee)" class="employee-list__row">
-              <td class="employee-list__code">{{ employee.employeeNumber }}</td>
-              <td>{{ employee.fullName }}</td>
-              <td>{{ employee.currentPositionCode }}</td>
-              <td>{{ employee.currentJobName }}</td>
-              <td>{{ employee.currentManagerName || '—' }}</td>
-              <td>{{ statusKey(employee.employmentStatus) | translate }}</td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="6" class="employee-list__loading">{{ 'employees.list.noResults' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
-
-        @if (totalCount() > 0) {
-          <div class="employee-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-            <span class="employee-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-          </div>
-        }
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -127,9 +107,28 @@ export class EmployeeListPage {
   protected readonly loading = signal(false);
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
-  protected readonly totalPages = signal(1);
+  protected readonly pageSize = PAGE_SIZE;
 
-  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    const facility = this.facilities().find((f) => f.id === this.facilityId());
+    if (facility) summary.push(facility.name);
+    const orgUnit = this.orgUnits().find((o) => o.id === this.orgUnitId());
+    if (orgUnit) summary.push(orgUnit.name);
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<Employee>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employeeNumber', header: this.translate.instant('employees.list.columnEmployeeNumber'), alwaysVisible: true, cell: (row) => row.employeeNumber },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.fullName },
+      { key: 'position', header: this.translate.instant('employees.list.columnPosition'), cell: (row) => row.currentPositionCode },
+      { key: 'job', header: this.translate.instant('employees.list.columnJob'), cell: (row) => row.currentJobName },
+      { key: 'manager', header: this.translate.instant('employees.list.columnManager'), cell: (row) => row.currentManagerName || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.statusKey(row.employmentStatus)) },
+    ];
+  });
 
   constructor() {
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
@@ -144,11 +143,8 @@ export class EmployeeListPage {
 
   protected onSearchChange(value: string): void {
     this.search.set(value);
-    clearTimeout(this.searchDebounce);
-    this.searchDebounce = setTimeout(() => {
-      this.pageNumber.set(1);
-      this.load();
-    }, 300);
+    this.pageNumber.set(1);
+    this.load();
   }
 
   protected onFacilityChange(value: string | null | undefined): void {
@@ -170,18 +166,17 @@ export class EmployeeListPage {
     this.load();
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
-      this.load();
-    }
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
+    this.load();
   }
 
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-      this.load();
-    }
+  protected clearFilters(): void {
+    this.facilityId.set(null);
+    this.orgUnitId.set(null);
+    this.orgUnits.set([]);
+    this.pageNumber.set(1);
+    this.load();
   }
 
   protected edit(employee: Employee): void {
@@ -197,7 +192,6 @@ export class EmployeeListPage {
         next: (page) => {
           this.employees.set([...page.items]);
           this.totalCount.set(page.totalCount);
-          this.totalPages.set(Math.max(page.totalPages, 1));
           this.loading.set(false);
         },
         error: () => {

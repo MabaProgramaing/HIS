@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { CONTRACT_STATUSES, CONTRACT_TYPES, Contract } from './contract.models';
@@ -11,10 +13,15 @@ import { ContractService } from './contract.service';
 
 const PAGE_SIZE = 20;
 
+type ContractRow = Contract & { statusLabel: string; contractTypeLabel: string };
+
 @Component({
   selector: 'his-hr-contract-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, FormsModule, RouterLink, SelectModule,
+    DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -22,70 +29,48 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="contract-list">
-        <header class="contract-list__header">
-          <h1>{{ 'contracts.list.title' | translate }}</h1>
-          <gl-button routerLink="/contracts/new">{{ 'contracts.list.new' | translate }}</gl-button>
-        </header>
+        <gl-data-table
+          [items]="contractRows()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'contracts.list.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearAllFilters()"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="edit($event)"
+        >
+          <gl-button toolbar-actions routerLink="/contracts/new">{{ 'contracts.list.new' | translate }}</gl-button>
+          <ng-template glFilters>
+            <label class="contract-list__field" for="contract-status-filter">
+              {{ 'common.status' | translate }}
+              <p-select
+                inputId="contract-status-filter"
+                [options]="statusOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="status()"
+                (ngModelChange)="onStatusChange($event)"
+                [placeholder]="'contracts.list.allStatuses' | translate"
+                [showClear]="true"
+                fluid
+              />
+            </label>
 
-        <div class="contract-list__filters">
-          <label class="contract-list__field" for="contract-status-filter">
-            {{ 'common.status' | translate }}
-            <p-select
-              inputId="contract-status-filter"
-              [options]="statusOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="status()"
-              (ngModelChange)="onStatusChange($event)"
-              [placeholder]="'contracts.list.allStatuses' | translate"
-              [showClear]="true"
-              fluid
-            />
-          </label>
-
-          <gl-button variant="secondary" (pressed)="loadExpiring()">{{ 'contracts.list.showExpiring' | translate }}</gl-button>
-          @if (showingExpiring()) {
-            <gl-button variant="secondary" (pressed)="clearExpiring()">{{ 'contracts.list.clear' | translate }}</gl-button>
-          }
-        </div>
-
-        <p-table [value]="contractRows()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'contracts.list.columnNumber' | translate }}</th>
-              <th>{{ 'contracts.list.columnEmployee' | translate }}</th>
-              <th>{{ 'common.type' | translate }}</th>
-              <th>{{ 'contracts.list.columnVersion' | translate }}</th>
-              <th>{{ 'contracts.list.columnStart' | translate }}</th>
-              <th>{{ 'contracts.list.columnEnd' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+            <gl-button variant="secondary" (pressed)="loadExpiring()">{{ 'contracts.list.showExpiring' | translate }}</gl-button>
+            @if (showingExpiring()) {
+              <gl-button variant="secondary" (pressed)="clearExpiring()">{{ 'contracts.list.clear' | translate }}</gl-button>
+            }
           </ng-template>
-          <ng-template #body let-contract>
-            <tr (click)="edit(contract)" class="contract-list__row">
-              <td class="contract-list__code">{{ contract.contractNumber }}</td>
-              <td>{{ contract.employeeName }} ({{ contract.employeeNumber }})</td>
-              <td>{{ contract.contractTypeLabel }}</td>
-              <td>{{ translate.instant('contracts.list.versionLabel', { version: contract.version }) }}</td>
-              <td>{{ contract.startDate }}</td>
-              <td>{{ contract.endDate ?? '—' }}</td>
-              <td>
-                <span class="contract-list__badge" [class]="'contract-list__badge--' + badgeTone(contract.status)">{{ contract.statusLabel }}</span>
-              </td>
-            </tr>
+          <ng-template glCell="status" let-contract>
+            <span class="contract-list__badge" [class]="'contract-list__badge--' + badgeTone(contract.status)">{{ contract.statusLabel }}</span>
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="7" class="contract-list__loading">{{ 'contracts.list.noResults' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
-
-        @if (totalCount() > 0) {
-          <div class="contract-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-            <span class="contract-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-          </div>
-        }
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -116,8 +101,36 @@ export class ContractListPage {
   protected readonly loading = signal(false);
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
-  protected readonly totalPages = signal(1);
   protected readonly showingExpiring = signal(false);
+  protected readonly pageSize = PAGE_SIZE;
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    const status = this.status();
+    if (status) {
+      const option = this.statusOptions().find((o) => o.value === status);
+      if (option) summary.push(option.label);
+    }
+    if (this.showingExpiring()) summary.push(this.translate.instant('contracts.list.showExpiring'));
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<ContractRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('contracts.list.columnNumber'), alwaysVisible: true, cell: (row) => row.contractNumber },
+      { key: 'employee', header: this.translate.instant('contracts.list.columnEmployee'), cell: (row) => `${row.employeeName} (${row.employeeNumber})` },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => row.contractTypeLabel },
+      {
+        key: 'version',
+        header: this.translate.instant('contracts.list.columnVersion'),
+        cell: (row) => this.translate.instant('contracts.list.versionLabel', { version: row.version }),
+      },
+      { key: 'start', header: this.translate.instant('contracts.list.columnStart'), cell: (row) => row.startDate },
+      { key: 'end', header: this.translate.instant('contracts.list.columnEnd'), cell: (row) => row.endDate ?? '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();
@@ -139,7 +152,6 @@ export class ContractListPage {
       next: (page) => {
         this.contracts.set([...page.items]);
         this.totalCount.set(page.totalCount);
-        this.totalPages.set(Math.max(page.totalPages, 1));
         this.loading.set(false);
       },
       error: () => {
@@ -155,25 +167,19 @@ export class ContractListPage {
     this.load();
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
-      if (this.showingExpiring()) {
-        this.loadExpiring();
-      } else {
-        this.load();
-      }
-    }
+  protected clearAllFilters(): void {
+    this.status.set(null);
+    this.showingExpiring.set(false);
+    this.pageNumber.set(1);
+    this.load();
   }
 
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-      if (this.showingExpiring()) {
-        this.loadExpiring();
-      } else {
-        this.load();
-      }
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
+    if (this.showingExpiring()) {
+      this.loadExpiring();
+    } else {
+      this.load();
     }
   }
 
@@ -188,7 +194,6 @@ export class ContractListPage {
       next: (page) => {
         this.contracts.set([...page.items]);
         this.totalCount.set(page.totalCount);
-        this.totalPages.set(Math.max(page.totalPages, 1));
         this.loading.set(false);
       },
       error: () => {
