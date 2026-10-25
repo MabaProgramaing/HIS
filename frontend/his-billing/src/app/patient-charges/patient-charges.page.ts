@@ -2,12 +2,20 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, AuthService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  AuthService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PriceList } from '../price-lists/price-list.models';
 import { PriceListService } from '../price-lists/price-list.service';
@@ -28,8 +36,9 @@ const CATEGORIES = ['Pharmacy', 'Consultation', 'Procedure', 'Laboratory', 'Imag
   selector: 'his-billing-patient-charges-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, BillingNavComponent, DatePipe, DecimalPipe, FormsModule, TranslatePipe,
-    ButtonModule, CardModule, CheckboxModule, SelectModule, TableModule, TagModule,
+    AppShellLayoutComponent, BillingNavComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+    DatePipe, DecimalPipe, FormsModule, TranslatePipe,
+    ButtonModule, CardModule, CheckboxModule, SelectModule, TagModule,
   ],
   template: `
     <gl-app-shell-layout>
@@ -81,8 +90,19 @@ const CATEGORIES = ['Pharmacy', 'Consultation', 'Procedure', 'Laboratory', 'Imag
           </p-card>
         }
 
-        <p-card [header]="'patientCharges.list.title' | translate">
-          <div class="pc-page__row">
+        <gl-data-table
+          [items]="charges()"
+          [columns]="chargeColumns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'patientCharges.list.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFilters()"
+          [rowActions]="chargeRowActions()"
+        >
+          <ng-template glFilters>
             <label class="pc-page__field">
               {{ 'patientCharges.list.status' | translate }}
               <p-select
@@ -111,84 +131,42 @@ const CATEGORIES = ['Pharmacy', 'Consultation', 'Procedure', 'Laboratory', 'Imag
               <p-checkbox [binary]="true" inputId="pc-credit-due" [ngModel]="creditDueOnly()" (ngModelChange)="creditDueOnly.set($event); load()" />
               {{ 'patientCharges.list.creditDueOnly' | translate }}
             </label>
-          </div>
-
-          @if (charges().length === 0) {
-            <div class="pc-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-receipt" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ (loading() ? 'patientCharges.list.loading' : 'patientCharges.list.emptyTitle') | translate }}</p>
-              @if (!loading()) {
-                <p class="billing-empty__subtitle">{{ 'patientCharges.list.emptyHint' | translate }}</p>
-              }
-            </div>
-          } @else {
-            <p-table [value]="charges()" dataKey="id" styleClass="billing-table" [paginator]="charges().length > 25" [rows]="25" [tableStyle]="{ 'min-width': '64rem' }">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'patientCharges.col.chargedAt' | translate }}</th>
-                  <th>{{ 'patientCharges.col.patient' | translate }}</th>
-                  <th>{{ 'patientCharges.col.charge' | translate }}</th>
-                  <th class="pc-page__amount">{{ 'patientCharges.col.quantity' | translate }}</th>
-                  <th class="pc-page__amount">{{ 'patientCharges.col.unitPrice' | translate }}</th>
-                  <th class="pc-page__amount">{{ 'patientCharges.col.amount' | translate }}</th>
-                  <th>{{ 'patientCharges.col.status' | translate }}</th>
-                  <th>{{ 'patientCharges.col.invoice' | translate }}</th>
-                  <th>{{ 'patientCharges.col.returns' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-charge>
-                <tr>
-                  <td>{{ charge.chargedAt | date: 'yyyy-MM-dd HH:mm' }}</td>
-                  <td>
-                    <div>{{ charge.patientName }}</div>
-                    <div class="pc-page__muted">{{ charge.mrn }}</div>
-                  </td>
-                  <td>
-                    <div>{{ charge.description }}</div>
-                    <div class="pc-page__muted">{{ charge.code }} · {{ 'patientCharges.category.' + charge.category | translate }}</div>
-                  </td>
-                  <td class="pc-page__amount">
-                    {{ charge.quantity | number: '1.0-3' }}
-                    @if (charge.originalQuantity !== charge.quantity) {
-                      <div class="pc-page__muted">{{ 'patientCharges.list.ofOriginal' | translate: { quantity: (charge.originalQuantity | number: '1.0-3') } }}</div>
-                    }
-                  </td>
-                  <td class="pc-page__amount">
-                    @if (charge.isPriced) {
-                      {{ charge.unitPrice | number: '1.2-2' }}
-                    } @else {
-                      <p-tag severity="warn" [value]="'patientCharges.list.awaitingPrice' | translate" />
-                    }
-                  </td>
-                  <td class="pc-page__amount">{{ charge.isPriced ? (charge.amount | number: '1.2-2') : '' }}</td>
-                  <td><p-tag [severity]="severity(charge.status)" [value]="'patientCharges.status.' + charge.status | translate" /></td>
-                  <td>{{ charge.invoiceNumber }}</td>
-                  <td>
-                    @if (charge.creditDueQuantity > 0) {
-                      <div class="pc-page__due">{{ 'patientCharges.list.creditDue' | translate: { quantity: (charge.creditDueQuantity | number: '1.0-3') } }}</div>
-                    }
-                    @if (charge.creditedQuantity > 0) {
-                      <div class="pc-page__muted">{{ 'patientCharges.list.credited' | translate: { quantity: (charge.creditedQuantity | number: '1.0-3') } }}</div>
-                    }
-                  </td>
-                  <td>
-                    @if (canCredit() && charge.salesInvoiceId && charge.creditDueQuantity > 0) {
-                      <p-button
-                        [label]="'patientCharges.list.credit' | translate"
-                        icon="pi pi-undo"
-                        size="small"
-                        severity="secondary"
-                        [loading]="crediting() === charge.salesInvoiceId"
-                        (onClick)="creditReturns(charge.salesInvoiceId)"
-                      />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+          </ng-template>
+          <ng-template glCell="chargedAt" let-charge>{{ charge.chargedAt | date: 'yyyy-MM-dd HH:mm' }}</ng-template>
+          <ng-template glCell="patient" let-charge>
+            <div>{{ charge.patientName }}</div>
+            <div class="pc-page__muted">{{ charge.mrn }}</div>
+          </ng-template>
+          <ng-template glCell="charge" let-charge>
+            <div>{{ charge.description }}</div>
+            <div class="pc-page__muted">{{ charge.code }} · {{ 'patientCharges.category.' + charge.category | translate }}</div>
+          </ng-template>
+          <ng-template glCell="quantity" let-charge>
+            {{ charge.quantity | number: '1.0-3' }}
+            @if (charge.originalQuantity !== charge.quantity) {
+              <div class="pc-page__muted">{{ 'patientCharges.list.ofOriginal' | translate: { quantity: (charge.originalQuantity | number: '1.0-3') } }}</div>
+            }
+          </ng-template>
+          <ng-template glCell="unitPrice" let-charge>
+            @if (charge.isPriced) {
+              {{ charge.unitPrice | number: '1.2-2' }}
+            } @else {
+              <p-tag severity="warn" [value]="'patientCharges.list.awaitingPrice' | translate" />
+            }
+          </ng-template>
+          <ng-template glCell="amount" let-charge>{{ charge.isPriced ? (charge.amount | number: '1.2-2') : '' }}</ng-template>
+          <ng-template glCell="status" let-charge>
+            <p-tag [severity]="severity(charge.status)" [value]="'patientCharges.status.' + charge.status | translate" />
+          </ng-template>
+          <ng-template glCell="returns" let-charge>
+            @if (charge.creditDueQuantity > 0) {
+              <div class="pc-page__due">{{ 'patientCharges.list.creditDue' | translate: { quantity: (charge.creditDueQuantity | number: '1.0-3') } }}</div>
+            }
+            @if (charge.creditedQuantity > 0) {
+              <div class="pc-page__muted">{{ 'patientCharges.list.credited' | translate: { quantity: (charge.creditedQuantity | number: '1.0-3') } }}</div>
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -225,6 +203,51 @@ export class PatientChargesPage implements OnInit {
   protected readonly categoryOptions = computed(() =>
     CATEGORIES.map((value) => ({ value, label: this.translate.instant(`patientCharges.category.${value}`) })),
   );
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    const status = this.status();
+    const category = this.category();
+    if (status) summary.push(this.translate.instant(`patientCharges.status.${status}`));
+    if (category) summary.push(this.translate.instant(`patientCharges.category.${category}`));
+    if (this.creditDueOnly()) summary.push(this.translate.instant('patientCharges.list.creditDueOnly'));
+    return summary;
+  });
+
+  protected readonly chargeColumns = computed<DataTableColumn<PatientChargeListItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'chargedAt', header: this.translate.instant('patientCharges.col.chargedAt'), alwaysVisible: true, exportable: false },
+      { key: 'patient', header: this.translate.instant('patientCharges.col.patient'), exportable: false },
+      { key: 'charge', header: this.translate.instant('patientCharges.col.charge'), exportable: false },
+      { key: 'quantity', header: this.translate.instant('patientCharges.col.quantity'), exportable: false },
+      { key: 'unitPrice', header: this.translate.instant('patientCharges.col.unitPrice'), exportable: false },
+      { key: 'amount', header: this.translate.instant('patientCharges.col.amount'), exportable: false },
+      { key: 'status', header: this.translate.instant('patientCharges.col.status'), exportable: false },
+      { key: 'invoice', header: this.translate.instant('patientCharges.col.invoice'), cell: (row) => row.invoiceNumber ?? '' },
+      { key: 'returns', header: this.translate.instant('patientCharges.col.returns'), exportable: false },
+    ];
+  });
+
+  protected readonly chargeRowActions = computed<DataTableRowAction<PatientChargeListItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-undo',
+        label: this.translate.instant('patientCharges.list.credit'),
+        visible: (row) => this.canCredit() && !!row.salesInvoiceId && row.creditDueQuantity > 0,
+        disabled: (row) => this.crediting() === row.salesInvoiceId,
+        onClick: (row) => row.salesInvoiceId && this.creditReturns(row.salesInvoiceId),
+      },
+    ];
+  });
+
+  protected clearFilters(): void {
+    this.status.set(null);
+    this.category.set(null);
+    this.creditDueOnly.set(false);
+    this.load();
+  }
 
   ngOnInit(): void {
     this.load();

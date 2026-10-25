@@ -12,10 +12,6 @@
   @include page.page-subtitle;
 }
 
-.pc-page__empty {
-  @include page.empty-state;
-}
-
 .pc-page__row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -41,11 +37,6 @@
   align-items: center;
   gap: var(--gl-space-2);
   font-size: var(--gl-font-size-sm);
-}
-
-.pc-page__amount {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
 }
 
 .pc-page__muted {

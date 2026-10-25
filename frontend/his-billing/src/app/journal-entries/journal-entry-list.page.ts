@@ -3,14 +3,23 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { startWith } from 'rxjs';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  ToastService,
+  type AppError,
+  type DataTableColumn,
+  type DataTableRowAction,
+  localDateKey,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -37,6 +46,8 @@ function today(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -46,7 +57,6 @@ function today(): string {
     CardModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -151,55 +161,18 @@ function today(): string {
           </form>
         </p-dialog>
 
-        <p-card [header]="'journalEntries.entries' | translate">
-          @if (entries().length === 0) {
-            <div class="je-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-book" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'journalEntries.empty.title' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'journalEntries.empty.subtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="entries()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'journalEntries.columns.number' | translate }}</th>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'common.description' | translate }}</th>
-                  <th>{{ 'common.debit' | translate }}</th>
-                  <th>{{ 'common.credit' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="je-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-entry>
-                <tr>
-                  <td class="je-page__number">{{ entry.number }}</td>
-                  <td>{{ entry.entryDate }}</td>
-                  <td>{{ entry.description }}</td>
-                  <td>{{ entry.totalDebit | number: '1.2-2' }}</td>
-                  <td>{{ entry.totalCredit | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="statusSeverity(entry.status)" [value]="('journalEntries.status.' + entry.status) | translate" /></td>
-                  <td class="je-page__actions-col">
-                    @if (entry.status === 'Draft') {
-                      <p-button severity="secondary" [text]="true" [label]="'common.submit' | translate" (onClick)="submit(entry)" />
-                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelEntry(entry)" />
-                    }
-                    @if (entry.status === 'PendingApproval') {
-                      <p-button severity="secondary" [text]="true" [label]="'common.approve' | translate" (onClick)="approve(entry)" />
-                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelEntry(entry)" />
-                    }
-                    @if (entry.status === 'Approved') {
-                      <p-button severity="secondary" [text]="true" [label]="'common.post' | translate" (onClick)="post(entry)" />
-                    }
-                    @if (entry.status === 'Posted') {
-                      <p-button severity="danger" [text]="true" [label]="'journalEntries.actions.reverse' | translate" (onClick)="reverse(entry)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="entries()"
+          [columns]="entryColumns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'journalEntries.entries' | translate"
+          [rowActions]="entryRowActions()"
+        >
+          <ng-template glCell="status" let-entry>
+            <p-tag [severity]="statusSeverity(entry.status)" [value]="('journalEntries.status.' + entry.status) | translate" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -249,6 +222,41 @@ export class JournalEntryListPage {
   protected readonly totalDebit = computed(() => this.lineValues().reduce((sum, line) => sum + (Number(line.debitAmount) || 0), 0));
   protected readonly totalCredit = computed(() => this.lineValues().reduce((sum, line) => sum + (Number(line.creditAmount) || 0), 0));
   protected readonly linesBalanced = computed(() => this.totalDebit() === this.totalCredit() && this.totalDebit() > 0);
+
+  protected readonly entryColumns = computed<DataTableColumn<JournalEntrySummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('journalEntries.columns.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.entryDate },
+      { key: 'description', header: this.translate.instant('common.description'), cell: (row) => row.description ?? '' },
+      { key: 'debit', header: this.translate.instant('common.debit'), cell: (row) => row.totalDebit.toFixed(2) },
+      { key: 'credit', header: this.translate.instant('common.credit'), cell: (row) => row.totalCredit.toFixed(2) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly entryRowActions = computed<DataTableRowAction<JournalEntrySummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-send', label: this.translate.instant('common.submit'), visible: (row) => row.status === 'Draft', onClick: (row) => this.submit(row) },
+      { icon: 'pi pi-check', label: this.translate.instant('common.approve'), visible: (row) => row.status === 'PendingApproval', onClick: (row) => this.approve(row) },
+      { icon: 'pi pi-upload', label: this.translate.instant('common.post'), visible: (row) => row.status === 'Approved', onClick: (row) => this.post(row) },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('common.cancel'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Draft' || row.status === 'PendingApproval',
+        onClick: (row) => this.cancelEntry(row),
+      },
+      {
+        icon: 'pi pi-replay',
+        label: this.translate.instant('journalEntries.actions.reverse'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Posted',
+        onClick: (row) => this.reverse(row),
+      },
+    ];
+  });
 
   constructor() {
     this.loadEntries();
