@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,7 +15,7 @@ import { DisciplinaryCaseService } from './disciplinary-cases.service';
 @Component({
   selector: 'his-hr-disciplinary-cases-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -73,31 +74,15 @@ import { DisciplinaryCaseService } from './disciplinary-cases.service';
             </form>
           </section>
 
-          <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'disciplinaryCases.list.casesSectionTitle' | translate }}</h2>
-
-            <p-table [value]="cases()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'disciplinaryCases.list.employee' | translate }}</th>
-                  <th>{{ 'disciplinaryCases.list.incidentDate' | translate }}</th>
-                  <th>{{ 'disciplinaryCases.list.severity' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-c>
-                <tr (click)="open(c)" class="master-data-page__row">
-                  <td>{{ c.employeeName }}</td>
-                  <td>{{ c.incidentDate }}</td>
-                  <td>{{ severityKey(c.severity) | translate }}</td>
-                  <td>{{ statusKey(c.status) | translate }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">{{ 'disciplinaryCases.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
-          </section>
+          <gl-data-table
+            [items]="cases()"
+            [columns]="columns()"
+            [lazy]="false"
+            [clickableRows]="true"
+            [rowKey]="'id'"
+            [title]="'disciplinaryCases.list.casesSectionTitle' | translate"
+            (rowClick)="open($event)"
+          />
         </div>
       </div>
     </gl-app-shell-layout>
@@ -120,6 +105,16 @@ export class DisciplinaryCasesPage {
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly cases = signal<DisciplinaryCase[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<DisciplinaryCase>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('disciplinaryCases.list.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'incidentDate', header: this.translate.instant('disciplinaryCases.list.incidentDate'), cell: (row) => row.incidentDate },
+      { key: 'severity', header: this.translate.instant('disciplinaryCases.list.severity'), cell: (row) => this.translate.instant(this.severityKey(row.severity)) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.statusKey(row.status)) },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],

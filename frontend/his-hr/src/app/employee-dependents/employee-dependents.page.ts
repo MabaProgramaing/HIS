@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -21,7 +23,8 @@ import { EmployeeDependentService } from './employee-dependents.service';
     ReactiveFormsModule,
     FormsModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -92,40 +95,18 @@ import { EmployeeDependentService } from './employee-dependents.service';
               </form>
             </section>
 
-            <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'employeeDependents.list.dependentsTitle' | translate }}</h2>
-              <p-table [value]="dependents()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'employeeDependents.list.relationship' | translate }}</th>
-                    <th>{{ 'employeeDependents.list.dateOfBirth' | translate }}</th>
-                    <th>{{ 'employeeDependents.list.nationalId' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-d>
-                  <tr>
-                    <td>{{ d.fullName }}</td>
-                    <td>{{ relationshipLabel(d.relationship) }}</td>
-                    <td>{{ d.dateOfBirth ?? '—' }}</td>
-                    <td>{{ d.nationalId ?? '—' }}</td>
-                    <td>
-                      <p-tag [severity]="d.isActive ? 'success' : 'secondary'" [value]="(d.isActive ? 'common.active' : 'common.inactive') | translate" />
-                    </td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleActive(d)">
-                        {{ (d.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                      </gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="6" class="master-data-page__empty">{{ 'employeeDependents.list.noResults' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
-            </section>
+            <gl-data-table
+              [items]="dependents()"
+              [columns]="columns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'employeeDependents.list.dependentsTitle' | translate"
+              [rowActions]="rowActions()"
+            >
+              <ng-template glCell="status" let-d>
+                <p-tag [severity]="d.isActive ? 'success' : 'secondary'" [value]="(d.isActive ? 'common.active' : 'common.inactive') | translate" />
+              </ng-template>
+            </gl-data-table>
           </div>
         }
       </div>
@@ -148,6 +129,35 @@ export class EmployeeDependentsPage {
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly dependents = signal<EmployeeDependent[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<EmployeeDependent>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'name', header: this.translate.instant('common.name'), alwaysVisible: true, cell: (row) => row.fullName },
+      { key: 'relationship', header: this.translate.instant('employeeDependents.list.relationship'), cell: (row) => this.relationshipLabel(row.relationship) },
+      { key: 'dateOfBirth', header: this.translate.instant('employeeDependents.list.dateOfBirth'), cell: (row) => row.dateOfBirth ?? '—' },
+      { key: 'nationalId', header: this.translate.instant('employeeDependents.list.nationalId'), cell: (row) => row.nationalId ?? '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<EmployeeDependent>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('common.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
+  });
 
   protected selectedEmployeeIdInput: string | null = null;
 

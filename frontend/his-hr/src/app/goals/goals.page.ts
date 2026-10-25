@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -16,7 +18,10 @@ import { GoalService } from './goals.service';
 @Component({
   selector: 'his-hr-goals-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -93,35 +98,19 @@ import { GoalService } from './goals.service';
             </form>
           </section>
 
-          <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'goals.list.title' | translate }}</h2>
-
-            <p-table [value]="goals()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'goals.list.employee' | translate }}</th>
-                  <th>{{ 'goals.list.level' | translate }}</th>
-                  <th>{{ 'goals.list.description' | translate }}</th>
-                  <th>{{ 'goals.list.progress' | translate }}</th>
-                  <th>{{ 'goals.list.due' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-g>
-                <tr (click)="open(g)" class="master-data-page__row">
-                  <td>{{ g.employeeName }}</td>
-                  <td>{{ levelLabel(g.level) }}</td>
-                  <td>{{ g.description }}</td>
-                  <td>{{ g.progressPercent }}%</td>
-                  <td>{{ g.dueDate }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(g.status)">{{ statusLabel(g.status) }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">{{ 'goals.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
-          </section>
+          <gl-data-table
+            [items]="goals()"
+            [columns]="columns()"
+            [lazy]="false"
+            [clickableRows]="true"
+            [rowKey]="'id'"
+            [title]="'goals.list.title' | translate"
+            (rowClick)="open($event)"
+          >
+            <ng-template glCell="status" let-g>
+              <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(g.status)">{{ statusLabel(g.status) }}</span>
+            </ng-template>
+          </gl-data-table>
         </div>
       </div>
     </gl-app-shell-layout>
@@ -147,6 +136,18 @@ export class GoalsPage {
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
   protected readonly goals = signal<PerformanceGoal[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<PerformanceGoal>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('goals.list.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'level', header: this.translate.instant('goals.list.level'), cell: (row) => this.levelLabel(row.level) },
+      { key: 'description', header: this.translate.instant('goals.list.description'), cell: (row) => row.description },
+      { key: 'progress', header: this.translate.instant('goals.list.progress'), cell: (row) => `${row.progressPercent}%` },
+      { key: 'due', header: this.translate.instant('goals.list.due'), cell: (row) => row.dueDate },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],
