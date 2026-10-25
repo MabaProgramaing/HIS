@@ -7,6 +7,7 @@ import { MessageModule } from 'primeng/message';
 import {
   AdminPageLayoutComponent,
   ButtonComponent,
+  ConfirmDialogService,
   DataTableComponent,
   InputComponent,
   RolesAdminService,
@@ -20,6 +21,7 @@ import {
 
 const PAGE_SIZE = 20;
 const EXPORT_PAGE_SIZE = 200;
+const PROTECTED_ROLE_NAME = 'Administrator';
 
 @Component({
   selector: 'his-shell-roles-list-page',
@@ -41,6 +43,7 @@ const EXPORT_PAGE_SIZE = 200;
 export class RolesListPage {
   private readonly fb = inject(FormBuilder);
   private readonly rolesService = inject(RolesAdminService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
@@ -119,6 +122,30 @@ export class RolesListPage {
 
   protected onRowClick(role: RoleSummary): void {
     void this.router.navigate(['/admin/roles', role.id]);
+  }
+
+  protected isDeleteDisabled(role: RoleSummary): boolean {
+    return role.name === PROTECTED_ROLE_NAME;
+  }
+
+  protected async onDeleteRole(role: RoleSummary): Promise<void> {
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Delete role',
+      message: `Delete "${role.name}"? This cannot be undone.`,
+      variant: 'danger',
+    });
+
+    if (!confirmed) {
+      return;
+    }
+
+    this.rolesService.delete(role.id).subscribe({
+      next: () => {
+        this.toast.success('Role deleted.');
+        this.loadRoles();
+      },
+      error: (error: AppError) => this.toast.error(error.detail),
+    });
   }
 
   protected toggleCreateForm(): void {

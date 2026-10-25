@@ -8,8 +8,9 @@ import { DataTableExpansionDirective } from './table-expansion.directive';
 import { DataTableFiltersDirective } from './table-filters.directive';
 import { TableColumnFilterComponent } from './table-column-filter.component';
 import { TableToolbarComponent } from './table-toolbar.component';
+import { translateFallback } from './table-i18n.util';
 import { loadVisibleColumnKeys, saveVisibleColumnKeys } from './table-column-visibility.util';
-import type { DataTableColumn, RecordStatusFilter, SortChange, SortDirection, TableExportRequest } from './data-table.models';
+import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChange, SortDirection, TableExportRequest } from './data-table.models';
 
 /**
  * The one table every list page in the system renders through -- a thin wrapper over PrimeNG's
@@ -111,6 +112,9 @@ import type { DataTableColumn, RecordStatusFilter, SortChange, SortDirection, Ta
                 </span>
               </th>
             }
+            @if (showActionsColumn()) {
+              <th class="gl-data-table__actions-cell">{{ actionsHeader() }}</th>
+            }
           </tr>
         </ng-template>
         <ng-template #body let-row let-expanded="expanded">
@@ -136,12 +140,59 @@ import type { DataTableColumn, RecordStatusFilter, SortChange, SortDirection, Ta
                 }
               </td>
             }
+            @if (showActionsColumn()) {
+              <td class="gl-data-table__actions-cell">
+                <span class="gl-data-table__actions-group">
+                  @if (editable()) {
+                    <p-button
+                      type="button"
+                      [text]="true"
+                      size="small"
+                      severity="secondary"
+                      icon="pi pi-pencil"
+                      [disabled]="isEditDisabled(row)"
+                      [attr.aria-label]="editLabel()"
+                      [title]="editLabel()"
+                      (onClick)="handleEdit($event, row)"
+                    />
+                  }
+                  @if (deletable()) {
+                    <p-button
+                      type="button"
+                      [text]="true"
+                      size="small"
+                      severity="danger"
+                      icon="pi pi-trash"
+                      [disabled]="isDeleteDisabled(row)"
+                      [attr.aria-label]="deleteLabel()"
+                      [title]="deleteLabel()"
+                      (onClick)="handleDelete($event, row)"
+                    />
+                  }
+                  @for (action of rowActions(); track action.icon) {
+                    @if (isRowActionVisible(action, row)) {
+                      <p-button
+                        type="button"
+                        [text]="true"
+                        size="small"
+                        [severity]="action.severity ?? 'secondary'"
+                        [icon]="action.icon"
+                        [disabled]="isRowActionDisabled(action, row)"
+                        [attr.aria-label]="action.label"
+                        [title]="action.label"
+                        (onClick)="handleRowAction($event, action, row)"
+                      />
+                    }
+                  }
+                </span>
+              </td>
+            }
           </tr>
         </ng-template>
         @if (expandable()) {
           <ng-template #expandedrow let-row>
             <tr>
-              <td [attr.colspan]="visibleColumns().length + 1">
+              <td [attr.colspan]="visibleColumns().length + 1 + (showActionsColumn() ? 1 : 0)">
                 @if (expansionTemplateRef(); as tpl) {
                   <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
                 }
@@ -151,7 +202,12 @@ import type { DataTableColumn, RecordStatusFilter, SortChange, SortDirection, Ta
         }
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="visibleColumns().length + (expandable() ? 1 : 0)" class="gl-data-table__empty">{{ emptyMessage() }}</td>
+            <td
+              [attr.colspan]="visibleColumns().length + (expandable() ? 1 : 0) + (showActionsColumn() ? 1 : 0)"
+              class="gl-data-table__empty"
+            >
+              {{ emptyMessage() }}
+            </td>
           </tr>
         </ng-template>
       </p-table>
@@ -211,6 +267,19 @@ export class DataTableComponent<T> {
   readonly sortChange = output<SortChange>();
   readonly rowClick = output<T>();
 
+  /** Adds a built-in Edit button to the Actions column. */
+  readonly editable = input(false);
+  readonly editDisabled = input<((row: T) => boolean) | null>(null);
+  readonly edit = output<T>();
+
+  /** Adds a built-in Delete button to the Actions column. */
+  readonly deletable = input(false);
+  readonly deleteDisabled = input<((row: T) => boolean) | null>(null);
+  readonly delete = output<T>();
+
+  /** Extra, page-specific buttons shown alongside Edit/Delete -- e.g. "Deactivate" or "Resend invite". */
+  readonly rowActions = input<readonly DataTableRowAction<T>[]>([]);
+
   private readonly cellTemplates = contentChildren(DataTableCellDirective);
   private readonly expansionTemplates = contentChildren(DataTableExpansionDirective);
   private readonly filterTemplates = contentChildren(DataTableFiltersDirective);
@@ -255,6 +324,23 @@ export class DataTableComponent<T> {
 
   protected readonly filtersTemplateRef = computed(() => this.filterTemplates()[0]?.templateRef ?? null);
 
+  protected readonly showActionsColumn = computed(() => this.editable() || this.deletable() || this.rowActions().length > 0);
+
+  protected readonly actionsHeader = computed(() => {
+    this.translate.currentLang();
+    return translateFallback(this.translate, 'common.actions', 'Actions');
+  });
+
+  protected readonly editLabel = computed(() => {
+    this.translate.currentLang();
+    return translateFallback(this.translate, 'common.edit', 'Edit');
+  });
+
+  protected readonly deleteLabel = computed(() => {
+    this.translate.currentLang();
+    return translateFallback(this.translate, 'common.delete', 'Delete');
+  });
+
   // Falls back to the previous hardcoded string when the host app's own i18n catalog
   // doesn't define the key yet (this component is shared across every module app) --
   // apps that haven't added "common.noRecordsFound" see exactly the old text, not a raw key.
@@ -279,6 +365,41 @@ export class DataTableComponent<T> {
 
     const value = (row as Record<string, unknown>)[column.key];
     return value === null || value === undefined ? '' : String(value);
+  }
+
+  protected isEditDisabled(row: T): boolean {
+    const predicate = this.editDisabled();
+    return predicate ? predicate(row) : false;
+  }
+
+  protected isDeleteDisabled(row: T): boolean {
+    const predicate = this.deleteDisabled();
+    return predicate ? predicate(row) : false;
+  }
+
+  protected isRowActionVisible(action: DataTableRowAction<T>, row: T): boolean {
+    return action.visible ? action.visible(row) : true;
+  }
+
+  protected isRowActionDisabled(action: DataTableRowAction<T>, row: T): boolean {
+    return action.disabled ? action.disabled(row) : false;
+  }
+
+  // Action buttons sit inside a row whose <tr> also emits rowClick -- stopping propagation here
+  // keeps clicking "Delete" from also navigating via the row's own click handler.
+  protected handleEdit(event: Event, row: T): void {
+    event.stopPropagation();
+    this.edit.emit(row);
+  }
+
+  protected handleDelete(event: Event, row: T): void {
+    event.stopPropagation();
+    this.delete.emit(row);
+  }
+
+  protected handleRowAction(event: Event, action: DataTableRowAction<T>, row: T): void {
+    event.stopPropagation();
+    action.onClick(row);
   }
 
   protected onLazyLoad(event: TableLazyLoadEvent): void {

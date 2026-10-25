@@ -25,7 +25,7 @@ import { DensityService } from '../services/theme/density.service';
         <a class="gl-admin-page__back-link" [routerLink]="backLink()">{{ backLabel() }}</a>
       </header>
 
-      <div class="gl-admin-page__content">
+      <div class="gl-admin-page__content" [class.gl-admin-page__content--full]="fullWidth()">
         <ng-content />
       </div>
     </div>
@@ -42,4 +42,6 @@ export class AdminPageLayoutComponent {
   readonly title = input.required<string>();
   readonly backLink = input<string>('/admin');
   readonly backLabel = input<string>('Back to admin');
+  /** For a page whose content is a wide data table rather than a form -- see the `--full` modifier in the stylesheet. */
+  readonly fullWidth = input(false);
 }

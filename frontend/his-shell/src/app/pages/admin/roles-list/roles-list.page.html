@@ -1,4 +1,4 @@
-<gl-admin-page-layout title="Roles">
+<gl-admin-page-layout title="Roles" [fullWidth]="true">
   @if (errorMessage()) {
     <p-message severity="error">{{ errorMessage() }}</p-message>
   }
@@ -58,10 +58,19 @@
     [statusFilterConfig]="true"
     [statusFilter]="statusFilter()"
     [columnFilters]="columnFilters()"
+    [editable]="true"
+    [deletable]="true"
+    [deleteDisabled]="isDeleteDisabled"
     (pageChange)="onPageChange($event)"
     (rowClick)="onRowClick($event)"
+    (edit)="onRowClick($event)"
+    (delete)="onDeleteRole($event)"
     (searchChange)="onSearchChange($event)"
     (statusFilterChange)="onStatusFilterChange($event)"
     (columnFiltersChange)="onColumnFiltersChange($event)"
-  />
+  >
+    <gl-button toolbar-actions variant="primary" (pressed)="toggleCreateForm()">
+      {{ showCreateForm() ? 'Cancel' : 'Create role' }}
+    </gl-button>
+  </gl-data-table>
 </gl-admin-page-layout>

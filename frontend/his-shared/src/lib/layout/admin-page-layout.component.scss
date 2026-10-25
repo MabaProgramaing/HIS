@@ -35,4 +35,13 @@
   max-width: 56rem;
   margin: 0 auto;
   padding: var(--gl-space-8);
+
+  // Opt-in for a page whose content is a wide data table rather than a form -- the 56rem cap reads
+  // fine for a form's input rows, but once gl-data-table grew real columns it left most of a normal
+  // monitor as bare page background around a tiny, centered table. A detail/form page (role/user
+  // detail, security, admin-home) keeps the narrower default.
+  &--full {
+    max-width: none;
+    margin: 0;
+  }
 }
