@@ -3199,5 +3199,35 @@
     "placeholder": "Search the menu…",
     "noResults": "Nothing in the menu matches.",
     "clear": "Clear search"
+  },
+  "profitability": {
+    "title": "Profitability",
+    "subtitle": "Revenue, cost of sales, gross and net profit of posted activity, cut by one ledger dimension (spec §76). Figures come from the posted journal, so they agree with the financial statements. Customer, product, supplier and salesperson cuts are not available here yet.",
+    "dimension": "Dimension",
+    "from": "From",
+    "to": "To",
+    "fromDate": "From date",
+    "toDate": "To date",
+    "loading": "Loading...",
+    "emptyTitle": "No posted activity in this range",
+    "emptySubtitle": "Nothing was posted against this dimension between these dates.",
+    "revenue": "Revenue",
+    "costOfSales": "Cost of Sales",
+    "grossProfit": "Gross Profit",
+    "marginPercent": "Margin %",
+    "otherExpenses": "Other Expenses",
+    "netProfit": "Net Profit",
+    "unassigned": "Unassigned",
+    "restricted": "Restricted",
+    "loadFailed": "Could not load profitability for this range. Check that the From date is on or before the To date.",
+    "dimensions": {
+      "Branch": "Branch",
+      "Department": "Department",
+      "Project": "Project",
+      "CostCenter": "Cost Center",
+      "ProfitCenter": "Profit Center",
+      "BusinessUnit": "Business Unit",
+      "SalesChannel": "Sales Channel"
+    }
   }
 }

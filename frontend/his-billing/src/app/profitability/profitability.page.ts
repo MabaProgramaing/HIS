@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ApiClient, AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
@@ -19,15 +20,7 @@ export interface ProfitabilityLine {
   netProfit: number | null;
 }
 
-const DIMENSIONS = [
-  { value: 'Branch', label: 'Branch' },
-  { value: 'Department', label: 'Department' },
-  { value: 'Project', label: 'Project' },
-  { value: 'CostCenter', label: 'Cost Center' },
-  { value: 'ProfitCenter', label: 'Profit Center' },
-  { value: 'BusinessUnit', label: 'Business Unit' },
-  { value: 'SalesChannel', label: 'Sales Channel' },
-];
+const DIMENSIONS = ['Branch', 'Department', 'Project', 'CostCenter', 'ProfitCenter', 'BusinessUnit', 'SalesChannel'];
 
 function isoDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -36,7 +29,7 @@ function isoDate(date: Date): string {
 @Component({
   selector: 'his-billing-profitability-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule],
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -46,24 +39,24 @@ function isoDate(date: Date): string {
       <div class="prof-page">
         <header class="prof-page__header">
           <div>
-            <h1>Profitability</h1>
-            <p class="prof-page__subtitle">Revenue, cost of sales, gross and net profit of posted activity, cut by one ledger dimension (spec §76). Figures come from the posted journal, so they agree with the financial statements. Customer, product, supplier and salesperson cuts are not available here yet.</p>
+            <h1>{{ 'profitability.title' | translate }}</h1>
+            <p class="prof-page__subtitle">{{ 'profitability.subtitle' | translate }}</p>
           </div>
         </header>
 
         <p-card>
           <div class="prof-page__row">
             <label class="prof-page__field">
-              Dimension
-              <p-select [options]="dimensions" optionLabel="label" optionValue="value" [ngModel]="dimension()" (ngModelChange)="onDimensionChange($event)" [ngModelOptions]="{ standalone: true }" />
+              {{ 'profitability.dimension' | translate }}
+              <p-select [options]="dimensions()" optionLabel="label" optionValue="value" [ngModel]="dimension()" (ngModelChange)="onDimensionChange($event)" [ngModelOptions]="{ standalone: true }" />
             </label>
             <label class="prof-page__field">
-              From
-              <input type="date" [ngModel]="from()" (ngModelChange)="onRangeChange('from', $event)" [ngModelOptions]="{ standalone: true }" aria-label="From date" />
+              {{ 'profitability.from' | translate }}
+              <input type="date" [ngModel]="from()" (ngModelChange)="onRangeChange('from', $event)" [ngModelOptions]="{ standalone: true }" [attr.aria-label]="'profitability.fromDate' | translate" />
             </label>
             <label class="prof-page__field">
-              To
-              <input type="date" [ngModel]="to()" (ngModelChange)="onRangeChange('to', $event)" [ngModelOptions]="{ standalone: true }" aria-label="To date" />
+              {{ 'profitability.to' | translate }}
+              <input type="date" [ngModel]="to()" (ngModelChange)="onRangeChange('to', $event)" [ngModelOptions]="{ standalone: true }" [attr.aria-label]="'profitability.toDate' | translate" />
             </label>
           </div>
         </p-card>
@@ -74,26 +67,26 @@ function isoDate(date: Date): string {
           </p-card>
         } @else if (loading() && rows() === null) {
           <p-card>
-            <p class="prof-page__subtitle">Loading...</p>
+            <p class="prof-page__subtitle">{{ 'profitability.loading' | translate }}</p>
           </p-card>
         } @else if (rows(); as lines) {
           <p-card>
             @if (lines.length === 0) {
               <div class="prof-page__empty">
-                <p class="billing-empty__title">No posted activity in this range</p>
-                <p class="billing-empty__subtitle">Nothing was posted against this dimension between these dates.</p>
+                <p class="billing-empty__title">{{ 'profitability.emptyTitle' | translate }}</p>
+                <p class="billing-empty__subtitle">{{ 'profitability.emptySubtitle' | translate }}</p>
               </div>
             } @else {
               <table class="prof-page__table">
                 <thead>
                   <tr>
                     <th>{{ dimensionLabel() }}</th>
-                    <th class="prof-page__amount">Revenue</th>
-                    <th class="prof-page__amount">Cost of Sales</th>
-                    <th class="prof-page__amount">Gross Profit</th>
-                    <th class="prof-page__amount">Margin %</th>
-                    <th class="prof-page__amount">Other Expenses</th>
-                    <th class="prof-page__amount">Net Profit</th>
+                    <th class="prof-page__amount">{{ 'profitability.revenue' | translate }}</th>
+                    <th class="prof-page__amount">{{ 'profitability.costOfSales' | translate }}</th>
+                    <th class="prof-page__amount">{{ 'profitability.grossProfit' | translate }}</th>
+                    <th class="prof-page__amount">{{ 'profitability.marginPercent' | translate }}</th>
+                    <th class="prof-page__amount">{{ 'profitability.otherExpenses' | translate }}</th>
+                    <th class="prof-page__amount">{{ 'profitability.netProfit' | translate }}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -101,7 +94,7 @@ function isoDate(date: Date): string {
                     <tr>
                       <td>
                         @if (line.id === null) {
-                          <em>Unassigned</em>
+                          <em>{{ 'profitability.unassigned' | translate }}</em>
                         } @else {
                           <span class="prof-page__code">{{ line.code }}</span> {{ line.name }}
                         }
@@ -109,19 +102,19 @@ function isoDate(date: Date): string {
                       <td class="prof-page__amount">{{ line.revenue | number: '1.2-2' }}</td>
                       <td class="prof-page__amount">{{ restricted(line.costOfSales) }}</td>
                       <td class="prof-page__amount">{{ restricted(line.grossProfit) }}</td>
-                      <td class="prof-page__amount">{{ line.grossMarginPercent === null ? 'Restricted' : (line.grossMarginPercent | number: '1.1-1') + '%' }}</td>
+                      <td class="prof-page__amount">{{ line.grossMarginPercent === null ? ('profitability.restricted' | translate) : (line.grossMarginPercent | number: '1.1-1') + '%' }}</td>
                       <td class="prof-page__amount">{{ line.otherExpenses | number: '1.2-2' }}</td>
                       <td class="prof-page__amount">{{ restricted(line.netProfit) }}</td>
                     </tr>
                   }
                   <tr class="prof-page__totals-row">
-                    <td>Total</td>
+                    <td>{{ 'common.total' | translate }}</td>
                     <td class="prof-page__amount">{{ totals().revenue | number: '1.2-2' }}</td>
-                    <td class="prof-page__amount">{{ totals().costOfSales === null ? 'Restricted' : (totals().costOfSales | number: '1.2-2') }}</td>
-                    <td class="prof-page__amount">{{ totals().grossProfit === null ? 'Restricted' : (totals().grossProfit | number: '1.2-2') }}</td>
-                    <td class="prof-page__amount">{{ totals().marginPercent === null ? 'Restricted' : (totals().marginPercent | number: '1.1-1') + '%' }}</td>
+                    <td class="prof-page__amount">{{ totals().costOfSales === null ? ('profitability.restricted' | translate) : (totals().costOfSales | number: '1.2-2') }}</td>
+                    <td class="prof-page__amount">{{ totals().grossProfit === null ? ('profitability.restricted' | translate) : (totals().grossProfit | number: '1.2-2') }}</td>
+                    <td class="prof-page__amount">{{ totals().marginPercent === null ? ('profitability.restricted' | translate) : (totals().marginPercent | number: '1.1-1') + '%' }}</td>
                     <td class="prof-page__amount">{{ totals().otherExpenses | number: '1.2-2' }}</td>
-                    <td class="prof-page__amount">{{ totals().netProfit === null ? 'Restricted' : (totals().netProfit | number: '1.2-2') }}</td>
+                    <td class="prof-page__amount">{{ totals().netProfit === null ? ('profitability.restricted' | translate) : (totals().netProfit | number: '1.2-2') }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -135,8 +128,12 @@ function isoDate(date: Date): string {
 })
 export class ProfitabilityPage {
   private readonly api = inject(ApiClient);
+  private readonly translate = inject(TranslateService);
 
-  protected readonly dimensions = DIMENSIONS;
+  protected readonly dimensions = computed(() => {
+    this.translate.currentLang();
+    return DIMENSIONS.map((value) => ({ value, label: this.translate.instant(`profitability.dimensions.${value}`) }));
+  });
   protected readonly dimension = signal('Branch');
   protected readonly from = signal(isoDate(new Date(new Date().getFullYear(), 0, 1)));
   protected readonly to = signal(isoDate(new Date()));
@@ -144,7 +141,7 @@ export class ProfitabilityPage {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly dimensionLabel = computed(() => DIMENSIONS.find((d) => d.value === this.dimension())?.label ?? '');
+  protected readonly dimensionLabel = computed(() => this.dimensions().find((d) => d.value === this.dimension())?.label ?? '');
 
   /** Totals across every row. A figure the viewer may not see (null on any row) is withheld from the total too. */
   protected readonly totals = computed(() => {
@@ -190,7 +187,9 @@ export class ProfitabilityPage {
   }
 
   protected restricted(value: number | null): string {
-    return value === null ? 'Restricted' : new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    return value === null
+      ? this.translate.instant('profitability.restricted')
+      : new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
   }
 
   private load(): void {
@@ -205,7 +204,7 @@ export class ProfitabilityPage {
           this.loading.set(false);
         },
         error: () => {
-          this.error.set('Could not load profitability for this range. Check that the From date is on or before the To date.');
+          this.error.set(this.translate.instant('profitability.loadFailed'));
           this.loading.set(false);
         },
       });
