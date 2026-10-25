@@ -12,24 +12,6 @@
   @include page.page-subtitle;
 }
 
-.warehouse-shortages__filters {
-  @include page.filter-bar;
-}
-
-.warehouse-shortages__search {
-  flex: 1;
-  min-width: 16rem;
-
-  input {
-    width: 100%;
-  }
-}
-
-.warehouse-shortages__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .warehouse-shortages__code {
   display: block;
   font-weight: 600;

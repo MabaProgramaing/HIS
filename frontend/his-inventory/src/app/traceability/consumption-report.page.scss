@@ -16,24 +16,6 @@
   font-size: 0.875rem;
 }
 
-.consumption-report__filters {
-  @include page.filter-bar;
-}
-
-.consumption-report__search {
-  flex: 1;
-  min-width: 16rem;
-
-  input {
-    width: 100%;
-  }
-}
-
-.consumption-report__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .consumption-report__search-form {
   display: flex;
   flex-wrap: wrap;
@@ -69,11 +51,6 @@
   margin: 0 0 0.75rem;
   font-size: 0.875rem;
   opacity: 0.75;
-}
-
-.consumption-report__identifier {
-  font-family: var(--gl-font-family-mono);
-  font-size: 0.8125rem;
 }
 
 .consumption-report__reason,

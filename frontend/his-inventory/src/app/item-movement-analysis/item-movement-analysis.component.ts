@@ -1,11 +1,12 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { LocalizedNamePipe, ToastService } from '@greenland/his-shared';
+import {
+  DataTableComponent, LocalizedNamePipe, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { ItemMovementAnalysis, MonthlyMovement } from '../ledger/ledger.models';
+import { ItemMovementAnalysis, MonthlyMovement, WarehouseMovementBreakdown } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -21,7 +22,9 @@ const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 @Component({
   selector: 'his-inventory-item-movement-analysis',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, FormsModule, SelectModule, TableModule, TranslatePipe, LocalizedNamePipe],
+  imports: [DecimalPipe, FormsModule, SelectModule, TranslatePipe, DataTableComponent],
+  // LocalizedNamePipe is used from the `warehouseColumns()` cell callback now (not the template).
+  providers: [LocalizedNamePipe],
   template: `
     <div class="item-movement-analysis__body">
       <div class="item-movement-analysis__toolbar">
@@ -141,46 +144,13 @@ const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
           </div>
         </div>
 
-        <div class="item-movement-analysis__card">
-          <div class="item-movement-analysis__card-header">
-            <span class="item-movement-analysis__card-title">
-              {{ 'itemMovementAnalysis.stockByWarehouse' | translate }}
-            </span>
-          </div>
-
-          <p-table [value]="analysis.warehouseBreakdown" dataKey="warehouseId" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
-                <th class="inventory-numeric">{{ 'itemMovementAnalysis.receivedPeriod' | translate }}</th>
-                <th class="inventory-numeric">{{ 'itemMovementAnalysis.issuedPeriod' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-warehouse>
-              <tr>
-                <td>
-                  {{ warehouse.warehouseCode }} —
-                  {{ warehouse.warehouseName | localizedName: warehouse.warehouseArabicName }}
-                </td>
-                <td class="inventory-numeric">{{ warehouse.quantityOnHand }}</td>
-                <td class="inventory-numeric">{{ warehouse.periodReceived }}</td>
-                <td class="inventory-numeric">{{ warehouse.periodIssued }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="4">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'itemMovementAnalysis.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'itemMovementAnalysis.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
+        <gl-data-table
+          [items]="analysis.warehouseBreakdown"
+          [columns]="warehouseColumns()"
+          [lazy]="false"
+          [rowKey]="'warehouseId'"
+          [title]="'itemMovementAnalysis.stockByWarehouse' | translate"
+        />
       } @else if (loading()) {
         <p class="item-movement-analysis__loading">{{ 'common.loading' | translate }}</p>
       }
@@ -192,6 +162,7 @@ export class ItemMovementAnalysisComponent {
   private readonly ledgerService = inject(LedgerService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly localizedName = inject(LocalizedNamePipe);
 
   readonly itemId = input.required<string>();
 
@@ -227,6 +198,21 @@ export class ItemMovementAnalysisComponent {
       this.load(itemId, monthsBack);
     });
   }
+
+  protected readonly warehouseColumns = computed<DataTableColumn<WarehouseMovementBreakdown>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'warehouse',
+        header: this.translate.instant('common.warehouse'),
+        alwaysVisible: true,
+        cell: (row) => `${row.warehouseCode} — ${this.localizedName.transform(row.warehouseName, row.warehouseArabicName)}`,
+      },
+      { key: 'quantityOnHand', header: this.translate.instant('stockOverview.columnOnHand'), cell: (row) => String(row.quantityOnHand) },
+      { key: 'periodReceived', header: this.translate.instant('itemMovementAnalysis.receivedPeriod'), cell: (row) => String(row.periodReceived) },
+      { key: 'periodIssued', header: this.translate.instant('itemMovementAnalysis.issuedPeriod'), cell: (row) => String(row.periodIssued) },
+    ];
+  });
 
   protected monthLabel(month: number): string {
     return MONTH_LABELS[month - 1] ?? String(month);

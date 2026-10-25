@@ -1,15 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { LocalizedNamePipe, StockCodePipe, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, LocalizedNamePipe, StockCodePipe,
+  ToastService, localDateKey, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ShortageSeverity, WarehouseShortageLine } from '../ledger/ledger.models';
@@ -35,15 +34,14 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
     DatePipe,
     FormsModule,
     ButtonModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
     StockCodePipe,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
   ],
   template: `
     <his-inventory-page [title]="'nav.warehouseShortages' | translate"
@@ -83,112 +81,74 @@ const SEVERITY_SEVERITY: Record<ShortageSeverity, 'danger' | 'warn' | 'info' | '
           </div>
         </div>
 
-        <div class="warehouse-shortages__filters">
-          <p-iconfield class="warehouse-shortages__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'stockValuation.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+        <gl-data-table
+          [items]="report()?.lines ?? []"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'itemId'"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="onWarehouseChange(null)"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glFilters>
+            <p-select
+              [options]="warehouseOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="warehouseId()"
+              (ngModelChange)="onWarehouseChange($event)"
+              [placeholder]="'stockOverview.allWarehouses' | translate"
             />
-          </p-iconfield>
-
-          <p-select
-            [options]="warehouseOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="warehouseId()"
-            (ngModelChange)="onWarehouseChange($event)"
-            [placeholder]="'stockOverview.allWarehouses' | translate"
-          />
-        </div>
-
-        <div class="warehouse-shortages__card">
-          <p-table [value]="report()?.lines ?? []" [loading]="loading()" dataKey="itemId" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'warehouseShortages.severity' | translate }}</th>
-                <th class="inventory-numeric">{{ 'warehouseShortages.onHandOverMin' | translate }}</th>
-                <th>{{ 'warehouseShortages.stockFill' | translate }}</th>
-                <th>{{ 'warehouseShortages.suggestedSupplier' | translate }}</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>
-                  <span class="warehouse-shortages__code">{{ line.warehouseCode | glStockCode: line.itemCode }}</span>
-                  <span class="warehouse-shortages__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                </td>
-                <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
-                <td><p-tag [severity]="severity(line.severity)" [value]="severityLabel(line.severity)" /></td>
-                <td class="inventory-numeric">{{ line.quantityOnHand }} / {{ line.minQuantity }}</td>
-                <td>
-                  <div class="warehouse-shortages__fill-track">
-                    <div
-                      class="warehouse-shortages__fill-bar"
-                      [class.warehouse-shortages__fill-bar--critical]="line.severity === 'Critical'"
-                      [style.width.%]="fillPercent(line)"
-                    ></div>
-                  </div>
-                </td>
-                <td>
-                  @if (line.suggestedSuppliers.length > 0) {
-                    <span class="warehouse-shortages__supplier-chip">
-                      <i class="pi pi-star-fill" aria-hidden="true"></i>
-                      {{ line.suggestedSuppliers[0].supplierName | localizedName: line.suggestedSuppliers[0].supplierArabicName }}
-                    </span>
-                    @if (scorecardFor(line.suggestedSuppliers[0].supplierId); as scorecard) {
-                      @if (scorecard.fillRatePercent !== null) {
-                        <p-tag
-                          class="warehouse-shortages__supplier-score"
-                          [severity]="scorecard.fillRatePercent >= 90 ? 'success' : 'warn'"
-                          [value]="fulfillmentLabel(scorecard.fillRatePercent)"
-                        />
-                      }
-                    }
-                    <span class="warehouse-shortages__supplier-meta">
-                      {{ 'warehouseShortages.lastOrdered' | translate }} {{ line.suggestedSuppliers[0].lastOrderedAt | date: 'mediumDate' }}
-                    </span>
-                  } @else {
-                    <span class="warehouse-shortages__no-supplier">{{ 'warehouseShortages.noPurchaseHistory' | translate }}</span>
-                  }
-                </td>
-                <td>
-                  @if (line.suggestedSuppliers.length > 0) {
-                    <p-button
-                      severity="secondary"
-                      [outlined]="true"
-                      size="small"
-                      icon="pi pi-shopping-cart"
-                      [label]="'warehouseShortages.reorder' | translate"
-                      (onClick)="reorder(line)"
-                    />
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'warehouseShortages.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">
-                      {{ 'warehouseShortages.emptySubtitle' | translate }}
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
+          </ng-template>
+          <ng-template glCell="item" let-line>
+            <span class="warehouse-shortages__code">{{ line.warehouseCode | glStockCode: line.itemCode }}</span>
+            <span class="warehouse-shortages__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+          </ng-template>
+          <ng-template glCell="severity" let-line>
+            <p-tag [severity]="severity(line.severity)" [value]="severityLabel(line.severity)" />
+          </ng-template>
+          <ng-template glCell="stockFill" let-line>
+            <div class="warehouse-shortages__fill-track">
+              <div
+                class="warehouse-shortages__fill-bar"
+                [class.warehouse-shortages__fill-bar--critical]="line.severity === 'Critical'"
+                [style.width.%]="fillPercent(line)"
+              ></div>
+            </div>
+          </ng-template>
+          <ng-template glCell="suggestedSupplier" let-line>
+            @if (line.suggestedSuppliers.length > 0) {
+              <span class="warehouse-shortages__supplier-chip">
+                <i class="pi pi-star-fill" aria-hidden="true"></i>
+                {{ line.suggestedSuppliers[0].supplierName | localizedName: line.suggestedSuppliers[0].supplierArabicName }}
+              </span>
+              @if (scorecardFor(line.suggestedSuppliers[0].supplierId); as scorecard) {
+                @if (scorecard.fillRatePercent !== null) {
+                  <p-tag
+                    class="warehouse-shortages__supplier-score"
+                    [severity]="scorecard.fillRatePercent >= 90 ? 'success' : 'warn'"
+                    [value]="fulfillmentLabel(scorecard.fillRatePercent)"
+                  />
+                }
+              }
+              <span class="warehouse-shortages__supplier-meta">
+                {{ 'warehouseShortages.lastOrdered' | translate }} {{ line.suggestedSuppliers[0].lastOrderedAt | date: 'mediumDate' }}
+              </span>
+            } @else {
+              <span class="warehouse-shortages__no-supplier">{{ 'warehouseShortages.noPurchaseHistory' | translate }}</span>
+            }
+          </ng-template>
+        </gl-data-table>
       </his-inventory-page>
   `,
   styleUrl: './warehouse-shortages.page.scss',
+  // LocalizedNamePipe is also used from the `columns()` cell callback (not just the template).
+  providers: [LocalizedNamePipe],
 })
 export class WarehouseShortagesPage {
   private readonly ledgerService = inject(LedgerService);
@@ -197,6 +157,7 @@ export class WarehouseShortagesPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly localizedName = inject(LocalizedNamePipe);
 
   protected readonly report = signal<{
     summary: { totalRows: number; criticalCount: number; highCount: number; totalShortageQuantity: number };
@@ -218,7 +179,43 @@ export class WarehouseShortagesPage {
     Low: 'warehouseShortages.severityLow',
   };
 
-  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+  protected readonly activeFilterSummary = computed(() => {
+    const id = this.warehouseId();
+    if (!id) return [];
+    return [this.warehouseOptions().find((option) => option.value === id)?.label ?? ''];
+  });
+
+  protected readonly columns = computed<DataTableColumn<WarehouseShortageLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      {
+        key: 'warehouse',
+        header: this.translate.instant('common.warehouse'),
+        cell: (row) => `${row.warehouseCode} — ${this.localizedName.transform(row.warehouseName, row.warehouseArabicName)}`,
+      },
+      { key: 'severity', header: this.translate.instant('warehouseShortages.severity'), exportable: false },
+      {
+        key: 'onHandOverMin',
+        header: this.translate.instant('warehouseShortages.onHandOverMin'),
+        cell: (row) => `${row.quantityOnHand} / ${row.minQuantity}`,
+      },
+      { key: 'stockFill', header: this.translate.instant('warehouseShortages.stockFill'), exportable: false },
+      { key: 'suggestedSupplier', header: this.translate.instant('warehouseShortages.suggestedSupplier'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<WarehouseShortageLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-shopping-cart',
+        label: this.translate.instant('warehouseShortages.reorder'),
+        visible: (row) => row.suggestedSuppliers.length > 0,
+        onClick: (row) => this.reorder(row),
+      },
+    ];
+  });
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {
@@ -288,8 +285,7 @@ export class WarehouseShortagesPage {
 
   protected onSearchChange(value: string): void {
     this.search.set(value);
-    clearTimeout(this.searchDebounce);
-    this.searchDebounce = setTimeout(() => this.load(), 300);
+    this.load();
   }
 
   protected onWarehouseChange(warehouseId: string | null): void {
