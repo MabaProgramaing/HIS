@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SelectComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SelectComponent, SkeletonComponent,
+  ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,7 +16,7 @@ import { SuccessionPlanService } from './succession-plans.service';
 @Component({
   selector: 'his-hr-succession-plan-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SelectComponent, SkeletonComponent, ReactiveFormsModule, FormsModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SelectComponent, SkeletonComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -145,32 +147,14 @@ import { SuccessionPlanService } from './succession-plans.service';
             </section>
 
             <section class="contract-form__card">
-              <div class="contract-form__section-title">{{ 'successionPlans.detail.candidatesTitle' | translate }}</div>
-              <p-table [value]="p.candidates" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'successionPlans.fields.employee' | translate }}</th>
-                    <th>{{ 'successionPlans.fields.readiness' | translate }}</th>
-                    <th>{{ 'successionPlans.fields.potential' | translate }}</th>
-                    <th>{{ 'successionPlans.fields.retentionRisk' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-c>
-                  <tr>
-                    <td>{{ c.employeeName }}</td>
-                    <td>{{ readinessLevelLabel(c.readinessLevel) }}</td>
-                    <td>{{ potentialRatingLabel(c.potentialRating) }}</td>
-                    <td>{{ riskLevelLabel(c.retentionRisk) }}</td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="editCandidate(c)">{{ 'successionPlans.detail.editButton' | translate }}</gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="5" class="privilege-detail__empty">{{ 'successionPlans.detail.noCandidates' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table
+                [items]="p.candidates"
+                [columns]="candidateColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'successionPlans.detail.candidatesTitle' | translate"
+                [rowActions]="candidateRowActions()"
+              />
 
               @if (editingCandidate(); as ec) {
                 <h3 class="master-data-page__card-title">{{ 'successionPlans.detail.editAssessmentTitle' | translate }} — {{ ec.employeeName }}</h3>
@@ -245,6 +229,27 @@ export class SuccessionPlanDetailPage {
   protected readonly potentialRatings = computed(() => {
     this.translate.currentLang();
     return POTENTIAL_RATINGS.map((r) => ({ value: r.value, label: this.translate.instant(`successionPlans.potentialRatings.${r.translationKey}`) }));
+  });
+
+  protected readonly candidateColumns = computed<DataTableColumn<SuccessionCandidate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employeeName', header: this.translate.instant('successionPlans.fields.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'readinessLevel', header: this.translate.instant('successionPlans.fields.readiness'), cell: (row) => this.readinessLevelLabel(row.readinessLevel) },
+      { key: 'potentialRating', header: this.translate.instant('successionPlans.fields.potential'), cell: (row) => this.potentialRatingLabel(row.potentialRating) },
+      { key: 'retentionRisk', header: this.translate.instant('successionPlans.fields.retentionRisk'), cell: (row) => this.riskLevelLabel(row.retentionRisk) },
+    ];
+  });
+
+  protected readonly candidateRowActions = computed<DataTableRowAction<SuccessionCandidate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('successionPlans.detail.editButton'),
+        onClick: (candidate) => this.editCandidate(candidate),
+      },
+    ];
   });
 
   protected readonly activeTab = signal<'overview' | 'candidates'>('overview');
