@@ -12,24 +12,6 @@
   @include page.page-subtitle;
 }
 
-.expiring-stock__filters {
-  @include page.filter-bar;
-}
-
-.expiring-stock__search {
-  flex: 1;
-  min-width: 16rem;
-
-  input {
-    width: 100%;
-  }
-}
-
-.expiring-stock__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .expiring-stock__code {
   display: block;
   font-weight: 600;

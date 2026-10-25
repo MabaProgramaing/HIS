@@ -16,24 +16,6 @@
   display: block;
 }
 
-.stock-valuation__filters {
-  @include page.filter-bar;
-}
-
-.stock-valuation__search {
-  flex: 1;
-  min-width: 16rem;
-
-  input {
-    width: 100%;
-  }
-}
-
-.stock-valuation__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .stock-valuation__code {
   display: block;
   font-weight: 600;

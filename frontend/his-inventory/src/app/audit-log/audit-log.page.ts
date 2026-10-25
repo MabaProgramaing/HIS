@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import {ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { AuditLogEntry } from './audit-log.models';
 import { AuditLogService } from './audit-log.service';
@@ -21,137 +22,114 @@ import { AuditLogService } from './audit-log.service';
   selector: 'his-inventory-audit-log-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DatePipe,
     FormsModule,
     ButtonModule,
     DatePickerModule,
     InputTextModule,
     InventoryPageComponent,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TranslatePipe,
   ],
+  // DatePipe is used from the `columns()` cell callback now (not the template).
+  providers: [DatePipe],
   template: `
     <his-inventory-page [title]="'auditLog.title' | translate"
       [subtitle]="'auditLog.subtitle' | translate"
     >
+        <gl-data-table
+          [items]="entries()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFilters()"
+        >
+          <ng-template glFilters>
+            <label class="audit-log__filter-field" for="audit-from-date">
+              <span class="audit-log__filter-label">{{ 'auditLog.fromDate' | translate }}</span>
+              <p-datepicker
+                inputId="audit-from-date"
+                [ngModel]="fromDate()"
+                (ngModelChange)="onFromDateChange($event)"
+                dateFormat="yy-mm-dd"
+                [showIcon]="true"
+                [showTime]="true"
+              />
+            </label>
 
-        <div class="audit-log__filters">
-          <label class="audit-log__filter-field" for="audit-from-date">
-            <span class="audit-log__filter-label">{{ 'auditLog.fromDate' | translate }}</span>
-            <p-datepicker
-              inputId="audit-from-date"
-              [ngModel]="fromDate()"
-              (ngModelChange)="onFromDateChange($event)"
-              dateFormat="yy-mm-dd"
-              [showIcon]="true"
-              [showTime]="true"
-            />
-          </label>
+            <label class="audit-log__filter-field" for="audit-to-date">
+              <span class="audit-log__filter-label">{{ 'auditLog.toDate' | translate }}</span>
+              <p-datepicker
+                inputId="audit-to-date"
+                [ngModel]="toDate()"
+                (ngModelChange)="onToDateChange($event)"
+                dateFormat="yy-mm-dd"
+                [showIcon]="true"
+                [showTime]="true"
+              />
+            </label>
 
-          <label class="audit-log__filter-field" for="audit-to-date">
-            <span class="audit-log__filter-label">{{ 'auditLog.toDate' | translate }}</span>
-            <p-datepicker
-              inputId="audit-to-date"
-              [ngModel]="toDate()"
-              (ngModelChange)="onToDateChange($event)"
-              dateFormat="yy-mm-dd"
-              [showIcon]="true"
-              [showTime]="true"
-            />
-          </label>
+            <label class="audit-log__filter-field" for="audit-entity-name">
+              <span class="audit-log__filter-label">{{ 'auditLog.entity' | translate }}</span>
+              <input
+                id="audit-entity-name"
+                pInputText
+                type="text"
+                [placeholder]="'auditLog.entityPlaceholder' | translate"
+                [ngModel]="entityName()"
+                (ngModelChange)="onEntityNameChange($event)"
+              />
+            </label>
 
-          <label class="audit-log__filter-field" for="audit-entity-name">
-            <span class="audit-log__filter-label">{{ 'auditLog.entity' | translate }}</span>
-            <input
-              id="audit-entity-name"
-              pInputText
-              type="text"
-              [placeholder]="'auditLog.entityPlaceholder' | translate"
-              [ngModel]="entityName()"
-              (ngModelChange)="onEntityNameChange($event)"
-            />
-          </label>
+            <label class="audit-log__filter-field" for="audit-action">
+              <span class="audit-log__filter-label">{{ 'auditLog.action' | translate }}</span>
+              <input
+                id="audit-action"
+                pInputText
+                type="text"
+                [placeholder]="'auditLog.actionPlaceholder' | translate"
+                [ngModel]="action()"
+                (ngModelChange)="onActionChange($event)"
+              />
+            </label>
+          </ng-template>
 
-          <label class="audit-log__filter-field" for="audit-action">
-            <span class="audit-log__filter-label">{{ 'auditLog.action' | translate }}</span>
-            <input
-              id="audit-action"
-              pInputText
-              type="text"
-              [placeholder]="'auditLog.actionPlaceholder' | translate"
-              [ngModel]="action()"
-              (ngModelChange)="onActionChange($event)"
-            />
-          </label>
-        </div>
-
-        <div class="audit-log__card">
-          <p-table [value]="entries()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'auditLog.dateAndTime' | translate }}</th>
-                <th>{{ 'auditLog.user' | translate }}</th>
-                <th>{{ 'auditLog.action' | translate }}</th>
-                <th>{{ 'auditLog.entity' | translate }}</th>
-                <th>{{ 'auditLog.summary' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-entry>
-              <tr>
-                <td>{{ entry.occurredAtUtc | date: 'medium' }}</td>
-                <td>{{ entry.userName || '—' }}</td>
-                <td>
-                  <span class="audit-log__action" [title]="entry.action">{{ actionLabel(entry.action) }}</span>
-                </td>
-                <td>
-                  @if (entry.entityName) {
-                    <span class="audit-log__code">{{ entry.entityName }}</span>
-                    @if (entry.entityId) {
-                      <span class="audit-log__entity-id">{{ entry.entityId }}</span>
-                    }
-                  } @else {
-                    —
-                  }
-                </td>
-                <td>{{ entry.summary }}</td>
-              </tr>
-              @if (entry.oldValueJson || entry.newValueJson) {
-                <tr class="audit-log__detail-row">
-                  <td colspan="5">
-                    <details>
-                      <summary>{{ 'auditLog.viewRawJson' | translate }}</summary>
-                      @if (entry.oldValueJson) {
-                        <pre class="audit-log__json"><strong>{{ 'auditLog.old' | translate }}:</strong> {{ entry.oldValueJson }}</pre>
-                      }
-                      @if (entry.newValueJson) {
-                        <pre class="audit-log__json"><strong>{{ 'auditLog.new' | translate }}:</strong> {{ entry.newValueJson }}</pre>
-                      }
-                    </details>
-                  </td>
-                </tr>
+          <ng-template glCell="entity" let-entry>
+            @if (entry.entityName) {
+              <span class="audit-log__code">{{ entry.entityName }}</span>
+              @if (entry.entityId) {
+                <span class="audit-log__entity-id">{{ entry.entityId }}</span>
               }
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="5">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'auditLog.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">
-                      {{ 'auditLog.emptySubtitle' | translate }}
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+            } @else {
+              —
+            }
+          </ng-template>
 
-          @if (hasMore()) {
-            <div class="audit-log__load-more">
-              <p-button severity="secondary" [outlined]="true" [label]="'auditLog.loadMore' | translate" [loading]="loading()" (onClick)="loadMore()" />
-            </div>
-          }
-        </div>
+          <ng-template glCell="summary" let-entry>
+            {{ entry.summary }}
+            @if (entry.oldValueJson || entry.newValueJson) {
+              <details class="audit-log__detail">
+                <summary>{{ 'auditLog.viewRawJson' | translate }}</summary>
+                @if (entry.oldValueJson) {
+                  <pre class="audit-log__json"><strong>{{ 'auditLog.old' | translate }}:</strong> {{ entry.oldValueJson }}</pre>
+                }
+                @if (entry.newValueJson) {
+                  <pre class="audit-log__json"><strong>{{ 'auditLog.new' | translate }}:</strong> {{ entry.newValueJson }}</pre>
+                }
+              </details>
+            }
+          </ng-template>
+        </gl-data-table>
+
+        @if (hasMore()) {
+          <div class="audit-log__load-more">
+            <p-button severity="secondary" [outlined]="true" [label]="'auditLog.loadMore' | translate" [loading]="loading()" (onClick)="loadMore()" />
+          </div>
+        }
       </his-inventory-page>
   `,
   styleUrl: './audit-log.page.scss',
@@ -160,12 +138,48 @@ export class AuditLogPage {
   private readonly auditLogService = inject(AuditLogService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
 
   /** The action code as words where the catalogue has them (HIS-045); the raw code otherwise, and always in the tooltip. */
   protected actionLabel(action: string): string {
     const key = `auditLog.actions.${action}`;
     const label = this.translate.instant(key);
     return label === key ? action : label;
+  }
+
+  protected readonly columns = computed<DataTableColumn<AuditLogEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'dateAndTime',
+        header: this.translate.instant('auditLog.dateAndTime'),
+        alwaysVisible: true,
+        cell: (row) => this.datePipe.transform(row.occurredAtUtc, 'medium') ?? '',
+      },
+      { key: 'user', header: this.translate.instant('auditLog.user'), cell: (row) => row.userName || '—' },
+      { key: 'action', header: this.translate.instant('auditLog.action'), cell: (row) => this.actionLabel(row.action) },
+      { key: 'entity', header: this.translate.instant('auditLog.entity'), exportable: false },
+      { key: 'summary', header: this.translate.instant('auditLog.summary'), exportable: false },
+    ];
+  });
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    if (this.fromDate()) summary.push(this.translate.instant('auditLog.fromDate'));
+    if (this.toDate()) summary.push(this.translate.instant('auditLog.toDate'));
+    const entityName = this.entityName();
+    if (entityName) summary.push(entityName);
+    const action = this.action();
+    if (action) summary.push(action);
+    return summary;
+  });
+
+  protected clearFilters(): void {
+    this.fromDate.set(null);
+    this.toDate.set(null);
+    this.entityName.set(null);
+    this.action.set(null);
+    this.load();
   }
 
   protected readonly entries = signal<AuditLogEntry[]>([]);

@@ -1,17 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LocalizedNamePipe, StockCodePipe, ToastService } from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, LocalizedNamePipe, StockCodePipe,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { StockValuationReport } from '../ledger/ledger.models';
+import { StockValuationLine, StockValuationReport } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
@@ -23,12 +22,11 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     InventoryPageComponent,
     DecimalPipe,
     FormsModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -77,85 +75,61 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           </div>
         </div>
 
-        <div class="stock-valuation__filters">
-          <p-iconfield class="stock-valuation__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'stockValuation.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+        <gl-data-table
+          [items]="report()?.lines ?? []"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'itemId'"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFiltersPanel()"
+        >
+          <ng-template glFilters>
+            <p-select
+              [options]="warehouseOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="warehouseId()"
+              (ngModelChange)="onWarehouseChange($event)"
+              [placeholder]="'stockOverview.allWarehouses' | translate"
             />
-          </p-iconfield>
+          </ng-template>
 
-          <p-select
-            [options]="warehouseOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="warehouseId()"
-            (ngModelChange)="onWarehouseChange($event)"
-            [placeholder]="'stockOverview.allWarehouses' | translate"
-          />
-        </div>
+          <ng-template glCell="item" let-line>
+            <span class="stock-valuation__code">{{ line.warehouseCode | glStockCode: line.itemCode }}</span>
+            <span class="stock-valuation__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+          </ng-template>
 
-        <div class="stock-valuation__card">
-          <p-table [value]="report()?.lines ?? []" [loading]="loading()" dataKey="itemId" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
-                <th class="inventory-numeric">{{ 'stockValuation.unitCost' | translate }}</th>
-                <th>{{ 'stockValuation.costBasis' | translate }}</th>
-                <th class="inventory-numeric">{{ 'stockValuation.estimatedValue' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>
-                  <span class="stock-valuation__code">{{ line.warehouseCode | glStockCode: line.itemCode }}</span>
-                  <span class="stock-valuation__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                </td>
-                <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
-                <td class="inventory-numeric">{{ line.quantityOnHand }}</td>
-                <td class="inventory-numeric">
-                  @if (line.hasKnownCost) {
-                    {{ line.unitCost | number: '1.2-2' }}
-                  } @else {
-                    <p-tag severity="warn" [value]="'stockValuation.unknown' | translate" />
-                  }
-                </td>
-                <td>
-                  @if (line.costMethod === 'WeightedAverage') {
-                    <p-tag severity="success" [value]="'stockValuation.basisWeightedAverage' | translate" />
-                  } @else if (line.costMethod === 'ReceiptCost') {
-                    <p-tag severity="info" [value]="'stockValuation.basisLastReceipt' | translate" />
-                  } @else {
-                    <span class="stock-valuation__unknown">—</span>
-                  }
-                </td>
-                <td class="inventory-numeric">
-                  @if (line.hasKnownCost) {
-                    {{ line.estimatedValue | number: '1.2-2' }}
-                  } @else {
-                    <span class="stock-valuation__unknown">—</span>
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'stockValuation.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'stockValuation.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
+          <ng-template glCell="unitCost" let-line>
+            @if (line.hasKnownCost) {
+              {{ line.unitCost | number: '1.2-2' }}
+            } @else {
+              <p-tag severity="warn" [value]="'stockValuation.unknown' | translate" />
+            }
+          </ng-template>
+
+          <ng-template glCell="costBasis" let-line>
+            @if (line.costMethod === 'WeightedAverage') {
+              <p-tag severity="success" [value]="'stockValuation.basisWeightedAverage' | translate" />
+            } @else if (line.costMethod === 'ReceiptCost') {
+              <p-tag severity="info" [value]="'stockValuation.basisLastReceipt' | translate" />
+            } @else {
+              <span class="stock-valuation__unknown">—</span>
+            }
+          </ng-template>
+
+          <ng-template glCell="estimatedValue" let-line>
+            @if (line.hasKnownCost) {
+              {{ line.estimatedValue | number: '1.2-2' }}
+            } @else {
+              <span class="stock-valuation__unknown">—</span>
+            }
+          </ng-template>
+        </gl-data-table>
       </his-inventory-page>
   `,
   styleUrl: './stock-valuation.page.scss',
@@ -174,7 +148,33 @@ export class StockValuationPage {
     { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
   ]);
 
-  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+  protected readonly columns = computed<DataTableColumn<StockValuationLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true, exportable: false },
+      {
+        key: 'warehouse',
+        header: this.translate.instant('common.warehouse'),
+        cell: (row) => `${row.warehouseCode} — ${row.warehouseName}`,
+      },
+      { key: 'quantityOnHand', header: this.translate.instant('stockOverview.columnOnHand'), cell: (row) => String(row.quantityOnHand) },
+      { key: 'unitCost', header: this.translate.instant('stockValuation.unitCost'), exportable: false },
+      { key: 'costBasis', header: this.translate.instant('stockValuation.costBasis'), exportable: false },
+      { key: 'estimatedValue', header: this.translate.instant('stockValuation.estimatedValue'), exportable: false },
+    ];
+  });
+
+  protected readonly activeFilterSummary = computed(() => {
+    const warehouseId = this.warehouseId();
+    if (!warehouseId) return [];
+    const option = this.warehouseOptions().find((o) => o.value === warehouseId);
+    return option ? [option.label] : [];
+  });
+
+  protected clearFiltersPanel(): void {
+    this.warehouseId.set(null);
+    this.load();
+  }
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {
@@ -188,9 +188,9 @@ export class StockValuationPage {
   }
 
   protected onSearchChange(value: string): void {
+    // gl-data-table's own search box already debounces before emitting this.
     this.search.set(value);
-    clearTimeout(this.searchDebounce);
-    this.searchDebounce = setTimeout(() => this.load(), 300);
+    this.load();
   }
 
   protected onWarehouseChange(warehouseId: string | null): void {
