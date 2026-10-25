@@ -1,18 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import {PermissionService, ToastService} from '@greenland/his-shared';
+import { DataTableComponent, PermissionService, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Observable } from 'rxjs';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { RecordActionsComponent } from '../shared/record-actions.component';
 import { RecordActions } from '../shared/record-actions';
-import { InventoryAdjustment } from './adjustment.models';
+import { InventoryAdjustment, InventoryAdjustmentLine } from './adjustment.models';
 import { AdjustmentService } from './adjustment.service';
 
 /** P49: inventory adjustment detail + lifecycle actions (propose / authorize / post / cancel). */
@@ -24,11 +23,11 @@ import { AdjustmentService } from './adjustment.service';
     InventoryPageComponent,
     InventoryDetailPageComponent,
     RecordActionsComponent,
+    DataTableComponent,
     SkeletonModule,
     DatePipe,
     DecimalPipe,
     ButtonModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -66,28 +65,7 @@ import { AdjustmentService } from './adjustment.service';
             }
           </ng-container>
 
-          <p-table [value]="a.lines" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th class="inventory-numeric">{{ 'adjustments.before' | translate }}</th>
-                <th class="inventory-numeric">{{ 'adjustments.after' | translate }}</th>
-                <th class="inventory-numeric">{{ 'adjustments.difference' | translate }}</th>
-                <th>{{ 'adjustments.reasonCode' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>{{ line.itemCode }}</td>
-                <td>{{ line.stockStatus }}</td>
-                <td class="inventory-numeric">{{ line.beforeQuantity }}</td>
-                <td class="inventory-numeric">{{ line.afterQuantity }}</td>
-                <td class="inventory-numeric">{{ line.differenceQuantity }}</td>
-                <td>{{ 'adjustmentReason.' + line.reasonCode | translate }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <gl-data-table [items]="a.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'" />
         </his-inventory-detail-page>
       } @else if (loadError(); as error) {
         <div class="inventory-empty">
@@ -115,6 +93,18 @@ export class AdjustmentDetailPage {
   protected readonly adjustment = signal<InventoryAdjustment | null>(null);
   protected readonly loadError = signal<string | null>(null);
   protected readonly acting = signal(false);
+
+  protected readonly lineColumns = computed<DataTableColumn<InventoryAdjustmentLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true, cell: (row) => row.itemCode },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => row.stockStatus },
+      { key: 'before', header: this.translate.instant('adjustments.before'), cell: (row) => String(row.beforeQuantity) },
+      { key: 'after', header: this.translate.instant('adjustments.after'), cell: (row) => String(row.afterQuantity) },
+      { key: 'difference', header: this.translate.instant('adjustments.difference'), cell: (row) => String(row.differenceQuantity) },
+      { key: 'reason', header: this.translate.instant('adjustments.reasonCode'), cell: (row) => this.translate.instant('adjustmentReason.' + row.reasonCode) },
+    ];
+  });
 
   private id = '';
 
