@@ -2,7 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService,
+  ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -10,13 +13,13 @@ import { TabsModule } from 'primeng/tabs';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import {
   GoodsReceipt,
+  GoodsReceiptLine,
   GoodsReceiptStatus,
   RECEIPT_DISCREPANCY_RESOLUTIONS,
   ReceiptDiscrepancy,
@@ -43,6 +46,9 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
 @Component({
   selector: 'his-inventory-goods-receipt-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // DecimalPipe is also injected directly for the tables' `columns()` cell callbacks, on top of
+  // its remaining template-pipe uses elsewhere on this page -- it needs to stay in both places.
+  providers: [DecimalPipe],
   imports: [
     ReactiveFormsModule,
     RouterLink,
@@ -57,7 +63,8 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -169,137 +176,61 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
 
             <p-tabpanels>
               <p-tabpanel value="batches">
-                <p-table [value]="receipt.lines" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'goodsReceipts.list.receivedQty' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'goodsReceipts.list.bonus' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'stockValuation.unitCost' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'goodsReceipts.detail.landedUnitCost' | translate }}</th>
-                      <th>{{ 'expiringStock.lotNumber' | translate }}</th>
-                      <th>{{ 'expiringStock.expiryDate' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="receipt.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'">
+                  <ng-template glCell="item" let-line>
+                    <div class="inventory-identity">
+                      <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                      <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                    </div>
                   </ng-template>
-                  <ng-template #body let-line>
-                    <tr>
-                      <td>
-                        <div class="inventory-identity">
-                          <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                          <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                        </div>
-                      </td>
-                      <td class="inventory-numeric">{{ line.quantity | number: '1.0-4' }}</td>
-                      <td class="inventory-numeric">{{ line.bonusQuantity !== null ? (line.bonusQuantity | number: '1.0-4') : '&mdash;' }}</td>
-                      <td class="inventory-numeric">{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '&mdash;' }}</td>
-                      <td class="inventory-numeric">{{ line.landedCostPerUnit > 0 && line.landedUnitCost !== null ? (line.landedUnitCost | number: '1.2-4') : '&mdash;' }}</td>
-                      <td class="inventory-identifier">{{ line.lotNumber || '&mdash;' }}</td>
-                      <td>{{ line.expiryDate || '&mdash;' }}</td>
-                      <td>{{ 'stockStatus.' + line.receivedIntoStatus | translate }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                </gl-data-table>
               </p-tabpanel>
 
               <p-tabpanel value="discrepancies">
-                @if (receipt.discrepancies.length === 0) {
-                  <div class="inventory-empty">
-                    <p class="inventory-empty__title">{{ 'goodsReceipts.detail.noDiscrepancies' | translate }}</p>
-                  </div>
-                } @else {
-                  <p-table [value]="receipt.discrepancies" dataKey="id" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'goodsReceipts.form.discrepancyType' | translate }}</th>
-                        <th>{{ 'common.item' | translate }}</th>
-                        <th>{{ 'common.description' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'goodsReceipts.form.expectedQuantity' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'goodsReceipts.form.actualQuantity' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'goodsReceipts.form.damagedQuantity' | translate }}</th>
-                        <th>{{ 'goodsReceipts.detail.resolution' | translate }}</th>
-                        <th></th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-discrepancy>
-                      <tr>
-                        <td>{{ 'goodsReceipts.discrepancyType.' + discrepancy.type | translate }}</td>
-                        <td>{{ discrepancy.itemCode || '&mdash;' }}</td>
-                        <td>{{ discrepancy.description }}</td>
-                        <td class="inventory-numeric">{{ discrepancy.expectedQuantity !== null ? (discrepancy.expectedQuantity | number: '1.0-4') : '&mdash;' }}</td>
-                        <td class="inventory-numeric">{{ discrepancy.actualQuantity !== null ? (discrepancy.actualQuantity | number: '1.0-4') : '&mdash;' }}</td>
-                        <td class="inventory-numeric">{{ discrepancy.damagedQuantity !== null ? (discrepancy.damagedQuantity | number: '1.0-4') : '&mdash;' }}</td>
-                        <td>
-                          <p-tag
-                            [severity]="discrepancy.resolution === 'Pending' ? 'warn' : 'success'"
-                            [value]="'goodsReceipts.discrepancyResolution.' + discrepancy.resolution | translate"
-                          />
-                          @if (discrepancy.resolutionNote) {
-                            <div class="goods-receipt-detail__resolution-note">{{ discrepancy.resolutionNote }}</div>
-                          }
-                        </td>
-                        <td>
-                          @if (discrepancy.resolution === 'Pending' && permissionService.hasPermission('inventory:goods-receipts:write')) {
-                            <p-button
-                              severity="secondary"
-                              [text]="true"
-                              [label]="'goodsReceipts.detail.resolve' | translate"
-                              (onClick)="openResolveDialog(discrepancy)"
-                            />
-                          }
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                }
+                <gl-data-table
+                  [items]="receipt.discrepancies"
+                  [columns]="discrepancyColumns()"
+                  [lazy]="false"
+                  [rowKey]="'id'"
+                  [rowActions]="discrepancyRowActions()"
+                >
+                  <ng-template glCell="resolution" let-discrepancy>
+                    <p-tag
+                      [severity]="discrepancy.resolution === 'Pending' ? 'warn' : 'success'"
+                      [value]="'goodsReceipts.discrepancyResolution.' + discrepancy.resolution | translate"
+                    />
+                    @if (discrepancy.resolutionNote) {
+                      <div class="goods-receipt-detail__resolution-note">{{ discrepancy.resolutionNote }}</div>
+                    }
+                  </ng-template>
+                </gl-data-table>
               </p-tabpanel>
 
               <p-tabpanel value="pharmaceutical-acceptance">
-                @if (acceptances().length === 0) {
-                  <div class="inventory-empty">
-                    <p class="inventory-empty__title">{{ 'goodsReceipts.detail.noPharmaceuticalAcceptance' | translate }}</p>
-                  </div>
-                } @else {
-                  <p-table [value]="acceptances()" dataKey="id" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'common.item' | translate }}</th>
-                        <th>{{ 'goodsReceipts.form.lotNumber' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
-                        <th>{{ 'common.status' | translate }}</th>
-                        <th>{{ 'goodsReceipts.detail.decidedBy' | translate }}</th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-acceptance>
-                      <tr>
-                        <td>
-                          {{ acceptance.medicationGenericName }}
-                          <div class="goods-receipt-detail__resolution-note">{{ acceptance.itemCode }}</div>
-                        </td>
-                        <td>{{ acceptance.lotNumber || '&mdash;' }}</td>
-                        <td class="inventory-numeric">{{ acceptance.receivedQuantity | number: '1.0-4' }}</td>
-                        <td>
-                          <p-tag
-                            [severity]="acceptance.outcome === 'Accepted' ? 'success' : acceptance.outcome === 'Rejected' ? 'danger' : 'warn'"
-                            [value]="'goodsReceipts.pharmaceuticalAcceptance.' + acceptance.outcome | translate"
-                          />
-                          @if (acceptance.rejectionReasonName) {
-                            <div class="goods-receipt-detail__resolution-note">{{ acceptance.rejectionReasonName }}</div>
-                          }
-                        </td>
-                        <td>
-                          {{ acceptance.decidedByName || '&mdash;' }}
-                          @if (acceptance.decidedAt) {
-                            <div class="goods-receipt-detail__resolution-note">{{ acceptance.decidedAt | date: 'short' }}</div>
-                          }
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                  <p class="goods-receipt-detail__resolution-note">
-                    {{ 'goodsReceipts.detail.pharmaceuticalAcceptanceHint' | translate }}
-                  </p>
-                }
+                <gl-data-table [items]="acceptances()" [columns]="acceptanceColumns()" [lazy]="false" [rowKey]="'id'">
+                  <ng-template glCell="item" let-acceptance>
+                    {{ acceptance.medicationGenericName }}
+                    <div class="goods-receipt-detail__resolution-note">{{ acceptance.itemCode }}</div>
+                  </ng-template>
+                  <ng-template glCell="status" let-acceptance>
+                    <p-tag
+                      [severity]="acceptance.outcome === 'Accepted' ? 'success' : acceptance.outcome === 'Rejected' ? 'danger' : 'warn'"
+                      [value]="'goodsReceipts.pharmaceuticalAcceptance.' + acceptance.outcome | translate"
+                    />
+                    @if (acceptance.rejectionReasonName) {
+                      <div class="goods-receipt-detail__resolution-note">{{ acceptance.rejectionReasonName }}</div>
+                    }
+                  </ng-template>
+                  <ng-template glCell="decidedBy" let-acceptance>
+                    {{ acceptance.decidedByName || '&mdash;' }}
+                    @if (acceptance.decidedAt) {
+                      <div class="goods-receipt-detail__resolution-note">{{ acceptance.decidedAt | date: 'short' }}</div>
+                    }
+                  </ng-template>
+                </gl-data-table>
+                <p class="goods-receipt-detail__resolution-note">
+                  {{ 'goodsReceipts.detail.pharmaceuticalAcceptanceHint' | translate }}
+                </p>
               </p-tabpanel>
 
               <p-tabpanel value="condition">
@@ -395,6 +326,7 @@ export class GoodsReceiptDetailPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimal = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly receipt = signal<GoodsReceipt | null>(null);
@@ -419,6 +351,60 @@ export class GoodsReceiptDetailPage {
       label: this.translate.instant(`goodsReceipts.discrepancyResolution.${value}`),
     })),
   );
+
+  protected readonly lineColumns = computed<DataTableColumn<GoodsReceiptLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'receivedQty', header: this.translate.instant('goodsReceipts.list.receivedQty'), cell: (row) => this.decimal.transform(row.quantity, '1.0-4') ?? '' },
+      { key: 'bonus', header: this.translate.instant('goodsReceipts.list.bonus'), cell: (row) => (row.bonusQuantity !== null ? (this.decimal.transform(row.bonusQuantity, '1.0-4') ?? '') : '—') },
+      { key: 'unitCost', header: this.translate.instant('stockValuation.unitCost'), cell: (row) => (row.unitCost !== null ? (this.decimal.transform(row.unitCost, '1.2-2') ?? '') : '—') },
+      {
+        key: 'landedUnitCost',
+        header: this.translate.instant('goodsReceipts.detail.landedUnitCost'),
+        cell: (row) => (row.landedCostPerUnit > 0 && row.landedUnitCost !== null ? (this.decimal.transform(row.landedUnitCost, '1.2-4') ?? '') : '—'),
+      },
+      { key: 'lotNumber', header: this.translate.instant('expiringStock.lotNumber'), cell: (row) => row.lotNumber || '—' },
+      { key: 'expiryDate', header: this.translate.instant('expiringStock.expiryDate'), cell: (row) => row.expiryDate || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant('stockStatus.' + row.receivedIntoStatus) },
+    ];
+  });
+
+  protected readonly discrepancyColumns = computed<DataTableColumn<ReceiptDiscrepancy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'type', header: this.translate.instant('goodsReceipts.form.discrepancyType'), alwaysVisible: true, cell: (row) => this.translate.instant('goodsReceipts.discrepancyType.' + row.type) },
+      { key: 'item', header: this.translate.instant('common.item'), cell: (row) => row.itemCode || '—' },
+      { key: 'description', header: this.translate.instant('common.description'), cell: (row) => row.description },
+      { key: 'expectedQuantity', header: this.translate.instant('goodsReceipts.form.expectedQuantity'), cell: (row) => (row.expectedQuantity !== null ? (this.decimal.transform(row.expectedQuantity, '1.0-4') ?? '') : '—') },
+      { key: 'actualQuantity', header: this.translate.instant('goodsReceipts.form.actualQuantity'), cell: (row) => (row.actualQuantity !== null ? (this.decimal.transform(row.actualQuantity, '1.0-4') ?? '') : '—') },
+      { key: 'damagedQuantity', header: this.translate.instant('goodsReceipts.form.damagedQuantity'), cell: (row) => (row.damagedQuantity !== null ? (this.decimal.transform(row.damagedQuantity, '1.0-4') ?? '') : '—') },
+      { key: 'resolution', header: this.translate.instant('goodsReceipts.detail.resolution'), exportable: false },
+    ];
+  });
+
+  protected readonly discrepancyRowActions = computed<DataTableRowAction<ReceiptDiscrepancy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('goodsReceipts.detail.resolve'),
+        visible: (row) => row.resolution === 'Pending' && this.permissionService.hasPermission('inventory:goods-receipts:write'),
+        onClick: (row) => this.openResolveDialog(row),
+      },
+    ];
+  });
+
+  protected readonly acceptanceColumns = computed<DataTableColumn<ReceiptPharmaceuticalAcceptance>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'lotNumber', header: this.translate.instant('goodsReceipts.form.lotNumber'), cell: (row) => row.lotNumber || '—' },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => this.decimal.transform(row.receivedQuantity, '1.0-4') ?? '' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'decidedBy', header: this.translate.instant('goodsReceipts.detail.decidedBy'), exportable: false },
+    ];
+  });
 
   constructor() {
     const id = this.route.snapshot.paramMap.get('id');
