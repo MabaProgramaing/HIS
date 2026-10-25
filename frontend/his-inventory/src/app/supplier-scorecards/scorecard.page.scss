@@ -25,11 +25,6 @@
   }
 }
 
-.scorecards__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .scorecards__row-actions {
   display: flex;
   gap: var(--gl-space-1);

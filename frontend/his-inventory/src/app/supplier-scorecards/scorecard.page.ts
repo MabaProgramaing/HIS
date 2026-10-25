@@ -1,15 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LocalizedNamePipe, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
+  LocalizedNamePipe,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { SupplierScorecardReport } from './scorecard.models';
+import { SupplierScorecard, SupplierScorecardReport } from './scorecard.models';
 import { ScorecardService } from './scorecard.service';
 
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
@@ -29,11 +36,13 @@ const GRADE_SEVERITY: Record<string, TagSeverity> = {
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     DecimalPipe,
     ButtonModule,
     InputTextModule,
     MessageModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -42,21 +51,6 @@ const GRADE_SEVERITY: Record<string, TagSeverity> = {
     <his-inventory-page [title]="'nav.supplierScorecards' | translate"
       [subtitle]="'scorecards.subtitle' | translate"
     >
-
-        <form [formGroup]="filterForm" (ngSubmit)="load()" class="scorecards__filters">
-          <label class="inventory-field" for="sc-from">
-            {{ 'consignment.effectiveFrom' | translate }}
-            <input id="sc-from" pInputText type="date" formControlName="periodStart" />
-          </label>
-
-          <label class="inventory-field" for="sc-to">
-            {{ 'consignment.effectiveTo' | translate }}
-            <input id="sc-to" pInputText type="date" formControlName="periodEnd" />
-          </label>
-
-          <p-button type="submit" [loading]="loading()" [label]="'scorecards.run' | translate" />
-        </form>
-
         <p-message severity="info" [closable]="false">
           {{ 'scorecards.methodHint' | translate }}
         </p-message>
@@ -68,85 +62,77 @@ const GRADE_SEVERITY: Record<string, TagSeverity> = {
             </p-message>
           }
 
-          <div class="scorecards__card">
-            <p-table [value]="data.scorecards" [loading]="loading()" dataKey="supplierId" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.supplier' | translate }}</th>
-                  <th>{{ 'scorecards.score' | translate }}</th>
-                  <th>{{ 'scorecards.onTime' | translate }}</th>
-                  <th>{{ 'scorecards.quality' | translate }}</th>
-                  <th>{{ 'scorecards.fillRate' | translate }}</th>
-                  <th>{{ 'scorecards.orders' | translate }}</th>
-                  <th>{{ 'scorecards.problems' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-row>
-                <tr>
-                  <td>{{ row.supplierCode }} — {{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                  <td>
-                    @if (row.overallScore !== null) {
-                      <p-tag [severity]="gradeSeverity(row.grade)" [value]="row.grade ?? ''" />
-                      <span class="scorecards__score">{{ row.overallScore | number: '1.0-1' }}</span>
-                    } @else {
-                      <span class="scorecards__unrated">{{ 'scorecards.unrated' | translate }}</span>
-                    }
-                  </td>
-                  <td>
-                    {{ percent(row.onTimeDeliveryPercent) }}
-                    @if (row.averageDelayDays !== null) {
-                      <span class="scorecards__detail">
-                        {{ 'scorecards.avgDelay' | translate: { days: (row.averageDelayDays | number: '1.0-1') } }}
-                      </span>
-                    }
-                  </td>
-                  <td>
-                    {{ percent(row.qualityAcceptancePercent) }}
-                    @if (row.quantityRejected > 0) {
-                      <span class="scorecards__detail">
-                        {{ 'scorecards.rejected' | translate: { qty: (row.quantityRejected | number: '1.0-2') } }}
-                      </span>
-                    }
-                  </td>
-                  <td>{{ percent(row.fillRatePercent) }}</td>
-                  <td>
-                    {{ row.ordersReceived }} / {{ row.ordersPlaced }}
-                  </td>
-                  <td class="scorecards__problems">
-                    @if (row.coldChainFailures > 0) {
-                      <p-tag
-                        severity="danger"
-                        [value]="'scorecards.coldChain' | translate: { count: row.coldChainFailures }"
-                      />
-                    }
-                    @if (row.receiptsWithDiscrepancies > 0) {
-                      <p-tag
-                        severity="warn"
-                        [value]="'scorecards.discrepancies' | translate: { count: row.receiptsWithDiscrepancies }"
-                      />
-                    }
-                    @if (row.openSupplierReturns > 0) {
-                      <p-tag
-                        severity="warn"
-                        [value]="'scorecards.openReturns' | translate: { count: row.openSupplierReturns }"
-                      />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="7">
-                    <div class="inventory-empty">
-                      <span class="inventory-empty__icon"><i class="pi pi-star" aria-hidden="true"></i></span>
-                      <p class="inventory-empty__title">{{ 'scorecards.emptyTitle' | translate }}</p>
-                      <p class="inventory-empty__subtitle">{{ 'scorecards.emptySubtitle' | translate }}</p>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
+          <gl-data-table
+            [items]="data.scorecards"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'supplierId'"
+            [showFiltersButton]="true"
+          >
+            <ng-template glFilters>
+              <form [formGroup]="filterForm" (ngSubmit)="load()" class="scorecards__filters">
+                <label class="inventory-field" for="sc-from">
+                  {{ 'consignment.effectiveFrom' | translate }}
+                  <input id="sc-from" pInputText type="date" formControlName="periodStart" />
+                </label>
+
+                <label class="inventory-field" for="sc-to">
+                  {{ 'consignment.effectiveTo' | translate }}
+                  <input id="sc-to" pInputText type="date" formControlName="periodEnd" />
+                </label>
+
+                <p-button type="submit" [loading]="loading()" [label]="'scorecards.run' | translate" />
+              </form>
+            </ng-template>
+            <ng-template glCell="supplier" let-row>
+              {{ row.supplierCode }} — {{ row.supplierName | localizedName: row.supplierArabicName }}
+            </ng-template>
+            <ng-template glCell="score" let-row>
+              @if (row.overallScore !== null) {
+                <p-tag [severity]="gradeSeverity(row.grade)" [value]="row.grade ?? ''" />
+                <span class="scorecards__score">{{ row.overallScore | number: '1.0-1' }}</span>
+              } @else {
+                <span class="scorecards__unrated">{{ 'scorecards.unrated' | translate }}</span>
+              }
+            </ng-template>
+            <ng-template glCell="onTime" let-row>
+              {{ percent(row.onTimeDeliveryPercent) }}
+              @if (row.averageDelayDays !== null) {
+                <span class="scorecards__detail">
+                  {{ 'scorecards.avgDelay' | translate: { days: (row.averageDelayDays | number: '1.0-1') } }}
+                </span>
+              }
+            </ng-template>
+            <ng-template glCell="quality" let-row>
+              {{ percent(row.qualityAcceptancePercent) }}
+              @if (row.quantityRejected > 0) {
+                <span class="scorecards__detail">
+                  {{ 'scorecards.rejected' | translate: { qty: (row.quantityRejected | number: '1.0-2') } }}
+                </span>
+              }
+            </ng-template>
+            <ng-template glCell="problems" let-row>
+              @if (row.coldChainFailures > 0) {
+                <p-tag
+                  severity="danger"
+                  [value]="'scorecards.coldChain' | translate: { count: row.coldChainFailures }"
+                />
+              }
+              @if (row.receiptsWithDiscrepancies > 0) {
+                <p-tag
+                  severity="warn"
+                  [value]="'scorecards.discrepancies' | translate: { count: row.receiptsWithDiscrepancies }"
+                />
+              }
+              @if (row.openSupplierReturns > 0) {
+                <p-tag
+                  severity="warn"
+                  [value]="'scorecards.openReturns' | translate: { count: row.openSupplierReturns }"
+                />
+              }
+            </ng-template>
+          </gl-data-table>
         }
       </his-inventory-page>
   `,
@@ -160,6 +146,19 @@ export class ScorecardPage {
 
   protected readonly report = signal<SupplierScorecardReport | null>(null);
   protected readonly loading = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<SupplierScorecard>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'supplier', header: this.translate.instant('common.supplier'), alwaysVisible: true, exportable: false },
+      { key: 'score', header: this.translate.instant('scorecards.score'), exportable: false },
+      { key: 'onTime', header: this.translate.instant('scorecards.onTime'), exportable: false },
+      { key: 'quality', header: this.translate.instant('scorecards.quality'), exportable: false },
+      { key: 'fillRate', header: this.translate.instant('scorecards.fillRate'), cell: (row) => this.percent(row.fillRatePercent) },
+      { key: 'orders', header: this.translate.instant('scorecards.orders'), cell: (row) => `${row.ordersReceived} / ${row.ordersPlaced}` },
+      { key: 'problems', header: this.translate.instant('scorecards.problems'), exportable: false },
+    ];
+  });
 
   protected readonly filterForm = this.formBuilder.nonNullable.group({
     periodStart: [this.oneYearAgo(), [Validators.required]],

@@ -1,14 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ToastService} from '@greenland/his-shared';
+import { DataTableCellDirective, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { TraceChain, TraceNode, TraceNodeKind } from './traceability.models';
@@ -35,6 +34,8 @@ const NODE_SEVERITY: Record<TraceNodeKind, TagSeverity> = {
   imports: [
     ReactiveFormsModule,
     InventoryPageComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     DecimalPipe,
     NgTemplateOutlet,
@@ -43,7 +44,6 @@ const NODE_SEVERITY: Record<TraceNodeKind, TagSeverity> = {
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -121,39 +121,17 @@ const NODE_SEVERITY: Record<TraceNodeKind, TagSeverity> = {
       </his-inventory-page>
 
       <ng-template #timeline let-nodes>
-        <p-table [value]="nodes" styleClass="inventory-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'trace.step' | translate }}</th>
-              <th>{{ 'trace.what' | translate }}</th>
-              <th>{{ 'warehouseTransfers.detail.reference' | translate }}</th>
-              <th>{{ 'common.quantity' | translate }}</th>
-              <th>{{ 'trace.detail' | translate }}</th>
-              <th>{{ 'trace.when' | translate }}</th>
-            </tr>
+        <gl-data-table [items]="nodes" [columns]="nodeColumns()" [lazy]="false" [rowKey]="'entityId'">
+          <ng-template glCell="step" let-node>
+            <p-tag [severity]="nodeSeverity(node)" [value]="'trace.nodeKind.' + node.kind | translate" />
           </ng-template>
-          <ng-template #body let-node>
-            <tr>
-              <td>
-                <p-tag [severity]="nodeSeverity(node)" [value]="'trace.nodeKind.' + node.kind | translate" />
-              </td>
-              <td>{{ node.label }}</td>
-              <td>{{ node.reference || '—' }}</td>
-              <td>{{ node.quantity !== null ? (node.quantity | number: '1.0-4') : '—' }}</td>
-              <td>{{ node.detail || '—' }}</td>
-              <td>{{ node.occurredAt | date: 'short' }}</td>
-            </tr>
+          <ng-template glCell="quantity" let-node>
+            {{ node.quantity !== null ? (node.quantity | number: '1.0-4') : '—' }}
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="6">
-                <div class="inventory-empty">
-                  <p class="inventory-empty__title">{{ 'trace.noSteps' | translate }}</p>
-                </div>
-              </td>
-            </tr>
+          <ng-template glCell="when" let-node>
+            {{ node.occurredAt | date: 'short' }}
           </ng-template>
-        </p-table>
+        </gl-data-table>
       </ng-template>
       `,
   styleUrl: './trace-explorer.page.scss',
@@ -166,6 +144,18 @@ export class TraceExplorerPage {
 
   protected readonly chain = signal<TraceChain | null>(null);
   protected readonly loading = signal(false);
+
+  protected readonly nodeColumns = computed<DataTableColumn<TraceNode>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'step', header: this.translate.instant('trace.step'), alwaysVisible: true, exportable: false },
+      { key: 'what', header: this.translate.instant('trace.what'), cell: (row) => row.label },
+      { key: 'reference', header: this.translate.instant('warehouseTransfers.detail.reference'), cell: (row) => row.reference || '—' },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), exportable: false },
+      { key: 'detail', header: this.translate.instant('trace.detail'), cell: (row) => row.detail || '—' },
+      { key: 'when', header: this.translate.instant('trace.when'), exportable: false },
+    ];
+  });
 
   protected readonly searchForm = this.formBuilder.nonNullable.group({
     // Lot number is the default because that is what a recall notice names.
