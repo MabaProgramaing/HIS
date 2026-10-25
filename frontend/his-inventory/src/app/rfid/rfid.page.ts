@@ -5,10 +5,14 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import {
   AutocompleteComponent,
   ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
   LocalizedNamePipe,
   PermissionService,
   SelectComponent,
   ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
 } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin } from 'rxjs';
@@ -18,7 +22,6 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
@@ -41,18 +44,21 @@ import { RfidService } from './rfid.service';
     DatePipe,
     AutocompleteComponent,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     ToggleSwitchModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe is also used from the columns' cell callbacks (not only the template).
+  providers: [DatePipe],
   template: `
     <his-inventory-page [title]="'nav.rfid' | translate" [subtitle]="'rfid.subtitle' | translate">
       <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)">
@@ -164,89 +170,50 @@ import { RfidService } from './rfid.service';
               }
             </div>
 
-            <div class="rfid__card">
-              <p-table [value]="tags()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'rfid.epc' | translate }}</th>
-                    <th>{{ 'common.item' | translate }}</th>
-                    <th>{{ 'rfid.boundTo' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th>{{ 'rfid.lastSeen' | translate }}</th>
-                    <th></th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-row>
-                  <tr>
-                    <td>
-                      <strong class="rfid__epc">{{ row.epc }}</strong>
-                      <small class="rfid__cell-note">{{ 'rfid.schemeValue.' + row.scheme | translate }}</small>
-                    </td>
-                    <td>
-                      @if (row.itemId) {
-                        {{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td>
-                      @if (row.serialNumber) {
-                        {{ 'rfid.boundToSerial' | translate: { serial: row.serialNumber } }}
-                      } @else if (row.lotNumber) {
-                        {{ 'rfid.boundToLot' | translate: { lot: row.lotNumber } }}
-                      } @else if (row.itemId) {
-                        {{ 'rfid.boundToItem' | translate }}
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td>
-                      <p-tag
-                        [severity]="statusSeverity(row.status)"
-                        [value]="'rfid.statusValue.' + row.status | translate"
-                      />
-                    </td>
-                    <td>
-                      @if (row.lastSeenAt) {
-                        {{ row.lastSeenAt | date: 'short' }}
-                        @if (row.lastSeenWarehouseName) {
-                          <small class="rfid__cell-note">{{ row.lastSeenWarehouseName }}</small>
-                        }
-                      } @else {
-                        {{ 'rfid.neverSeen' | translate }}
-                      }
-                    </td>
-                    <td class="rfid__row-actions">
-                      @if (row.status !== 'Retired' && permissionService.hasPermission('inventory:rfid:write')) {
-                        <p-button
-                          severity="secondary"
-                          [text]="true"
-                          icon="pi pi-link"
-                          [label]="'rfid.bind' | translate"
-                          (onClick)="openBind(row)"
-                        />
-                        <p-button
-                          severity="danger"
-                          [text]="true"
-                          [label]="'rfid.retire' | translate"
-                          (onClick)="retire(row)"
-                        />
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="6">
-                      <div class="inventory-empty">
-                        <i class="pi pi-wifi"></i>
-                        <p>{{ 'rfid.noTags' | translate }}</p>
-                      </div>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </div>
+            <gl-data-table
+              [items]="tags()"
+              [columns]="tagColumns()"
+              [loading]="loading()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [rowActions]="tagRowActions()"
+            >
+              <ng-template glCell="epc" let-row>
+                <strong class="rfid__epc">{{ row.epc }}</strong>
+                <small class="rfid__cell-note">{{ 'rfid.schemeValue.' + row.scheme | translate }}</small>
+              </ng-template>
+              <ng-template glCell="item" let-row>
+                @if (row.itemId) {
+                  {{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}
+                } @else {
+                  —
+                }
+              </ng-template>
+              <ng-template glCell="boundTo" let-row>
+                @if (row.serialNumber) {
+                  {{ 'rfid.boundToSerial' | translate: { serial: row.serialNumber } }}
+                } @else if (row.lotNumber) {
+                  {{ 'rfid.boundToLot' | translate: { lot: row.lotNumber } }}
+                } @else if (row.itemId) {
+                  {{ 'rfid.boundToItem' | translate }}
+                } @else {
+                  —
+                }
+              </ng-template>
+              <ng-template glCell="status" let-row>
+                <p-tag [severity]="statusSeverity(row.status)" [value]="'rfid.statusValue.' + row.status | translate" />
+              </ng-template>
+              <ng-template glCell="lastSeen" let-row>
+                @if (row.lastSeenAt) {
+                  {{ row.lastSeenAt | date: 'short' }}
+                  @if (row.lastSeenWarehouseName) {
+                    <small class="rfid__cell-note">{{ row.lastSeenWarehouseName }}</small>
+                  }
+                } @else {
+                  {{ 'rfid.neverSeen' | translate }}
+                }
+              </ng-template>
+            </gl-data-table>
           </p-tabpanel>
 
           <!-- Reads -------------------------------------------------------------------------- -->
@@ -274,49 +241,21 @@ import { RfidService } from './rfid.service';
 
             <p class="rfid__hint">{{ 'rfid.readsHint' | translate }}</p>
 
-            <div class="rfid__card">
-              <p-table [value]="reads()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'rfid.readAt' | translate }}</th>
-                    <th>{{ 'rfid.epc' | translate }}</th>
-                    <th>{{ 'rfid.reader' | translate }}</th>
-                    <th>{{ 'common.warehouse' | translate }}</th>
-                    <th>{{ 'common.item' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-row>
-                  <tr>
-                    <td>{{ row.readAt | date: 'short' }}</td>
-                    <td class="rfid__epc">
-                      {{ row.epc }}
-                      @if (row.isUnknownTag) {
-                        <p-tag severity="warn" [value]="'rfid.unknownTag' | translate" />
-                      }
-                    </td>
-                    <td>{{ row.readerCode }}</td>
-                    <td>{{ row.warehouseName ?? '—' }}</td>
-                    <td>
-                      @if (row.itemId) {
-                        {{ row.itemCode }} — {{ row.itemName }}
-                      } @else {
-                        —
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="5">
-                      <div class="inventory-empty">
-                        <i class="pi pi-wifi"></i>
-                        <p>{{ 'rfid.noReads' | translate }}</p>
-                      </div>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </div>
+            <gl-data-table [items]="reads()" [columns]="readColumns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'">
+              <ng-template glCell="epc" let-row>
+                <span class="rfid__epc">{{ row.epc }}</span>
+                @if (row.isUnknownTag) {
+                  <p-tag severity="warn" [value]="'rfid.unknownTag' | translate" />
+                }
+              </ng-template>
+              <ng-template glCell="item" let-row>
+                @if (row.itemId) {
+                  {{ row.itemCode }} — {{ row.itemName }}
+                } @else {
+                  —
+                }
+              </ng-template>
+            </gl-data-table>
           </p-tabpanel>
         </p-tabpanels>
       </p-tabs>
@@ -440,9 +379,47 @@ export class RfidPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
 
   private readonly epcInput = viewChild<ElementRef<HTMLInputElement>>('epcInput');
+
+  protected readonly tagColumns = computed<DataTableColumn<RfidTag>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'epc', header: this.translate.instant('rfid.epc'), alwaysVisible: true },
+      { key: 'item', header: this.translate.instant('common.item') },
+      { key: 'boundTo', header: this.translate.instant('rfid.boundTo') },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'lastSeen', header: this.translate.instant('rfid.lastSeen') },
+    ];
+  });
+
+  protected readonly tagRowActions = computed<DataTableRowAction<RfidTag>[]>(() => {
+    this.translate.currentLang();
+    const canWrite = () => this.permissionService.hasPermission('inventory:rfid:write');
+    const visible = (row: RfidTag) => row.status !== 'Retired' && canWrite();
+    return [
+      { icon: 'pi pi-link', label: this.translate.instant('rfid.bind'), visible, onClick: (row) => this.openBind(row) },
+      { icon: 'pi pi-ban', label: this.translate.instant('rfid.retire'), severity: 'danger', visible, onClick: (row) => this.retire(row) },
+    ];
+  });
+
+  protected readonly readColumns = computed<DataTableColumn<RfidRead>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'readAt',
+        header: this.translate.instant('rfid.readAt'),
+        alwaysVisible: true,
+        cell: (row) => this.datePipe.transform(row.readAt, 'short') ?? '',
+      },
+      { key: 'epc', header: this.translate.instant('rfid.epc') },
+      { key: 'reader', header: this.translate.instant('rfid.reader'), cell: (row) => row.readerCode },
+      { key: 'warehouse', header: this.translate.instant('common.warehouse'), cell: (row) => row.warehouseName ?? '—' },
+      { key: 'item', header: this.translate.instant('common.item') },
+    ];
+  });
 
   protected readonly tags = signal<RfidTag[]>([]);
   protected readonly reads = signal<RfidRead[]>([]);

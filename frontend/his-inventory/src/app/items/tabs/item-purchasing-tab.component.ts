@@ -13,13 +13,21 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ConfirmDialogService, LanguageService, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LanguageService,
+  PermissionService,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import {
   REPLENISHMENT_METHODS,
@@ -71,15 +79,18 @@ import { ItemService } from '../item.service';
     ReactiveFormsModule,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputNumberModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     InventoryDrawerComponent,
     InventoryEditSectionComponent,
     InventoryInlineEditComponent,
   ],
+  // DatePipe and DecimalPipe are also used from the columns' cell callbacks (not only the template).
+  providers: [DatePipe, DecimalPipe],
   template: `
     <div class="item-purchasing-tab">
       <his-inventory-edit-section
@@ -138,46 +149,20 @@ import { ItemService } from '../item.service';
           </h2>
           <p class="item-purchasing-tab__hint">{{ 'items.form.unitConversionsHint' | translate }}</p>
 
-          <p-table [value]="conversions()" dataKey="id" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'itemUnitConversions.from' | translate }}</th>
-                <th>{{ 'itemUnitConversions.to' | translate }}</th>
-                <th class="item-purchasing-tab__num">{{ 'itemUnitConversions.factor' | translate }}</th>
-                <th>{{ 'itemUnitConversions.type' | translate }}</th>
-                <th>{{ 'itemUnitConversions.effectiveDate' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table [items]="conversions()" [columns]="conversionColumns()" [lazy]="false" [rowKey]="'id'">
+            <ng-template glCell="actions" let-conversion>
+              @if (canWriteConversions()) {
+                <p-button
+                  size="small"
+                  severity="danger"
+                  [text]="true"
+                  icon="pi pi-trash"
+                  [ariaLabel]="'common.remove' | translate"
+                  (onClick)="removeConversion(conversion)"
+                />
+              }
             </ng-template>
-            <ng-template #body let-conversion>
-              <tr>
-                <td>{{ conversion.fromUomCode }}</td>
-                <td>{{ conversion.toUomCode }}</td>
-                <td class="item-purchasing-tab__num">{{ conversion.factor | number: '1.0-6' }}</td>
-                <td>{{ 'unitConversionType.' + conversion.conversionType | translate }}</td>
-                <td>{{ conversion.effectiveDate | date: 'yyyy-MM-dd' }}</td>
-                <td>
-                  @if (canWriteConversions()) {
-                    <p-button
-                      size="small"
-                      severity="danger"
-                      [text]="true"
-                      icon="pi pi-trash"
-                      [ariaLabel]="'common.remove' | translate"
-                      (onClick)="removeConversion(conversion)"
-                    />
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6" class="item-purchasing-tab__muted">
-                  {{ 'itemUnitConversions.empty' | translate }}
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
 
           @if (canWriteConversions()) {
             <div [formGroup]="newConversion" class="item-purchasing-tab__add">
@@ -265,62 +250,33 @@ import { ItemService } from '../item.service';
           </div>
           <p class="item-purchasing-tab__hint">{{ 'replenishment.parLevelHint' | translate }}</p>
 
-          <p-table [value]="parLevels()" dataKey="id" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'replenishment.method' | translate }}</th>
-                <th class="item-purchasing-tab__num">{{ 'replenishment.onHand' | translate }}</th>
-                <th class="item-purchasing-tab__num">{{ 'consignment.reorderPoint' | translate }}</th>
-                <th class="item-purchasing-tab__num">{{ 'replenishment.par' | translate }}</th>
-                <th class="item-purchasing-tab__num">{{ 'replenishment.safetyStock' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table [items]="parLevels()" [columns]="parLevelColumns()" [lazy]="false" [rowKey]="'id'">
+            <ng-template glCell="warehouse" let-level>
+              {{ level.warehouseName }}
+              @if (level.isBreached) {
+                <p-tag severity="danger" [value]="'replenishment.below' | translate" />
+              }
             </ng-template>
-            <ng-template #body let-level>
-              <tr>
-                <td>
-                  {{ level.warehouseName }}
-                  @if (level.isBreached) {
-                    <p-tag severity="danger" [value]="'replenishment.below' | translate" />
-                  }
-                </td>
-                <td>{{ 'replenishment.methodValue.' + level.method | translate }}</td>
-                <td class="item-purchasing-tab__num">{{ level.quantityOnHand | number: '1.0-4' }}</td>
-                <td class="item-purchasing-tab__num">{{ level.reorderPoint | number: '1.0-4' }}</td>
-                <td class="item-purchasing-tab__num">{{ level.parQuantity | number: '1.0-4' }}</td>
-                <td class="item-purchasing-tab__num">
-                  {{ level.safetyStock !== null ? (level.safetyStock | number: '1.0-4') : '—' }}
-                </td>
-                <td>
-                  @if (canWriteParLevels()) {
-                    <p-button
-                      size="small"
-                      [text]="true"
-                      icon="pi pi-pencil"
-                      [label]="'common.edit' | translate"
-                      (onClick)="openParLevel(level)"
-                    />
-                    <p-button
-                      size="small"
-                      severity="danger"
-                      [text]="true"
-                      icon="pi pi-times"
-                      [label]="'replenishment.deactivate' | translate"
-                      (onClick)="deactivateParLevel(level)"
-                    />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="actions" let-level>
+              @if (canWriteParLevels()) {
+                <p-button
+                  size="small"
+                  [text]="true"
+                  icon="pi pi-pencil"
+                  [label]="'common.edit' | translate"
+                  (onClick)="openParLevel(level)"
+                />
+                <p-button
+                  size="small"
+                  severity="danger"
+                  [text]="true"
+                  icon="pi pi-times"
+                  [label]="'replenishment.deactivate' | translate"
+                  (onClick)="deactivateParLevel(level)"
+                />
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7" class="item-purchasing-tab__muted">
-                  {{ 'replenishment.emptySubtitle' | translate }}
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
         </section>
       }
 
@@ -330,84 +286,64 @@ import { ItemService } from '../item.service';
         </h2>
 
         @if (suppliers().length) {
-          <p-table [value]="suppliers()" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'item360.suppliers.supplier' | translate }}</th>
-                <th>{{ 'item360.suppliers.leadTime' | translate }}</th>
-                <th class="item-purchasing-tab__num">{{ 'item360.suppliers.catalogPrice' | translate }}</th>
-                <th class="item-purchasing-tab__num">{{ 'item360.suppliers.lastReceiptCost' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table [items]="suppliers()" [columns]="supplierColumns()" [lazy]="false" [rowKey]="'supplierId'">
+            <ng-template glCell="supplier" let-supplier>
+              {{ supplier.supplierCode }}
+              <span class="item-purchasing-tab__muted">{{ supplier.supplierName }}</span>
+              @if (supplier.isPreferred) {
+                <p-tag severity="info" [value]="'item360.suppliers.preferred' | translate" />
+              }
             </ng-template>
-            <ng-template #body let-supplier>
-              <tr>
-                <td>
-                  {{ supplier.supplierCode }}
-                  <span class="item-purchasing-tab__muted">{{ supplier.supplierName }}</span>
-                  @if (supplier.isPreferred) {
-                    <p-tag severity="info" [value]="'item360.suppliers.preferred' | translate" />
-                  }
-                </td>
-                <td>
-                  {{
-                    supplier.leadTimeDays !== null
-                      ? supplier.leadTimeDays + ' ' + ('item360.cover.days' | translate)
-                      : '—'
-                  }}
-                </td>
-                <td class="item-purchasing-tab__num">
-                  @if (supplier.lastPrice !== null) {
-                    {{ supplier.lastPrice | number: '1.2-4' }} {{ supplier.currency }}
-                    <span class="item-purchasing-tab__muted">
-                      {{ supplier.lastPriceEffectiveDate | date: 'mediumDate' }}
-                    </span>
-                  } @else {
-                    —
-                  }
-                </td>
-                <td class="item-purchasing-tab__num">
-                  @if (supplier.lastReceiptUnitCost !== null) {
-                    {{ supplier.lastReceiptUnitCost | number: '1.2-4' }}
-                    <span class="item-purchasing-tab__muted">{{ supplier.lastReceiptAt | date: 'mediumDate' }}</span>
-                  } @else {
-                    —
-                  }
-                </td>
-                <td>
-                  @if (canOrder()) {
-                    <p-button
-                      size="small"
-                      [text]="true"
-                      icon="pi pi-shopping-cart"
-                      [label]="'item360.actions.order' | translate"
-                      [routerLink]="['/purchase-orders/new']"
-                      [queryParams]="orderParamsFor(supplier.supplierId)"
-                    />
-                  }
-                  @if (termsFor(supplier.supplierId); as terms) {
-                    @if (canWriteTerms()) {
-                      <p-button
-                        size="small"
-                        [text]="true"
-                        icon="pi pi-pencil"
-                        [label]="'supplierItems.editTerms' | translate"
-                        (onClick)="openTerms(terms)"
-                      />
-                    }
-                  } @else {
-                    <p-button
-                      size="small"
-                      [text]="true"
-                      icon="pi pi-book"
-                      [label]="'item360.suppliers.catalog' | translate"
-                      [routerLink]="['/suppliers', supplier.supplierId, 'catalog']"
-                    />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="catalogPrice" let-supplier>
+              @if (supplier.lastPrice !== null) {
+                {{ supplier.lastPrice | number: '1.2-4' }} {{ supplier.currency }}
+                <span class="item-purchasing-tab__muted">
+                  {{ supplier.lastPriceEffectiveDate | date: 'mediumDate' }}
+                </span>
+              } @else {
+                —
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="lastReceiptCost" let-supplier>
+              @if (supplier.lastReceiptUnitCost !== null) {
+                {{ supplier.lastReceiptUnitCost | number: '1.2-4' }}
+                <span class="item-purchasing-tab__muted">{{ supplier.lastReceiptAt | date: 'mediumDate' }}</span>
+              } @else {
+                —
+              }
+            </ng-template>
+            <ng-template glCell="actions" let-supplier>
+              @if (canOrder()) {
+                <p-button
+                  size="small"
+                  [text]="true"
+                  icon="pi pi-shopping-cart"
+                  [label]="'item360.actions.order' | translate"
+                  [routerLink]="['/purchase-orders/new']"
+                  [queryParams]="orderParamsFor(supplier.supplierId)"
+                />
+              }
+              @if (termsFor(supplier.supplierId); as terms) {
+                @if (canWriteTerms()) {
+                  <p-button
+                    size="small"
+                    [text]="true"
+                    icon="pi pi-pencil"
+                    [label]="'supplierItems.editTerms' | translate"
+                    (onClick)="openTerms(terms)"
+                  />
+                }
+              } @else {
+                <p-button
+                  size="small"
+                  [text]="true"
+                  icon="pi pi-book"
+                  [label]="'item360.suppliers.catalog' | translate"
+                  [routerLink]="['/suppliers', supplier.supplierId, 'catalog']"
+                />
+              }
+            </ng-template>
+          </gl-data-table>
         } @else {
           <p class="item-purchasing-tab__muted">{{ 'item360.suppliers.empty' | translate }}</p>
         }
@@ -607,13 +543,15 @@ export class ItemPurchasingTabComponent {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly languageService = inject(LanguageService);
+  private readonly datePipe = inject(DatePipe);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   /** The item as the page's single `/360` read returned it. */
   readonly itemRecord = input.required<Item>();
 
   /**
    * The supplier rows from that same read -- commercial terms, already summarised per supplier.
-   * Mutable because `p-table` declares its `value` that way; nothing here writes to it.
+   * Mutable because `gl-data-table` declares its `items` input that way; nothing here writes to it.
    */
   readonly suppliers = input<Item360Supplier[]>([]);
 
@@ -634,6 +572,79 @@ export class ItemPurchasingTabComponent {
     value,
     label: this.translate.instant(`replenishment.methodValue.${value}`),
   }));
+
+  protected readonly conversionColumns = computed<DataTableColumn<ItemUnitConversion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'fromUomCode', header: this.translate.instant('itemUnitConversions.from'), alwaysVisible: true },
+      { key: 'toUomCode', header: this.translate.instant('itemUnitConversions.to') },
+      {
+        key: 'factor',
+        header: this.translate.instant('itemUnitConversions.factor'),
+        cell: (row) => this.decimalPipe.transform(row.factor, '1.0-6') ?? '',
+      },
+      {
+        key: 'conversionType',
+        header: this.translate.instant('itemUnitConversions.type'),
+        cell: (row) => this.translate.instant('unitConversionType.' + row.conversionType),
+      },
+      {
+        key: 'effectiveDate',
+        header: this.translate.instant('itemUnitConversions.effectiveDate'),
+        cell: (row) => this.datePipe.transform(row.effectiveDate, 'yyyy-MM-dd') ?? '',
+      },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly parLevelColumns = computed<DataTableColumn<StockParLevel>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'warehouse', header: this.translate.instant('common.warehouse'), alwaysVisible: true },
+      {
+        key: 'method',
+        header: this.translate.instant('replenishment.method'),
+        cell: (row) => this.translate.instant('replenishment.methodValue.' + row.method),
+      },
+      {
+        key: 'quantityOnHand',
+        header: this.translate.instant('replenishment.onHand'),
+        cell: (row) => this.decimalPipe.transform(row.quantityOnHand, '1.0-4') ?? '',
+      },
+      {
+        key: 'reorderPoint',
+        header: this.translate.instant('consignment.reorderPoint'),
+        cell: (row) => this.decimalPipe.transform(row.reorderPoint, '1.0-4') ?? '',
+      },
+      {
+        key: 'parQuantity',
+        header: this.translate.instant('replenishment.par'),
+        cell: (row) => this.decimalPipe.transform(row.parQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'safetyStock',
+        header: this.translate.instant('replenishment.safetyStock'),
+        cell: (row) => (row.safetyStock !== null ? this.decimalPipe.transform(row.safetyStock, '1.0-4') ?? '' : '—'),
+      },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly supplierColumns = computed<DataTableColumn<Item360Supplier>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'supplier', header: this.translate.instant('item360.suppliers.supplier'), alwaysVisible: true },
+      {
+        key: 'leadTime',
+        header: this.translate.instant('item360.suppliers.leadTime'),
+        cell: (row) =>
+          row.leadTimeDays !== null ? `${row.leadTimeDays} ${this.translate.instant('item360.cover.days')}` : '—',
+      },
+      { key: 'catalogPrice', header: this.translate.instant('item360.suppliers.catalogPrice') },
+      { key: 'lastReceiptCost', header: this.translate.instant('item360.suppliers.lastReceiptCost') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
 
   protected readonly conversions = signal<ItemUnitConversion[]>([]);
   protected readonly unitsOfMeasure = signal<UnitOfMeasure[]>([]);

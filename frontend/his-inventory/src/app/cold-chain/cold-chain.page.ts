@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, PermissionService, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
@@ -44,19 +45,21 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryFormDialogComponent,
-    DatePipe,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
   ],
+  // DatePipe and DecimalPipe are also used from the columns' cell callbacks (not only the template).
+  providers: [DatePipe, DecimalPipe],
   template: `
     <his-inventory-page [title]="'nav.coldChain' | translate"
       [subtitle]="'coldChain.subtitle' | translate"
@@ -105,58 +108,28 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
             <p-tabpanel value="status">
               <p class="cold-chain__hint">{{ 'coldChain.statusHint' | translate }}</p>
 
-              <div class="cold-chain__card">
-                <p-table [value]="status()" [loading]="loading()" dataKey="locationId" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'coldChain.location' | translate }}</th>
-                      <th>{{ 'common.warehouse' | translate }}</th>
-                      <th>{{ 'coldChain.allowedRange' | translate }}</th>
-                      <th>{{ 'coldChain.latest' | translate }}</th>
-                      <th>{{ 'coldChain.lastRead' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr [class.cold-chain__row--alert]="row.isCurrentlyOutOfRange || row.hasNeverBeenRead">
-                      <td>
-                        <strong>{{ row.locationCode }}</strong>
-                        <span class="cold-chain__location-name">{{ row.locationName }}</span>
-                      </td>
-                      <td>{{ row.warehouseName }}</td>
-                      <td>{{ formatRange(row) }}</td>
-                      <td>
-                        {{
-                          row.latestTemperatureCelsius !== null
-                            ? (row.latestTemperatureCelsius | number: '1.1-1') + ' °C'
-                            : '—'
-                        }}
-                      </td>
-                      <td>{{ row.latestReadingAt ? (row.latestReadingAt | date: 'short') : '—' }}</td>
-                      <td>
-                        @if (row.hasNeverBeenRead) {
-                          <p-tag severity="warn" [value]="'coldChain.neverReadTag' | translate" />
-                        } @else if (row.isCurrentlyOutOfRange) {
-                          <p-tag severity="danger" [value]="'coldChain.outOfRange' | translate" />
-                        } @else {
-                          <p-tag severity="success" [value]="'coldChain.inRange' | translate" />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="6">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-sun" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'coldChain.noLocations' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'coldChain.noLocationsSubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="status()"
+                [columns]="statusColumns()"
+                [loading]="loading()"
+                [lazy]="false"
+                [rowKey]="'locationId'"
+                [rowClass]="statusRowClass"
+              >
+                <ng-template glCell="location" let-row>
+                  <strong>{{ row.locationCode }}</strong>
+                  <span class="cold-chain__location-name">{{ row.locationName }}</span>
+                </ng-template>
+                <ng-template glCell="status" let-row>
+                  @if (row.hasNeverBeenRead) {
+                    <p-tag severity="warn" [value]="'coldChain.neverReadTag' | translate" />
+                  } @else if (row.isCurrentlyOutOfRange) {
+                    <p-tag severity="danger" [value]="'coldChain.outOfRange' | translate" />
+                  } @else {
+                    <p-tag severity="success" [value]="'coldChain.inRange' | translate" />
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
 
             <p-tabpanel value="excursions">
@@ -172,60 +145,36 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
                 />
               </div>
 
-              <div class="cold-chain__card">
-                <p-table [value]="excursions()" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                      <th>{{ 'coldChain.location' | translate }}</th>
-                      <th>{{ 'coldChain.peak' | translate }}</th>
-                      <th>{{ 'coldChain.duration' | translate }}</th>
-                      <th>{{ 'coldChain.readingCount' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr [class.cold-chain__row--alert]="row.isOngoing">
-                      <td>{{ row.number }}</td>
-                      <td>{{ row.locationCode ?? row.warehouseName }}</td>
-                      <td>{{ row.peakTemperatureCelsius | number: '1.1-1' }} °C</td>
-                      <td>
-                        @if (row.isOngoing) {
-                          <span class="cold-chain__ongoing">{{ 'coldChain.ongoing' | translate }}</span>
-                        } @else {
-                          {{ formatDuration(row.durationMinutes) }}
-                        }
-                      </td>
-                      <td>{{ row.readingCount }}</td>
-                      <td>
-                        <p-tag
-                          [severity]="excursionSeverity(row.status)"
-                          [value]="'coldChain.excursionStatusValue.' + row.status | translate"
-                        />
-                      </td>
-                      <td class="cold-chain__row-actions">
-                        @if (
-                          !row.isOngoing &&
-                          (row.status === 'Open' || row.status === 'UnderReview') &&
-                          permissionService.hasPermission('inventory:coldchain:review')
-                        ) {
-                          <p-button [text]="true" [label]="'coldChain.review' | translate" (onClick)="openReview(row)" />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="7">
-                        <div class="inventory-empty">
-                          <p class="inventory-empty__title">{{ 'coldChain.noExcursions' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="excursions()"
+                [columns]="excursionColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [rowClass]="excursionRowClass"
+              >
+                <ng-template glCell="duration" let-row>
+                  @if (row.isOngoing) {
+                    <span class="cold-chain__ongoing">{{ 'coldChain.ongoing' | translate }}</span>
+                  } @else {
+                    {{ formatDuration(row.durationMinutes) }}
+                  }
+                </ng-template>
+                <ng-template glCell="status" let-row>
+                  <p-tag
+                    [severity]="excursionSeverity(row.status)"
+                    [value]="'coldChain.excursionStatusValue.' + row.status | translate"
+                  />
+                </ng-template>
+                <ng-template glCell="actions" let-row>
+                  @if (
+                    !row.isOngoing &&
+                    (row.status === 'Open' || row.status === 'UnderReview') &&
+                    permissionService.hasPermission('inventory:coldchain:review')
+                  ) {
+                    <p-button [text]="true" [label]="'coldChain.review' | translate" (onClick)="openReview(row)" />
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
 
             <p-tabpanel value="readings">
@@ -241,47 +190,23 @@ const EXCURSION_SEVERITY: Record<ExcursionStatus, TagSeverity> = {
                 </label>
               </div>
 
-              <div class="cold-chain__card">
-                <p-table [value]="readings()" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'coldChain.readAt' | translate }}</th>
-                      <th>{{ 'coldChain.location' | translate }}</th>
-                      <th>{{ 'coldChain.temperature' | translate }}</th>
-                      <th>{{ 'coldChain.allowedRange' | translate }}</th>
-                      <th>{{ 'coldChain.source' | translate }}</th>
-                      <th>{{ 'coldChain.device' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr [class.cold-chain__row--alert]="row.isExcursion">
-                      <td>{{ row.readingAt | date: 'short' }}</td>
-                      <td>{{ row.locationCode ?? row.warehouseName }}</td>
-                      <td>
-                        {{ row.temperatureCelsius | number: '1.1-1' }} °C
-                        @if (row.isExcursion) {
-                          <p-tag
-                            severity="danger"
-                            [value]="'coldChain.byDegrees' | translate: { degrees: row.deviationCelsius }"
-                          />
-                        }
-                      </td>
-                      <td>{{ formatRange(row) }}</td>
-                      <td>{{ 'coldChain.sourceValue.' + row.source | translate }}</td>
-                      <td>{{ row.deviceReference ?? '—' }}</td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="6">
-                        <div class="inventory-empty">
-                          <p class="inventory-empty__title">{{ 'coldChain.noReadings' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="readings()"
+                [columns]="readingColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [rowClass]="readingRowClass"
+              >
+                <ng-template glCell="temperature" let-row>
+                  {{ row.temperatureCelsius | number: '1.1-1' }} °C
+                  @if (row.isExcursion) {
+                    <p-tag
+                      severity="danger"
+                      [value]="'coldChain.byDegrees' | translate: { degrees: row.deviationCelsius }"
+                    />
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -386,7 +311,86 @@ export class ColdChainPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly datePipe = inject(DatePipe);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
+
+  protected readonly statusColumns = computed<DataTableColumn<ColdChainStatus>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'location', header: this.translate.instant('coldChain.location'), alwaysVisible: true },
+      { key: 'warehouseName', header: this.translate.instant('common.warehouse') },
+      { key: 'allowedRange', header: this.translate.instant('coldChain.allowedRange'), cell: (row) => this.formatRange(row) },
+      {
+        key: 'latest',
+        header: this.translate.instant('coldChain.latest'),
+        cell: (row) =>
+          row.latestTemperatureCelsius !== null ? `${this.decimalPipe.transform(row.latestTemperatureCelsius, '1.1-1')} °C` : '—',
+      },
+      {
+        key: 'lastRead',
+        header: this.translate.instant('coldChain.lastRead'),
+        cell: (row) => (row.latestReadingAt ? this.datePipe.transform(row.latestReadingAt, 'short') ?? '' : '—'),
+      },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  /** A fridge out of range or never read needs attention the moment the tab opens. */
+  protected readonly statusRowClass = (row: ColdChainStatus): string =>
+    row.isCurrentlyOutOfRange || row.hasNeverBeenRead ? 'cold-chain__row--alert' : '';
+
+  protected readonly excursionColumns = computed<DataTableColumn<TemperatureExcursion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      {
+        key: 'location',
+        header: this.translate.instant('coldChain.location'),
+        cell: (row) => row.locationCode ?? row.warehouseName,
+      },
+      {
+        key: 'peak',
+        header: this.translate.instant('coldChain.peak'),
+        cell: (row) => `${this.decimalPipe.transform(row.peakTemperatureCelsius, '1.1-1')} °C`,
+      },
+      { key: 'duration', header: this.translate.instant('coldChain.duration') },
+      { key: 'readingCount', header: this.translate.instant('coldChain.readingCount') },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  /** An ongoing excursion is the one still unfolding, so it stays visually flagged until it ends. */
+  protected readonly excursionRowClass = (row: TemperatureExcursion): string => (row.isOngoing ? 'cold-chain__row--alert' : '');
+
+  protected readonly readingColumns = computed<DataTableColumn<TemperatureReading>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'readAt',
+        header: this.translate.instant('coldChain.readAt'),
+        alwaysVisible: true,
+        cell: (row) => this.datePipe.transform(row.readingAt, 'short') ?? '',
+      },
+      {
+        key: 'location',
+        header: this.translate.instant('coldChain.location'),
+        cell: (row) => row.locationCode ?? row.warehouseName,
+      },
+      { key: 'temperature', header: this.translate.instant('coldChain.temperature') },
+      { key: 'allowedRange', header: this.translate.instant('coldChain.allowedRange'), cell: (row) => this.formatRange(row) },
+      {
+        key: 'source',
+        header: this.translate.instant('coldChain.source'),
+        cell: (row) => this.translate.instant('coldChain.sourceValue.' + row.source),
+      },
+      { key: 'device', header: this.translate.instant('coldChain.device'), cell: (row) => row.deviceReference ?? '—' },
+    ];
+  });
+
+  /** A reading that landed outside the allowed range is the one worth a second look in the list. */
+  protected readonly readingRowClass = (row: TemperatureReading): string => (row.isExcursion ? 'cold-chain__row--alert' : '');
 
   protected readonly status = signal<ColdChainStatus[]>([]);
   protected readonly excursions = signal<TemperatureExcursion[]>([]);

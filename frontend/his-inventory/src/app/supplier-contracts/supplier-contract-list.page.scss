@@ -17,11 +17,6 @@
   @include page.filter-bar;
 }
 
-.contracts__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .contracts__form {
   @include layout.form-stack;
 }
@@ -54,8 +49,4 @@
 
 .inventory-empty {
   @include page.empty-state;
-}
-
-.contracts__row {
-  @include layout.clickable-row;
 }

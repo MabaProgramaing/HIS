@@ -2,7 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -11,7 +14,6 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -42,17 +44,20 @@ import { BarcodeService } from './barcode.service';
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DecimalPipe and LocalizedNamePipe are also used from the columns' cell callbacks (not only the template).
+  providers: [DecimalPipe, LocalizedNamePipe],
   template: `
     <his-inventory-page [title]="'nav.barcodes' | translate"
       [subtitle]="'barcodes.subtitle' | translate"
@@ -163,53 +168,30 @@ import { BarcodeService } from './barcode.service';
                 }
               </div>
 
-              <div class="barcodes__card">
-                <p-table [value]="barcodes()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'barcodes.code' | translate }}</th>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'barcodes.type' | translate }}</th>
-                      <th>{{ 'barcodes.unitsPerScan' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>
-                        <strong>{{ row.code }}</strong>
-                        @if (row.isPrimary) {
-                          <p-tag severity="info" [value]="'barcodes.primary' | translate" />
-                        }
-                      </td>
-                      <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                      <td>{{ 'barcodes.typeValue.' + row.type | translate }}</td>
-                      <td>{{ row.unitsPerScan | number: '1.0-4' }}</td>
-                      <td class="barcodes__row-actions">
-                        @if (permissionService.hasPermission('inventory:barcodes:write')) {
-                          <p-button
-                            severity="danger"
-                            [text]="true"
-                            [label]="'replenishment.deactivate' | translate"
-                            (onClick)="deactivate(row)"
-                          />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="5">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-qrcode" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'barcodes.emptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'barcodes.emptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="barcodes()"
+                [columns]="barcodeColumns()"
+                [loading]="loading()"
+                [lazy]="false"
+                [rowKey]="'id'"
+              >
+                <ng-template glCell="code" let-row>
+                  <strong>{{ row.code }}</strong>
+                  @if (row.isPrimary) {
+                    <p-tag severity="info" [value]="'barcodes.primary' | translate" />
+                  }
+                </ng-template>
+                <ng-template glCell="actions" let-row>
+                  @if (permissionService.hasPermission('inventory:barcodes:write')) {
+                    <p-button
+                      severity="danger"
+                      [text]="true"
+                      [label]="'replenishment.deactivate' | translate"
+                      (onClick)="deactivate(row)"
+                    />
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
 
             <p-tabpanel value="labels">
@@ -221,64 +203,41 @@ import { BarcodeService } from './barcode.service';
 
               <p class="barcodes__hint">{{ 'barcodes.templateHint' | translate }}</p>
 
-              <div class="barcodes__card">
-                <p-table [value]="templates()" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'barcodes.code' | translate }}</th>
-                      <th>{{ 'common.name' | translate }}</th>
-                      <th>{{ 'barcodes.purpose' | translate }}</th>
-                      <th>{{ 'barcodes.symbology' | translate }}</th>
-                      <th>{{ 'barcodes.size' | translate }}</th>
-                      <th>{{ 'barcodes.carries' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>
-                        <strong>{{ row.code }}</strong>
-                        @if (row.isDefault) {
-                          <p-tag severity="success" [value]="'barcodes.default' | translate" />
-                        }
-                      </td>
-                      <td>{{ row.name | localizedName: row.arabicName }}</td>
-                      <td>{{ 'barcodes.purposeValue.' + row.purpose | translate }}</td>
-                      <td>{{ 'barcodes.symbologyValue.' + row.symbology | translate }}</td>
-                      <td>{{ row.widthMm }}×{{ row.heightMm }} mm</td>
-                      <td class="barcodes__carries">
-                        @if (row.includeLotNumber) {
-                          <p-tag [value]="'recalls.lotNumber' | translate" />
-                        }
-                        @if (row.includeExpiryDate) {
-                          <p-tag [value]="'barcodes.expiry' | translate" />
-                        }
-                        @if (row.includeQuantity) {
-                          <p-tag [value]="'common.quantity' | translate" />
-                        }
-                      </td>
-                      <td class="barcodes__row-actions">
-                        @if (!row.isDefault && permissionService.hasPermission('inventory:labels:write')) {
-                          <p-button
-                            [text]="true"
-                            [label]="'barcodes.makeDefault' | translate"
-                            (onClick)="makeDefault(row)"
-                          />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="7">
-                        <div class="inventory-empty">
-                          <p class="inventory-empty__title">{{ 'barcodes.noTemplates' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="templates()"
+                [columns]="templateColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+              >
+                <ng-template glCell="code" let-row>
+                  <strong>{{ row.code }}</strong>
+                  @if (row.isDefault) {
+                    <p-tag severity="success" [value]="'barcodes.default' | translate" />
+                  }
+                </ng-template>
+                <ng-template glCell="carries" let-row>
+                  <div class="barcodes__carries">
+                    @if (row.includeLotNumber) {
+                      <p-tag [value]="'recalls.lotNumber' | translate" />
+                    }
+                    @if (row.includeExpiryDate) {
+                      <p-tag [value]="'barcodes.expiry' | translate" />
+                    }
+                    @if (row.includeQuantity) {
+                      <p-tag [value]="'common.quantity' | translate" />
+                    }
+                  </div>
+                </ng-template>
+                <ng-template glCell="actions" let-row>
+                  @if (!row.isDefault && permissionService.hasPermission('inventory:labels:write')) {
+                    <p-button
+                      [text]="true"
+                      [label]="'barcodes.makeDefault' | translate"
+                      (onClick)="makeDefault(row)"
+                    />
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -424,9 +383,51 @@ export class BarcodePage {
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
+  private readonly decimalPipe = inject(DecimalPipe);
+  private readonly localizedName = inject(LocalizedNamePipe);
   protected readonly permissionService = inject(PermissionService);
 
   private readonly scanInput = viewChild<ElementRef<HTMLInputElement>>('scanInput');
+
+  protected readonly barcodeColumns = computed<DataTableColumn<ItemBarcode>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('barcodes.code'), alwaysVisible: true },
+      {
+        key: 'item',
+        header: this.translate.instant('common.item'),
+        cell: (row) => `${row.itemCode} — ${this.localizedName.transform(row.itemName, row.itemArabicName)}`,
+      },
+      { key: 'type', header: this.translate.instant('barcodes.type'), cell: (row) => this.translate.instant('barcodes.typeValue.' + row.type) },
+      {
+        key: 'unitsPerScan',
+        header: this.translate.instant('barcodes.unitsPerScan'),
+        cell: (row) => this.decimalPipe.transform(row.unitsPerScan, '1.0-4') ?? '',
+      },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly templateColumns = computed<DataTableColumn<LabelTemplate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('barcodes.code'), alwaysVisible: true },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => this.localizedName.transform(row.name, row.arabicName) },
+      {
+        key: 'purpose',
+        header: this.translate.instant('barcodes.purpose'),
+        cell: (row) => this.translate.instant('barcodes.purposeValue.' + row.purpose),
+      },
+      {
+        key: 'symbology',
+        header: this.translate.instant('barcodes.symbology'),
+        cell: (row) => this.translate.instant('barcodes.symbologyValue.' + row.symbology),
+      },
+      { key: 'size', header: this.translate.instant('barcodes.size'), cell: (row) => `${row.widthMm}×${row.heightMm} mm` },
+      { key: 'carries', header: this.translate.instant('barcodes.carries'), exportable: false },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
 
   protected readonly barcodes = signal<ItemBarcode[]>([]);
   protected readonly templates = signal<LabelTemplate[]>([]);

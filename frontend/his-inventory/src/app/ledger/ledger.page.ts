@@ -3,14 +3,15 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {LanguageService, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, LanguageService, PermissionService, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -22,6 +23,9 @@ import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { InventoryTransaction, InventoryTransactionType, StockAvailability } from './ledger.models';
 import { LedgerService } from './ledger.service';
+
+/** A transaction plus the running balance derived for it client-side (see `transactionRows` below). */
+type LedgerRow = { transaction: InventoryTransaction; balanceAfter: number };
 
 const TRANSACTION_TYPES: InventoryTransactionType[] = [
   'OpeningBalance',
@@ -75,16 +79,18 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryFormDialogComponent,
-    DatePipe,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
+  // DatePipe is also used from the `transactionColumns()` cell callback (not only the template).
+  providers: [DatePipe],
   template: `
     <his-inventory-page [title]="'ledger.title' | translate"
       [subtitle]="'ledger.subtitle' | translate"
@@ -193,82 +199,54 @@ const TRANSACTION_LABEL_KEY: Record<InventoryTransactionType, string> = {
             />
           </div>
 
-          <div class="ledger-page__card">
-            <div class="ledger-page__card-header">
-              <span class="ledger-page__card-title">{{ 'ledger.transactionHistory' | translate }}</span>
-            </div>
-
-            <p-table [value]="transactionRows()" [loading]="loadingTransactions()" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'auditLog.dateAndTime' | translate }}</th>
-                  <th>{{ 'ledger.transactionType' | translate }}</th>
-                  <th>{{ 'ledger.referenceHash' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'ledger.balanceAfter' | translate }}</th>
-                  <th>{{ 'issuesList.executedBy' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-row>
-                <tr>
-                  <td>{{ row.transaction.createdAt | date: 'medium' }}</td>
-                  <td>
-                    <p-tag [severity]="badgeTone(row.transaction.type)" [value]="typeLabel(row.transaction.type)" />
-                  </td>
-                  <td style="display: flex; align-items: center; gap: var(--gl-space-2)">
-                    <span>{{ row.transaction.referenceNumber || row.transaction.reasonCode || '—' }}</span>
-                    @if (permissionService.hasPermission('inventory:ledger:write')) {
-                      <p-button
-                        severity="secondary"
-                        [text]="true"
-                        icon="pi pi-pencil"
-                        [ariaLabel]="'ledger.correctReferenceAriaLabel' | translate"
-                        (onClick)="startCorrectReference(row.transaction)"
-                      />
-                    }
-                  </td>
-                  <td class="inventory-numeric" [class.ledger-page__qty--out]="direction(row.transaction.type) === 'Outbound'">
-                    {{ direction(row.transaction.type) === 'Outbound' ? '-' : '+' }}{{ row.transaction.quantity }}
-                  </td>
-                  <td class="inventory-numeric">{{ row.balanceAfter }}</td>
-                  <td>{{ row.transaction.createdBy || '—' }}</td>
-                  <td>
-                    @if (row.transaction.reversalOfTransactionId) {
-                      <p-tag severity="info" [value]="'ledger.reversal' | translate" />
-                    } @else if (reversingTransactionId() === row.transaction.id) {
-                      <div class="ledger-page__reverse-inline">
-                        <input pInputText [placeholder]="'ledger.reason' | translate" [formControl]="reverseReasonControl" />
-                        <p-button
-                          severity="danger"
-                          [loading]="reversing()"
-                          [disabled]="reverseReasonControl.invalid"
-                          [label]="'ledger.confirm' | translate"
-                          (onClick)="confirmReversal(row.transaction.id, itemControl.value!, warehouseControl.value!)"
-                        />
-                        <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelReversal()" />
-                      </div>
-                    } @else if (permissionService.hasPermission('inventory:ledger:write')) {
-                      <p-button severity="secondary" [text]="true" [label]="'ledger.reverse' | translate" (onClick)="startReversal(row.transaction.id)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="7">
-                    <div class="inventory-empty">
-                      <span class="inventory-empty__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
-                      <p class="inventory-empty__title">{{ 'ledger.emptyTitle' | translate }}</p>
-                      <p class="inventory-empty__subtitle">
-                        {{ 'ledger.emptySubtitle' | translate }}
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </div>
+          <gl-data-table
+            [items]="transactionRows()"
+            [columns]="transactionColumns()"
+            [loading]="loadingTransactions()"
+            [lazy]="false"
+            [rowKey]="'transaction.id'"
+            [title]="'ledger.transactionHistory' | translate"
+          >
+            <ng-template glCell="type" let-row>
+              <p-tag [severity]="badgeTone(row.transaction.type)" [value]="typeLabel(row.transaction.type)" />
+            </ng-template>
+            <ng-template glCell="reference" let-row>
+              <span>{{ row.transaction.referenceNumber || row.transaction.reasonCode || '—' }}</span>
+              @if (permissionService.hasPermission('inventory:ledger:write')) {
+                <p-button
+                  severity="secondary"
+                  [text]="true"
+                  icon="pi pi-pencil"
+                  [ariaLabel]="'ledger.correctReferenceAriaLabel' | translate"
+                  (onClick)="startCorrectReference(row.transaction)"
+                />
+              }
+            </ng-template>
+            <ng-template glCell="quantity" let-row>
+              <span [class.ledger-page__qty--out]="direction(row.transaction.type) === 'Outbound'">
+                {{ direction(row.transaction.type) === 'Outbound' ? '-' : '+' }}{{ row.transaction.quantity }}
+              </span>
+            </ng-template>
+            <ng-template glCell="actions" let-row>
+              @if (row.transaction.reversalOfTransactionId) {
+                <p-tag severity="info" [value]="'ledger.reversal' | translate" />
+              } @else if (reversingTransactionId() === row.transaction.id) {
+                <div class="ledger-page__reverse-inline">
+                  <input pInputText [placeholder]="'ledger.reason' | translate" [formControl]="reverseReasonControl" />
+                  <p-button
+                    severity="danger"
+                    [loading]="reversing()"
+                    [disabled]="reverseReasonControl.invalid"
+                    [label]="'ledger.confirm' | translate"
+                    (onClick)="confirmReversal(row.transaction.id, itemControl.value!, warehouseControl.value!)"
+                  />
+                  <p-button severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelReversal()" />
+                </div>
+              } @else if (permissionService.hasPermission('inventory:ledger:write')) {
+                <p-button severity="secondary" [text]="true" [label]="'ledger.reverse' | translate" (onClick)="startReversal(row.transaction.id)" />
+              }
+            </ng-template>
+          </gl-data-table>
 
           <his-inventory-form-dialog
             [(visible)]="correctReferenceDialogVisible"
@@ -411,6 +389,33 @@ export class LedgerPage {
     return this.languageService.language() === 'ar' && entity.arabicName ? entity.arabicName : entity.name;
   }
   protected readonly permissionService = inject(PermissionService);
+  private readonly datePipe = inject(DatePipe);
+
+  protected readonly transactionColumns = computed<DataTableColumn<LedgerRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'dateAndTime',
+        header: this.translate.instant('auditLog.dateAndTime'),
+        alwaysVisible: true,
+        cell: (row) => this.datePipe.transform(row.transaction.createdAt, 'medium') ?? '',
+      },
+      { key: 'type', header: this.translate.instant('ledger.transactionType') },
+      { key: 'reference', header: this.translate.instant('ledger.referenceHash') },
+      { key: 'quantity', header: this.translate.instant('common.quantity') },
+      {
+        key: 'balanceAfter',
+        header: this.translate.instant('ledger.balanceAfter'),
+        cell: (row) => String(row.balanceAfter),
+      },
+      {
+        key: 'executedBy',
+        header: this.translate.instant('issuesList.executedBy'),
+        cell: (row) => row.transaction.createdBy || '—',
+      },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
 
   protected readonly transactionTypes = TRANSACTION_TYPES;
 

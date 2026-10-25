@@ -3,17 +3,19 @@ import { DatePipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
+  DataTableCellDirective,
+  DataTableComponent,
   LocalizedNamePipe,
   PermissionService,
   PrintableDocumentComponent,
   SelectComponent,
   ToastService,
+  type DataTableColumn,
 } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { MessageModule } from 'primeng/message';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -23,7 +25,7 @@ import { RecordActionsComponent } from '../shared/record-actions.component';
 import { RecordActions } from '../shared/record-actions';
 import { WarehouseLocation } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
-import { CycleCount, CycleCountLine, CycleCountStatus, RfidSeedResult } from './cycle-count.models';
+import { CycleCount, CycleCountLine, CycleCountStatus, RfidSeedException, RfidSeedResult } from './cycle-count.models';
 import { CycleCountService } from './cycle-count.service';
 
 const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'danger'> = {
@@ -47,14 +49,17 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
     FormsModule,
     ReactiveFormsModule,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     InputTextModule,
-    TableModule,
     TagModule,
     PrintableDocumentComponent,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe is also used from the columns' cell callbacks (not only the template).
+  providers: [DatePipe],
   template: `
     <his-inventory-page bare>
       @if (cycleCount(); as cycleCount) {
@@ -126,24 +131,11 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
                 </p-message>
 
                 @if (seed.exceptions.length) {
-                  <p-table [value]="seed.exceptions" dataKey="epc" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'rfid.epc' | translate }}</th>
-                        <th>{{ 'cycleCounts.rfid.exceptionReason' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'cycleCounts.rfid.readCount' | translate }}</th>
-                        <th>{{ 'cycleCounts.rfid.lastReadAt' | translate }}</th>
-                      </tr>
+                  <gl-data-table [items]="seed.exceptions" [columns]="exceptionColumns()" [lazy]="false" [rowKey]="'epc'">
+                    <ng-template glCell="epc" let-exception>
+                      <code class="cycle-count-detail__epc">{{ exception.epc }}</code>
                     </ng-template>
-                    <ng-template #body let-exception>
-                      <tr>
-                        <td><code class="cycle-count-detail__epc">{{ exception.epc }}</code></td>
-                        <td>{{ 'cycleCounts.rfid.reason.' + exception.reason | translate }}</td>
-                        <td class="inventory-numeric">{{ exception.readCount }}</td>
-                        <td>{{ exception.lastReadAt | date: 'short' }}</td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
+                  </gl-data-table>
                 }
               </section>
             }
@@ -151,55 +143,43 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             <section class="inventory-section">
               <h2 class="inventory-section-title">{{ 'cycleCounts.detail.countSheet' | translate }}</h2>
 
-              <p-table [value]="lineRows()" dataKey="id" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.item' | translate }}</th>
-                    <th class="inventory-numeric">{{ 'cycleCounts.detail.expectedQuantity' | translate }}</th>
-                    <th class="inventory-numeric">{{ 'cycleCounts.detail.countedQuantity' | translate }}</th>
-                    <th class="inventory-numeric">{{ 'cycleCounts.detail.variance' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="lineRows()" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'">
+                <ng-template glCell="item" let-line>
+                  <div class="inventory-identity">
+                    <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                    <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                    @if (line.lotNumber || line.serialNumber) {
+                      <span class="inventory-identity__secondary">
+                        @if (line.lotNumber) { {{ 'recalls.lotNumber' | translate }} {{ line.lotNumber }} }
+                        @if (line.serialNumber) { {{ 'barcodes.serial' | translate }} {{ line.serialNumber }} }
+                      </span>
+                    }
+                  </div>
                 </ng-template>
-                <ng-template #body let-line>
-                  <tr>
-                    <td>
-                      <div class="inventory-identity">
-                        <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                        <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                        @if (line.lotNumber || line.serialNumber) {
-                          <span class="inventory-identity__secondary">
-                            @if (line.lotNumber) { {{ 'recalls.lotNumber' | translate }} {{ line.lotNumber }} }
-                            @if (line.serialNumber) { {{ 'barcodes.serial' | translate }} {{ line.serialNumber }} }
-                          </span>
-                        }
-                      </div>
-                    </td>
-                    <td class="inventory-numeric">{{ line.expectedQuantity }}</td>
-                    <td class="inventory-numeric">
-                      @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
-                        <input
-                          pInputText
-                          type="number"
-                          class="cycle-count-detail__counted-input"
-                          [attr.aria-label]="'cycleCounts.detail.countedQuantity' | translate"
-                          [ngModel]="countedInputs()[line.id]"
-                          (ngModelChange)="onCountedChange(line.id, $event)"
-                          [ngModelOptions]="{ standalone: true }"
-                        />
-                      } @else {
-                        {{ line.countedQuantity ?? '&mdash;' }}
-                      }
-                    </td>
-                    <td
-                      class="inventory-numeric"
-                      [class.cycle-count-detail__variance--positive]="(line.variance ?? 0) > 0"
-                      [class.cycle-count-detail__variance--negative]="(line.variance ?? 0) < 0"
-                    >
-                      {{ line.variance ?? '&mdash;' }}
-                    </td>
-                  </tr>
+                <ng-template glCell="countedQuantity" let-line>
+                  @if (cycleCount.status === 'InProgress' && permissionService.hasPermission('inventory:cycle-counts:write')) {
+                    <input
+                      pInputText
+                      type="number"
+                      class="cycle-count-detail__counted-input"
+                      [attr.aria-label]="'cycleCounts.detail.countedQuantity' | translate"
+                      [ngModel]="countedInputs()[line.id]"
+                      (ngModelChange)="onCountedChange(line.id, $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                  } @else {
+                    {{ line.countedQuantity ?? '&mdash;' }}
+                  }
                 </ng-template>
-              </p-table>
+                <ng-template glCell="variance" let-line>
+                  <span
+                    [class.cycle-count-detail__variance--positive]="(line.variance ?? 0) > 0"
+                    [class.cycle-count-detail__variance--negative]="(line.variance ?? 0) < 0"
+                  >
+                    {{ line.variance ?? '&mdash;' }}
+                  </span>
+                </ng-template>
+              </gl-data-table>
             </section>
           </his-inventory-detail-page>
         </div>
@@ -300,7 +280,36 @@ export class CycleCountDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
+
+  protected readonly exceptionColumns = computed<DataTableColumn<RfidSeedException>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'epc', header: this.translate.instant('rfid.epc'), alwaysVisible: true },
+      {
+        key: 'reason',
+        header: this.translate.instant('cycleCounts.rfid.exceptionReason'),
+        cell: (row) => this.translate.instant('cycleCounts.rfid.reason.' + row.reason),
+      },
+      { key: 'readCount', header: this.translate.instant('cycleCounts.rfid.readCount') },
+      {
+        key: 'lastReadAt',
+        header: this.translate.instant('cycleCounts.rfid.lastReadAt'),
+        cell: (row) => this.datePipe.transform(row.lastReadAt, 'short') ?? '',
+      },
+    ];
+  });
+
+  protected readonly lineColumns = computed<DataTableColumn<CycleCountLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'expectedQuantity', header: this.translate.instant('cycleCounts.detail.expectedQuantity') },
+      { key: 'countedQuantity', header: this.translate.instant('cycleCounts.detail.countedQuantity'), exportable: false },
+      { key: 'variance', header: this.translate.instant('cycleCounts.detail.variance') },
+    ];
+  });
 
   private readonly statusLabelKeyByValue: Record<CycleCountStatus, string> = {
     Planned: 'cycleCounts.list.statusPlanned',

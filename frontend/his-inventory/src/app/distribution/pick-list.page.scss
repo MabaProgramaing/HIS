@@ -37,20 +37,6 @@
   }
 }
 
-.pick-list__card {
-  @include page.card;
-  overflow: hidden;
-}
-
-.pick-list__row {
-  @include layout.clickable-row;
-}
-
-.pick-list__row-actions {
-  display: flex;
-  gap: var(--gl-space-1);
-}
-
 .pick-list__load-more {
   @include layout.pager;
 }

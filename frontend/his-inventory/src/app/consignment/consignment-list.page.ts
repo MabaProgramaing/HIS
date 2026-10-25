@@ -2,7 +2,10 @@ import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -11,12 +14,10 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Supplier } from '../suppliers/supplier.models';
@@ -57,26 +58,26 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
   selector: 'his-inventory-consignment-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryFormDialogComponent,
-    DatePipe,
     DecimalPipe,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
-    LocalizedNamePipe,
   ],
+  // DatePipe, DecimalPipe and LocalizedNamePipe are also used from the columns' cell callbacks.
+  providers: [DatePipe, DecimalPipe, LocalizedNamePipe],
   template: `
     <his-inventory-page [title]="'nav.consignment' | translate"
       [subtitle]="'consignment.subtitle' | translate"
@@ -134,72 +135,29 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                   <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="reload()" />
                 </div>
               } @else {
-                <div class="consignment__card">
-                  <p-table [value]="agreements()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                        <th>{{ 'common.supplier' | translate }}</th>
-                        <th>{{ 'consignment.model' | translate }}</th>
-                        <th>{{ 'consignment.items' | translate }}</th>
-                        <th>{{ 'common.status' | translate }}</th>
-                        <th></th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-row>
-                      <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="consignment__row">
-                        <td>
-                          {{ row.number }}
-                          @if (row.externalReference) {
-                            <span class="consignment__external">{{ row.externalReference }}</span>
-                          }
-                        </td>
-                        <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                        <td>{{ 'consignment.modelValue.' + row.model | translate }}</td>
-                        <td>{{ row.lineCount }}</td>
-                        <td>
-                          <p-tag
-                            [severity]="agreementSeverity(row.status)"
-                            [value]="'consignment.statusValue.' + row.status | translate"
-                          />
-                        </td>
-                        <td class="consignment__row-actions" (click)="$event.stopPropagation()">
-
-                          @if (permissionService.hasPermission('inventory:consignment:write')) {
-                            @if (row.status === 'Draft' || row.status === 'Suspended') {
-                              <p-button [text]="true" [label]="'consignment.activate' | translate" (onClick)="activate(row)" />
-                            }
-                            @if (row.status === 'Active') {
-                              <p-button
-                                severity="secondary"
-                                [text]="true"
-                                [label]="'consignment.suspend' | translate"
-                                (onClick)="suspend(row)"
-                              />
-                              <p-button
-                                severity="danger"
-                                [text]="true"
-                                [label]="'consignment.terminate' | translate"
-                                (onClick)="terminate(row)"
-                              />
-                            }
-                          }
-                        </td>
-                      </tr>
-                    </ng-template>
-                    <ng-template #emptymessage>
-                      <tr>
-                        <td colspan="6">
-                          <div class="inventory-empty">
-                            <span class="inventory-empty__icon"><i class="pi pi-handshake" aria-hidden="true"></i></span>
-                            <p class="inventory-empty__title">{{ 'consignment.emptyTitle' | translate }}</p>
-                            <p class="inventory-empty__subtitle">{{ 'consignment.emptySubtitle' | translate }}</p>
-                          </div>
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                </div>
+                <gl-data-table
+                  [items]="agreements()"
+                  [columns]="agreementColumns()"
+                  [loading]="loading()"
+                  [lazy]="false"
+                  [rowKey]="'id'"
+                  [clickableRows]="true"
+                  (rowClick)="openDetail($event)"
+                  [rowActions]="agreementRowActions()"
+                >
+                  <ng-template glCell="number" let-row>
+                    {{ row.number }}
+                    @if (row.externalReference) {
+                      <span class="consignment__external">{{ row.externalReference }}</span>
+                    }
+                  </ng-template>
+                  <ng-template glCell="status" let-row>
+                    <p-tag
+                      [severity]="agreementSeverity(row.status)"
+                      [value]="'consignment.statusValue.' + row.status | translate"
+                    />
+                  </ng-template>
+                </gl-data-table>
               }
 
               @if (hasMore()) {
@@ -237,63 +195,20 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                   <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="reloadConsumptions()" />
                 </div>
               } @else {
-                <div class="consignment__card">
-                  <p-table [value]="consumptions()" dataKey="id" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'common.item' | translate }}</th>
-                        <th>{{ 'recalls.lotNumber' | translate }}</th>
-                        <th>{{ 'common.quantity' | translate }}</th>
-                        <th>{{ 'consignment.value' | translate }}</th>
-                        <th>{{ 'recalls.consumedAt' | translate }}</th>
-                        <th>{{ 'common.status' | translate }}</th>
-                        <th></th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-row>
-                      <tr>
-                        <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                        <td class="inventory-identifier">{{ row.lotNumber ?? '—' }}</td>
-                        <td>{{ row.quantity | number: '1.0-4' }}</td>
-                        <td>{{ row.totalValue | number: '1.2-2' }} {{ row.currencyCode }}</td>
-                        <td>{{ row.consumedAt | date: 'short' }}</td>
-                        <td>
-                          <p-tag
-                            [severity]="consumptionSeverity(row.status)"
-                            [value]="'consignment.consumptionStatusValue.' + row.status | translate"
-                          />
-                        </td>
-                        <td class="consignment__row-actions" (click)="$event.stopPropagation()">
-                          @if (permissionService.hasPermission('inventory:consignment:settle')) {
-                            @if (row.status === 'PendingSettlement' || row.status === 'Disputed') {
-                              <p-button [text]="true" [label]="'consignment.invoice' | translate" (onClick)="openInvoice(row)" />
-                            }
-                            @if (row.status === 'Invoiced') {
-                              <p-button [text]="true" [label]="'consignment.settle' | translate" (onClick)="settle(row)" />
-                            }
-                            @if (row.status !== 'Settled' && row.status !== 'Disputed') {
-                              <p-button
-                                severity="danger"
-                                [text]="true"
-                                [label]="'consignment.dispute' | translate"
-                                (onClick)="openDispute(row)"
-                              />
-                            }
-                          }
-                        </td>
-                      </tr>
-                    </ng-template>
-                    <ng-template #emptymessage>
-                      <tr>
-                        <td colspan="7">
-                          <div class="inventory-empty">
-                            <p class="inventory-empty__title">{{ 'consignment.noConsumptions' | translate }}</p>
-                          </div>
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                </div>
+                <gl-data-table
+                  [items]="consumptions()"
+                  [columns]="consumptionColumns()"
+                  [lazy]="false"
+                  [rowKey]="'id'"
+                  [rowActions]="consumptionRowActions()"
+                >
+                  <ng-template glCell="status" let-row>
+                    <p-tag
+                      [severity]="consumptionSeverity(row.status)"
+                      [value]="'consignment.consumptionStatusValue.' + row.status | translate"
+                    />
+                  </ng-template>
+                </gl-data-table>
               }
             </p-tabpanel>
 
@@ -307,37 +222,16 @@ const CONSUMPTION_SEVERITY: Record<ConsumedConsignmentStatus, TagSeverity> = {
                   <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="reloadReplenishment()" />
                 </div>
               } @else {
-                <div class="consignment__card">
-                  <p-table [value]="replenishment()" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                        <th>{{ 'common.item' | translate }}</th>
-                        <th>{{ 'consignment.onShelf' | translate }}</th>
-                        <th>{{ 'consignment.reorderPoint' | translate }}</th>
-                        <th>{{ 'consignment.suggested' | translate }}</th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-row>
-                      <tr>
-                        <td>{{ row.agreementNumber }}</td>
-                        <td>{{ row.itemCode }} — {{ row.itemName }}</td>
-                        <td>{{ row.quantityOnShelf | number: '1.0-4' }}</td>
-                        <td>{{ row.reorderPoint ?? '—' }}</td>
-                        <td><strong>{{ row.suggestedQuantity | number: '1.0-4' }}</strong></td>
-                      </tr>
-                    </ng-template>
-                    <ng-template #emptymessage>
-                      <tr>
-                        <td colspan="5">
-                          <div class="inventory-empty">
-                            <p class="inventory-empty__title">{{ 'consignment.nothingToReplenish' | translate }}</p>
-                          </div>
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                </div>
+                <gl-data-table
+                  [items]="replenishment()"
+                  [columns]="replenishmentColumns()"
+                  [lazy]="false"
+                  [rowKey]="'itemId'"
+                >
+                  <ng-template glCell="suggestedQuantity" let-row>
+                    <strong>{{ row.suggestedQuantity | number: '1.0-4' }}</strong>
+                  </ng-template>
+                </gl-data-table>
               }
             </p-tabpanel>
           </p-tabpanels>
@@ -469,7 +363,121 @@ export class ConsignmentListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly datePipe = inject(DatePipe);
+  private readonly decimalPipe = inject(DecimalPipe);
+  private readonly localizedName = inject(LocalizedNamePipe);
   protected readonly permissionService = inject(PermissionService);
+
+  protected readonly agreementColumns = computed<DataTableColumn<ConsignmentAgreement>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      {
+        key: 'supplier',
+        header: this.translate.instant('common.supplier'),
+        cell: (row) => this.localizedName.transform(row.supplierName, row.supplierArabicName),
+      },
+      { key: 'model', header: this.translate.instant('consignment.model'), cell: (row) => this.translate.instant('consignment.modelValue.' + row.model) },
+      { key: 'lineCount', header: this.translate.instant('consignment.items') },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly agreementRowActions = computed<DataTableRowAction<ConsignmentAgreement>[]>(() => {
+    this.translate.currentLang();
+    const canWrite = this.permissionService.hasPermission('inventory:consignment:write');
+    return [
+      {
+        icon: 'pi pi-play',
+        label: this.translate.instant('consignment.activate'),
+        visible: (row) => canWrite && (row.status === 'Draft' || row.status === 'Suspended'),
+        onClick: (row) => this.activate(row),
+      },
+      {
+        icon: 'pi pi-pause',
+        label: this.translate.instant('consignment.suspend'),
+        visible: (row) => canWrite && row.status === 'Active',
+        onClick: (row) => this.suspend(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('consignment.terminate'),
+        severity: 'danger',
+        visible: (row) => canWrite && row.status === 'Active',
+        onClick: (row) => this.terminate(row),
+      },
+    ];
+  });
+
+  protected readonly consumptionColumns = computed<DataTableColumn<ConsignmentConsumption>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'item',
+        header: this.translate.instant('common.item'),
+        alwaysVisible: true,
+        cell: (row) => `${row.itemCode} — ${this.localizedName.transform(row.itemName, row.itemArabicName)}`,
+      },
+      { key: 'lotNumber', header: this.translate.instant('recalls.lotNumber'), cell: (row) => row.lotNumber ?? '—' },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => this.decimalPipe.transform(row.quantity, '1.0-4') ?? '' },
+      {
+        key: 'value',
+        header: this.translate.instant('consignment.value'),
+        cell: (row) => `${this.decimalPipe.transform(row.totalValue, '1.2-2')} ${row.currencyCode}`,
+      },
+      {
+        key: 'consumedAt',
+        header: this.translate.instant('recalls.consumedAt'),
+        cell: (row) => this.datePipe.transform(row.consumedAt, 'short') ?? '',
+      },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly consumptionRowActions = computed<DataTableRowAction<ConsignmentConsumption>[]>(() => {
+    this.translate.currentLang();
+    const canSettle = this.permissionService.hasPermission('inventory:consignment:settle');
+    return [
+      {
+        icon: 'pi pi-file-edit',
+        label: this.translate.instant('consignment.invoice'),
+        visible: (row) => canSettle && (row.status === 'PendingSettlement' || row.status === 'Disputed'),
+        onClick: (row) => this.openInvoice(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('consignment.settle'),
+        visible: (row) => canSettle && row.status === 'Invoiced',
+        onClick: (row) => this.settle(row),
+      },
+      {
+        icon: 'pi pi-exclamation-triangle',
+        label: this.translate.instant('consignment.dispute'),
+        severity: 'danger',
+        visible: (row) => canSettle && row.status !== 'Settled' && row.status !== 'Disputed',
+        onClick: (row) => this.openDispute(row),
+      },
+    ];
+  });
+
+  protected readonly replenishmentColumns = computed<DataTableColumn<ConsignmentReplenishment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'agreementNumber', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'item', header: this.translate.instant('common.item'), cell: (row) => `${row.itemCode} — ${row.itemName}` },
+      {
+        key: 'quantityOnShelf',
+        header: this.translate.instant('consignment.onShelf'),
+        cell: (row) => this.decimalPipe.transform(row.quantityOnShelf, '1.0-4') ?? '',
+      },
+      {
+        key: 'reorderPoint',
+        header: this.translate.instant('consignment.reorderPoint'),
+        cell: (row) => (row.reorderPoint !== null ? String(row.reorderPoint) : '—'),
+      },
+      { key: 'suggestedQuantity', header: this.translate.instant('consignment.suggested') },
+    ];
+  });
 
   protected readonly agreements = signal<ConsignmentAgreement[]>([]);
   protected readonly consumptions = signal<ConsignmentConsumption[]>([]);
