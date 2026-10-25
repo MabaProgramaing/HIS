@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -18,10 +19,10 @@ import { GrievanceService } from './grievances.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableComponent,
     InputComponent,
     ReactiveFormsModule,
     SelectModule,
-    TableModule,
     CheckboxModule,
     HrNavComponent,
     TranslatePipe,
@@ -117,31 +118,15 @@ import { GrievanceService } from './grievances.service';
             </form>
           </section>
 
-          <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'grievances.list.title' | translate }}</h2>
-
-            <p-table [value]="grievances()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'grievances.list.employee' | translate }}</th>
-                  <th>{{ 'grievances.list.category' | translate }}</th>
-                  <th>{{ 'grievances.list.filedDate' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-g>
-                <tr (click)="open(g)" class="master-data-page__row">
-                  <td>{{ g.isAnonymous ? ('grievances.list.anonymous' | translate) : (g.employeeName ?? '—') }}</td>
-                  <td>{{ categoryKey(g.category) | translate }}</td>
-                  <td>{{ g.filedDate }}</td>
-                  <td>{{ statusKey(g.status) | translate }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">{{ 'grievances.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
-          </section>
+          <gl-data-table
+            [items]="grievances()"
+            [columns]="columns()"
+            [lazy]="false"
+            [clickableRows]="true"
+            [rowKey]="'id'"
+            [title]="'grievances.list.title' | translate"
+            (rowClick)="open($event)"
+          />
         </div>
       </div>
     </gl-app-shell-layout>
@@ -168,6 +153,21 @@ export class GrievancesPage {
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
   protected readonly grievances = signal<Grievance[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<Grievance>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'employee',
+        header: this.translate.instant('grievances.list.employee'),
+        alwaysVisible: true,
+        cell: (row) => (row.isAnonymous ? this.translate.instant('grievances.list.anonymous') : (row.employeeName ?? '—')),
+      },
+      { key: 'category', header: this.translate.instant('grievances.list.category'), cell: (row) => this.translate.instant(this.categoryKey(row.category)) },
+      { key: 'filedDate', header: this.translate.instant('grievances.list.filedDate'), cell: (row) => row.filedDate },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.statusKey(row.status)) },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     isAnonymous: [false],

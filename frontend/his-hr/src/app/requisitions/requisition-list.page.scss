@@ -5,58 +5,12 @@
   @include layout.page;
 }
 
-.contract-list__header {
-  @include layout.page-header;
-}
-
-.contract-list__filters {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--gl-space-4);
-  flex-wrap: wrap;
-
-  > * {
-    max-width: 20rem;
-    flex: 1;
-    min-width: 14rem;
-  }
-}
-
 .contract-list__field {
   @include forms.field-label;
 }
 
 .contract-list__select {
   @include forms.select-control;
-}
-
-.contract-list__table-wrap {
-  @include layout.table-wrap;
-}
-
-.contract-list__table {
-  @include layout.table;
-}
-
-.contract-list__row {
-  @include layout.clickable-row;
-}
-
-.contract-list__code {
-  @include layout.code-cell;
-}
-
-.contract-list__loading {
-  @include layout.loading-cell;
-}
-
-.contract-list__pager {
-  @include layout.pager;
-}
-
-.contract-list__pager-label {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
 }
 
 .contract-list__dialog-form {

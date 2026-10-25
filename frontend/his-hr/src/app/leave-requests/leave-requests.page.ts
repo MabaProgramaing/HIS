@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -17,7 +19,10 @@ import { LeaveRequestService } from './leave-requests.service';
 @Component({
   selector: 'his-hr-leave-requests-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, CheckboxModule, SelectModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -75,40 +80,25 @@ import { LeaveRequestService } from './leave-requests.service';
             </form>
           </section>
 
-          <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'leaveRequests.list.requestsSectionTitle' | translate }}</h2>
-
-            <p-table [value]="requestRows()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'leaveRequests.fields.employee' | translate }}</th>
-                  <th>{{ 'leaveRequests.fields.leaveType' | translate }}</th>
-                  <th>{{ 'leaveRequests.list.columnDates' | translate }}</th>
-                  <th>{{ 'leaveRequests.list.columnDays' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'leaveRequests.list.columnStage' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-r>
-                <tr (click)="open(r)" class="master-data-page__row">
-                  <td>{{ r.employeeName }}</td>
-                  <td>{{ r.leaveTypeName }}</td>
-                  <td>{{ r.startDate }} – {{ r.endDate }}</td>
-                  <td>{{ r.totalDays }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ r.statusLabel }}</span></td>
-                  <td>
-                    {{ r.stageLabel ?? '—' }}
-                    @if (r.isRoutedThroughWorkflowPlatform) {
-                      <br /><small>{{ 'leaveRequests.list.routedThroughWorkflowPlatform' | translate }}</small>
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">{{ 'leaveRequests.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
-          </section>
+          <gl-data-table
+            [items]="requestRows()"
+            [columns]="columns()"
+            [lazy]="false"
+            [clickableRows]="true"
+            [rowKey]="'id'"
+            [title]="'leaveRequests.list.requestsSectionTitle' | translate"
+            (rowClick)="open($event)"
+          >
+            <ng-template glCell="status" let-r>
+              <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ r.statusLabel }}</span>
+            </ng-template>
+            <ng-template glCell="stage" let-r>
+              {{ r.stageLabel ?? '—' }}
+              @if (r.isRoutedThroughWorkflowPlatform) {
+                <br /><small>{{ 'leaveRequests.list.routedThroughWorkflowPlatform' | translate }}</small>
+              }
+            </ng-template>
+          </gl-data-table>
         </div>
       </div>
     </gl-app-shell-layout>
@@ -144,6 +134,18 @@ export class LeaveRequestsPage {
     }));
   });
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<LeaveRequest & { statusLabel: string; stageLabel: string | null }>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('leaveRequests.fields.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'leaveType', header: this.translate.instant('leaveRequests.fields.leaveType'), cell: (row) => row.leaveTypeName },
+      { key: 'dates', header: this.translate.instant('leaveRequests.list.columnDates'), cell: (row) => `${row.startDate} – ${row.endDate}` },
+      { key: 'days', header: this.translate.instant('leaveRequests.list.columnDays'), cell: (row) => String(row.totalDays) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'stage', header: this.translate.instant('leaveRequests.list.columnStage'), exportable: false },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],

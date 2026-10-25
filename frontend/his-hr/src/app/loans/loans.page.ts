@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,7 +16,10 @@ import { LoanService } from './loans.service';
 @Component({
   selector: 'his-hr-loans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -72,33 +77,19 @@ import { LoanService } from './loans.service';
             </form>
           </section>
 
-          <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'loans.list.title' | translate }}</h2>
-
-            <p-table [value]="loans()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'loans.list.employee' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'loans.list.principal' | translate }}</th>
-                  <th>{{ 'loans.list.balance' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-l>
-                <tr (click)="open(l)" class="master-data-page__row">
-                  <td>{{ l.employeeName }}</td>
-                  <td>{{ typeLabels()[l.loanType] ?? l.loanType }}</td>
-                  <td>{{ l.principal }}</td>
-                  <td>{{ l.balance }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(l.status)">{{ statusLabels()[l.status] ?? l.status }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">{{ 'loans.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
-          </section>
+          <gl-data-table
+            [items]="loans()"
+            [columns]="columns()"
+            [lazy]="false"
+            [clickableRows]="true"
+            [rowKey]="'id'"
+            [title]="'loans.list.title' | translate"
+            (rowClick)="open($event)"
+          >
+            <ng-template glCell="status" let-l>
+              <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(l.status)">{{ statusLabels()[l.status] ?? l.status }}</span>
+            </ng-template>
+          </gl-data-table>
         </div>
       </div>
     </gl-app-shell-layout>
@@ -130,6 +121,17 @@ export class LoansPage {
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly loans = signal<EmployeeLoan[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<EmployeeLoan>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('loans.list.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.typeLabels()[row.loanType] ?? row.loanType },
+      { key: 'principal', header: this.translate.instant('loans.list.principal'), cell: (row) => String(row.principal) },
+      { key: 'balance', header: this.translate.instant('loans.list.balance'), cell: (row) => String(row.balance) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],
