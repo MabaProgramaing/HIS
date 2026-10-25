@@ -13,29 +13,6 @@
   @include page.page-subtitle;
 }
 
-.reservation-list__filters {
-  @include page.filter-bar;
-}
-
-.reservation-list__search {
-  flex: 1;
-  min-width: 16rem;
-
-  input {
-    width: 100%;
-  }
-}
-
-.reservation-list__card {
-  @include page.card;
-  overflow: hidden;
-}
-
-.reservation-list__row-actions {
-  display: flex;
-  gap: var(--gl-space-1);
-}
-
 .reservation-list__load-more {
   @include layout.pager;
 }

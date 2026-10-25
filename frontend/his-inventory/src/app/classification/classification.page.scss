@@ -12,34 +12,6 @@
   @include page.page-subtitle;
 }
 
-.classification__filters {
-  @include page.filter-bar;
-}
-
-.classification__search {
-  flex: 1;
-  min-width: 16rem;
-
-  input {
-    width: 100%;
-  }
-}
-
-.classification__card {
-  @include page.card;
-  overflow: hidden;
-}
-
-.classification__row-actions {
-  display: flex;
-  gap: var(--gl-space-1);
-}
-
-.classification__load-more {
-  display: flex;
-  justify-content: center;
-}
-
 .classification__form {
   display: flex;
   flex-direction: column;
