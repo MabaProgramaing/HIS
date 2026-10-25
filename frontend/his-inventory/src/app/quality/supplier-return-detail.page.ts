@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
@@ -13,7 +15,7 @@ import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { RecordActionsComponent } from '../shared/record-actions.component';
 import { RecordActions } from '../shared/record-actions';
-import { SupplierReturn, SupplierReturnStatus } from './quality.models';
+import { SupplierReturn, SupplierReturnLine, SupplierReturnStatus } from './quality.models';
 import { SupplierReturnService } from './quality.service';
 
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
@@ -38,11 +40,14 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
     DecimalPipe,
     ButtonModule,
     CardModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DecimalPipe is also injected directly for the lines table's `lineColumns()` cell callback.
+  providers: [DecimalPipe],
   template: `
     <his-inventory-page bare>
       @if (loading()) {
@@ -110,33 +115,14 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
 
             <p-tabpanels>
               <p-tabpanel value="lines">
-                <p-table [value]="supplierReturn.lines" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
-                      <th>{{ 'quality.supplierReturns.fromStatus' | translate }}</th>
-                      <th>{{ 'expiringStock.lotNumber' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'stockValuation.unitCost' | translate }}</th>
-                      <th>{{ 'quality.supplierReturns.condition' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="supplierReturn.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'">
+                  <ng-template glCell="item" let-line>
+                    <div class="inventory-identity">
+                      <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                      <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                    </div>
                   </ng-template>
-                  <ng-template #body let-line>
-                    <tr>
-                      <td>
-                        <div class="inventory-identity">
-                          <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                          <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                        </div>
-                      </td>
-                      <td class="inventory-numeric">{{ line.quantity | number: '1.0-4' }}</td>
-                      <td>{{ 'stockStatus.' + line.fromStatus | translate }}</td>
-                      <td class="inventory-identifier">{{ line.lotNumber || '&mdash;' }}</td>
-                      <td class="inventory-numeric">{{ line.unitCost !== null ? (line.unitCost | number: '1.2-2') : '&mdash;' }}</td>
-                      <td>{{ line.conditionNote || '&mdash;' }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                </gl-data-table>
               </p-tabpanel>
 
               <p-tabpanel value="linkage">
@@ -194,6 +180,7 @@ export class SupplierReturnDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly supplierReturn = signal<SupplierReturn | null>(null);
@@ -247,6 +234,22 @@ export class SupplierReturnDetailPage {
   protected severity(status: SupplierReturnStatus): TagSeverity {
     return STATUS_SEVERITY[status];
   }
+
+  protected readonly lineColumns = computed<DataTableColumn<SupplierReturnLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => this.decimalPipe.transform(row.quantity, '1.0-4') ?? '' },
+      { key: 'fromStatus', header: this.translate.instant('quality.supplierReturns.fromStatus'), cell: (row) => this.translate.instant('stockStatus.' + row.fromStatus) },
+      { key: 'lotNumber', header: this.translate.instant('expiringStock.lotNumber'), cell: (row) => row.lotNumber || '—' },
+      {
+        key: 'unitCost',
+        header: this.translate.instant('stockValuation.unitCost'),
+        cell: (row) => (row.unitCost !== null ? (this.decimalPipe.transform(row.unitCost, '1.2-2') ?? '') : '—'),
+      },
+      { key: 'conditionNote', header: this.translate.instant('quality.supplierReturns.condition'), cell: (row) => row.conditionNote || '—' },
+    ];
+  });
 
   protected async complete(supplierReturn: SupplierReturn): Promise<void> {
     const confirmed = await this.confirmDialogService.confirm({

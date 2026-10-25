@@ -2,13 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService,
+  ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
@@ -56,13 +58,16 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
     DecimalPipe,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputTextModule,
     MessageModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DecimalPipe is also injected directly for the lines table's `lineColumns()` cell callback.
+  providers: [DecimalPipe],
   template: `
     <his-inventory-page bare>
       @if (loading()) {
@@ -143,57 +148,33 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
 
             <p-tabpanels>
               <p-tabpanel value="lines">
-                <p-table [value]="requisition.lines" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'requisitions58.requested' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'requisitions58.issued' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'requisitions58.unfulfilled' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'requisitions58.outstanding' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'requisitions58.availableAtSupplier' | translate }}</th>
-                      <th></th>
-                    </tr>
+                <gl-data-table
+                  [items]="requisition.lines"
+                  [columns]="lineColumns()"
+                  [lazy]="false"
+                  [rowKey]="'id'"
+                  [rowActions]="lineRowActions()"
+                >
+                  <ng-template glCell="item" let-line>
+                    <div class="inventory-identity">
+                      <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                      <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                    </div>
                   </ng-template>
-                  <ng-template #body let-line>
-                    <tr>
-                      <td>
-                        <div class="inventory-identity">
-                          <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                          <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                        </div>
-                      </td>
-                      <td class="inventory-numeric">{{ line.requestedQuantity | number: '1.0-4' }}</td>
-                      <td class="inventory-numeric">{{ line.issuedQuantity | number: '1.0-4' }}</td>
-                      <td class="inventory-numeric">
-                        {{ line.unfulfilledQuantity | number: '1.0-4' }}
-                        @if (line.unfulfilledReason) {
-                          <div class="requisition-detail__reason">{{ line.unfulfilledReason }}</div>
-                        }
-                      </td>
-                      <td class="inventory-numeric">
-                        @if (line.outstandingQuantity > 0) {
-                          <p-tag severity="warn" [value]="line.outstandingQuantity" />
-                        } @else {
-                          &mdash;
-                        }
-                      </td>
-                      <td class="inventory-numeric">{{ line.availableAtSupplier | number: '1.0-4' }}</td>
-                      <td>
-                        @if (
-                          line.outstandingQuantity > 0 &&
-                          permissionService.hasPermission('inventory:department-requisitions:write')
-                        ) {
-                          <p-button
-                            [text]="true"
-                            [label]="'requisitions58.writeOff' | translate"
-                            (onClick)="openWriteOff(line)"
-                          />
-                        }
-                      </td>
-                    </tr>
+                  <ng-template glCell="unfulfilled" let-line>
+                    {{ line.unfulfilledQuantity | number: '1.0-4' }}
+                    @if (line.unfulfilledReason) {
+                      <div class="requisition-detail__reason">{{ line.unfulfilledReason }}</div>
+                    }
                   </ng-template>
-                </p-table>
+                  <ng-template glCell="outstanding" let-line>
+                    @if (line.outstandingQuantity > 0) {
+                      <p-tag severity="warn" [value]="line.outstandingQuantity" />
+                    } @else {
+                      &mdash;
+                    }
+                  </ng-template>
+                </gl-data-table>
               </p-tabpanel>
 
               <p-tabpanel value="custody">
@@ -311,6 +292,7 @@ export class RequisitionDetailPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly requisition = signal<DepartmentRequisition | null>(null);
@@ -399,6 +381,30 @@ export class RequisitionDetailPage {
   protected severity(status: DepartmentRequisitionStatus): TagSeverity {
     return STATUS_SEVERITY[status];
   }
+
+  protected readonly lineColumns = computed<DataTableColumn<DepartmentRequisitionLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'requested', header: this.translate.instant('requisitions58.requested'), cell: (row) => this.decimalPipe.transform(row.requestedQuantity, '1.0-4') ?? '' },
+      { key: 'issued', header: this.translate.instant('requisitions58.issued'), cell: (row) => this.decimalPipe.transform(row.issuedQuantity, '1.0-4') ?? '' },
+      { key: 'unfulfilled', header: this.translate.instant('requisitions58.unfulfilled'), exportable: false },
+      { key: 'outstanding', header: this.translate.instant('requisitions58.outstanding'), exportable: false },
+      { key: 'availableAtSupplier', header: this.translate.instant('requisitions58.availableAtSupplier'), cell: (row) => this.decimalPipe.transform(row.availableAtSupplier, '1.0-4') ?? '' },
+    ];
+  });
+
+  protected readonly lineRowActions = computed<DataTableRowAction<DepartmentRequisitionLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('requisitions58.writeOff'),
+        visible: (row) => row.outstandingQuantity > 0 && this.permissionService.hasPermission('inventory:department-requisitions:write'),
+        onClick: (row) => this.openWriteOff(row),
+      },
+    ];
+  });
 
   protected canClose(requisition: DepartmentRequisition): boolean {
     return requisition.status === 'Received' || requisition.status === 'InTransit';
