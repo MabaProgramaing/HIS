@@ -1,13 +1,23 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, InputComponent, SelectComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
+  InputComponent,
+  SelectComponent,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Customer, CustomerGroup } from '../customers/customer.models';
 import { CustomerService } from '../customers/customer.service';
@@ -87,7 +97,9 @@ const KINDS: DiscountKind[] = [
     ButtonModule,
     CardModule,
     CheckboxModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     TranslatePipe,
   ],
@@ -181,69 +193,45 @@ const KINDS: DiscountKind[] = [
           </form>
         </p-dialog>
 
-        <p-card>
-          <ng-template #header>
-            <div class="disc-page__card-header">
-              <span class="disc-page__card-title">{{ 'discounts.ruleSets' | translate }}</span>
-              <label class="disc-page__toggle" for="disc-show-inactive">
-                <p-checkbox inputId="disc-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                {{ 'common.showInactive' | translate }}
-              </label>
+        <gl-data-table
+          [items]="ruleSets()"
+          [columns]="ruleSetColumns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'discounts.ruleSets' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="showInactive.set(false); loadRuleSets()"
+          [rowActions]="ruleSetRowActions()"
+        >
+          <ng-template glFilters>
+            <label class="disc-page__toggle" for="disc-show-inactive">
+              <p-checkbox inputId="disc-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
+              {{ 'common.showInactive' | translate }}
+            </label>
+          </ng-template>
+          <ng-template glCell="name" let-set>
+            {{ set.nameEn }}
+            @if (set.nameAr) {
+              <span class="disc-page__muted" dir="rtl" lang="ar">{{ set.nameAr }}</span>
+            }
+          </ng-template>
+          <ng-template glCell="kind" let-set>
+            {{ ('discounts.kind.' + set.kind) | translate }}<span class="disc-page__muted">{{ ('discounts.direction.' + set.direction) | translate }}</span>
+          </ng-template>
+          <ng-template glCell="rules" let-set>
+            <div class="disc-page__rules">
+              @for (rule of set.rules; track rule.id) {
+                <p-tag severity="secondary" [value]="ruleLabel(rule)" />
+              } @empty {
+                <span class="disc-page__muted">{{ 'discounts.noRules' | translate }}</span>
+              }
             </div>
           </ng-template>
-
-          @if (ruleSets().length === 0) {
-            <div class="disc-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-percentage" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'discounts.empty' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'discounts.emptyHint' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="ruleSets()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'discounts.form.kind' | translate }}</th>
-                  <th>{{ 'discounts.form.applies' | translate }}</th>
-                  <th>{{ 'discounts.col.effective' | translate }}</th>
-                  <th>{{ 'discounts.col.scope' | translate }}</th>
-                  <th>{{ 'discounts.col.rules' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-set>
-                <tr>
-                  <td class="disc-page__code">{{ set.code }}</td>
-                  <td>
-                    {{ set.nameEn }}
-                    @if (set.nameAr) {
-                      <span class="disc-page__muted" dir="rtl" lang="ar">{{ set.nameAr }}</span>
-                    }
-                  </td>
-                  <td>{{ ('discounts.kind.' + set.kind) | translate }}<span class="disc-page__muted">{{ ('discounts.direction.' + set.direction) | translate }}</span></td>
-                  <td>{{ (set.application === 'Automatic' ? 'discounts.application.Automatic' : 'discounts.whenPicked') | translate }}</td>
-                  <td>{{ set.effectiveFrom }} &ndash; {{ set.effectiveTo || ('discounts.openEnded' | translate) }}</td>
-                  <td>{{ scopeLabel(set) }}</td>
-                  <td>
-                    <div class="disc-page__rules">
-                      @for (rule of set.rules; track rule.id) {
-                        <p-tag severity="secondary" [value]="ruleLabel(rule)" />
-                      } @empty {
-                        <span class="disc-page__muted">{{ 'discounts.noRules' | translate }}</span>
-                      }
-                    </div>
-                  </td>
-                  <td><p-tag [severity]="set.isActive ? 'success' : 'secondary'" [value]="(set.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td>
-                    <p-button severity="secondary" [text]="true" [label]="(set.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(set)" />
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+          <ng-template glCell="status" let-set>
+            <p-tag [severity]="set.isActive ? 'success' : 'secondary'" [value]="(set.isActive ? 'common.active' : 'common.inactive') | translate" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -277,6 +265,50 @@ export class DiscountRuleSetPage {
 
   protected readonly ruleSets = signal<DiscountRuleSet[]>([]);
   protected readonly showInactive = signal(false);
+
+  protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
+
+  protected readonly ruleSetColumns = computed<DataTableColumn<DiscountRuleSet>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), exportable: false },
+      { key: 'kind', header: this.translate.instant('discounts.form.kind'), exportable: false },
+      {
+        key: 'applies',
+        header: this.translate.instant('discounts.form.applies'),
+        cell: (row) => this.translate.instant(row.application === 'Automatic' ? 'discounts.application.Automatic' : 'discounts.whenPicked'),
+      },
+      {
+        key: 'effective',
+        header: this.translate.instant('discounts.col.effective'),
+        cell: (row) => `${row.effectiveFrom} – ${row.effectiveTo || this.translate.instant('discounts.openEnded')}`,
+      },
+      { key: 'scope', header: this.translate.instant('discounts.col.scope'), cell: (row) => this.scopeLabel(row) },
+      { key: 'rules', header: this.translate.instant('discounts.col.rules'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly ruleSetRowActions = computed<DataTableRowAction<DiscountRuleSet>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger',
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('common.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
+  });
+
   protected readonly creatingSet = signal(false);
   protected readonly addingRule = signal(false);
   protected readonly policyConfigured = signal<Record<DiscountDirection, boolean>>({ Sales: false, Purchase: false });
@@ -503,7 +535,7 @@ export class DiscountRuleSetPage {
     });
   }
 
-  private loadRuleSets(): void {
+  protected loadRuleSets(): void {
     this.discountService.listRuleSets({ includeInactive: this.showInactive() }).subscribe((sets) => this.ruleSets.set(sets));
   }
 }

@@ -18,10 +18,6 @@
   @include page.page-subtitle;
 }
 
-.disc-page__empty {
-  @include page.empty-state;
-}
-
 .disc-page__form {
   @include layout.form-stack;
 }
@@ -71,25 +67,11 @@
   @include layout.form-actions;
 }
 
-.disc-page__card-header {
-  @include layout.card-header;
-}
-
-.disc-page__card-title {
-  @include layout.card-title;
-}
-
 .disc-page__toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--gl-space-2);
   font-size: var(--gl-font-size-sm);
-}
-
-.disc-page__code {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--gl-color-text-muted);
 }
 
 .disc-page__muted {

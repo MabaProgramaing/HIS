@@ -18,10 +18,6 @@
   @include page.page-subtitle;
 }
 
-.je-page__empty {
-  @include page.empty-state;
-}
-
 .je-page__form {
   @include layout.form-stack;
 }
@@ -88,14 +84,4 @@
 
 .je-page__form-actions {
   @include layout.form-actions;
-}
-
-.je-page__actions-col {
-  @include layout.actions-col;
-}
-
-.je-page__number {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--gl-color-text-muted);
 }
