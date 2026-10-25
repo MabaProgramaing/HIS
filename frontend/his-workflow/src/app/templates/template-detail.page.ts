@@ -4,9 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AppShellLayoutComponent, ButtonComponent, InputComponent, PermissionService, ToastService,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  PermissionService, ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
@@ -23,9 +23,11 @@ import { parseVariables, placeholdersIn, templateStatusSeverity } from './templa
   selector: 'his-workflow-template-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, DatePipe, FormsModule, RouterLink,
-    TableModule, TagModule, TextareaModule, WorkflowNavComponent, TranslatePipe,
+    AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink,
+    DataTableCellDirective, DataTableComponent, TagModule, TextareaModule, WorkflowNavComponent, TranslatePipe,
   ],
+  // DatePipe is used from a `versionColumns()` cell callback now (not the template).
+  providers: [DatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -79,41 +81,18 @@ import { parseVariables, placeholdersIn, templateStatusSeverity } from './templa
           }
 
           <section class="template-detail__versions">
-            <h2 class="template-detail__section-title">{{ 'templates.detail.versions' | translate }}</h2>
-            <div class="template-detail__table-scroll">
-              <p-table [value]="template.versions">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'templates.detail.version' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th>{{ 'templates.fields.subject' | translate }}</th>
-                    <th>{{ 'templates.detail.publishedAt' | translate }}</th>
-                    <th>{{ 'templates.detail.createdAt' | translate }}</th>
-                    @if (canManage) {
-                      <th></th>
-                    }
-                  </tr>
-                </ng-template>
-                <ng-template #body let-version>
-                  <tr>
-                    <td>{{ 'templates.versionLabel' | translate: { version: version.versionNumber } }}</td>
-                    <td><p-tag [severity]="statusSeverity(version.status)" [value]="'templates.status.' + version.status | translate" /></td>
-                    <td>{{ version.subject }}</td>
-                    <td>{{ version.publishedAt ? (version.publishedAt | date: 'MMM d, y HH:mm') : ('common.none' | translate) }}</td>
-                    <td>{{ version.createdAt | date: 'MMM d, y HH:mm' }}</td>
-                    @if (canManage) {
-                      <td>
-                        @if (version.id !== latest()?.id) {
-                          <gl-button variant="ghost" (click)="loadIntoEditor(version)">
-                            {{ 'templates.detail.loadIntoEditor' | translate }}
-                          </gl-button>
-                        }
-                      </td>
-                    }
-                  </tr>
-                </ng-template>
-              </p-table>
-            </div>
+            <gl-data-table
+              [items]="template.versions"
+              [columns]="versionColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'templates.detail.versions' | translate"
+              [rowActions]="canManage ? versionRowActions() : []"
+            >
+              <ng-template glCell="status" let-version>
+                <p-tag [severity]="statusSeverity(version.status)" [value]="'templates.status.' + version.status | translate" />
+              </ng-template>
+            </gl-data-table>
           </section>
         } @else if (loading()) {
           <p class="template-detail__hint">{{ 'common.loading' | translate }}</p>
@@ -129,6 +108,7 @@ export class TemplateDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
   private readonly templateId = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
 
   protected readonly template = signal<WorkflowTemplateDetail | null>(null);
@@ -150,6 +130,42 @@ export class TemplateDetailPage {
     const latest = this.latest();
     if (!latest) return 1;
     return latest.status === 'Draft' ? latest.versionNumber : latest.versionNumber + 1;
+  });
+
+  protected readonly versionColumns = computed<DataTableColumn<WorkflowTemplateVersion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'version',
+        header: this.translate.instant('templates.detail.version'),
+        alwaysVisible: true,
+        cell: (row) => this.translate.instant('templates.versionLabel', { version: row.versionNumber }),
+      },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'subject', header: this.translate.instant('templates.fields.subject'), cell: (row) => row.subject },
+      {
+        key: 'publishedAt',
+        header: this.translate.instant('templates.detail.publishedAt'),
+        cell: (row) => (row.publishedAt ? (this.datePipe.transform(row.publishedAt, 'MMM d, y HH:mm') ?? '') : this.translate.instant('common.none')),
+      },
+      {
+        key: 'createdAt',
+        header: this.translate.instant('templates.detail.createdAt'),
+        cell: (row) => this.datePipe.transform(row.createdAt, 'MMM d, y HH:mm') ?? '',
+      },
+    ];
+  });
+
+  protected readonly versionRowActions = computed<DataTableRowAction<WorkflowTemplateVersion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('templates.detail.loadIntoEditor'),
+        visible: (row) => row.id !== this.latest()?.id,
+        onClick: (row) => this.loadIntoEditor(row),
+      },
+    ];
   });
 
   /** The editor differs from the latest saved version. */
