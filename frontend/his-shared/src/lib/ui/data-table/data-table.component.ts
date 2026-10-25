@@ -73,7 +73,7 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
       <p-table
         [value]="tableValue()"
         [lazy]="lazy()"
-        [paginator]="lazy() && totalCount() > pageSize()"
+        [paginator]="lazy() && !virtualScroll() && totalCount() > pageSize()"
         [rows]="pageSize()"
         [first]="pageIndex() * pageSize()"
         [totalRecords]="totalCount()"
@@ -84,10 +84,14 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
         [rowHover]="clickableRows()"
         [tableStyleClass]="clickableRows() ? 'gl-data-table--clickable' : ''"
         [dataKey]="rowKey()"
-        [scrollable]="scrollable()"
-        [scrollHeight]="scrollHeight()"
+        [scrollable]="scrollable() || virtualScroll()"
+        [scrollHeight]="effectiveScrollHeight()"
+        [virtualScroll]="virtualScroll()"
+        [virtualScrollItemSize]="virtualScrollItemSize()"
         [expandedRowKeys]="expandedRowKeys()"
         (onLazyLoad)="onLazyLoad($event)"
+        (onRowExpand)="rowExpand.emit($event.data)"
+        (onRowCollapse)="rowCollapse.emit($event.data)"
       >
         <ng-template #header>
           <tr>
@@ -118,7 +122,7 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
           </tr>
         </ng-template>
         <ng-template #body let-row let-expanded="expanded">
-          <tr (click)="rowClick.emit(row)">
+          <tr [class]="rowClassFor(row)" (click)="rowClick.emit(row)">
             @if (expandable()) {
               <td>
                 <p-button
@@ -177,6 +181,7 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
                         size="small"
                         [severity]="action.severity ?? 'secondary'"
                         [icon]="action.icon"
+                        [loading]="isRowActionLoading(action, row)"
                         [disabled]="isRowActionDisabled(action, row)"
                         [attr.aria-label]="action.label"
                         [title]="action.label"
@@ -210,6 +215,21 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
             </td>
           </tr>
         </ng-template>
+        @if (showTotalsRow()) {
+          <ng-template #footer>
+            <tr class="gl-data-table__totals-row">
+              @if (expandable()) {
+                <td></td>
+              }
+              @for (column of visibleColumns(); track column.key; let i = $index) {
+                <td>{{ i === 0 ? resolvedTotalsLabel() : (totals()?.[column.key] ?? '') }}</td>
+              }
+              @if (showActionsColumn()) {
+                <td class="gl-data-table__actions-cell"></td>
+              }
+            </tr>
+          </ng-template>
+        }
       </p-table>
     </div>
   `,
@@ -233,7 +253,36 @@ export class DataTableComponent<T> {
   readonly scrollable = input(false);
   readonly scrollHeight = input<string | undefined>(undefined);
 
+  /**
+   * Client-side row virtualisation for a large `items()` array -- only the rows in view are ever in
+   * the DOM. Proven for a `lazy=false` table holding a big already-fetched list (e.g. a large
+   * reference catalogue); for a `lazy=true` table it passes the flags through to PrimeNG as-is, but
+   * this component still replaces the full page on every `onLazyLoad` (see `onLazyLoad` below) rather
+   * than accumulating chunks, so it does not yet give true infinite server-side scroll.
+   */
+  readonly virtualScroll = input(false);
+  readonly virtualScrollItemSize = input(46);
+
+  protected readonly effectiveScrollHeight = computed(() => this.scrollHeight() ?? (this.virtualScroll() ? '480px' : undefined));
+
   readonly expandable = input(false);
+  /** Fires when a row's expansion panel opens/closes -- e.g. to lazy-load that row's detail on first open. */
+  readonly rowExpand = output<T>();
+  readonly rowCollapse = output<T>();
+
+  /** Extra CSS class(es) for a row's `<tr>`, computed per row -- e.g. to highlight an overdue or critical row. Return '' for no extra class. */
+  readonly rowClass = input<((row: T) => string) | null>(null);
+
+  /**
+   * A totals/summary row rendered in the table's footer. Keyed by `DataTableColumn.key`; the host
+   * computes the values (typically from a backend summary covering the whole filtered set, not just
+   * the current page) and formats them as display strings. The first visible column always shows
+   * `totalsLabel` instead of a value. Omit (leave null) for no totals row at all.
+   */
+  readonly totals = input<Readonly<Record<string, string>> | null>(null);
+  readonly totalsLabel = input<string | null>(null);
+
+  protected readonly showTotalsRow = computed(() => this.totals() !== null);
 
   /** A unique, stable id for this table (e.g. `'admin-roles-list'`) -- enables persisting the Columns picker's choice. Omit to keep it session-only. */
   readonly tableId = input<string | null>(null);
@@ -341,6 +390,11 @@ export class DataTableComponent<T> {
     return translateFallback(this.translate, 'common.delete', 'Delete');
   });
 
+  protected readonly resolvedTotalsLabel = computed(() => {
+    this.translate.currentLang();
+    return this.totalsLabel() ?? translateFallback(this.translate, 'common.total', 'Total');
+  });
+
   // Falls back to the previous hardcoded string when the host app's own i18n catalog
   // doesn't define the key yet (this component is shared across every module app) --
   // apps that haven't added "common.noRecordsFound" see exactly the old text, not a raw key.
@@ -383,6 +437,15 @@ export class DataTableComponent<T> {
 
   protected isRowActionDisabled(action: DataTableRowAction<T>, row: T): boolean {
     return action.disabled ? action.disabled(row) : false;
+  }
+
+  protected isRowActionLoading(action: DataTableRowAction<T>, row: T): boolean {
+    return action.loading ? action.loading(row) : false;
+  }
+
+  protected rowClassFor(row: T): string {
+    const fn = this.rowClass();
+    return fn ? fn(row) : '';
   }
 
   // Action buttons sit inside a row whose <tr> also emits rowClick -- stopping propagation here

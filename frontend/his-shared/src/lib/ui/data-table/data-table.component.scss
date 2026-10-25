@@ -67,6 +67,14 @@
   .p-datatable-tbody > tr:hover > td.gl-data-table__actions-cell {
     background: var(--gl-color-surface-hover, #eef3f9);
   }
+
+  // The totals row sits in PrimeNG's own tfoot, visually separated from the body so a sum never
+  // reads as just another data row.
+  .p-datatable-tfoot > tr.gl-data-table__totals-row > td {
+    font-weight: var(--gl-font-weight-semibold, 600);
+    background: var(--gl-color-canvas, #eef2f7);
+    border-top: 2px solid var(--gl-color-border-strong, #cfd6df);
+  }
 }
 
 .gl-data-table__actions-group {

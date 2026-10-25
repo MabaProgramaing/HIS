@@ -47,4 +47,6 @@ export interface DataTableRowAction<T> {
   visible?: (row: T) => boolean;
   /** Disabled for a row when this returns true. Default: never disabled. */
   disabled?: (row: T) => boolean;
+  /** Shows a spinner in place of the icon for a row while this returns true. Default: never loading. */
+  loading?: (row: T) => boolean;
 }
