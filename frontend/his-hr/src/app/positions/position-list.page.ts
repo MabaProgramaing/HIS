@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { FormsModule } from '@angular/forms';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -21,11 +23,12 @@ const PAGE_SIZE = 20;
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     FormsModule,
     RouterLink,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -36,102 +39,78 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="position-list">
-        <header class="position-list__header">
-          <h1>{{ 'positions.list.title' | translate }}</h1>
-          <gl-button routerLink="/positions/new">{{ 'positions.list.new' | translate }}</gl-button>
-        </header>
-
-        <div class="position-list__filters">
-          <gl-input
-            [label]="'common.search' | translate"
-            [placeholder]="'positions.list.searchPlaceholder' | translate"
-            [ngModel]="search()"
-            (ngModelChange)="onSearchChange($event)"
-          />
-
-          <label class="position-list__field" for="position-list-sel-1">
-            {{ 'common.facility' | translate }}
-            <p-select
-                inputId="position-list-sel-1"
-                [ngModel]="facilityId()"
-                (ngModelChange)="onFacilityChange($event)"
-                [options]="facilities()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'positions.list.allFacilities' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-
-          @if (facilityId()) {
-            <label class="position-list__field" for="position-list-sel-2">
-              {{ 'positions.list.orgUnit' | translate }}
+        <gl-data-table
+          [items]="positions()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'positions.list.title' | translate"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFilters()"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="edit($event)"
+        >
+          <gl-button toolbar-actions routerLink="/positions/new">{{ 'positions.list.new' | translate }}</gl-button>
+          <ng-template glFilters>
+            <label class="position-list__field" for="position-list-sel-1">
+              {{ 'common.facility' | translate }}
               <p-select
-                inputId="position-list-sel-2"
-                [ngModel]="orgUnitId()"
-                (ngModelChange)="onOrgUnitChange($event)"
-                [options]="orgUnits()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'positions.list.allOrgUnits' | translate"
+                  inputId="position-list-sel-1"
+                  [ngModel]="facilityId()"
+                  (ngModelChange)="onFacilityChange($event)"
+                  [options]="facilities()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [placeholder]="'positions.list.allFacilities' | translate"
+                  [showClear]="true"
+                  fluid
+                />
+              </label>
+
+            @if (facilityId()) {
+              <label class="position-list__field" for="position-list-sel-2">
+                {{ 'positions.list.orgUnit' | translate }}
+                <p-select
+                  inputId="position-list-sel-2"
+                  [ngModel]="orgUnitId()"
+                  (ngModelChange)="onOrgUnitChange($event)"
+                  [options]="orgUnits()"
+                  optionLabel="name"
+                  optionValue="id"
+                  [placeholder]="'positions.list.allOrgUnits' | translate"
+                  [showClear]="true"
+                  fluid
+                />
+              </label>
+            }
+
+            <label class="position-list__field" for="position-status-filter">
+              {{ 'common.status' | translate }}
+              <p-select
+                inputId="position-status-filter"
+                [options]="statusOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="status()"
+                (ngModelChange)="onStatusChange($event)"
+                [placeholder]="'positions.list.allStatuses' | translate"
                 [showClear]="true"
                 fluid
               />
             </label>
-          }
-
-          <label class="position-list__field" for="position-status-filter">
-            {{ 'common.status' | translate }}
-            <p-select
-              inputId="position-status-filter"
-              [options]="statusOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="status()"
-              (ngModelChange)="onStatusChange($event)"
-              [placeholder]="'positions.list.allStatuses' | translate"
-              [showClear]="true"
-              fluid
-            />
-          </label>
-        </div>
-
-        <p-table [value]="positions()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'common.code' | translate }}</th>
-              <th>{{ 'positions.list.job' | translate }}</th>
-              <th>{{ 'positions.list.orgUnit' | translate }}</th>
-              <th>{{ 'positions.list.fte' | translate }}</th>
-              <th>{{ 'common.type' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
           </ng-template>
-          <ng-template #body let-position>
-            <tr (click)="edit(position)" class="position-list__row">
-              <td class="position-list__code">{{ position.code }}</td>
-              <td>{{ position.jobName }}</td>
-              <td>{{ position.orgUnitName }}</td>
-              <td>{{ position.fte }}</td>
-              <td>{{ employmentTypeLabel(position.employmentType) }}</td>
-              <td>
-                <span class="position-list__badge" [class]="'position-list__badge--' + badgeTone(position.status)">{{ statusLabel(position.status) }}</span>
-              </td>
-            </tr>
+          <ng-template glCell="status" let-position>
+            <span class="position-list__badge" [class]="'position-list__badge--' + badgeTone(position.status)">{{ statusLabel(position.status) }}</span>
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="6" class="position-list__loading">{{ 'positions.list.noResults' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
-
-        @if (totalCount() > 0) {
-          <div class="position-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-            <span class="position-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-          </div>
-        }
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -161,7 +140,30 @@ export class PositionListPage {
   protected readonly loading = signal(false);
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
-  protected readonly totalPages = signal(1);
+  protected readonly pageSize = PAGE_SIZE;
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    const facility = this.facilities().find((f) => f.id === this.facilityId());
+    const orgUnit = this.orgUnits().find((u) => u.id === this.orgUnitId());
+    const status = this.status();
+    if (facility) summary.push(facility.name);
+    if (orgUnit) summary.push(orgUnit.name);
+    if (status) summary.push(this.statusLabel(status));
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<Position>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'job', header: this.translate.instant('positions.list.job'), cell: (row) => row.jobName },
+      { key: 'orgUnit', header: this.translate.instant('positions.list.orgUnit'), cell: (row) => row.orgUnitName },
+      { key: 'fte', header: this.translate.instant('positions.list.fte'), cell: (row) => String(row.fte) },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.employmentTypeLabel(row.employmentType) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
@@ -204,18 +206,18 @@ export class PositionListPage {
     this.load();
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
-      this.load();
-    }
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
+    this.load();
   }
 
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-      this.load();
-    }
+  protected clearFilters(): void {
+    this.facilityId.set(null);
+    this.orgUnitId.set(null);
+    this.orgUnits.set([]);
+    this.status.set(null);
+    this.pageNumber.set(1);
+    this.load();
   }
 
   protected edit(position: Position): void {
@@ -241,7 +243,6 @@ export class PositionListPage {
         next: (page) => {
           this.positions.set([...page.items]);
           this.totalCount.set(page.totalCount);
-          this.totalPages.set(Math.max(page.totalPages, 1));
           this.loading.set(false);
         },
         error: () => {
