@@ -1,7 +1,16 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, AuthService, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  AuthService,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -10,7 +19,6 @@ import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { VerificationIssueSeverity } from '../queue/queue.models';
@@ -49,6 +57,8 @@ import { CdsService } from './cds.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     DecimalPipe,
     DialogModule,
@@ -57,7 +67,6 @@ import { CdsService } from './cds.service';
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -139,62 +148,37 @@ import { CdsService } from './cds.service';
             {{ report.minimumFires }}
           </p>
 
-          <p-table [value]="report.rows" dataKey="kind" [loading]="loading()" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'fatigue.kind' | translate }}</th>
-                <th>{{ 'fatigue.shownAs' | translate }}</th>
-                <th class="fatigue__num">{{ 'fatigue.fires' | translate }}</th>
-                <th class="fatigue__num">{{ 'fatigue.overridden' | translate }}</th>
-                <th class="fatigue__num">{{ 'fatigue.overrideRate' | translate }}</th>
-                <th>{{ 'fatigue.commonestReason' | translate }}</th>
-                <th>{{ 'fatigue.reading' | translate }}</th>
-                <th>{{ 'common.actions' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="report.rows"
+            [columns]="rowColumns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'kind'"
+            [rowActions]="proposeActions()"
+          >
+            <ng-template glCell="shownAs" let-row>
+              <p-tag [severity]="severityTone(row.severity)" [value]="'review.severities.' + row.severity | translate" />
+              @if (row.isInterruptive) {
+                <div class="fatigue__meta">{{ 'fatigue.interruptive' | translate }}</div>
+              }
             </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>{{ 'cds.kinds.' + row.kind | translate }}</td>
-                <td>
-                  <p-tag [severity]="severityTone(row.severity)" [value]="'review.severities.' + row.severity | translate" />
-                  @if (row.isInterruptive) {
-                    <div class="fatigue__meta">{{ 'fatigue.interruptive' | translate }}</div>
-                  }
-                </td>
-                <td class="fatigue__num">{{ row.fireCount }}</td>
-                <td class="fatigue__num">{{ row.overriddenCount }}</td>
-                <td class="fatigue__num">
-                  <!-- A measured zero and no data are different answers and must not print the same. -->
-                  @if (row.overrideRate === null) {
-                    <span class="fatigue__meta">{{ 'fatigue.noData' | translate }}</span>
-                  } @else {
-                    <span [class.fatigue__alert]="row.proposesDemotion">{{ row.overrideRate | number: '1.0-1' }} %</span>
-                  }
-                </td>
-                <td>
-                  @if (row.overrideReasons.length > 0) {
-                    {{ row.overrideReasons[0].reasonName }}
-                    <div class="fatigue__meta">{{ row.overrideReasons[0].share | number: '1.0-1' }} %</div>
-                  } @else {
-                    —
-                  }
-                </td>
-                <!-- The server's own words. Re-deriving the explanation here would let the page disagree
-                     with the rule that produced the numbers beside it. -->
-                <td class="fatigue__explanation">{{ row.explanation }}</td>
-                <td>
-                  @if (row.hasData && canGovern()) {
-                    <p-button [text]="true" [label]="'fatigue.propose' | translate" (onClick)="openPropose(row)" />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="overrideRate" let-row>
+              <!-- A measured zero and no data are different answers and must not print the same. -->
+              @if (row.overrideRate === null) {
+                <span class="fatigue__meta">{{ 'fatigue.noData' | translate }}</span>
+              } @else {
+                <span [class.fatigue__alert]="row.proposesDemotion">{{ row.overrideRate | number: '1.0-1' }} %</span>
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="8" class="fatigue__empty">{{ 'fatigue.noRows' | translate }}</td>
-              </tr>
+            <ng-template glCell="commonestReason" let-row>
+              @if (row.overrideReasons.length > 0) {
+                {{ row.overrideReasons[0].reasonName }}
+                <div class="fatigue__meta">{{ row.overrideReasons[0].share | number: '1.0-1' }} %</div>
+              } @else {
+                —
+              }
             </ng-template>
-          </p-table>
+          </gl-data-table>
         }
 
         <section class="fatigue__proposals">
@@ -211,65 +195,43 @@ import { CdsService } from './cds.service';
             </label>
           </header>
 
-          <p-table [value]="proposals()" dataKey="id" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'fatigue.kind' | translate }}</th>
-                <th>{{ 'fatigue.change' | translate }}</th>
-                <th class="fatigue__num">{{ 'fatigue.evidence' | translate }}</th>
-                <th>{{ 'fatigue.proposedBy' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'fatigue.decidedBy' | translate }}</th>
-                <th>{{ 'common.actions' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="proposals()"
+            [columns]="proposalColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [rowActions]="decideActions()"
+          >
+            <ng-template glCell="change" let-proposal>
+              {{ 'review.severities.' + proposal.observedSeverity | translate }} →
+              {{ 'review.severities.' + proposal.proposedSeverity | translate }}
+              <div class="fatigue__meta">
+                {{ (proposal.observedInterruptive ? 'fatigue.interruptive' : 'fatigue.quiet') | translate }}
+                → {{ (proposal.proposedInterruptive ? 'fatigue.interruptive' : 'fatigue.quiet') | translate }}
+              </div>
             </ng-template>
-            <ng-template #body let-proposal>
-              <tr>
-                <td>{{ 'cds.kinds.' + proposal.kind | translate }}</td>
-                <td>
-                  {{ 'review.severities.' + proposal.observedSeverity | translate }} →
-                  {{ 'review.severities.' + proposal.proposedSeverity | translate }}
-                  <div class="fatigue__meta">
-                    {{
-                      (proposal.observedInterruptive ? 'fatigue.interruptive' : 'fatigue.quiet') | translate
-                    }}
-                    → {{ (proposal.proposedInterruptive ? 'fatigue.interruptive' : 'fatigue.quiet') | translate }}
-                  </div>
-                </td>
-                <td class="fatigue__num">
-                  {{ proposal.overrideRate | number: '1.0-1' }} %
-                  <div class="fatigue__meta">{{ proposal.overriddenCount }} / {{ proposal.fireCount }}</div>
-                </td>
-                <!-- The maker. Named in the row and again in the decision dialog, because a decision made
-                     without knowing who proposed it is not a check on anything. -->
-                <td>
-                  {{ proposal.proposedByName }}
-                  <div class="fatigue__meta">{{ proposal.proposedAt.slice(0, 10) }}</div>
-                </td>
-                <td>
-                  <p-tag [severity]="statusTone(proposal.status)" [value]="'fatigue.statuses.' + proposal.status | translate" />
-                </td>
-                <td>
-                  @if (proposal.decidedByName) {
-                    {{ proposal.decidedByName }}
-                    <div class="fatigue__meta">{{ proposal.decisionNotes }}</div>
-                  } @else {
-                    —
-                  }
-                </td>
-                <td>
-                  @if (proposal.status === 'Proposed' && canGovern()) {
-                    <p-button [text]="true" [label]="'fatigue.decide' | translate" (onClick)="openDecide(proposal)" />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="evidence" let-proposal>
+              {{ proposal.overrideRate | number: '1.0-1' }} %
+              <div class="fatigue__meta">{{ proposal.overriddenCount }} / {{ proposal.fireCount }}</div>
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7" class="fatigue__empty">{{ 'fatigue.noProposals' | translate }}</td>
-              </tr>
+            <!-- The maker. Named in the row and again in the decision dialog, because a decision made
+                 without knowing who proposed it is not a check on anything. -->
+            <ng-template glCell="proposedBy" let-proposal>
+              {{ proposal.proposedByName }}
+              <div class="fatigue__meta">{{ proposal.proposedAt.slice(0, 10) }}</div>
             </ng-template>
-          </p-table>
+            <ng-template glCell="status" let-proposal>
+              <p-tag [severity]="statusTone(proposal.status)" [value]="'fatigue.statuses.' + proposal.status | translate" />
+            </ng-template>
+            <ng-template glCell="decidedBy" let-proposal>
+              @if (proposal.decidedByName) {
+                {{ proposal.decidedByName }}
+                <div class="fatigue__meta">{{ proposal.decisionNotes }}</div>
+              } @else {
+                —
+              }
+            </ng-template>
+          </gl-data-table>
         </section>
       </div>
 
@@ -469,6 +431,55 @@ export class AlertFatiguePage {
   protected readonly severityOptions: { label: string; value: VerificationIssueSeverity }[] = SEVERITY_ORDER.map(
     (value) => ({ label: `review.severities.${value}`, value }),
   );
+
+  protected readonly rowColumns = computed<DataTableColumn<RuleFatigueRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'kind', header: this.translate.instant('fatigue.kind'), alwaysVisible: true, cell: (row) => this.translate.instant('cds.kinds.' + row.kind) },
+      { key: 'shownAs', header: this.translate.instant('fatigue.shownAs'), exportable: false },
+      { key: 'fires', header: this.translate.instant('fatigue.fires'), cell: (row) => `${row.fireCount}` },
+      { key: 'overridden', header: this.translate.instant('fatigue.overridden'), cell: (row) => `${row.overriddenCount}` },
+      { key: 'overrideRate', header: this.translate.instant('fatigue.overrideRate'), exportable: false },
+      { key: 'commonestReason', header: this.translate.instant('fatigue.commonestReason'), exportable: false },
+      { key: 'reading', header: this.translate.instant('fatigue.reading'), cell: (row) => row.explanation },
+    ];
+  });
+
+  protected readonly proposeActions = computed<DataTableRowAction<RuleFatigueRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-megaphone',
+        label: this.translate.instant('fatigue.propose'),
+        visible: (row) => row.hasData && this.canGovern(),
+        onClick: (row) => this.openPropose(row),
+      },
+    ];
+  });
+
+  protected readonly proposalColumns = computed<DataTableColumn<CdsDemotionProposal>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'kind', header: this.translate.instant('fatigue.kind'), alwaysVisible: true, cell: (row) => this.translate.instant('cds.kinds.' + row.kind) },
+      { key: 'change', header: this.translate.instant('fatigue.change'), exportable: false },
+      { key: 'evidence', header: this.translate.instant('fatigue.evidence'), exportable: false },
+      { key: 'proposedBy', header: this.translate.instant('fatigue.proposedBy'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'decidedBy', header: this.translate.instant('fatigue.decidedBy'), exportable: false },
+    ];
+  });
+
+  protected readonly decideActions = computed<DataTableRowAction<CdsDemotionProposal>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check-square',
+        label: this.translate.instant('fatigue.decide'),
+        visible: (proposal) => proposal.status === 'Proposed' && this.canGovern(),
+        onClick: (proposal) => this.openDecide(proposal),
+      },
+    ];
+  });
 
   constructor() {
     this.load();

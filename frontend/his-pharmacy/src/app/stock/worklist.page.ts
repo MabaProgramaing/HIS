@@ -3,12 +3,20 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, LocalizedNamePipe, StockCodePipe, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableExpansionDirective,
+  LocalizedNamePipe,
+  StockCodePipe,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { map } from 'rxjs';
 import { PharmacyLocation } from '../locations/location.models';
@@ -32,7 +40,9 @@ import { PharmacyStockService } from './stock.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableExpansionDirective,
     FormsModule,
     LocalizedNamePipe,
     StockCodePipe,
@@ -40,7 +50,6 @@ import { PharmacyStockService } from './stock.service';
     PharmacyNavComponent,
     RouterLink,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -90,103 +99,48 @@ import { PharmacyStockService } from './stock.service';
           </label>
         </div>
 
-        <p-table
-          [value]="rows()"
-          dataKey="id"
-          [rowHover]="true"
+        <gl-data-table
+          [items]="rows()"
+          [columns]="columns()"
           [loading]="loading()"
-          [expandedRowKeys]="expanded()"
-          styleClass="pharmacy-table"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [expandable]="true"
         >
-          <ng-template #header>
-            <tr>
-              <th style="width: 3rem"></th>
-              <th>{{ 'products.medication' | translate }}</th>
-              <th>{{ 'locations.title' | translate }}</th>
-              @if (kind() === 'NearExpiry') {
-                <th>{{ 'review.lot' | translate }}</th>
-                <th>{{ 'review.expiry' | translate }}</th>
-              }
-              <th class="worklist__num">{{ 'stock.panel.available' | translate }}</th>
-              @if (kind() === 'LowStock') {
-                <th class="worklist__num">{{ 'stock.reorderPoint' | translate }}</th>
-              }
-              @if (kind() === 'StockOut') {
-                <th class="worklist__num">{{ 'stock.openDemand' | translate }}</th>
-              }
-              <th>{{ 'stock.since' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+          <ng-template glCell="medication" let-row>
+            {{ row.medicationGenericName | localizedName: row.medicationGenericNameAr }}
+            <!--
+              Composed against the pharmacy location rather than a warehouse: "where" in a
+              pharmacy is the satellite or the main dispensary, which is what locationCode
+              names. It was already in the payload and rendered nowhere.
+            -->
+            <div class="worklist__meta">
+              {{ row.locationCode | glStockCode: row.medicationCode }} ·
+              {{ row.brandNameEn | localizedName: row.brandNameAr }}
+            </div>
           </ng-template>
-          <ng-template #body let-row let-expanded="expanded">
-            <tr>
-              <td>
-                <p-button
-                  type="button"
-                  [pRowToggler]="row"
-                  [text]="true"
-                  [rounded]="true"
-                  [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
-                  [attr.aria-label]="'stock.showAvailability' | translate"
-                />
-              </td>
-              <td>
-                {{ row.medicationGenericName | localizedName: row.medicationGenericNameAr }}
-                <!--
-                  Composed against the pharmacy location rather than a warehouse: "where" in a
-                  pharmacy is the satellite or the main dispensary, which is what locationCode
-                  names. It was already in the payload and rendered nowhere.
-                -->
-                <div class="worklist__meta">
-                  {{ row.locationCode | glStockCode: row.medicationCode }} ·
-                  {{ row.brandNameEn | localizedName: row.brandNameAr }}
-                </div>
-              </td>
-              <td>{{ row.locationNameEn | localizedName: row.locationNameAr }}</td>
-              @if (kind() === 'NearExpiry') {
-                <td>{{ row.lotNumber }}</td>
-                <td>
-                  {{ row.expiryDate }}
-                  @if (row.daysToExpiry !== null) {
-                    <p-tag [severity]="row.daysToExpiry <= 30 ? 'danger' : 'warn'" [value]="('stock.daysLeft' | translate: { days: row.daysToExpiry })" />
-                  }
-                </td>
-              }
-              <td class="worklist__num">{{ row.availableQuantity | number: '1.0-4' }} {{ row.stockUnitName }}</td>
-              @if (kind() === 'LowStock') {
-                <td class="worklist__num">{{ row.thresholdQuantity | number: '1.0-4' }}</td>
-              }
-              @if (kind() === 'StockOut') {
-                <td class="worklist__num">
-                  {{ row.openDemandCount }} · {{ row.openDemandQuantity | number: '1.0-4' }}
-                </td>
-              }
-              <td>{{ row.detectedAt.slice(0, 10) }}</td>
-              <td>
-                <p-tag
-                  [severity]="row.resolvedAt ? 'success' : 'warn'"
-                  [value]="(row.resolvedAt ? 'stock.resolved' : 'stock.open') | translate"
-                />
-              </td>
-            </tr>
+          <ng-template glCell="expiry" let-row>
+            {{ row.expiryDate }}
+            @if (row.daysToExpiry !== null) {
+              <p-tag [severity]="row.daysToExpiry <= 30 ? 'danger' : 'warn'" [value]="('stock.daysLeft' | translate: { days: row.daysToExpiry })" />
+            }
           </ng-template>
-          <ng-template #expandedrow let-row>
-            <tr>
-              <td [attr.colspan]="columnCount()">
-                <his-pharmacy-availability [locationId]="row.pharmacyLocationId" [productId]="row.medicationProductId" />
-              </td>
-            </tr>
+          <ng-template glCell="status" let-row>
+            <p-tag
+              [severity]="row.resolvedAt ? 'success' : 'warn'"
+              [value]="(row.resolvedAt ? 'stock.resolved' : 'stock.open') | translate"
+            />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td [attr.colspan]="columnCount()" class="worklist__empty">{{ 'stock.worklists.' + kind() + '.empty' | translate }}</td>
-            </tr>
+          <ng-template glExpansion let-row>
+            <his-pharmacy-availability [locationId]="row.pharmacyLocationId" [productId]="row.medicationProductId" />
           </ng-template>
-        </p-table>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
   styleUrl: './worklist.page.scss',
+  // LocalizedNamePipe and DecimalPipe are also used from the `columns()` cell callbacks (not just the template).
+  providers: [LocalizedNamePipe, DecimalPipe],
 })
 export class PharmacyWorklistPage {
   private readonly route = inject(ActivatedRoute);
@@ -194,6 +148,8 @@ export class PharmacyWorklistPage {
   private readonly locationService = inject(LocationService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly localizedName = inject(LocalizedNamePipe);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly kinds: { kind: PharmacyWorklistKind; route: string }[] = [
     { kind: 'LowStock', route: 'low-stock' },
@@ -210,15 +166,55 @@ export class PharmacyWorklistPage {
   protected readonly locationId = signal<string | null>(null);
   protected readonly includeResolved = signal(false);
   protected readonly loading = signal(false);
-  protected readonly expanded = signal<Record<string, boolean>>({});
 
-  protected readonly columnCount = computed(() => {
-    switch (this.kind()) {
-      case 'NearExpiry':
-        return 8;
-      default:
-        return 7;
+  protected readonly columns = computed<DataTableColumn<PharmacyWorklistItem>[]>(() => {
+    this.translate.currentLang();
+    const kind = this.kind();
+
+    const columns: DataTableColumn<PharmacyWorklistItem>[] = [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true },
+      {
+        key: 'location',
+        header: this.translate.instant('locations.title'),
+        cell: (row) => this.localizedName.transform(row.locationNameEn, row.locationNameAr),
+      },
+    ];
+
+    if (kind === 'NearExpiry') {
+      columns.push(
+        { key: 'lot', header: this.translate.instant('review.lot'), cell: (row) => row.lotNumber ?? '' },
+        { key: 'expiry', header: this.translate.instant('review.expiry'), exportable: false },
+      );
     }
+
+    columns.push({
+      key: 'available',
+      header: this.translate.instant('stock.panel.available'),
+      cell: (row) => `${this.decimalPipe.transform(row.availableQuantity, '1.0-4') ?? ''} ${row.stockUnitName}`,
+    });
+
+    if (kind === 'LowStock') {
+      columns.push({
+        key: 'threshold',
+        header: this.translate.instant('stock.reorderPoint'),
+        cell: (row) => this.decimalPipe.transform(row.thresholdQuantity, '1.0-4') ?? '',
+      });
+    }
+
+    if (kind === 'StockOut') {
+      columns.push({
+        key: 'openDemand',
+        header: this.translate.instant('stock.openDemand'),
+        cell: (row) => `${row.openDemandCount} · ${this.decimalPipe.transform(row.openDemandQuantity, '1.0-4') ?? ''}`,
+      });
+    }
+
+    columns.push(
+      { key: 'since', header: this.translate.instant('stock.since'), cell: (row) => row.detectedAt.slice(0, 10) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    );
+
+    return columns;
   });
 
   constructor() {
@@ -241,7 +237,6 @@ export class PharmacyWorklistPage {
 
   protected load(): void {
     this.loading.set(true);
-    this.expanded.set({});
     this.stockService.worklist(this.kind(), { locationId: this.locationId(), includeResolved: this.includeResolved() }).subscribe({
       next: (rows) => {
         this.rows.set(rows);

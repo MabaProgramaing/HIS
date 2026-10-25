@@ -45,18 +45,3 @@
   gap: var(--gl-space-1);
 }
 
-.patient-meds__link {
-  color: var(--gl-color-primary);
-  font-size: var(--gl-font-size-sm);
-  text-decoration: none;
-}
-
-.patient-meds__link:hover {
-  text-decoration: underline;
-}
-
-.patient-meds__empty {
-  padding: var(--gl-space-8);
-  text-align: center;
-  color: var(--gl-color-text-muted);
-}

@@ -1,7 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -10,7 +19,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
@@ -47,6 +55,8 @@ import { PharmacyRoutingService } from './routing.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     DialogModule,
     FormsModule,
@@ -56,7 +66,6 @@ import { PharmacyRoutingService } from './routing.service';
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TextareaModule,
@@ -96,48 +105,22 @@ import { PharmacyRoutingService } from './routing.service';
             <p-tabpanel value="rules">
               <p-message severity="info" [closable]="false">{{ 'routing.firstMatchWins' | translate }}</p-message>
 
-              <p-table [value]="rules()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'routing.sequence' | translate }}</th>
-                    <th>{{ 'routing.rule' | translate }}</th>
-                    <th>{{ 'routing.condition' | translate }}</th>
-                    <th>{{ 'routing.requiresOpen' | translate }}</th>
-                    <th></th>
-                  </tr>
+              <gl-data-table
+                [items]="rules()"
+                [columns]="ruleColumns()"
+                [loading]="loading()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [rowActions]="ruleActions()"
+              >
+                <ng-template glCell="requiresOpen" let-row>
+                  @if (row.requiresTargetOpen) {
+                    <p-tag severity="secondary" [value]="'routing.onlyWhenOpen' | translate" />
+                  } @else {
+                    —
+                  }
                 </ng-template>
-                <ng-template #body let-row>
-                  <tr>
-                    <td>{{ row.sequence }}</td>
-                    <td>{{ row.name }}</td>
-                    <td>{{ describe(row) }}</td>
-                    <td>
-                      @if (row.requiresTargetOpen) {
-                        <p-tag severity="secondary" [value]="'routing.onlyWhenOpen' | translate" />
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td class="routing__row-actions">
-                      @if (canGovern()) {
-                        <p-button icon="pi pi-pencil" [text]="true" [label]="'routing.edit' | translate" (onClick)="openEditor(row)" />
-                        <p-button
-                          icon="pi pi-ban"
-                          [text]="true"
-                          severity="danger"
-                          [label]="'routing.deactivate' | translate"
-                          (onClick)="deactivate(row)"
-                        />
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="5">{{ 'routing.noRules' | translate }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
 
               <!-- Test an order: the difference between a rules editor somebody trusts and one they
                    are afraid of. -->
@@ -211,41 +194,23 @@ import { PharmacyRoutingService } from './routing.service';
             <p-tabpanel value="afterHours">
               <p-message severity="info" [closable]="false">{{ 'routing.afterHoursNotice' | translate }}</p-message>
 
-              <p-table [value]="afterHours()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'routing.when' | translate }}</th>
-                    <th>{{ 'routing.who' | translate }}</th>
-                    <th>{{ 'routing.action' | translate }}</th>
-                    <th>{{ 'routing.location' | translate }}</th>
-                    <th>{{ 'routing.reason' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="afterHours()" [columns]="afterHoursColumns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'">
+                <ng-template glCell="when" let-row>
+                  {{ row.occurredAt | date: 'yyyy-MM-dd HH:mm' }}
                 </ng-template>
-                <ng-template #body let-row>
-                  <tr>
-                    <td>{{ row.occurredAt | date: 'yyyy-MM-dd HH:mm' }}</td>
-                    <td>{{ row.userName }}</td>
-                    <td>
-                      {{ 'routing.actions.' + row.action | translate }}
-                      @if (row.medicationDisplay) {
-                        <span class="routing__meta">{{ row.medicationDisplay }}</span>
-                      }
-                    </td>
-                    <td>
-                      {{ row.pharmacyLocationName }}
-                      @if (row.hoursSummary) {
-                        <span class="routing__meta">{{ row.hoursSummary }}</span>
-                      }
-                    </td>
-                    <td>{{ row.overrideReasonName || '—' }}</td>
-                  </tr>
+                <ng-template glCell="action" let-row>
+                  {{ 'routing.actions.' + row.action | translate }}
+                  @if (row.medicationDisplay) {
+                    <span class="routing__meta">{{ row.medicationDisplay }}</span>
+                  }
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="5">{{ 'routing.noAfterHours' | translate }}</td>
-                  </tr>
+                <ng-template glCell="location" let-row>
+                  {{ row.pharmacyLocationName }}
+                  @if (row.hoursSummary) {
+                    <span class="routing__meta">{{ row.hoursSummary }}</span>
+                  }
                 </ng-template>
-              </p-table>
+              </gl-data-table>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -395,6 +360,46 @@ export class RoutingPage {
   protected readonly classes = computed(() => {
     this.translate.currentLang();
     return MEDICATION_CLASSES.map((value) => ({ value, label: this.translate.instant(`routing.classes.${value}`) }));
+  });
+
+  protected readonly ruleColumns = computed<DataTableColumn<RoutingRule>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'sequence', header: this.translate.instant('routing.sequence'), alwaysVisible: true, cell: (row) => `${row.sequence}` },
+      { key: 'name', header: this.translate.instant('routing.rule'), cell: (row) => row.name },
+      { key: 'condition', header: this.translate.instant('routing.condition'), cell: (row) => this.describe(row) },
+      { key: 'requiresOpen', header: this.translate.instant('routing.requiresOpen'), exportable: false },
+    ];
+  });
+
+  protected readonly ruleActions = computed<DataTableRowAction<RoutingRule>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('routing.edit'),
+        visible: () => this.canGovern(),
+        onClick: (row) => this.openEditor(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('routing.deactivate'),
+        severity: 'danger',
+        visible: () => this.canGovern(),
+        onClick: (row) => this.deactivate(row),
+      },
+    ];
+  });
+
+  protected readonly afterHoursColumns = computed<DataTableColumn<AfterHoursEvent>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'when', header: this.translate.instant('routing.when'), alwaysVisible: true },
+      { key: 'who', header: this.translate.instant('routing.who'), cell: (row) => row.userName },
+      { key: 'action', header: this.translate.instant('routing.action'), exportable: false },
+      { key: 'location', header: this.translate.instant('routing.location'), exportable: false },
+      { key: 'reason', header: this.translate.instant('routing.reason'), cell: (row) => row.overrideReasonName || '—' },
+    ];
   });
 
   constructor() {

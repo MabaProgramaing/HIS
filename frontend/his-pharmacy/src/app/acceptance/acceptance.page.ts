@@ -1,14 +1,21 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
@@ -31,13 +38,14 @@ import { PharmaceuticalAcceptanceService } from './acceptance.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -67,80 +75,60 @@ import { PharmaceuticalAcceptanceService } from './acceptance.service';
           <p-message severity="error" [closable]="false">{{ message }}</p-message>
         }
 
-        <p-table [value]="rows()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'acceptance.receipt' | translate }}</th>
-              <th>{{ 'products.medication' | translate }}</th>
-              <th>{{ 'review.lot' | translate }}</th>
-              <th class="acceptance__num">{{ 'acceptance.received' | translate }}</th>
-              <th>{{ 'acceptance.manufacturer' | translate }}</th>
-              <th>{{ 'acceptance.evidence' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="rows()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glCell="receipt" let-row>
+            {{ row.goodsReceiptNumber }}
+            <div class="acceptance__meta">{{ row.warehouseName }}</div>
           </ng-template>
-          <ng-template #body let-row>
-            <tr>
-              <td>
-                {{ row.goodsReceiptNumber }}
-                <div class="acceptance__meta">{{ row.warehouseName }}</div>
-              </td>
-              <td>
-                {{ row.medicationGenericName }}
-                <div class="acceptance__meta">{{ row.productCode }} · {{ row.brandNameEn }}</div>
-                <div class="acceptance__flags">
-                  @if (row.isControlled) {
-                    <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
-                  }
-                  @if (row.isHighAlert) {
-                    <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
-                  }
-                </div>
-              </td>
-              <td>
-                {{ row.lotNumber ?? '—' }}
-                <div class="acceptance__meta">{{ row.expiryDate ?? '' }}</div>
-              </td>
-              <td class="acceptance__num">{{ row.receivedQuantity | number: '1.0-2' }}</td>
-              <td>
-                {{ row.receivedManufacturerName ?? '—' }}
-                @if (!row.manufacturerMatches) {
-                  <div class="acceptance__meta acceptance__meta--warn">
-                    {{ 'acceptance.expectedManufacturer' | translate: { name: row.expectedManufacturerName ?? '' } }}
-                  </div>
-                }
-              </td>
-              <td>
-                @if (row.requiresColdChainEvidence) {
-                  <p-tag severity="info" [value]="'acceptance.coldChainRequired' | translate" />
-                }
-                @if (row.requiresCertificateOfAnalysis) {
-                  <p-tag severity="info" [value]="'acceptance.coaRequired' | translate" />
-                }
-              </td>
-              <td>
-                <p-tag [severity]="outcomeSeverity(row.outcome)" [value]="'acceptance.outcomes.' + row.outcome | translate" />
-                @if (row.decidedByName) {
-                  <div class="acceptance__meta">{{ row.decidedByName }}</div>
-                }
-                @if (row.rejectionReasonName) {
-                  <div class="acceptance__meta">{{ row.rejectionReasonName }}</div>
-                }
-              </td>
-              <td>
-                @if (row.outcome === 'Pending' && canRecord()) {
-                  <p-button [text]="true" [label]="'acceptance.review' | translate" (onClick)="open(row)" />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="medication" let-row>
+            {{ row.medicationGenericName }}
+            <div class="acceptance__meta">{{ row.productCode }} · {{ row.brandNameEn }}</div>
+            <div class="acceptance__flags">
+              @if (row.isControlled) {
+                <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
+              }
+              @if (row.isHighAlert) {
+                <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
+              }
+            </div>
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="8" class="acceptance__empty">{{ 'acceptance.none' | translate }}</td>
-            </tr>
+          <ng-template glCell="lot" let-row>
+            {{ row.lotNumber ?? '—' }}
+            <div class="acceptance__meta">{{ row.expiryDate ?? '' }}</div>
           </ng-template>
-        </p-table>
+          <ng-template glCell="manufacturer" let-row>
+            {{ row.receivedManufacturerName ?? '—' }}
+            @if (!row.manufacturerMatches) {
+              <div class="acceptance__meta acceptance__meta--warn">
+                {{ 'acceptance.expectedManufacturer' | translate: { name: row.expectedManufacturerName ?? '' } }}
+              </div>
+            }
+          </ng-template>
+          <ng-template glCell="evidence" let-row>
+            @if (row.requiresColdChainEvidence) {
+              <p-tag severity="info" [value]="'acceptance.coldChainRequired' | translate" />
+            }
+            @if (row.requiresCertificateOfAnalysis) {
+              <p-tag severity="info" [value]="'acceptance.coaRequired' | translate" />
+            }
+          </ng-template>
+          <ng-template glCell="status" let-row>
+            <p-tag [severity]="outcomeSeverity(row.outcome)" [value]="'acceptance.outcomes.' + row.outcome | translate" />
+            @if (row.decidedByName) {
+              <div class="acceptance__meta">{{ row.decidedByName }}</div>
+            }
+            @if (row.rejectionReasonName) {
+              <div class="acceptance__meta">{{ row.rejectionReasonName }}</div>
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
 
       <p-dialog
@@ -220,6 +208,8 @@ import { PharmaceuticalAcceptanceService } from './acceptance.service';
     </gl-app-shell-layout>
   `,
   styleUrl: './acceptance.page.scss',
+  // DecimalPipe is also used from the `columns()` cell callback (not just the template).
+  providers: [DecimalPipe],
 })
 export class PharmaceuticalAcceptancePage {
   private readonly acceptanceService = inject(PharmaceuticalAcceptanceService);
@@ -227,6 +217,7 @@ export class PharmaceuticalAcceptancePage {
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly rows = signal<PharmaceuticalAcceptance[]>([]);
   protected readonly rejectionReasons = signal<PharmacyLookupItem[]>([]);
@@ -245,6 +236,31 @@ export class PharmaceuticalAcceptancePage {
   protected readonly comments = signal<string | null>(null);
 
   protected readonly canRecord = computed(() => this.permissionService.hasPermission('pharmacy:acceptance:record'));
+
+  protected readonly columns = computed<DataTableColumn<PharmaceuticalAcceptance>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'receipt', header: this.translate.instant('acceptance.receipt'), alwaysVisible: true },
+      { key: 'medication', header: this.translate.instant('products.medication') },
+      { key: 'lot', header: this.translate.instant('review.lot') },
+      { key: 'received', header: this.translate.instant('acceptance.received'), cell: (row) => this.decimalPipe.transform(row.receivedQuantity, '1.0-2') ?? '' },
+      { key: 'manufacturer', header: this.translate.instant('acceptance.manufacturer') },
+      { key: 'evidence', header: this.translate.instant('acceptance.evidence'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<PharmaceuticalAcceptance>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('acceptance.review'),
+        visible: (row) => row.outcome === 'Pending' && this.canRecord(),
+        onClick: (row) => this.open(row),
+      },
+    ];
+  });
 
   constructor() {
     this.load();

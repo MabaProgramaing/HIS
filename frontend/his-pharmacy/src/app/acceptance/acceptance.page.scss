@@ -43,10 +43,6 @@
   font-size: var(--gl-font-size-xs, 0.75rem);
 }
 
-.acceptance__num {
-  text-align: end;
-}
-
 .acceptance__meta {
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-xs, 0.75rem);
@@ -61,10 +57,4 @@
   flex-wrap: wrap;
   gap: var(--gl-space-1);
   margin-top: var(--gl-space-1);
-}
-
-.acceptance__empty {
-  padding: var(--gl-space-8);
-  text-align: center;
-  color: var(--gl-color-text-muted);
 }
