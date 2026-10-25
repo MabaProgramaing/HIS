@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { LeaveType } from '../leave-config/leave-config.models';
 import { LeaveTypeService } from '../leave-config/leave-config.service';
@@ -19,7 +20,9 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
 @Component({
   selector: 'his-hr-payslip-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SkeletonComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -68,26 +71,13 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'payslips.detail.linesSection' | translate }}</div>
-            <p-table [value]="lines()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'payslips.detail.component' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'payslips.detail.amount' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-l>
-                <tr>
-                  <td>{{ l.componentCodeSnapshot }} — {{ l.componentNameSnapshot }}</td>
-                  <td>{{ componentTypeLabels()[l.componentType] ?? l.componentType }}</td>
-                  <td>{{ l.amount }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="3" class="privilege-detail__empty">{{ 'payslips.detail.noLines' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table
+              [items]="lines()"
+              [columns]="lineColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'payslips.detail.linesSection' | translate"
+            />
           </section>
 
           @if (p.status === 'Calculated') {
@@ -164,6 +154,20 @@ export class PayslipDetailPage {
 
   protected readonly payslip = signal<Payslip | null>(null);
   protected readonly lines = signal<PayslipLine[]>([]);
+
+  protected readonly lineColumns = computed<DataTableColumn<PayslipLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'component',
+        header: this.translate.instant('payslips.detail.component'),
+        alwaysVisible: true,
+        cell: (row) => `${row.componentCodeSnapshot} — ${row.componentNameSnapshot}`,
+      },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.componentTypeLabels()[row.componentType] ?? row.componentType },
+      { key: 'amount', header: this.translate.instant('payslips.detail.amount'), cell: (row) => row.amount.toString() },
+    ];
+  });
   protected readonly components = signal<PayrollComponent[]>([]);
   protected readonly componentOptions = computed(() => this.components().map((c) => ({ label: `${c.code} — ${c.name}`, value: c.id })));
   protected readonly leaveTypes = signal<LeaveType[]>([]);

@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -16,7 +17,9 @@ import { PerformanceReviewService } from './performance-reviews.service';
 @Component({
   selector: 'his-hr-performance-reviews-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -96,33 +99,19 @@ import { PerformanceReviewService } from './performance-reviews.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'performanceReviews.list.sectionReviews' | translate }}</h2>
-
-            <p-table [value]="reviews()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'performanceReviews.employee' | translate }}</th>
-                  <th>{{ 'performanceReviews.cycle' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'performanceReviews.period' | translate }}</th>
-                  <th>{{ 'performanceReviews.overallScore' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="reviews()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'performanceReviews.list.sectionReviews' | translate"
+              (rowClick)="open($event)"
+            >
+              <ng-template glCell="status" let-r>
+                <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ reviewStatusLabels()[r.status] || r.status }}</span>
               </ng-template>
-              <ng-template #body let-r>
-                <tr (click)="open(r)" class="master-data-page__row">
-                  <td>{{ r.employeeName }}</td>
-                  <td>{{ r.cycleName }}</td>
-                  <td>{{ reviewTypeLabels()[r.reviewType] || r.reviewType }}</td>
-                  <td>{{ r.periodStart }} – {{ r.periodEnd }}</td>
-                  <td>{{ r.overallScore ?? '—' }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ reviewStatusLabels()[r.status] || r.status }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">{{ 'performanceReviews.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -162,6 +151,18 @@ export class PerformanceReviewsPage {
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
   protected readonly reviews = signal<PerformanceReview[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<PerformanceReview>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('performanceReviews.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'cycle', header: this.translate.instant('performanceReviews.cycle'), cell: (row) => row.cycleName },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.reviewTypeLabels()[row.reviewType] || row.reviewType },
+      { key: 'period', header: this.translate.instant('performanceReviews.period'), cell: (row) => `${row.periodStart} – ${row.periodEnd}` },
+      { key: 'overallScore', header: this.translate.instant('performanceReviews.overallScore'), cell: (row) => (row.overallScore ?? '—').toString() },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],

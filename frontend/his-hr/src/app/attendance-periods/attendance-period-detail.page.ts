@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, SkeletonComponent, statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { AttendancePeriod, AttendancePeriodException } from './attendance-period.models';
 import { AttendancePeriodService } from './attendance-period.service';
@@ -18,7 +19,7 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
 @Component({
   selector: 'his-hr-attendance-period-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, SkeletonComponent, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DataTableComponent, SkeletonComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -48,32 +49,12 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
           </div>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'attendancePeriods.detail.exceptionsSectionTitle' | translate }}</div>
-
-            <p-table [value]="exceptions()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'attendancePeriods.detail.columns.employeeNumber' | translate }}</th>
-                  <th>{{ 'attendancePeriods.detail.columns.employeeName' | translate }}</th>
-                  <th>{{ 'attendancePeriods.detail.columns.date' | translate }}</th>
-                  <th>{{ 'attendancePeriods.detail.columns.reason' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-e>
-                <tr>
-                  <td>{{ e.employeeNumber }}</td>
-                  <td>{{ e.employeeName }}</td>
-                  <td>{{ e.attendanceDate }}</td>
-                  <td>
-                    {{ e.hasMissingPunch ? ('attendancePeriods.detail.missingPunch' | translate) : '' }}
-                    {{ e.isAbsent ? ('attendancePeriods.detail.absent' | translate) : '' }}
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="privilege-detail__empty">{{ 'attendancePeriods.detail.noExceptions' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table
+              [items]="exceptions()"
+              [columns]="exceptionColumns()"
+              [lazy]="false"
+              [title]="'attendancePeriods.detail.exceptionsSectionTitle' | translate"
+            />
           </section>
         </div>
       } @else {
@@ -102,6 +83,26 @@ export class AttendancePeriodDetailPage {
 
   protected readonly period = signal<AttendancePeriod | null>(null);
   protected readonly exceptions = signal<AttendancePeriodException[]>([]);
+
+  protected readonly exceptionColumns = computed<DataTableColumn<AttendancePeriodException>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employeeNumber', header: this.translate.instant('attendancePeriods.detail.columns.employeeNumber'), alwaysVisible: true, cell: (row) => row.employeeNumber },
+      { key: 'employeeName', header: this.translate.instant('attendancePeriods.detail.columns.employeeName'), cell: (row) => row.employeeName },
+      { key: 'date', header: this.translate.instant('attendancePeriods.detail.columns.date'), cell: (row) => row.attendanceDate },
+      {
+        key: 'reason',
+        header: this.translate.instant('attendancePeriods.detail.columns.reason'),
+        cell: (row) =>
+          [
+            row.hasMissingPunch ? this.translate.instant('attendancePeriods.detail.missingPunch') : '',
+            row.isAbsent ? this.translate.instant('attendancePeriods.detail.absent') : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+      },
+    ];
+  });
   protected readonly actionLoading = signal(false);
   protected readonly badgeTone = statusBadgeTone;
 

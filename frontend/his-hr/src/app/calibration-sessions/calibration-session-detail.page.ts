@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SkeletonComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -17,11 +18,11 @@ import { CalibrationSessionService } from './calibration-sessions.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableComponent,
     InputComponent,
     SkeletonComponent,
     ReactiveFormsModule,
     SelectModule,
-    TableModule,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -94,30 +95,13 @@ import { CalibrationSessionService } from './calibration-sessions.service';
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'calibrationSessions.detail.adjustments' | translate }}</div>
-            <p-table [value]="adjustments()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'calibrationSessions.detail.columnReviewId' | translate }}</th>
-                  <th>{{ 'calibrationSessions.detail.columnOriginal' | translate }}</th>
-                  <th>{{ 'calibrationSessions.detail.columnAdjusted' | translate }}</th>
-                  <th>{{ 'calibrationSessions.detail.reason' | translate }}</th>
-                  <th>{{ 'calibrationSessions.detail.adjustedBy' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-a>
-                <tr>
-                  <td>{{ a.performanceReviewId }}</td>
-                  <td>{{ a.originalScore }}</td>
-                  <td>{{ a.adjustedScore }}</td>
-                  <td>{{ a.reason }}</td>
-                  <td>{{ a.adjustedByName }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="privilege-detail__empty">{{ 'calibrationSessions.detail.noAdjustments' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table
+              [items]="adjustments()"
+              [columns]="adjustmentColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'calibrationSessions.detail.adjustments' | translate"
+            />
           </section>
         </div>
       } @else {
@@ -148,6 +132,17 @@ export class CalibrationSessionDetailPage {
 
   protected readonly session = signal<CalibrationSession | null>(null);
   protected readonly adjustments = signal<CalibrationAdjustment[]>([]);
+
+  protected readonly adjustmentColumns = computed<DataTableColumn<CalibrationAdjustment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'performanceReviewId', header: this.translate.instant('calibrationSessions.detail.columnReviewId'), alwaysVisible: true, cell: (row) => row.performanceReviewId },
+      { key: 'originalScore', header: this.translate.instant('calibrationSessions.detail.columnOriginal'), cell: (row) => row.originalScore.toString() },
+      { key: 'adjustedScore', header: this.translate.instant('calibrationSessions.detail.columnAdjusted'), cell: (row) => row.adjustedScore.toString() },
+      { key: 'reason', header: this.translate.instant('calibrationSessions.detail.reason'), cell: (row) => row.reason },
+      { key: 'adjustedBy', header: this.translate.instant('calibrationSessions.detail.adjustedBy'), cell: (row) => row.adjustedByName },
+    ];
+  });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly actionLoading = signal(false);
   protected readonly addingAdjustment = signal(false);

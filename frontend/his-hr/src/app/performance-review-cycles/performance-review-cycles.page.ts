@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PerformanceReviewCycle } from './performance-review-cycles.models';
@@ -16,7 +17,9 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
 @Component({
   selector: 'his-hr-performance-review-cycles-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -54,29 +57,19 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'performanceReviewCycles.list.sectionCycles' | translate }}</h2>
-
-            <p-table [value]="cycles()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'performanceReviewCycles.list.period' | translate }}</th>
-                  <th>{{ 'performanceReviewCycles.list.weightsColumnHeader' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="cycles()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'performanceReviewCycles.list.sectionCycles' | translate"
+              (rowClick)="select($event)"
+            >
+              <ng-template glCell="status" let-c>
+                <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(c.status)">{{ cycleStatusLabels()[c.status] || c.status }}</span>
               </ng-template>
-              <ng-template #body let-c>
-                <tr (click)="select(c)" class="master-data-page__row">
-                  <td>{{ c.name }}</td>
-                  <td>{{ c.startDate }} – {{ c.endDate }}</td>
-                  <td>{{ c.goalsWeight }} / {{ c.competenciesWeight }} / {{ c.behaviorWeight }} / {{ c.attendanceWeight }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(c.status)">{{ cycleStatusLabels()[c.status] || c.status }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">{{ 'performanceReviewCycles.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
 
             @if (selectedCycle(); as sc) {
               <h3 class="master-data-page__card-title">{{ sc.name }}</h3>
@@ -133,6 +126,20 @@ export class PerformanceReviewCyclesPage {
 
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
   protected readonly selectedCycle = signal<PerformanceReviewCycle | null>(null);
+
+  protected readonly columns = computed<DataTableColumn<PerformanceReviewCycle>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'name', header: this.translate.instant('common.name'), alwaysVisible: true, cell: (row) => row.name },
+      { key: 'period', header: this.translate.instant('performanceReviewCycles.list.period'), cell: (row) => `${row.startDate} – ${row.endDate}` },
+      {
+        key: 'weights',
+        header: this.translate.instant('performanceReviewCycles.list.weightsColumnHeader'),
+        cell: (row) => `${row.goalsWeight} / ${row.competenciesWeight} / ${row.behaviorWeight} / ${row.attendanceWeight}`,
+      },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
   protected readonly creating = signal(false);
   protected readonly actionLoading = signal(false);
   protected readonly savingWeights = signal(false);
