@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  SkeletonComponent, statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PAYROLL_BANK_BATCH_STATUSES, PAYROLL_BANK_PAYMENT_LINE_STATUSES, PayrollBankBatch, PayrollBankPaymentLine } from './payroll-bank-payments.models';
 import { PayrollBankPaymentService } from './payroll-bank-payments.service';
@@ -11,7 +13,10 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
 @Component({
   selector: 'his-hr-payroll-bank-payment-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -39,39 +44,19 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
           </div>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'payrollBankPayments.detail.paymentLines' | translate }}</div>
-
-            <p-table [value]="lines()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'payrollBankPayments.detail.employee' | translate }}</th>
-                  <th>{{ 'payrollBankPayments.detail.amount' | translate }}</th>
-                  <th>{{ 'payrollBankPayments.detail.bankAccount' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="lines()"
+              [columns]="lineColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'payrollBankPayments.detail.paymentLines' | translate"
+              [rowActions]="lineRowActions()"
+            >
+              <ng-template glCell="status" let-l>
+                <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(l.status)">{{ lineStatusLabels()[l.status] ?? l.status }}</span>
+                @if (l.rejectionReason) { — {{ l.rejectionReason }} }
               </ng-template>
-              <ng-template #body let-l>
-                <tr>
-                  <td>{{ l.employeeName }}</td>
-                  <td>{{ l.amount }}</td>
-                  <td>{{ l.bankAccountNumberSnapshot ?? '—' }}</td>
-                  <td>
-                    <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(l.status)">{{ lineStatusLabels()[l.status] ?? l.status }}</span>
-                    @if (l.rejectionReason) { — {{ l.rejectionReason }} }
-                  </td>
-                  <td class="master-data-page__actions-col">
-                    @if (l.status === 'Pending') {
-                      <gl-button variant="ghost" (pressed)="markPaid(l)">{{ 'payrollBankPayments.detail.markPaid' | translate }}</gl-button>
-                      <gl-button variant="ghost" (pressed)="startReject(l)">{{ 'payrollBankPayments.detail.reject' | translate }}</gl-button>
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="privilege-detail__empty">{{ 'payrollBankPayments.detail.noLines' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
 
             @if (rejectingLineId()) {
               <div class="eval-page__row">
@@ -127,6 +112,35 @@ export class PayrollBankPaymentDetailPage {
     return Object.fromEntries(
       PAYROLL_BANK_PAYMENT_LINE_STATUSES.map((s) => [s.name, this.translate.instant(`payrollBankPayments.lineStatuses.${s.translationKey}`)]),
     ) as Partial<Record<string, string>>;
+  });
+
+  protected readonly lineColumns = computed<DataTableColumn<PayrollBankPaymentLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('payrollBankPayments.detail.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'amount', header: this.translate.instant('payrollBankPayments.detail.amount'), cell: (row) => String(row.amount) },
+      { key: 'bankAccount', header: this.translate.instant('payrollBankPayments.detail.bankAccount'), cell: (row) => row.bankAccountNumberSnapshot ?? '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly lineRowActions = computed<DataTableRowAction<PayrollBankPaymentLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('payrollBankPayments.detail.markPaid'),
+        visible: (row) => row.status === 'Pending',
+        onClick: (row) => this.markPaid(row),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('payrollBankPayments.detail.reject'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Pending',
+        onClick: (row) => this.startReject(row),
+      },
+    ];
   });
 
   protected rejectReasonInput = '';

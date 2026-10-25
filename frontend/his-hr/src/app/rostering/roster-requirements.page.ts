@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -39,7 +41,9 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -175,50 +179,32 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
           </section>
 
           <section class="master-data-page__card">
-            <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">{{ 'rostering.requirements.listTitle' | translate }}</h2>
-              <label class="master-data-page__toggle" for="requirements-show-inactive">
-                <p-checkbox
-                  inputId="requirements-show-inactive"
-                  [binary]="true"
-                  [ngModel]="showInactive()"
-                  (onChange)="toggleShowInactive()"
-                />
-                {{ 'common.showInactive' | translate }}
-              </label>
-            </div>
-
-            <p-table [value]="requirements()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'rostering.requirements.orgUnit' | translate }}</th>
-                  <th>{{ 'rostering.requirements.shift' | translate }}</th>
-                  <th>{{ 'rostering.requirements.job' | translate }}</th>
-                  <th>{{ 'rostering.requirements.columns.day' | translate }}</th>
-                  <th>{{ 'rostering.requirements.columns.minCount' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="requirements()"
+              [columns]="requirementColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'rostering.requirements.listTitle' | translate"
+              [showFiltersButton]="true"
+              [activeFilterSummary]="requirementFilterSummary()"
+              (clearFilters)="showInactive.set(false); loadRequirements()"
+              [rowActions]="requirementRowActions()"
+            >
+              <ng-template glFilters>
+                <label class="master-data-page__toggle" for="requirements-show-inactive">
+                  <p-checkbox
+                    inputId="requirements-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactive()"
+                    (onChange)="toggleShowInactive()"
+                  />
+                  {{ 'common.showInactive' | translate }}
+                </label>
               </ng-template>
-              <ng-template #body let-r>
-                <tr>
-                  <td>{{ r.orgUnitName }}</td>
-                  <td>{{ r.shiftName }}</td>
-                  <td>{{ r.jobName }}</td>
-                  <td>{{ dayLabel(r.dayOfWeek) }}</td>
-                  <td>{{ r.minimumCount }}@if (r.minimumJobGradeLevel) { {{ translate.instant('rostering.requirements.gradeSuffix', { grade: r.minimumJobGradeLevel }) }} }</td>
-                  <td><p-tag [severity]="r.isActive ? 'success' : 'secondary'" [value]="(r.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td class="master-data-page__actions-col">
-                    <gl-button variant="ghost" (pressed)="toggleActive(r)">
-                      {{ (r.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                    </gl-button>
-                  </td>
-                </tr>
+              <ng-template glCell="status" let-r>
+                <p-tag [severity]="r.isActive ? 'success' : 'secondary'" [value]="(r.isActive ? 'common.active' : 'common.inactive') | translate" />
               </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="7" class="master-data-page__empty">{{ 'rostering.requirements.empty' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
         }
@@ -470,6 +456,37 @@ export class RosterRequirementsPage {
   protected readonly shiftOptions = computed(() => this.shifts().map((s) => ({ label: `${s.code} — ${s.name}`, value: s.id })));
   protected readonly jobs = signal<Job[]>([]);
   protected readonly requirements = signal<RosterRequirement[]>([]);
+
+  protected readonly requirementColumns = computed<DataTableColumn<RosterRequirement>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'orgUnit', header: this.translate.instant('rostering.requirements.orgUnit'), alwaysVisible: true, cell: (row) => row.orgUnitName },
+      { key: 'shift', header: this.translate.instant('rostering.requirements.shift'), cell: (row) => row.shiftName },
+      { key: 'job', header: this.translate.instant('rostering.requirements.job'), cell: (row) => row.jobName },
+      { key: 'day', header: this.translate.instant('rostering.requirements.columns.day'), cell: (row) => this.dayLabel(row.dayOfWeek) },
+      {
+        key: 'minCount',
+        header: this.translate.instant('rostering.requirements.columns.minCount'),
+        cell: (row) =>
+          row.minimumJobGradeLevel
+            ? `${row.minimumCount} ${this.translate.instant('rostering.requirements.gradeSuffix', { grade: row.minimumJobGradeLevel })}`
+            : String(row.minimumCount),
+      },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly requirementFilterSummary = computed(() =>
+    this.showInactive() ? [this.translate.instant('common.showInactive')] : [],
+  );
+
+  protected readonly requirementRowActions = computed<DataTableRowAction<RosterRequirement>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-eye-slash', label: this.translate.instant('common.deactivate'), visible: (row) => row.isActive, onClick: (row) => this.toggleActive(row) },
+      { icon: 'pi pi-eye', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleActive(row) },
+    ];
+  });
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
 
@@ -568,7 +585,7 @@ export class RosterRequirementsPage {
     });
   }
 
-  private loadRequirements(): void {
+  protected loadRequirements(): void {
     this.requirementService.list(null, this.showInactive()).subscribe((requirements) => this.requirements.set([...requirements]));
   }
 

@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -14,7 +13,7 @@ import { PerformanceImprovementPlanService } from './performance-improvement-pla
 @Component({
   selector: 'his-hr-performance-improvement-plans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, DataTableComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -92,31 +91,15 @@ import { PerformanceImprovementPlanService } from './performance-improvement-pla
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'performanceImprovementPlans.list.sectionPlans' | translate }}</h2>
-
-            <p-table [value]="plans()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'performanceImprovementPlans.employee' | translate }}</th>
-                  <th>{{ 'performanceImprovementPlans.manager' | translate }}</th>
-                  <th>{{ 'performanceImprovementPlans.issue' | translate }}</th>
-                  <th>{{ 'performanceImprovementPlans.period' | translate }}</th>
-                  <th>{{ 'performanceImprovementPlans.outcome' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-p>
-                <tr (click)="open(p)" class="master-data-page__row">
-                  <td>{{ p.employeeName }}</td>
-                  <td>{{ p.managerName }}</td>
-                  <td>{{ p.issue }}</td>
-                  <td>{{ p.startDate }} – {{ p.endDate }}</td>
-                  <td>{{ outcomeLabels()[p.outcome] || p.outcome }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">{{ 'performanceImprovementPlans.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table
+              [items]="plans()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'performanceImprovementPlans.list.sectionPlans' | translate"
+              (rowClick)="open($event)"
+            />
           </section>
         </div>
       </div>
@@ -139,6 +122,17 @@ export class PerformanceImprovementPlansPage {
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly columns = computed<DataTableColumn<PerformanceImprovementPlan>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('performanceImprovementPlans.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'manager', header: this.translate.instant('performanceImprovementPlans.manager'), cell: (row) => row.managerName },
+      { key: 'issue', header: this.translate.instant('performanceImprovementPlans.issue'), cell: (row) => row.issue },
+      { key: 'period', header: this.translate.instant('performanceImprovementPlans.period'), cell: (row) => `${row.startDate} – ${row.endDate}` },
+      { key: 'outcome', header: this.translate.instant('performanceImprovementPlans.outcome'), cell: (row) => this.outcomeLabels()[row.outcome] || row.outcome },
+    ];
+  });
+
   protected readonly plans = signal<PerformanceImprovementPlan[]>([]);
   protected readonly creating = signal(false);
 

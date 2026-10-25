@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -27,7 +29,10 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
 @Component({
   selector: 'his-hr-roster-periods-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -78,29 +83,19 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'rostering.periods.listTitle' | translate }}</h2>
-
-            <p-table [value]="periods()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'rostering.periods.orgUnit' | translate }}</th>
-                  <th>{{ 'rostering.periods.columns.start' | translate }}</th>
-                  <th>{{ 'rostering.periods.columns.end' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="periods()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'rostering.periods.listTitle' | translate"
+              (rowClick)="open($event)"
+            >
+              <ng-template glCell="status" let-p>
+                <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(p.status)">{{ statusLabel(p.status) }}</span>
               </ng-template>
-              <ng-template #body let-p>
-                <tr (click)="open(p)" class="master-data-page__row">
-                  <td>{{ p.orgUnitName }}</td>
-                  <td>{{ p.periodStart }}</td>
-                  <td>{{ p.periodEnd }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(p.status)">{{ statusLabel(p.status) }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">{{ 'rostering.periods.empty' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -121,6 +116,16 @@ export class RosterPeriodsPage {
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly selectedFacilityId = signal<string | null>(null);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
+  protected readonly columns = computed<DataTableColumn<RosterPeriod>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'orgUnit', header: this.translate.instant('rostering.periods.orgUnit'), alwaysVisible: true, cell: (row) => row.orgUnitName },
+      { key: 'start', header: this.translate.instant('rostering.periods.columns.start'), cell: (row) => row.periodStart },
+      { key: 'end', header: this.translate.instant('rostering.periods.columns.end'), cell: (row) => row.periodEnd },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
   protected readonly periods = signal<RosterPeriod[]>([]);
   protected readonly creating = signal(false);
 

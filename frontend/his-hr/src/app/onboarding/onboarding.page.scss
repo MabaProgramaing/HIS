@@ -23,10 +23,6 @@
   @include layout.card;
 }
 
-.master-data-page__card-header {
-  @include layout.card-header;
-}
-
 .master-data-page__toggle {
   @include layout.toggle-label;
 }
@@ -41,28 +37,6 @@
 
 .master-data-page__form-actions {
   @include layout.form-actions;
-}
-
-.master-data-page__empty {
-  @include layout.empty-note;
-}
-
-.master-data-page__code {
-  font-weight: 600;
-}
-
-.master-data-page__row {
-  @include layout.clickable-row;
-}
-
-.master-data-page__actions-col {
-  @include layout.actions-col;
-}
-
-.onboarding-page__header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
 }
 
 .onboarding-page__field {

@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  SkeletonComponent, statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PIP_OBJECTIVE_STATUSES, PIP_OUTCOMES, PipObjective, PerformanceImprovementPlan } from './performance-improvement-plans.models';
@@ -13,7 +15,10 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
 @Component({
   selector: 'his-hr-performance-improvement-plan-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, ReactiveFormsModule, FormsModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, ReactiveFormsModule, FormsModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -88,32 +93,18 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'performanceImprovementPlans.detail.sectionObjectives' | translate }}</div>
-            <p-table [value]="p.objectives" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'performanceImprovementPlans.detail.description' | translate }}</th>
-                  <th>{{ 'performanceImprovementPlans.detail.targetDate' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="p.objectives"
+              [columns]="objectiveColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'performanceImprovementPlans.detail.sectionObjectives' | translate"
+              [rowActions]="objectiveRowActions()"
+            >
+              <ng-template glCell="status" let-o>
+                <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(o.status)">{{ objectiveStatusLabels()[o.status] || o.status }}</span>
               </ng-template>
-              <ng-template #body let-o>
-                <tr>
-                  <td>{{ o.description }}</td>
-                  <td>{{ o.targetDate }}</td>
-                  <td><span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(o.status)">{{ objectiveStatusLabels()[o.status] || o.status }}</span></td>
-                  <td class="master-data-page__actions-col">
-                    @if (o.status === 'Open' && isOpen(p)) {
-                      <gl-button variant="ghost" [loading]="completingObjectiveId() === o.id" (pressed)="completeObjective(o)">{{ 'performanceImprovementPlans.detail.completeObjective' | translate }}</gl-button>
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="privilege-detail__empty">{{ 'performanceImprovementPlans.detail.noObjectives' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       } @else {
@@ -179,6 +170,31 @@ export class PerformanceImprovementPlanDetailPage {
       }
     });
   }
+
+  protected readonly objectiveColumns = computed<DataTableColumn<PipObjective>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'description', header: this.translate.instant('performanceImprovementPlans.detail.description'), alwaysVisible: true, cell: (row) => row.description },
+      { key: 'targetDate', header: this.translate.instant('performanceImprovementPlans.detail.targetDate'), cell: (row) => row.targetDate },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly objectiveRowActions = computed<DataTableRowAction<PipObjective>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('performanceImprovementPlans.detail.completeObjective'),
+        visible: (row) => {
+          const plan = this.plan();
+          return row.status === 'Open' && !!plan && this.isOpen(plan);
+        },
+        disabled: (row) => this.completingObjectiveId() === row.id,
+        onClick: (row) => this.completeObjective(row),
+      },
+    ];
+  });
 
   protected isOpen(plan: PerformanceImprovementPlan): boolean {
     return OPEN_OUTCOMES.includes(plan.outcome);
