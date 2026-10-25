@@ -1,12 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, PermissionService, ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { VerificationIssueSeverity } from '../queue/queue.models';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
@@ -29,11 +31,12 @@ import { CdsService } from './cds.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     FormsModule,
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -44,60 +47,46 @@ import { CdsService } from './cds.service';
       </div>
 
       <div class="cds-rules">
-        <header class="cds-rules__header">
-          <div>
-            <h1>{{ 'cds.title' | translate }}</h1>
-            <p class="cds-rules__subtitle">{{ 'cds.subtitle' | translate }}</p>
-          </div>
-          <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
-        </header>
-
         @if (error(); as message) {
           <p-message severity="error" [closable]="false">{{ message }}</p-message>
         }
 
         <p-message severity="info" [closable]="false">{{ 'cds.contentNotice' | translate }}</p-message>
 
-        <p-table [value]="rules()" dataKey="kind" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'cds.kind' | translate }}</th>
-              <th>{{ 'cds.severity' | translate }}</th>
-              <th>{{ 'cds.interruptive' | translate }}</th>
-              <th>{{ 'cds.source' | translate }}</th>
-              <th>{{ 'cds.version' | translate }}</th>
-              <th>{{ 'highAlert.source' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="rules()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'kind'"
+          [title]="'cds.title' | translate"
+          [description]="'cds.subtitle' | translate"
+        >
+          <p-button toolbar-actions icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
+          <ng-template glCell="severity" let-row>
+            <p-select
+              [options]="severities"
+              [ngModel]="row.severity"
+              (ngModelChange)="onSeverityChange(row, $event)"
+              [disabled]="!canGovern()"
+              optionLabel="label"
+              optionValue="value"
+            />
           </ng-template>
-          <ng-template #body let-row>
-            <tr>
-              <td>{{ 'cds.kinds.' + row.kind | translate }}</td>
-              <td>
-                <p-select
-                  [options]="severities"
-                  [ngModel]="row.severity"
-                  (ngModelChange)="onSeverityChange(row, $event)"
-                  [disabled]="!canGovern()"
-                  optionLabel="label"
-                  optionValue="value"
-                />
-              </td>
-              <td>
-                <p-checkbox
-                  [binary]="true"
-                  [ngModel]="row.isInterruptive"
-                  (ngModelChange)="onInterruptiveChange(row, $event)"
-                  [disabled]="!canGovern()"
-                  [inputId]="'interruptive-' + row.kind"
-                  [ariaLabel]="'cds.interruptive' | translate"
-                />
-              </td>
-              <td>{{ row.source }}</td>
-              <td>{{ row.version === 0 ? '—' : 'v' + row.version }}</td>
-              <td><p-tag severity="secondary" [value]="row.scopeSource" /></td>
-            </tr>
+          <ng-template glCell="interruptive" let-row>
+            <p-checkbox
+              [binary]="true"
+              [ngModel]="row.isInterruptive"
+              (ngModelChange)="onInterruptiveChange(row, $event)"
+              [disabled]="!canGovern()"
+              [inputId]="'interruptive-' + row.kind"
+              [ariaLabel]="'cds.interruptive' | translate"
+            />
           </ng-template>
-        </p-table>
+          <ng-template glCell="scope" let-row>
+            <p-tag severity="secondary" [value]="row.scopeSource" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -121,6 +110,18 @@ export class CdsRulesPage {
     { label: 'Significant', value: 'Significant' },
     { label: 'Contraindicated', value: 'Contraindicated' },
   ];
+
+  protected readonly columns = computed<DataTableColumn<CdsRule>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'kind', header: this.translate.instant('cds.kind'), alwaysVisible: true, cell: (row) => this.translate.instant('cds.kinds.' + row.kind) },
+      { key: 'severity', header: this.translate.instant('cds.severity'), exportable: false },
+      { key: 'interruptive', header: this.translate.instant('cds.interruptive'), exportable: false },
+      { key: 'source', header: this.translate.instant('cds.source'), cell: (row) => row.source },
+      { key: 'version', header: this.translate.instant('cds.version'), cell: (row) => (row.version === 0 ? '—' : 'v' + row.version) },
+      { key: 'scope', header: this.translate.instant('highAlert.source'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();

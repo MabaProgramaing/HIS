@@ -4,18 +4,6 @@
   @include page.shell;
 }
 
-.interventions__header {
-  @include page.page-header;
-}
-
-.interventions__subtitle {
-  @include page.page-subtitle;
-}
-
-.interventions__filters {
-  @include page.filter-bar;
-}
-
 .interventions__search {
   display: block;
   min-width: 20rem;
@@ -73,8 +61,3 @@
   gap: var(--gl-space-2);
 }
 
-.interventions__empty {
-  padding: var(--gl-space-8);
-  text-align: center;
-  color: var(--gl-color-text-muted);
-}
