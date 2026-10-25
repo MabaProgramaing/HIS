@@ -1,17 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
+import { DataTableComponent, LocalizedNamePipe, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
-import { ProductRecall, ProductRecallStatus, RecallClassification, RecallImpact } from './recall.models';
+import {
+  ProductRecall, ProductRecallLot, ProductRecallStatus, RecallAffectedPatient, RecallClassification, RecallImpact,
+} from './recall.models';
 import { RecallService } from './recall.service';
 
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
@@ -40,6 +41,9 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
 @Component({
   selector: 'his-inventory-recall-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // DecimalPipe and DatePipe are also injected directly for the two tables' `columns()` cell
+  // callbacks, so they need their own providers rather than riding along as template imports alone.
+  providers: [DatePipe, DecimalPipe],
   imports: [
     RouterLink,
     InventoryPageComponent,
@@ -47,10 +51,9 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
     SkeletonModule,
     TabsModule,
     DatePipe,
-    DecimalPipe,
     ButtonModule,
     MessageModule,
-    TableModule,
+    DataTableComponent,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -131,60 +134,11 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
 
               <p-tabpanels>
                 <p-tabpanel value="patients">
-                  <p-table [value]="report.affectedPatients" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'recalls.patientId' | translate }}</th>
-                        <th>{{ 'recalls.lotNumber' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
-                        <th>{{ 'recalls.consumedAt' | translate }}</th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-patient>
-                      <tr>
-                        <td>{{ patient.patientId }}</td>
-                        <td class="inventory-identifier">{{ patient.lotNumber ?? '&mdash;' }}</td>
-                        <td class="inventory-numeric">{{ patient.quantity | number: '1.0-4' }}</td>
-                        <td>{{ patient.consumedAt | date: 'short' }}</td>
-                      </tr>
-                    </ng-template>
-                    <ng-template #emptymessage>
-                      <tr>
-                        <td colspan="4">
-                          <div class="inventory-empty">
-                            <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                            <p class="inventory-empty__title">{{ 'recalls.noAffectedPatients' | translate }}</p>
-                          </div>
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
+                  <gl-data-table [items]="report.affectedPatients" [columns]="patientColumns()" [lazy]="false" />
                 </p-tabpanel>
 
                 <p-tabpanel value="lots">
-                  <p-table [value]="report.blockedLots" dataKey="id" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'recalls.lotNumber' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'recalls.blocked' | translate }}</th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-lot>
-                      <tr>
-                        <td class="inventory-identifier">{{ lot.lotNumber ?? '&mdash;' }}</td>
-                        <td class="inventory-numeric">{{ lot.quantityBlocked | number: '1.0-4' }}</td>
-                      </tr>
-                    </ng-template>
-                    <ng-template #emptymessage>
-                      <tr>
-                        <td colspan="2">
-                          <div class="inventory-empty">
-                            <p class="inventory-empty__title">{{ 'recalls.noBlockedLots' | translate }}</p>
-                          </div>
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
+                  <gl-data-table [items]="report.blockedLots" [columns]="lotColumns()" [lazy]="false" [rowKey]="'id'" />
                 </p-tabpanel>
               </p-tabpanels>
             </p-tabs>
@@ -212,10 +166,30 @@ export class RecallDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute);
+  private readonly datePipe = inject(DatePipe);
+  private readonly decimal = inject(DecimalPipe);
 
   protected readonly recall = signal<ProductRecall | null>(null);
   protected readonly impact = signal<RecallImpact | null>(null);
   protected readonly loading = signal(true);
+
+  protected readonly patientColumns = computed<DataTableColumn<RecallAffectedPatient>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'patientId', header: this.translate.instant('recalls.patientId'), alwaysVisible: true, cell: (row) => row.patientId },
+      { key: 'lotNumber', header: this.translate.instant('recalls.lotNumber'), cell: (row) => row.lotNumber ?? '—' },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => this.decimal.transform(row.quantity, '1.0-4') ?? '' },
+      { key: 'consumedAt', header: this.translate.instant('recalls.consumedAt'), cell: (row) => this.datePipe.transform(row.consumedAt, 'short') ?? '' },
+    ];
+  });
+
+  protected readonly lotColumns = computed<DataTableColumn<ProductRecallLot>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'lotNumber', header: this.translate.instant('recalls.lotNumber'), alwaysVisible: true, cell: (row) => row.lotNumber ?? '—' },
+      { key: 'blocked', header: this.translate.instant('recalls.blocked'), cell: (row) => this.decimal.transform(row.quantityBlocked, '1.0-4') ?? '' },
+    ];
+  });
 
   constructor() {
     const id = this.route.snapshot.paramMap.get('id');

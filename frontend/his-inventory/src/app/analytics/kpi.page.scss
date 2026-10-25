@@ -25,11 +25,6 @@
   }
 }
 
-.kpis__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .kpis__row-actions {
   display: flex;
   gap: var(--gl-space-1);
@@ -148,34 +143,7 @@
   opacity: 0.55;
 }
 
-.kpis__section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gl-space-2);
-
-  h2 {
-    margin: 0;
-    font-size: 1.05rem;
-  }
-}
-
-.kpis__section-hint {
-  margin: 0;
-  font-size: 0.85rem;
-  opacity: 0.7;
-}
-
-.kpis__row--stagnant td {
-  background: var(--gl-color-warning-bg);
-}
-
 .kpis__stagnant {
   font-weight: 600;
   color: var(--gl-color-warning-fg);
-}
-
-// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
-// this include the empty state renders as unstyled left-aligned text with no icon circle.
-.inventory-empty {
-  @include page.empty-state;
 }

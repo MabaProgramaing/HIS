@@ -1,22 +1,26 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LocalizedNamePipe, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, LocalizedNamePipe, ToastService, localDateKey, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
-import { InventoryKpi, InventoryKpiReport } from './kpi.models';
+import { ExpiryWriteOff, InventoryKpi, InventoryKpiReport, SlowMovingItem } from './kpi.models';
 import { KpiService } from './kpi.service';
 
 @Component({
   selector: 'his-inventory-kpi-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // DecimalPipe is also injected directly for the two tables' `columns()` cell callbacks, so it
+  // needs its own provider rather than riding along as a standalone-component template import.
+  providers: [DecimalPipe],
   imports: [
     FormsModule,
     ReactiveFormsModule,
@@ -26,7 +30,8 @@ import { KpiService } from './kpi.service';
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TranslatePipe,
     LocalizedNamePipe,
   ],
@@ -83,80 +88,34 @@ import { KpiService } from './kpi.service';
             }
           </div>
 
-          <section class="kpis__section">
-            <h2>{{ 'analytics.writeOffs' | translate }}</h2>
-            <p class="kpis__section-hint">{{ 'analytics.writeOffsHint' | translate }}</p>
+          <gl-data-table
+            [items]="data.topExpiryWriteOffs"
+            [columns]="writeOffColumns()"
+            [lazy]="false"
+            [rowKey]="'itemId'"
+            [title]="'analytics.writeOffs' | translate"
+            [description]="'analytics.writeOffsHint' | translate"
+          >
+            <ng-template glCell="item" let-row>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</ng-template>
+          </gl-data-table>
 
-            <div class="kpis__card">
-              <p-table [value]="data.topExpiryWriteOffs" dataKey="itemId" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.item' | translate }}</th>
-                    <th>{{ 'common.quantity' | translate }}</th>
-                    <th>{{ 'consignment.value' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-row>
-                  <tr>
-                    <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                    <td>{{ row.quantityWrittenOff | number: '1.0-2' }}</td>
-                    <td>{{ row.estimatedValue !== null ? (row.estimatedValue | number: '1.2-2') : '—' }}</td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="3">
-                      <div class="inventory-empty">
-                        <p class="inventory-empty__title">{{ 'analytics.noWriteOffs' | translate }}</p>
-                      </div>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </div>
-          </section>
-
-          <section class="kpis__section">
-            <h2>{{ 'analytics.slowMoving' | translate }}</h2>
-            <p class="kpis__section-hint">{{ 'analytics.slowMovingHint' | translate }}</p>
-
-            <div class="kpis__card">
-              <p-table [value]="data.slowMovingItems" dataKey="itemId" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.item' | translate }}</th>
-                    <th>{{ 'replenishment.onHand' | translate }}</th>
-                    <th>{{ 'analytics.issuedInPeriod' | translate }}</th>
-                    <th>{{ 'analytics.daysOfStock' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-row>
-                  <tr [class.kpis__row--stagnant]="row.daysOfStock === null">
-                    <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                    <td>{{ row.quantityOnHand | number: '1.0-2' }}</td>
-                    <td>{{ row.quantityIssuedInPeriod | number: '1.0-2' }}</td>
-                    <td>
-                      @if (row.daysOfStock !== null) {
-                        {{ row.daysOfStock | number: '1.0-1' }}
-                      } @else {
-                        <span class="kpis__stagnant">{{ 'analytics.neverIssued' | translate }}</span>
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="4">
-                      <div class="inventory-empty">
-                        <span class="inventory-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
-                        <p class="inventory-empty__title">{{ 'analytics.noStock' | translate }}</p>
-                      </div>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </div>
-          </section>
+          <gl-data-table
+            [items]="data.slowMovingItems"
+            [columns]="slowMovingColumns()"
+            [lazy]="false"
+            [rowKey]="'itemId'"
+            [title]="'analytics.slowMoving' | translate"
+            [description]="'analytics.slowMovingHint' | translate"
+          >
+            <ng-template glCell="item" let-row>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</ng-template>
+            <ng-template glCell="daysOfStock" let-row>
+              @if (row.daysOfStock !== null) {
+                {{ row.daysOfStock | number: '1.0-1' }}
+              } @else {
+                <span class="kpis__stagnant">{{ 'analytics.neverIssued' | translate }}</span>
+              }
+            </ng-template>
+          </gl-data-table>
         }
       </his-inventory-page>
   `,
@@ -168,6 +127,7 @@ export class KpiPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimal = inject(DecimalPipe);
 
   protected readonly report = signal<InventoryKpiReport | null>(null);
   protected readonly warehouses = signal<Warehouse[]>([]);
@@ -182,6 +142,29 @@ export class KpiPage {
   protected readonly warehouseOptions = computed(() =>
     this.warehouses().map((warehouse) => ({ value: warehouse.id, label: warehouse.name })),
   );
+
+  protected readonly writeOffColumns = computed<DataTableColumn<ExpiryWriteOff>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => this.decimal.transform(row.quantityWrittenOff, '1.0-2') ?? '' },
+      {
+        key: 'value',
+        header: this.translate.instant('consignment.value'),
+        cell: (row) => (row.estimatedValue !== null ? (this.decimal.transform(row.estimatedValue, '1.2-2') ?? '') : '—'),
+      },
+    ];
+  });
+
+  protected readonly slowMovingColumns = computed<DataTableColumn<SlowMovingItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'onHand', header: this.translate.instant('replenishment.onHand'), cell: (row) => this.decimal.transform(row.quantityOnHand, '1.0-2') ?? '' },
+      { key: 'issuedInPeriod', header: this.translate.instant('analytics.issuedInPeriod'), cell: (row) => this.decimal.transform(row.quantityIssuedInPeriod, '1.0-2') ?? '' },
+      { key: 'daysOfStock', header: this.translate.instant('analytics.daysOfStock'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();
