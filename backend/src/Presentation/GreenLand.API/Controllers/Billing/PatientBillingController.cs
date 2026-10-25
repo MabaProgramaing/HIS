@@ -60,6 +60,27 @@ public sealed class PatientBillingController(ISender sender) : ControllerBase
         => (await sender.Send(
             new RecordPatientPaymentCommand(patientId, request.SalesInvoiceId, request.Amount, request.CashAccountId, request.Reference),
             cancellationToken)).ToActionResult(this);
+
+    /// <summary>Every patient's charges, newest first -- the billing office's worklist (e.g. medication waiting for a price).</summary>
+    [HttpGet("charges")]
+    public async Task<IActionResult> ListCharges(
+        [FromQuery] Guid? patientId, [FromQuery] PatientChargeStatus? status, [FromQuery] BillableServiceCategory? category,
+        [FromQuery] bool creditDueOnly, CancellationToken cancellationToken)
+        => (await sender.Send(new ListPatientChargesQuery(patientId, status, category, creditDueOnly), cancellationToken)).ToActionResult(this);
+
+    /// <summary>The price list and tax code dispensed medication is billed with.</summary>
+    [HttpGet("charge-policy")]
+    public async Task<IActionResult> GetChargePolicy(CancellationToken cancellationToken)
+        => (await sender.Send(new GetPatientChargePolicyQuery(), cancellationToken)).ToActionResult(this);
+
+    [HttpPut("charge-policy")]
+    public async Task<IActionResult> SetChargePolicy(SetPatientChargePolicyCommand command, CancellationToken cancellationToken)
+        => (await sender.Send(command, cancellationToken)).ToActionResult(this);
+
+    /// <summary>One credit note for the medication returned after the invoice and not yet credited.</summary>
+    [HttpPost("invoices/{salesInvoiceId:guid}/credit-returns")]
+    public async Task<IActionResult> CreditReturns(Guid salesInvoiceId, CancellationToken cancellationToken)
+        => (await sender.Send(new CreditReturnedPatientChargesCommand(salesInvoiceId), cancellationToken)).ToActionResult(this);
 }
 
 public sealed record UpdateBillableServiceRequest(

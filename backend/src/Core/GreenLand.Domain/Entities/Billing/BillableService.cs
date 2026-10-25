@@ -11,6 +11,9 @@ public enum BillableServiceCategory
     Nursing,
     Room,
     Other,
+
+    /// <summary>Medication dispensed by the pharmacy; charged from the dispensed item, never from a service.</summary>
+    Pharmacy,
 }
 
 /// <summary>

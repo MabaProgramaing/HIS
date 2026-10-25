@@ -1,5 +1,6 @@
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Emr;
+using GreenLand.Domain.Entities.Inventory;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -63,6 +64,11 @@ public sealed class PatientChargeConfiguration : IEntityTypeConfiguration<Patien
         builder.Property(x => x.Description).IsRequired().HasMaxLength(PatientCharge.MaxDescriptionLength);
         builder.Property(x => x.Quantity).HasPrecision(18, 3);
         builder.Property(x => x.UnitPrice).HasPrecision(18, 2);
+        // Sentinel true: an unpriced (false) charge is always written; the default only backfills existing rows.
+        builder.Property(x => x.IsPriced).HasDefaultValue(true).HasSentinel(true);
+        builder.Property(x => x.OriginalQuantity).HasPrecision(18, 3);
+        builder.Property(x => x.CreditDueQuantity).HasPrecision(18, 3);
+        builder.Property(x => x.CreditedQuantity).HasPrecision(18, 3);
         builder.Property(x => x.SourceKey).HasMaxLength(120);
         builder.Property(x => x.VoidReason).HasMaxLength(PatientCharge.MaxReasonLength);
         builder.Property(x => x.InsurerShare).HasPrecision(18, 2);
@@ -80,7 +86,9 @@ public sealed class PatientChargeConfiguration : IEntityTypeConfiguration<Patien
         builder.HasOne<Appointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalOrder>().WithMany().HasForeignKey(x => x.ClinicalOrderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<BillableService>().WithMany().HasForeignKey(x => x.BillableServiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Item>().WithMany().HasForeignKey(x => x.InventoryItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<SalesInvoice>().WithMany().HasForeignKey(x => x.SalesInvoiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CustomerCreditNote>().WithMany().HasForeignKey(x => x.CreditNoteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ClinicalCatalogItem>().WithMany().HasForeignKey(x => x.VoidReasonItemId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PatientInsurance>().WithMany().HasForeignKey(x => x.PatientInsuranceId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<InsurancePayer>().WithMany().HasForeignKey(x => x.InsurancePayerId).OnDelete(DeleteBehavior.Restrict);
@@ -95,9 +103,25 @@ public sealed class PatientChargeConfiguration : IEntityTypeConfiguration<Patien
         builder.HasIndex(x => x.AppointmentId);
         builder.HasIndex(x => x.ClinicalOrderId);
         builder.HasIndex(x => x.SalesInvoiceId);
+        builder.HasIndex(x => x.InventoryItemId);
+        builder.HasIndex(x => x.CreditNoteId);
         builder.HasIndex(x => x.PatientInsuranceId);
         builder.HasIndex(x => new { x.InsurancePayerId, x.ClaimBatchId });
         builder.HasIndex(x => x.ClaimBatchId);
         builder.HasIndex(x => x.IsDeleted).HasFilter("\"IsDeleted\" = false");
+    }
+}
+
+public sealed class PatientChargePolicyConfiguration : IEntityTypeConfiguration<PatientChargePolicy>
+{
+    public void Configure(EntityTypeBuilder<PatientChargePolicy> builder)
+    {
+        builder.ToTable("PatientChargePolicies", "billing");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.CreatedAt).IsRequired();
+        builder.Property(x => x.RowVersion).IsConcurrencyToken();
+
+        builder.HasOne<PriceList>().WithMany().HasForeignKey(x => x.DefaultPriceListId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<TaxCode>().WithMany().HasForeignKey(x => x.DefaultTaxCodeId).OnDelete(DeleteBehavior.Restrict);
     }
 }

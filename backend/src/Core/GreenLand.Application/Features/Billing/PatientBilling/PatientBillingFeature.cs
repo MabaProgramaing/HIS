@@ -31,12 +31,13 @@ public sealed record BillableServiceDto(
     string? OrderableKind = null, Guid? OrderableDefinitionId = null, string? Orderable = null);
 
 public sealed record PatientChargeDto(
-    Guid Id, Guid BillableServiceId, string ServiceCode, string Description, string? DescriptionAr, string Category,
+    Guid Id, Guid? BillableServiceId, string ServiceCode, string Description, string? DescriptionAr, string Category,
     decimal Quantity, decimal UnitPrice, decimal Amount, string Status, Guid? EncounterId, Guid? AppointmentId,
     DateTimeOffset ChargedAt, Guid? SalesInvoiceId, string? InvoiceNumber, string? VoidReason, bool Automatic,
     Guid? ClinicalOrderId = null, decimal InsurerShare = 0, decimal PatientShare = 0, decimal CopayAmount = 0,
     string? ApprovalNumber = null, bool NeedsApproval = false, string? ClaimStatus = null, decimal ClaimRejectedAmount = 0,
-    string? ClaimRejectionReason = null);
+    string? ClaimRejectionReason = null, Guid? InventoryItemId = null, bool IsPriced = true,
+    decimal CreditDueQuantity = 0, decimal CreditedQuantity = 0);
 
 public sealed record PatientInvoiceDto(
     Guid Id, string Number, DateOnly InvoiceDate, string Status, decimal Amount, decimal AmountPaid, decimal Balance, string? CurrencyCode);
@@ -155,7 +156,8 @@ public sealed class BillableServiceFieldsValidator : AbstractValidator<IBillable
     {
         RuleFor(x => x.NameEn).NotEmpty().MaximumLength(BillableService.MaxNameLength);
         RuleFor(x => x.NameAr).MaximumLength(BillableService.MaxNameLength);
-        RuleFor(x => x.Category).IsInEnum();
+        RuleFor(x => x.Category).IsInEnum()
+            .NotEqual(BillableServiceCategory.Pharmacy).WithMessage("Medication is charged from the pharmacy's dispensed items, not as a service.");
         RuleFor(x => x.Price).GreaterThanOrEqualTo(0).PrecisionScale(18, 2, true);
         RuleFor(x => x.DepartmentItemId).Null()
             .When(x => x.Category != BillableServiceCategory.Consultation)
@@ -560,12 +562,16 @@ public sealed class GetPatientBillingQueryHandler(IApplicationDbContext dbContex
         if (!await dbContext.Patients.AsNoTracking().AnyAsync(p => p.Id == request.PatientId, cancellationToken))
             return Result.Failure<PatientBillingDto>(Error.NotFound("Patient.NotFound", "The patient was not found."));
 
-        var charges = await dbContext.PatientCharges.AsNoTracking()
+        var rows = await dbContext.PatientCharges.AsNoTracking()
             .Where(c => c.PatientId == request.PatientId)
-            .Join(dbContext.BillableServices.AsNoTracking(), c => c.BillableServiceId, s => s.Id, (c, s) => new { Charge = c, s.Code, s.NameAr })
-            .GroupJoin(dbContext.SalesInvoices.AsNoTracking(), x => x.Charge.SalesInvoiceId, i => i.Id, (x, i) => new { x, i })
-            .SelectMany(x => x.i.DefaultIfEmpty(), (x, i) => new { x.x.Charge, x.x.Code, x.x.NameAr, InvoiceNumber = i == null ? null : i.Number })
+            .GroupJoin(dbContext.SalesInvoices.AsNoTracking(), c => c.SalesInvoiceId, i => i.Id, (c, i) => new { c, i })
+            .SelectMany(x => x.i.DefaultIfEmpty(), (x, i) => new { Charge = x.c, InvoiceNumber = i == null ? null : i.Number })
             .ToListAsync(cancellationToken);
+
+        var codes = await PatientChargeCodes.LoadAsync(dbContext, [.. rows.Select(r => r.Charge)], cancellationToken);
+        var charges = rows
+            .Select(r => new { r.Charge, codes.GetValueOrDefault(r.Charge.Id)?.Code, codes.GetValueOrDefault(r.Charge.Id)?.NameAr, r.InvoiceNumber })
+            .ToList();
 
         // Pending charges show the split they would get if invoiced now; invoiced ones show the split they got.
         var terms = await InsuranceSplitter.TermsForAsync(dbContext, request.PatientId, cancellationToken);
@@ -611,14 +617,15 @@ public sealed class GetPatientBillingQueryHandler(IApplicationDbContext dbContex
                 var copay = charge.Status == PatientChargeStatus.Pending ? preview.GetValueOrDefault(charge.Id)?.CopayAmount ?? 0 : charge.CopayAmount;
 
                 return new PatientChargeDto(
-                    charge.Id, charge.BillableServiceId, c.Code, charge.Description, c.NameAr, charge.Category.ToString(),
+                    charge.Id, charge.BillableServiceId, c.Code ?? string.Empty, charge.Description, c.NameAr, charge.Category.ToString(),
                     charge.Quantity, charge.UnitPrice, charge.Amount, charge.Status.ToString(), charge.EncounterId,
                     charge.AppointmentId, charge.ChargedAt, charge.SalesInvoiceId, c.InvoiceNumber, charge.VoidReason,
                     charge.SourceKey is not null, charge.ClinicalOrderId,
                     insurer, charge.Status == PatientChargeStatus.Voided ? 0 : charge.Amount - insurer, copay,
                     charge.ApprovalNumber, InsuranceSplitter.NeedsApproval(terms, charge),
                     InsuranceClaims.StatusOf(charge, charge.ClaimBatchId is { } batch ? batchStatuses.GetValueOrDefault(batch) : null),
-                    charge.ClaimRejectedAmount, charge.ClaimRejectionReason);
+                    charge.ClaimRejectedAmount, charge.ClaimRejectionReason, charge.InventoryItemId, charge.IsPriced,
+                    charge.CreditDueQuantity, charge.CreditedQuantity);
             })
             .ToList();
 
@@ -741,6 +748,12 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
             if (charges.Any(c => c.Status != PatientChargeStatus.Pending))
                 return Result.Failure<(Guid?, decimal)>(Error.Conflict("PatientBilling.NotPending", "Only pending charges can be invoiced."));
 
+            // Dispensed medication the price list could not price at capture is priced now, or nothing is invoiced.
+            var priced = await PharmacyChargePricing.PriceAllAsync(dbContext, charges, today, ct);
+
+            if (priced.IsFailure)
+                return Result.Failure<(Guid?, decimal)>(priced.FirstError);
+
             // The insurer's shares are claimed from the payer later; the patient is invoiced for the rest.
             var terms = await InsuranceSplitter.TermsForAsync(dbContext, request.PatientId, ct);
             var splits = await InsuranceSplitter.SplitAsync(dbContext, terms, charges, ct);
@@ -769,20 +782,32 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
                 await unitOfWork.SaveChangesAsync(ct);
             }
 
+            var serviceIds = charges.Select(c => c.BillableServiceId).OfType<Guid>().ToList();
             var revenueAccounts = await dbContext.BillableServices.AsNoTracking()
-                .Where(s => charges.Select(c => c.BillableServiceId).Contains(s.Id))
+                .Where(s => serviceIds.Contains(s.Id))
                 .ToDictionaryAsync(s => s.Id, s => s.RevenueAccountId, ct);
 
+            // Medication lines carry the dispensed item and the patient-charge tax code; services post to their own revenue account.
+            var medicationTaxCodeId = (await PharmacyChargePricing.PolicyAsync(dbContext, ct))?.DefaultTaxCodeId;
+
             // A self-pay charge is invoiced as charged; an insured one as one unit of the patient's share.
-            var lines = charges
+            var billed = charges
                 .Where(c => PatientShareOf(c) > 0)
                 .OrderBy(c => c.ChargedAt)
-                .Select(c => splits.GetValueOrDefault(c.Id) is { InsurerShare: > 0 }
-                    ? new SalesInvoiceLineInput(
-                        null, $"{c.Description} - patient share", 1, PatientShareOf(c), null, 0m,
-                        revenueAccounts.GetValueOrDefault(c.BillableServiceId), null, null)
-                    : new SalesInvoiceLineInput(
-                        null, c.Description, c.Quantity, c.UnitPrice, null, 0m, revenueAccounts.GetValueOrDefault(c.BillableServiceId), null, null))
+                .ToList();
+
+            var lines = billed
+                .Select(c =>
+                {
+                    var revenueAccountId = c.BillableServiceId is { } serviceId ? revenueAccounts.GetValueOrDefault(serviceId) : null;
+                    var taxCodeId = c.InventoryItemId is null ? null : medicationTaxCodeId;
+
+                    return splits.GetValueOrDefault(c.Id) is { InsurerShare: > 0 }
+                        ? new SalesInvoiceLineInput(
+                            c.InventoryItemId, $"{c.Description} - patient share", 1, PatientShareOf(c), null, 0m, revenueAccountId, taxCodeId, null)
+                        : new SalesInvoiceLineInput(
+                            c.InventoryItemId, c.Description, c.Quantity, c.UnitPrice, null, 0m, revenueAccountId, taxCodeId, null);
+                })
                 .ToList();
 
             var created = await sender.Send(
@@ -796,8 +821,10 @@ public sealed class InvoicePatientChargesCommandHandler(IUnitOfWork unitOfWork, 
 
             foreach (var charge in charges)
             {
-                // A charge the insurer covers in full is not on the patient's invoice.
-                charge.MarkInvoiced(PatientShareOf(charge) > 0 ? created.Value : null, splits.GetValueOrDefault(charge.Id));
+                // A charge the insurer covers in full is not on the patient's invoice; the others are its lines, in order.
+                var lineIndex = billed.IndexOf(charge);
+                charge.MarkInvoiced(
+                    lineIndex >= 0 ? created.Value : null, splits.GetValueOrDefault(charge.Id), lineIndex >= 0 ? lineIndex + 1 : null);
                 unitOfWork.Repository<PatientCharge>().Update(charge);
             }
 

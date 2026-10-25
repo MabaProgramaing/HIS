@@ -940,6 +940,8 @@ public interface IApplicationDbContext
 
     DbSet<PatientCharge> PatientCharges { get; }
 
+    DbSet<PatientChargePolicy> PatientChargePolicies { get; }
+
     DbSet<InsurancePayer> InsurancePayers { get; }
 
     DbSet<PayerPlan> PayerPlans { get; }
