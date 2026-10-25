@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EssService } from '../ess/ess.service';
 import {
@@ -25,12 +27,12 @@ import { ExpenseClaimService } from './expense-claims.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableComponent,
     InputComponent,
     SkeletonComponent,
     ReactiveFormsModule,
     FormsModule,
     SelectModule,
-    TableModule,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -105,35 +107,14 @@ import { ExpenseClaimService } from './expense-claims.service';
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'expenseClaims.detail.linesTitle' | translate }}</div>
-
-            <p-table [value]="lines()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'expenseClaims.detail.category' | translate }}</th>
-                  <th>{{ 'expenseClaims.detail.amount' | translate }}</th>
-                  <th>{{ 'expenseClaims.detail.currency' | translate }}</th>
-                  <th>{{ 'expenseClaims.detail.description' | translate }}</th>
-                  @if (c.status === 'Draft') { <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th> }
-                </tr>
-              </ng-template>
-              <ng-template #body let-l>
-                <tr>
-                  <td>{{ categoryLabels()[l.category] ?? l.category }}</td>
-                  <td>{{ l.amount }}</td>
-                  <td>{{ l.currency }}</td>
-                  <td>{{ l.description ?? '—' }}</td>
-                  @if (c.status === 'Draft') {
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="removeLine(l)">{{ 'expenseClaims.detail.remove' | translate }}</gl-button>
-                    </td>
-                  }
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="privilege-detail__empty">{{ 'expenseClaims.detail.noLines' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table
+              [items]="lines()"
+              [columns]="lineColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'expenseClaims.detail.linesTitle' | translate"
+              [rowActions]="lineRowActions()"
+            />
 
             @if (c.status === 'Draft') {
               <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="master-data-page__form">
@@ -232,6 +213,29 @@ export class ExpenseClaimDetailPage {
       EXPENSE_REIMBURSEMENT_STATUSES.map((s) => [s.name, this.translate.instant(`expenseClaims.reimbursementStatuses.${s.translationKey}`)]),
     );
   });
+  protected readonly lineColumns = computed<DataTableColumn<ExpenseClaimLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'category', header: this.translate.instant('expenseClaims.detail.category'), alwaysVisible: true, cell: (row) => this.categoryLabels()[row.category] ?? row.category },
+      { key: 'amount', header: this.translate.instant('expenseClaims.detail.amount'), cell: (row) => String(row.amount) },
+      { key: 'currency', header: this.translate.instant('expenseClaims.detail.currency'), cell: (row) => row.currency },
+      { key: 'description', header: this.translate.instant('expenseClaims.detail.description'), cell: (row) => row.description ?? '—' },
+    ];
+  });
+
+  protected readonly lineRowActions = computed<DataTableRowAction<ExpenseClaimLine>[]>(() => {
+    this.translate.currentLang();
+    const isDraft = this.claim()?.status === 'Draft';
+    return [
+      {
+        icon: 'pi pi-trash',
+        label: this.translate.instant('expenseClaims.detail.remove'),
+        visible: () => isDraft,
+        onClick: (line) => this.removeLine(line),
+      },
+    ];
+  });
+
   protected readonly claim = signal<ExpenseClaim | null>(null);
   protected readonly lines = signal<ExpenseClaimLine[]>([]);
   protected readonly approvals = signal<ExpenseClaimApproval[]>([]);

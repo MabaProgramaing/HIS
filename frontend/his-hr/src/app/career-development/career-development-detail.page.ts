@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, SkeletonComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { COMPETENCY_LEVELS } from '../competencies/competency.models';
 import { Employee } from '../employees/employee.models';
@@ -18,6 +20,7 @@ import {
   CareerDevelopmentGapAnalysis,
   CareerDevelopmentPlan,
   COMPETENCY_ASSESSMENT_STATUSES,
+  CompetencyGap,
   DEVELOPMENT_ACTIVITY_STATUSES,
   DevelopmentActivity,
 } from './career-development.models';
@@ -29,12 +32,13 @@ import { CareerDevelopmentService } from './career-development.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     InputComponent,
     SkeletonComponent,
     ReactiveFormsModule,
     FormsModule,
     SelectModule,
-    TableModule,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -105,39 +109,29 @@ import { CareerDevelopmentService } from './career-development.service';
           }
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'careerDevelopment.detail.activities' | translate }}</div>
-            <p-table [value]="p.activities" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'careerDevelopment.detail.description' | translate }}</th>
-                  <th>{{ 'careerDevelopment.detail.targetDate' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="p.activities"
+              [columns]="activityColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'careerDevelopment.detail.activities' | translate"
+            >
+              <ng-template glCell="status" let-a>
+                <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(a.status)">{{ activityStatusLabel(a.status) }}</span>
               </ng-template>
-              <ng-template #body let-a>
-                <tr>
-                  <td>{{ a.description }}</td>
-                  <td>{{ a.targetDate }}</td>
-                  <td><span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(a.status)">{{ activityStatusLabel(a.status) }}</span></td>
-                  <td class="master-data-page__actions-col">
-                    @if (a.status === 'Planned') {
-                      <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="startActivity(a)">
-                        {{ 'careerDevelopment.detail.start' | translate }}
-                      </gl-button>
-                    }
-                    @if (a.status === 'InProgress') {
-                      <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="completeActivity(a)">
-                        {{ 'careerDevelopment.detail.complete' | translate }}
-                      </gl-button>
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="actions" let-a>
+                @if (a.status === 'Planned') {
+                  <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="startActivity(a)">
+                    {{ 'careerDevelopment.detail.start' | translate }}
+                  </gl-button>
+                }
+                @if (a.status === 'InProgress') {
+                  <gl-button variant="ghost" [loading]="workingActivityId() === a.id" (pressed)="completeActivity(a)">
+                    {{ 'careerDevelopment.detail.complete' | translate }}
+                  </gl-button>
+                }
               </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="privilege-detail__empty">{{ 'careerDevelopment.detail.noActivities' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
 
           <section class="contract-form__card">
@@ -179,31 +173,11 @@ import { CareerDevelopmentService } from './career-development.service';
             </div>
 
             @if (gapAnalysis(); as gap) {
-              <p-table [value]="gap.competencies" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'careerDevelopment.detail.competency' | translate }}</th>
-                    <th>{{ 'careerDevelopment.detail.mandatory' | translate }}</th>
-                    <th>{{ 'careerDevelopment.detail.employeeStatus' | translate }}</th>
-                    <th>{{ 'competencies.fields.requiredLevel' | translate }}</th>
-                    <th>{{ 'competencies.fields.achievedLevel' | translate }}</th>
-                    <th>{{ 'careerDevelopment.detail.gap' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="gap.competencies" [columns]="gapColumns()" [lazy]="false" [rowKey]="'competencyId'">
+                <ng-template glCell="employeeStatus" let-c>
+                  <span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(c.employeeStatus)">{{ competencyStatusLabel(c.employeeStatus) }}</span>
                 </ng-template>
-                <ng-template #body let-c>
-                  <tr>
-                    <td>{{ c.competencyName }}</td>
-                    <td>{{ (c.isMandatory ? 'careerDevelopment.detail.yes' : 'careerDevelopment.detail.no') | translate }}</td>
-                    <td><span class="contract-form__badge" [class]="'contract-form__badge--' + badgeTone(c.employeeStatus)">{{ competencyStatusLabel(c.employeeStatus) }}</span></td>
-                    <td>{{ competencyLevelLabel(c.requiredLevel) }}</td>
-                    <td>{{ c.achievedLevel ? competencyLevelLabel(c.achievedLevel) : '—' }}</td>
-                    <td>{{ (c.isGap ? 'careerDevelopment.detail.gap' : 'careerDevelopment.detail.ok') | translate }}</td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="6" class="privilege-detail__empty">{{ 'careerDevelopment.detail.noCompetencyRequirements' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
 
               @if (gap.competencies.length > 0) {
                 <div class="master-data-page__form-actions">
@@ -266,6 +240,28 @@ export class CareerDevelopmentDetailPage {
     this.translate.currentLang();
     const status = CAREER_DEVELOPMENT_PLAN_STATUSES.find((s) => s.name === this.plan()?.status);
     return status ? this.translate.instant(`careerDevelopment.statuses.${status.translationKey}`) : (this.plan()?.status ?? '');
+  });
+
+  protected readonly activityColumns = computed<DataTableColumn<DevelopmentActivity>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'description', header: this.translate.instant('careerDevelopment.detail.description'), alwaysVisible: true, cell: (row) => row.description },
+      { key: 'targetDate', header: this.translate.instant('careerDevelopment.detail.targetDate'), cell: (row) => row.targetDate },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'actions', header: this.translate.instant('common.actions'), exportable: false },
+    ];
+  });
+
+  protected readonly gapColumns = computed<DataTableColumn<CompetencyGap>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'competencyName', header: this.translate.instant('careerDevelopment.detail.competency'), alwaysVisible: true, cell: (row) => row.competencyName },
+      { key: 'isMandatory', header: this.translate.instant('careerDevelopment.detail.mandatory'), cell: (row) => this.translate.instant(row.isMandatory ? 'careerDevelopment.detail.yes' : 'careerDevelopment.detail.no') },
+      { key: 'employeeStatus', header: this.translate.instant('careerDevelopment.detail.employeeStatus'), exportable: false },
+      { key: 'requiredLevel', header: this.translate.instant('competencies.fields.requiredLevel'), cell: (row) => this.competencyLevelLabel(row.requiredLevel) },
+      { key: 'achievedLevel', header: this.translate.instant('competencies.fields.achievedLevel'), cell: (row) => (row.achievedLevel ? this.competencyLevelLabel(row.achievedLevel) : '—') },
+      { key: 'isGap', header: this.translate.instant('careerDevelopment.detail.gap'), cell: (row) => this.translate.instant(row.isGap ? 'careerDevelopment.detail.gap' : 'careerDevelopment.detail.ok') },
+    ];
   });
 
   protected gapEmployeeId: string | null = null;

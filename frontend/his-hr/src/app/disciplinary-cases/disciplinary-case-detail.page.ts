@@ -1,10 +1,12 @@
 ﻿import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SelectComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, SelectComponent,
+  SkeletonComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -26,11 +28,12 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     InputComponent,
     SelectComponent,
     SkeletonComponent,
     FormsModule,
-    TableModule,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -231,32 +234,25 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
             }
 
             <section class="contract-form__card">
-              <div class="contract-form__section-title">{{ 'common.actions' | translate }}</div>
-              <p-table [value]="actions()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.type' | translate }}</th>
-                    <th>{{ 'disciplinaryCases.detail.description' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table
+                [items]="actions()"
+                [columns]="actionColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'common.actions' | translate"
+              >
+                <ng-template glCell="description" let-a>
+                  {{ a.description }}
+                  @if (a.suspensionStartDate) { <br />({{ a.suspensionStartDate }} – {{ a.suspensionEndDate }}) }
+                  @if (a.hrRejectionReason) { <br />{{ 'disciplinaryCases.detail.rejected' | translate }}: {{ a.hrRejectionReason }} }
+                  @if (a.appealReason) { <br />{{ 'disciplinaryCases.detail.appeal' | translate }}: {{ a.appealReason }} }
+                  @if (a.appealOutcome) {
+                    <br />{{ 'disciplinaryCases.detail.appealOutcome' | translate }}: {{ appealOutcomeKey(a.appealOutcome) | translate }}
+                    @if (a.appealNotes) { — {{ a.appealNotes }} }
+                  }
                 </ng-template>
-                <ng-template #body let-a>
-                  <tr>
-                    <td>{{ actionTypeKey(a.actionType) | translate }}</td>
-                    <td>
-                      {{ a.description }}
-                      @if (a.suspensionStartDate) { <br />({{ a.suspensionStartDate }} – {{ a.suspensionEndDate }}) }
-                      @if (a.hrRejectionReason) { <br />{{ 'disciplinaryCases.detail.rejected' | translate }}: {{ a.hrRejectionReason }} }
-                      @if (a.appealReason) { <br />{{ 'disciplinaryCases.detail.appeal' | translate }}: {{ a.appealReason }} }
-                      @if (a.appealOutcome) {
-                        <br />{{ 'disciplinaryCases.detail.appealOutcome' | translate }}: {{ appealOutcomeKey(a.appealOutcome) | translate }}
-                        @if (a.appealNotes) { — {{ a.appealNotes }} }
-                      }
-                    </td>
-                    <td>{{ actionStatusKey(a.status) | translate }}</td>
-                    <td class="master-data-page__actions-col">
-                      @if (activeActionRowId() === a.id && activeActionRowKind() === 'approve') {
+                <ng-template glCell="actions" let-a>
+                  @if (activeActionRowId() === a.id && activeActionRowKind() === 'approve') {
                         <div class="contract-form__row">
                           <!--
                             No approver field (HIS-179). This used to be a free-text box whose contents the
@@ -327,13 +323,8 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
                           </gl-button>
                         }
                       }
-                    </td>
-                  </tr>
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="4" class="privilege-detail__empty">{{ 'disciplinaryCases.detail.noActions' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           }
         </div>
@@ -374,6 +365,16 @@ export class DisciplinaryCaseDetailPage {
     }));
   });
   protected readonly activeTab = signal<'overview' | 'actions'>('overview');
+  protected readonly actionColumns = computed<DataTableColumn<DisciplinaryAction>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'type', header: this.translate.instant('common.type'), alwaysVisible: true, cell: (row) => this.translate.instant(this.actionTypeKey(row.actionType)) },
+      { key: 'description', header: this.translate.instant('disciplinaryCases.detail.description'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.actionStatusKey(row.status)) },
+      { key: 'actions', header: this.translate.instant('common.actions'), exportable: false },
+    ];
+  });
+
   protected readonly disciplinaryCase = signal<DisciplinaryCase | null>(null);
   protected readonly actions = signal<DisciplinaryAction[]>([]);
   protected readonly employees = signal<Employee[]>([]);

@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, SkeletonComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { TableModule } from 'primeng/table';
 import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EXPOSURE_INCIDENT_STATUSES, EXPOSURE_TYPES, ExposureFollowUpTest, ExposureIncident } from './exposure-incidents.models';
@@ -16,10 +18,11 @@ import { ExposureIncidentService } from './exposure-incidents.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     InputComponent,
     SkeletonComponent,
     FormsModule,
-    TableModule,
     CheckboxModule,
     HrNavComponent,
     TranslatePipe,
@@ -180,38 +183,25 @@ import { ExposureIncidentService } from './exposure-incidents.service';
           </section>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'exposureIncidents.detail.followUpTests' | translate }}</div>
-            <p-table [value]="followUpTests()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'exposureIncidents.detail.columnType' | translate }}</th>
-                  <th>{{ 'exposureIncidents.detail.columnDate' | translate }}</th>
-                  <th>{{ 'exposureIncidents.detail.columnResult' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="followUpTests()"
+              [columns]="followUpTestColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'exposureIncidents.detail.followUpTests' | translate"
+            >
+              <ng-template glCell="actions" let-t>
+                @if (recordingResultId() === t.id) {
+                  <div class="contract-form__row">
+                    <gl-input [label]="'exposureIncidents.detail.result' | translate" [(ngModel)]="resultInput" [ngModelOptions]="{ standalone: true }" />
+                    <gl-button [loading]="savingResult()" [disabled]="!resultInput" (pressed)="recordResult(t)">{{ 'common.save' | translate }}</gl-button>
+                    <gl-button variant="secondary" (pressed)="cancelRecordResult()">{{ 'common.cancel' | translate }}</gl-button>
+                  </div>
+                } @else if (!t.result) {
+                  <gl-button variant="ghost" (pressed)="startRecordResult(t)">{{ 'exposureIncidents.detail.recordResult' | translate }}</gl-button>
+                }
               </ng-template>
-              <ng-template #body let-t>
-                <tr>
-                  <td>{{ t.testType }}</td>
-                  <td>{{ t.testDate }}</td>
-                  <td>{{ t.result ?? '—' }}</td>
-                  <td class="master-data-page__actions-col">
-                    @if (recordingResultId() === t.id) {
-                      <div class="contract-form__row">
-                        <gl-input [label]="'exposureIncidents.detail.result' | translate" [(ngModel)]="resultInput" [ngModelOptions]="{ standalone: true }" />
-                        <gl-button [loading]="savingResult()" [disabled]="!resultInput" (pressed)="recordResult(t)">{{ 'common.save' | translate }}</gl-button>
-                        <gl-button variant="secondary" (pressed)="cancelRecordResult()">{{ 'common.cancel' | translate }}</gl-button>
-                      </div>
-                    } @else if (!t.result) {
-                      <gl-button variant="ghost" (pressed)="startRecordResult(t)">{{ 'exposureIncidents.detail.recordResult' | translate }}</gl-button>
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="privilege-detail__empty">{{ 'exposureIncidents.detail.noFollowUpTests' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       } @else {
@@ -237,6 +227,16 @@ export class ExposureIncidentDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
+
+  protected readonly followUpTestColumns = computed<DataTableColumn<ExposureFollowUpTest>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'type', header: this.translate.instant('exposureIncidents.detail.columnType'), alwaysVisible: true, cell: (row) => row.testType },
+      { key: 'date', header: this.translate.instant('exposureIncidents.detail.columnDate'), cell: (row) => row.testDate },
+      { key: 'result', header: this.translate.instant('exposureIncidents.detail.columnResult'), cell: (row) => row.result ?? '—' },
+      { key: 'actions', header: this.translate.instant('common.actions'), exportable: false },
+    ];
+  });
 
   protected readonly incident = signal<ExposureIncident | null>(null);
   protected readonly followUpTests = signal<ExposureFollowUpTest[]>([]);
