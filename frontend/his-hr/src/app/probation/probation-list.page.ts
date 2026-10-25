@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective, InputComponent,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -25,7 +27,8 @@ import { ProbationService } from './probation.service';
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
+    DataTableComponent,
+    DataTableFiltersDirective,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -89,39 +92,25 @@ import { ProbationService } from './probation.service';
           </section>
 
           <section class="probation-page__card">
-            <div class="probation-page__card-header">
-              <h2 class="probation-page__card-title">{{ 'probation.list.recordsTitle' | translate }}</h2>
-              <label class="probation-page__toggle" for="probation-open-only">
-                <p-checkbox inputId="probation-open-only" [binary]="true" [ngModel]="openOnly()" (onChange)="toggleOpenOnly()" />
-                {{ 'probation.list.openOnly' | translate }}
-              </label>
-            </div>
-
-            <p-table [value]="records()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'probation.list.employee' | translate }}</th>
-                  <th>{{ 'probation.list.startColumn' | translate }}</th>
-                  <th>{{ 'probation.list.currentEnd' | translate }}</th>
-                  <th>{{ 'probation.list.extensions' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="records()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'probation.list.recordsTitle' | translate"
+              [showFiltersButton]="true"
+              [activeFilterSummary]="activeFilterSummary()"
+              (clearFilters)="openOnly.set(false); load()"
+              (rowClick)="openRecord($event)"
+            >
+              <ng-template glFilters>
+                <label class="probation-page__toggle" for="probation-open-only">
+                  <p-checkbox inputId="probation-open-only" [binary]="true" [ngModel]="openOnly()" (onChange)="toggleOpenOnly()" />
+                  {{ 'probation.list.openOnly' | translate }}
+                </label>
               </ng-template>
-              <ng-template #body let-record>
-                <tr (click)="openRecord(record)" class="probation-page__row">
-                  <td class="probation-page__code">{{ record.employeeName }} ({{ record.employeeNumber }})</td>
-                  <td>{{ record.startDate }}</td>
-                  <td>{{ record.currentEndDate }}</td>
-                  <td>{{ record.extensionCount }}</td>
-                  <td>
-                    <span class="probation-page__status" [attr.data-status]="record.status">{{ ('probation.statuses.' + statusKey(record.status)) | translate }}</span>
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="probation-page__empty">{{ 'probation.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -146,6 +135,24 @@ export class ProbationListPage {
   protected readonly records = signal<ProbationRecordSummary[]>([]);
   protected readonly starting = signal(false);
   protected readonly openOnly = signal(true);
+
+  protected readonly activeFilterSummary = computed(() => (this.openOnly() ? [this.translate.instant('probation.list.openOnly')] : []));
+
+  protected readonly columns = computed<DataTableColumn<ProbationRecordSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'employee',
+        header: this.translate.instant('probation.list.employee'),
+        alwaysVisible: true,
+        cell: (row) => `${row.employeeName} (${row.employeeNumber})`,
+      },
+      { key: 'start', header: this.translate.instant('probation.list.startColumn'), cell: (row) => row.startDate },
+      { key: 'currentEnd', header: this.translate.instant('probation.list.currentEnd'), cell: (row) => row.currentEndDate },
+      { key: 'extensions', header: this.translate.instant('probation.list.extensions'), cell: (row) => String(row.extensionCount) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant('probation.statuses.' + this.statusKey(row.status)) },
+    ];
+  });
 
   protected readonly startForm = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],
@@ -200,7 +207,7 @@ export class ProbationListPage {
     });
   }
 
-  private load(): void {
+  protected load(): void {
     this.probationService.list(null, null, this.openOnly(), 1, 200).subscribe((page) => this.records.set([...page.items]));
   }
 }
