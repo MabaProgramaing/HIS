@@ -1,13 +1,19 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Dispense, PharmacyOrderStatus, PharmacyQueueItem } from '../queue/queue.models';
 import { QueueService } from '../queue/queue.service';
@@ -36,6 +42,8 @@ interface PatientOption {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     FormsModule,
     RouterLink,
@@ -43,7 +51,6 @@ interface PatientOption {
     AutoCompleteModule,
     ButtonModule,
     MessageModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -124,108 +131,70 @@ interface PatientOption {
 
           <h2 class="patient-meds__section">{{ 'patientMeds.requested' | translate }}</h2>
 
-          <p-table [value]="orders()" dataKey="id" [rowHover]="true" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'products.medication' | translate }}</th>
-                <th>{{ 'queue.dose' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'patientMeds.quantity' | translate }}</th>
-                <th>{{ 'queue.received' | translate }}</th>
-                <th>{{ 'common.actions' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="orders()"
+            [columns]="orderColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [rowActions]="orderActions()"
+          >
+            <ng-template glCell="medication" let-order>
+              {{ order.medicationDisplay }}
+              <div class="patient-meds__flags">
+                @if (order.isControlled) {
+                  <p-tag severity="danger" [value]="'patientMeds.controlledFlag' | translate" />
+                }
+                @if (order.isHighAlert) {
+                  <p-tag severity="warn" [value]="'patientMeds.highAlertFlag' | translate" />
+                }
+                @if (order.openClarificationCount > 0) {
+                  <p-tag severity="warn" [value]="'patientMeds.clarification' | translate" />
+                }
+              </div>
             </ng-template>
-            <ng-template #body let-order>
-              <tr>
-                <td>
-                  {{ order.medicationDisplay }}
-                  <div class="patient-meds__flags">
-                    @if (order.isControlled) {
-                      <p-tag severity="danger" [value]="'patientMeds.controlledFlag' | translate" />
-                    }
-                    @if (order.isHighAlert) {
-                      <p-tag severity="warn" [value]="'patientMeds.highAlertFlag' | translate" />
-                    }
-                    @if (order.openClarificationCount > 0) {
-                      <p-tag severity="warn" [value]="'patientMeds.clarification' | translate" />
-                    }
-                  </div>
-                </td>
-                <td>
-                  {{ order.doseDisplay || '—' }}
-                  <div class="patient-meds__meta">{{ order.frequencyDisplay }}</div>
-                </td>
-                <td>
-                  <p-tag [severity]="statusTone(order.status)" [value]="'queue.statuses.' + order.status | translate" />
-                  @if (!order.isVerifiedForCurrentVersion) {
-                    <div class="patient-meds__meta">{{ 'patientMeds.notVerified' | translate }}</div>
-                  }
-                </td>
-                <td>
-                  @if (order.requestedQuantity !== null) {
-                    {{ order.dispensedQuantity }} / {{ order.requestedQuantity }}
-                  } @else {
-                    {{ order.dispensedQuantity }}
-                  }
-                </td>
-                <td>{{ order.receivedAt | date: 'short' }}</td>
-                <td>
-                  <a class="patient-meds__link" [routerLink]="['/queue', order.id]">{{ 'compounding.open' | translate }}</a>
-                </td>
-              </tr>
+            <ng-template glCell="dose" let-order>
+              {{ order.doseDisplay || '—' }}
+              <div class="patient-meds__meta">{{ order.frequencyDisplay }}</div>
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6" class="patient-meds__empty">{{ 'patientMeds.noOrders' | translate }}</td>
-              </tr>
+            <ng-template glCell="status" let-order>
+              <p-tag [severity]="statusTone(order.status)" [value]="'queue.statuses.' + order.status | translate" />
+              @if (!order.isVerifiedForCurrentVersion) {
+                <div class="patient-meds__meta">{{ 'patientMeds.notVerified' | translate }}</div>
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="received" let-order>
+              {{ order.receivedAt | date: 'short' }}
+            </ng-template>
+          </gl-data-table>
 
           <h2 class="patient-meds__section">{{ 'patientMeds.handedOver' | translate }}</h2>
 
-          <p-table [value]="dispenses()" dataKey="id" [rowHover]="true" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'patientMeds.dispenseNumber' | translate }}</th>
-                <th>{{ 'products.medication' | translate }}</th>
-                <th>{{ 'patientMeds.quantity' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'patientMeds.finalizedAt' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-dispense>
-              <tr>
-                <td>{{ dispense.number }}</td>
-                <td>
-                  @for (line of dispense.lines; track line.id) {
-                    <div>
-                      {{ line.medicationName }}
-                      @if (line.isSubstitution) {
-                        <p-tag severity="info" [value]="'patientMeds.substituted' | translate" />
-                      }
-                      @if (line.lotNumber) {
-                        <span class="patient-meds__meta"> · {{ line.lotNumber }}</span>
-                      }
-                    </div>
+          <gl-data-table [items]="dispenses()" [columns]="dispenseColumns()" [lazy]="false" [rowKey]="'id'">
+            <ng-template glCell="medication" let-dispense>
+              @for (line of dispense.lines; track line.id) {
+                <div>
+                  {{ line.medicationName }}
+                  @if (line.isSubstitution) {
+                    <p-tag severity="info" [value]="'patientMeds.substituted' | translate" />
                   }
-                </td>
-                <td>
-                  @for (line of dispense.lines; track line.id) {
-                    <div>{{ line.quantity }}</div>
+                  @if (line.lotNumber) {
+                    <span class="patient-meds__meta"> · {{ line.lotNumber }}</span>
                   }
-                </td>
-                <td>
-                  <p-tag [severity]="dispense.status === 'Finalized' ? 'success' : 'warn'" [value]="dispense.status" />
-                </td>
-                <td>{{ dispense.finalizedAt ? (dispense.finalizedAt | date: 'short') : '—' }}</td>
-              </tr>
+                </div>
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="5" class="patient-meds__empty">{{ 'patientMeds.noDispenses' | translate }}</td>
-              </tr>
+            <ng-template glCell="quantity" let-dispense>
+              @for (line of dispense.lines; track line.id) {
+                <div>{{ line.quantity }}</div>
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="status" let-dispense>
+              <p-tag [severity]="dispense.status === 'Finalized' ? 'success' : 'warn'" [value]="dispense.status" />
+            </ng-template>
+            <ng-template glCell="finalizedAt" let-dispense>
+              {{ dispense.finalizedAt ? (dispense.finalizedAt | date: 'short') : '—' }}
+            </ng-template>
+          </gl-data-table>
         }
       </div>
     </gl-app-shell-layout>
@@ -235,6 +204,7 @@ interface PatientOption {
 export class PatientMedicationsPage {
   private readonly queueService = inject(QueueService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
 
@@ -273,6 +243,43 @@ export class PatientMedicationsPage {
 
   protected readonly openOrders = computed(() => this.orders().filter((order) => isOpen(order.status)));
   protected readonly controlledCount = computed(() => this.orders().filter((order) => order.isControlled).length);
+
+  protected readonly orderColumns = computed<DataTableColumn<PharmacyQueueItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true },
+      { key: 'dose', header: this.translate.instant('queue.dose'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      {
+        key: 'quantity',
+        header: this.translate.instant('patientMeds.quantity'),
+        cell: (order) => (order.requestedQuantity !== null ? `${order.dispensedQuantity} / ${order.requestedQuantity}` : `${order.dispensedQuantity}`),
+      },
+      { key: 'received', header: this.translate.instant('queue.received'), exportable: false },
+    ];
+  });
+
+  protected readonly orderActions = computed<DataTableRowAction<PharmacyQueueItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-arrow-right',
+        label: this.translate.instant('compounding.open'),
+        onClick: (order) => this.router.navigate(['/queue', order.id]),
+      },
+    ];
+  });
+
+  protected readonly dispenseColumns = computed<DataTableColumn<Dispense>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('patientMeds.dispenseNumber'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'medication', header: this.translate.instant('products.medication'), exportable: false },
+      { key: 'quantity', header: this.translate.instant('patientMeds.quantity'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'finalizedAt', header: this.translate.instant('patientMeds.finalizedAt'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();

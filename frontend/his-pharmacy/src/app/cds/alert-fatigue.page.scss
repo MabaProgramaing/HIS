@@ -64,28 +64,13 @@
   }
 }
 
-.fatigue__explanation {
-  max-width: 24rem;
-}
-
-.fatigue__num {
-  text-align: end;
-}
-
 .fatigue__alert {
   color: var(--gl-color-danger-fg);
   font-weight: var(--gl-font-weight-semibold);
 }
 
-.fatigue__explanation,
 .fatigue__hint,
 .fatigue__meta {
   color: var(--gl-color-text-muted);
   font-size: var(--gl-font-size-xs, 0.75rem);
-}
-
-.fatigue__empty {
-  padding: var(--gl-space-8);
-  text-align: center;
-  color: var(--gl-color-text-muted);
 }
