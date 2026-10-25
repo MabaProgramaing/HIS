@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  FormDialogComponent, InputComponent, SelectComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -27,7 +29,9 @@ const PAGE_SIZE = 20;
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -39,83 +43,63 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="we-list">
-        <header class="we-list__header">
-          <h1>{{ 'staffingStandards.list.title' | translate }}</h1>
-          <gl-button (pressed)="openCreate()">{{ 'staffingStandards.list.new' | translate }}</gl-button>
-        </header>
-
-        <div class="we-list__filters">
-          <gl-select
-            [label]="'common.facility' | translate"
-            [ngModel]="facilityId()"
-            (ngModelChange)="onFacilityChange($event)"
-            [options]="facilities()"
-            optionLabel="name"
-            optionValue="id"
-            [placeholder]="'staffingStandards.list.allFacilities' | translate"
-            [showClear]="true"
-          />
-
-          @if (facilityId()) {
+        <gl-data-table
+          [items]="standards()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'staffingStandards.list.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="filterSummary()"
+          (clearFilters)="clearFilters()"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="openEdit($event)"
+        >
+          <gl-button toolbar-actions (pressed)="openCreate()">{{ 'staffingStandards.list.new' | translate }}</gl-button>
+          <ng-template glFilters>
             <gl-select
-              [label]="'staffingStandards.list.orgUnit' | translate"
-              [ngModel]="orgUnitId()"
-              (ngModelChange)="onOrgUnitChange($event)"
-              [options]="orgUnits()"
+              [label]="'common.facility' | translate"
+              [ngModel]="facilityId()"
+              (ngModelChange)="onFacilityChange($event)"
+              [options]="facilities()"
               optionLabel="name"
               optionValue="id"
-              [placeholder]="'staffingStandards.list.allOrgUnits' | translate"
+              [placeholder]="'staffingStandards.list.allFacilities' | translate"
               [showClear]="true"
             />
-          }
 
-          <gl-select
-            [label]="'staffingStandards.list.metricType' | translate"
-            [ngModel]="metricType()"
-            (ngModelChange)="onMetricTypeChange($event)"
-            [options]="metricTypes()"
-            optionLabel="label"
-            optionValue="value"
-            [placeholder]="'staffingStandards.list.allMetricTypes' | translate"
-            [showClear]="true"
-          />
-        </div>
+            @if (facilityId()) {
+              <gl-select
+                [label]="'staffingStandards.list.orgUnit' | translate"
+                [ngModel]="orgUnitId()"
+                (ngModelChange)="onOrgUnitChange($event)"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                [placeholder]="'staffingStandards.list.allOrgUnits' | translate"
+                [showClear]="true"
+              />
+            }
 
-        <p-table [value]="standards()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'staffingStandards.list.columnJob' | translate }}</th>
-              <th>{{ 'staffingStandards.list.orgUnit' | translate }}</th>
-              <th>{{ 'staffingStandards.list.metricType' | translate }}</th>
-              <th>{{ 'staffingStandards.list.columnUnitsPerStaff' | translate }}</th>
-              <th>{{ 'staffingStandards.list.columnEffectiveFrom' | translate }}</th>
-              <th>{{ 'staffingStandards.list.columnEffectiveTo' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+            <gl-select
+              [label]="'staffingStandards.list.metricType' | translate"
+              [ngModel]="metricType()"
+              (ngModelChange)="onMetricTypeChange($event)"
+              [options]="metricTypes()"
+              optionLabel="label"
+              optionValue="value"
+              [placeholder]="'staffingStandards.list.allMetricTypes' | translate"
+              [showClear]="true"
+            />
           </ng-template>
-          <ng-template #body let-s>
-            <tr (click)="openEdit(s)" class="we-list__row">
-              <td>{{ s.jobName }}</td>
-              <td>{{ s.orgUnitName }}</td>
-              <td>{{ metricTypeLabel(s.metricType) }}</td>
-              <td>{{ s.workloadUnitsPerStaff }}</td>
-              <td>{{ s.effectiveFrom }}</td>
-              <td>{{ s.effectiveTo ?? '—' }}</td>
-              <td><p-tag [severity]="s.isActive ? 'success' : 'secondary'" [value]="(s.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-            </tr>
+          <ng-template glCell="status" let-s>
+            <p-tag [severity]="s.isActive ? 'success' : 'secondary'" [value]="(s.isActive ? 'common.active' : 'common.inactive') | translate" />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="7" class="we-list__loading">{{ 'staffingStandards.list.noResults' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
-
-        @if (totalCount() > 0) {
-          <div class="we-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-            <span class="we-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-          </div>
-        }
+        </gl-data-table>
       </div>
 
       <gl-form-dialog
@@ -220,6 +204,32 @@ export class StaffingStandardListPage {
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
   protected readonly totalPages = signal(1);
+  protected readonly pageSize = PAGE_SIZE;
+
+  protected readonly columns = computed<DataTableColumn<StaffingStandard>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'job', header: this.translate.instant('staffingStandards.list.columnJob'), alwaysVisible: true, cell: (row) => row.jobName },
+      { key: 'orgUnit', header: this.translate.instant('staffingStandards.list.orgUnit'), cell: (row) => row.orgUnitName },
+      { key: 'metricType', header: this.translate.instant('staffingStandards.list.metricType'), cell: (row) => this.metricTypeLabel(row.metricType) },
+      { key: 'unitsPerStaff', header: this.translate.instant('staffingStandards.list.columnUnitsPerStaff'), cell: (row) => String(row.workloadUnitsPerStaff) },
+      { key: 'effectiveFrom', header: this.translate.instant('staffingStandards.list.columnEffectiveFrom'), cell: (row) => row.effectiveFrom },
+      { key: 'effectiveTo', header: this.translate.instant('staffingStandards.list.columnEffectiveTo'), cell: (row) => row.effectiveTo ?? '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly filterSummary = computed(() => {
+    this.translate.currentLang();
+    const summary: string[] = [];
+    const facilityName = this.facilities().find((f) => f.id === this.facilityId())?.name;
+    const orgUnitName = this.orgUnits().find((o) => o.id === this.orgUnitId())?.name;
+    const metricType = this.metricType();
+    if (facilityName) summary.push(facilityName);
+    if (orgUnitName) summary.push(orgUnitName);
+    if (metricType !== null) summary.push(this.metricTypeLabel(WORKLOAD_METRIC_TYPES.find((m) => m.value === metricType)?.name ?? ''));
+    return summary;
+  });
 
   protected readonly showDialog = signal(false);
   protected readonly isEditMode = signal(false);
@@ -289,18 +299,18 @@ export class StaffingStandardListPage {
     }
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
-      this.load();
-    }
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
+    this.load();
   }
 
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-      this.load();
-    }
+  protected clearFilters(): void {
+    this.facilityId.set(null);
+    this.orgUnitId.set(null);
+    this.orgUnits.set([]);
+    this.metricType.set(null);
+    this.pageNumber.set(1);
+    this.load();
   }
 
   protected openCreate(): void {

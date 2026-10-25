@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -23,7 +25,9 @@ import { PublicHolidayService } from './public-holiday.service';
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -78,68 +82,54 @@ import { PublicHolidayService } from './public-holiday.service';
           </section>
 
           <section class="master-data-page__card">
-            <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">{{ 'publicHolidays.listTitle' | translate }}</h2>
-              <label class="master-data-page__toggle" for="holidays-show-inactive">
-                <p-checkbox
-                  inputId="holidays-show-inactive"
-                  [binary]="true"
-                  [ngModel]="showInactive()"
-                  (onChange)="toggleShowInactive()"
-                />
-                {{ 'common.showInactive' | translate }}
-              </label>
-            </div>
-
-            <div class="master-data-page__filter-row">
-              <gl-input
-                [label]="'publicHolidays.from' | translate"
-                type="date"
-                placeholder="YYYY-MM-DD"
-                [ngModel]="dateFrom()"
-                (ngModelChange)="dateFrom.set($event)"
-                [ngModelOptions]="{ standalone: true }"
-              />
-              <gl-input
-                [label]="'publicHolidays.to' | translate"
-                type="date"
-                placeholder="YYYY-MM-DD"
-                [ngModel]="dateTo()"
-                (ngModelChange)="dateTo.set($event)"
-                [ngModelOptions]="{ standalone: true }"
-              />
-              <gl-button variant="secondary" (pressed)="applyFilter()">{{ 'publicHolidays.applyFilter' | translate }}</gl-button>
-            </div>
-
-            <p-table [value]="holidays()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'publicHolidays.columnDate' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'common.facility' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="holidays()"
+              [columns]="columns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'publicHolidays.listTitle' | translate"
+              [showFiltersButton]="true"
+              [activeFilterSummary]="filterSummary()"
+              (clearFilters)="clearFilters()"
+              [rowActions]="rowActions()"
+            >
+              <ng-template glFilters>
+                <label class="master-data-page__toggle" for="holidays-show-inactive">
+                  <p-checkbox
+                    inputId="holidays-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactive()"
+                    (onChange)="toggleShowInactive()"
+                  />
+                  {{ 'common.showInactive' | translate }}
+                </label>
+                <div class="master-data-page__filter-row">
+                  <gl-input
+                    [label]="'publicHolidays.from' | translate"
+                    type="date"
+                    placeholder="YYYY-MM-DD"
+                    [ngModel]="dateFrom()"
+                    (ngModelChange)="dateFrom.set($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                  <gl-input
+                    [label]="'publicHolidays.to' | translate"
+                    type="date"
+                    placeholder="YYYY-MM-DD"
+                    [ngModel]="dateTo()"
+                    (ngModelChange)="dateTo.set($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                  />
+                  <gl-button variant="secondary" (pressed)="applyFilter()">{{ 'publicHolidays.applyFilter' | translate }}</gl-button>
+                </div>
               </ng-template>
-              <ng-template #body let-holiday>
-                <tr>
-                  <td class="master-data-page__code">{{ holiday.holidayDate }}</td>
-                  <td>{{ holiday.name }}</td>
-                  <td>{{ holiday.facilityName ?? ('publicHolidays.allFacilities' | translate) }}</td>
-                  <td>{{ holidayTypeLabel(holiday.type) }}</td>
-                  <td><p-tag [severity]="holiday.isActive ? 'success' : 'secondary'" [value]="(holiday.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td class="master-data-page__actions-col">
-                    <gl-button variant="ghost" (pressed)="toggleActive(holiday)">
-                      {{ (holiday.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                    </gl-button>
-                  </td>
-                </tr>
+              <ng-template glCell="facility" let-holiday>
+                {{ holiday.facilityName ?? ('publicHolidays.allFacilities' | translate) }}
               </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">{{ 'publicHolidays.empty' | translate }}</td></tr>
+              <ng-template glCell="status" let-holiday>
+                <p-tag [severity]="holiday.isActive ? 'success' : 'secondary'" [value]="(holiday.isActive ? 'common.active' : 'common.inactive') | translate" />
               </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -165,6 +155,40 @@ export class PublicHolidaysPage {
   protected readonly showInactive = signal(false);
   protected readonly dateFrom = signal('');
   protected readonly dateTo = signal('');
+
+  protected readonly columns = computed<DataTableColumn<PublicHoliday>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'date', header: this.translate.instant('publicHolidays.columnDate'), alwaysVisible: true, cell: (row) => row.holidayDate },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'facility', header: this.translate.instant('common.facility'), exportable: false },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.holidayTypeLabel(row.type) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly filterSummary = computed(() => {
+    this.translate.currentLang();
+    const summary: string[] = [];
+    if (this.showInactive()) summary.push(this.translate.instant('common.showInactive'));
+    if (this.dateFrom() || this.dateTo()) summary.push(`${this.dateFrom() || '…'} → ${this.dateTo() || '…'}`);
+    return summary;
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<PublicHoliday>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), visible: (row) => row.isActive, onClick: (row) => this.toggleActive(row) },
+      { icon: 'pi pi-check', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleActive(row) },
+    ];
+  });
+
+  protected clearFilters(): void {
+    this.showInactive.set(false);
+    this.dateFrom.set('');
+    this.dateTo.set('');
+    this.loadHolidays();
+  }
 
   protected readonly form = this.formBuilder.nonNullable.group({
     facilityId: [null as string | null],

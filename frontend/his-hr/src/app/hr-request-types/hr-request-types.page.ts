@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { HR_REQUEST_INITIATORS, HrRequestType } from './hr-request-type.models';
@@ -13,7 +15,10 @@ import { HrRequestTypeService } from './hr-request-type.service';
 @Component({
   selector: 'his-hr-request-types-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, CheckboxModule, SelectModule, TableModule, TagModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, CheckboxModule, SelectModule,
+    DataTableCellDirective, DataTableComponent, TagModule, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -58,35 +63,18 @@ import { HrRequestTypeService } from './hr-request-type.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'hrRequestTypes.listTitle' | translate }}</h2>
-
-            <p-table [value]="requestTypes()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'hrRequestTypes.allowedInitiator' | translate }}</th>
-                  <th>{{ 'hrRequestTypes.requiresAttachment' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="requestTypes()"
+              [columns]="columns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'hrRequestTypes.listTitle' | translate"
+              [rowActions]="rowActions()"
+            >
+              <ng-template glCell="status" let-t>
+                <p-tag [severity]="t.isActive ? 'success' : 'secondary'" [value]="(t.isActive ? 'common.active' : 'common.inactive') | translate" />
               </ng-template>
-              <ng-template #body let-t>
-                <tr>
-                  <td>{{ t.code }}</td>
-                  <td>{{ t.name }}</td>
-                  <td>{{ initiatorLabel(t.allowedInitiator) }}</td>
-                  <td>{{ (t.requiresAttachment ? 'common.yes' : 'common.no') | translate }}</td>
-                  <td><p-tag [severity]="t.isActive ? 'success' : 'secondary'" [value]="(t.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td class="master-data-page__actions-col">
-                    <gl-button variant="ghost" (pressed)="toggleActive(t)">{{ (t.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">{{ 'hrRequestTypes.empty' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -106,6 +94,29 @@ export class HrRequestTypesPage {
   });
   protected readonly requestTypes = signal<HrRequestType[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<HrRequestType>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'allowedInitiator', header: this.translate.instant('hrRequestTypes.allowedInitiator'), cell: (row) => this.initiatorLabel(row.allowedInitiator) },
+      {
+        key: 'requiresAttachment',
+        header: this.translate.instant('hrRequestTypes.requiresAttachment'),
+        cell: (row) => this.translate.instant(row.requiresAttachment ? 'common.yes' : 'common.no'),
+      },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<HrRequestType>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), visible: (row) => row.isActive, onClick: (row) => this.toggleActive(row) },
+      { icon: 'pi pi-check', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleActive(row) },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],

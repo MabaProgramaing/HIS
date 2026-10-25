@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TabsModule } from 'primeng/tabs';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -22,7 +24,9 @@ type MasterDataTab = 'families' | 'grades';
     ReactiveFormsModule,
     FormsModule,
     TabsModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     CheckboxModule,
     HrNavComponent,
@@ -63,47 +67,35 @@ type MasterDataTab = 'families' | 'grades';
             </section>
 
             <section class="master-data-page__card">
-              <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">{{ 'jobMasterData.families.listTitle' | translate }}</h2>
-                <label class="master-data-page__toggle" for="job-families-show-inactive">
-                  <p-checkbox
-                    inputId="job-families-show-inactive"
-                    [binary]="true"
-                    [ngModel]="showInactiveFamilies()"
-                    (onChange)="toggleShowInactiveFamilies()"
-                  />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-
-              @if (jobFamilies().length === 0) {
-                <p class="master-data-page__empty">{{ 'jobMasterData.families.empty' | translate }}</p>
-              } @else {
-                <p-table [value]="jobFamilies()">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.code' | translate }}</th>
-                      <th>{{ 'jobMasterData.columnNameEn' | translate }}</th>
-                      <th>{{ 'jobMasterData.columnNameAr' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-family>
-                    <tr>
-                      <td class="master-data-page__code">{{ family.code }}</td>
-                      <td>{{ family.name }}</td>
-                      <td class="master-data-page__arabic gl-rtl-field">{{ family.arabicName || '—' }}</td>
-                      <td><p-tag [severity]="family.isActive ? 'success' : 'secondary'" [value]="(family.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                      <td class="master-data-page__actions-col">
-                        <gl-button variant="ghost" (pressed)="toggleFamilyActive(family)">
-                          {{ (family.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                        </gl-button>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              }
+              <gl-data-table
+                [items]="jobFamilies()"
+                [columns]="familyColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'jobMasterData.families.listTitle' | translate"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="showInactiveFamilies() ? [('common.showInactive' | translate)] : []"
+                (clearFilters)="showInactiveFamilies.set(false); loadFamilies()"
+                [rowActions]="familyRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="master-data-page__toggle" for="job-families-show-inactive">
+                    <p-checkbox
+                      inputId="job-families-show-inactive"
+                      [binary]="true"
+                      [ngModel]="showInactiveFamilies()"
+                      (onChange)="toggleShowInactiveFamilies()"
+                    />
+                    {{ 'common.showInactive' | translate }}
+                  </label>
+                </ng-template>
+                <ng-template glCell="arabicName" let-family>
+                  <span class="gl-rtl-field">{{ family.arabicName || '—' }}</span>
+                </ng-template>
+                <ng-template glCell="status" let-family>
+                  <p-tag [severity]="family.isActive ? 'success' : 'secondary'" [value]="(family.isActive ? 'common.active' : 'common.inactive') | translate" />
+                </ng-template>
+              </gl-data-table>
             </section>
           </div>
         }
@@ -128,49 +120,35 @@ type MasterDataTab = 'families' | 'grades';
             </section>
 
             <section class="master-data-page__card">
-              <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">{{ 'jobMasterData.grades.listTitle' | translate }}</h2>
-                <label class="master-data-page__toggle" for="job-grades-show-inactive">
-                  <p-checkbox
-                    inputId="job-grades-show-inactive"
-                    [binary]="true"
-                    [ngModel]="showInactiveGrades()"
-                    (onChange)="toggleShowInactiveGrades()"
-                  />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-
-              @if (jobGrades().length === 0) {
-                <p class="master-data-page__empty">{{ 'jobMasterData.grades.empty' | translate }}</p>
-              } @else {
-                <p-table [value]="jobGrades()">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.code' | translate }}</th>
-                      <th>{{ 'jobMasterData.columnNameEn' | translate }}</th>
-                      <th>{{ 'jobMasterData.grades.level' | translate }}</th>
-                      <th>{{ 'jobMasterData.columnNameAr' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-grade>
-                    <tr>
-                      <td class="master-data-page__code">{{ grade.code }}</td>
-                      <td>{{ grade.name }}</td>
-                      <td>{{ grade.level }}</td>
-                      <td class="master-data-page__arabic gl-rtl-field">{{ grade.arabicName || '—' }}</td>
-                      <td><p-tag [severity]="grade.isActive ? 'success' : 'secondary'" [value]="(grade.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                      <td class="master-data-page__actions-col">
-                        <gl-button variant="ghost" (pressed)="toggleGradeActive(grade)">
-                          {{ (grade.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                        </gl-button>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              }
+              <gl-data-table
+                [items]="jobGrades()"
+                [columns]="gradeColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'jobMasterData.grades.listTitle' | translate"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="showInactiveGrades() ? [('common.showInactive' | translate)] : []"
+                (clearFilters)="showInactiveGrades.set(false); loadGrades()"
+                [rowActions]="gradeRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="master-data-page__toggle" for="job-grades-show-inactive">
+                    <p-checkbox
+                      inputId="job-grades-show-inactive"
+                      [binary]="true"
+                      [ngModel]="showInactiveGrades()"
+                      (onChange)="toggleShowInactiveGrades()"
+                    />
+                    {{ 'common.showInactive' | translate }}
+                  </label>
+                </ng-template>
+                <ng-template glCell="arabicName" let-grade>
+                  <span class="gl-rtl-field">{{ grade.arabicName || '—' }}</span>
+                </ng-template>
+                <ng-template glCell="status" let-grade>
+                  <p-tag [severity]="grade.isActive ? 'success' : 'secondary'" [value]="(grade.isActive ? 'common.active' : 'common.inactive') | translate" />
+                </ng-template>
+              </gl-data-table>
             </section>
           </div>
         }
@@ -211,6 +189,43 @@ export class JobMasterDataPage {
     name: ['', Validators.required],
     level: [1, [Validators.required]],
     arabicName: [''],
+  });
+
+  protected readonly familyColumns = computed<DataTableColumn<JobFamily>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('jobMasterData.columnNameEn'), cell: (row) => row.name },
+      { key: 'arabicName', header: this.translate.instant('jobMasterData.columnNameAr') },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly gradeColumns = computed<DataTableColumn<JobGrade>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('jobMasterData.columnNameEn'), cell: (row) => row.name },
+      { key: 'level', header: this.translate.instant('jobMasterData.grades.level'), cell: (row) => String(row.level) },
+      { key: 'arabicName', header: this.translate.instant('jobMasterData.columnNameAr') },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly familyRowActions = computed<DataTableRowAction<JobFamily>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), visible: (row) => row.isActive, onClick: (row) => this.toggleFamilyActive(row) },
+      { icon: 'pi pi-check', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleFamilyActive(row) },
+    ];
+  });
+
+  protected readonly gradeRowActions = computed<DataTableRowAction<JobGrade>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), visible: (row) => row.isActive, onClick: (row) => this.toggleGradeActive(row) },
+      { icon: 'pi pi-check', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleGradeActive(row) },
+    ];
   });
 
   constructor() {
@@ -300,11 +315,11 @@ export class JobMasterDataPage {
     });
   }
 
-  private loadFamilies(): void {
+  protected loadFamilies(): void {
     this.jobMasterDataService.listJobFamilies(this.showInactiveFamilies()).subscribe((families) => this.jobFamilies.set(families));
   }
 
-  private loadGrades(): void {
+  protected loadGrades(): void {
     this.jobMasterDataService.listJobGrades(this.showInactiveGrades()).subscribe((grades) => this.jobGrades.set(grades));
   }
 }

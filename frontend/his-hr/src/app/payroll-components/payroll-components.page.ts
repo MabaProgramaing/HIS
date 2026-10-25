@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EMPLOYEE_TYPES } from '../employees/employee.models';
@@ -31,7 +33,9 @@ import { PayrollComponentService } from './payroll-components.service';
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -157,48 +161,38 @@ import { PayrollComponentService } from './payroll-components.service';
           </section>
 
           <section class="master-data-page__card">
-            <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">{{ 'payrollComponents.componentsTitle' | translate }}</h2>
-              <label class="master-data-page__toggle" for="components-show-inactive">
-                <p-checkbox
-                  inputId="components-show-inactive"
-                  [binary]="true"
-                  [ngModel]="showInactive()"
-                  (onChange)="toggleShowInactive()"
-                />
-                {{ 'common.showInactive' | translate }}
-              </label>
-            </div>
-
-            <p-table [value]="components()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'payrollComponents.columnCalculation' | translate }}</th>
-                  <th>{{ 'payrollComponents.columnScope' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="components()"
+              [columns]="columns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'payrollComponents.componentsTitle' | translate"
+              [showFiltersButton]="true"
+              [activeFilterSummary]="showInactive() ? [('common.showInactive' | translate)] : []"
+              (clearFilters)="showInactive.set(false); loadComponents()"
+              [rowActions]="rowActions()"
+            >
+              <ng-template glFilters>
+                <label class="master-data-page__toggle" for="components-show-inactive">
+                  <p-checkbox
+                    inputId="components-show-inactive"
+                    [binary]="true"
+                    [ngModel]="showInactive()"
+                    (onChange)="toggleShowInactive()"
+                  />
+                  {{ 'common.showInactive' | translate }}
+                </label>
               </ng-template>
-              <ng-template #body let-c>
-                <tr>
-                  <td class="master-data-page__code">{{ c.code }}</td>
-                  <td>{{ c.name }}</td>
-                  <td>{{ componentTypeLabel(c.componentType) }}</td>
-                  <td>{{ calculationMethodLabel(c.calculationMethod) }}@if (c.sourceEventType) { ({{ sourceEventTypeLabel(c.sourceEventType) }}) }</td>
-                  <td>{{ c.facilityName ?? ('payrollComponents.allFacilities' | translate) }}@if (c.employeeType) { / {{ employeeTypeLabel(c.employeeType) }} }</td>
-                  <td><p-tag [severity]="c.isActive ? 'success' : 'secondary'" [value]="(c.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td class="master-data-page__actions-col">
-                    <gl-button variant="ghost" (pressed)="toggleActive(c)">{{ (c.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
-                  </td>
-                </tr>
+              <ng-template glCell="calculation" let-c>
+                {{ calculationMethodLabel(c.calculationMethod) }}@if (c.sourceEventType) { ({{ sourceEventTypeLabel(c.sourceEventType) }}) }
               </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="7" class="master-data-page__empty">{{ 'payrollComponents.empty' | translate }}</td></tr>
+              <ng-template glCell="scope" let-c>
+                {{ c.facilityName ?? ('payrollComponents.allFacilities' | translate) }}@if (c.employeeType) { / {{ employeeTypeLabel(c.employeeType) }} }
               </ng-template>
-            </p-table>
+              <ng-template glCell="status" let-c>
+                <p-tag [severity]="c.isActive ? 'success' : 'secondary'" [value]="(c.isActive ? 'common.active' : 'common.inactive') | translate" />
+              </ng-template>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -235,6 +229,26 @@ export class PayrollComponentsPage {
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<PayrollComponent>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.componentTypeLabel(row.componentType) },
+      { key: 'calculation', header: this.translate.instant('payrollComponents.columnCalculation'), exportable: false },
+      { key: 'scope', header: this.translate.instant('payrollComponents.columnScope'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<PayrollComponent>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), visible: (row) => row.isActive, onClick: (row) => this.toggleActive(row) },
+      { icon: 'pi pi-check', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleActive(row) },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -328,7 +342,7 @@ export class PayrollComponentsPage {
     this.loadComponents();
   }
 
-  private loadComponents(): void {
+  protected loadComponents(): void {
     this.componentService.list(null, this.showInactive()).subscribe((components) => this.components.set([...components]));
   }
 }

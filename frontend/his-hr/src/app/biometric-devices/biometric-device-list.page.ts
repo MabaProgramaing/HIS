@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  FormDialogComponent, InputComponent, SelectComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -22,7 +24,9 @@ import { BiometricDeviceService } from './biometric-device.service';
     SelectComponent,
     FormDialogComponent,
     ReactiveFormsModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -34,46 +38,29 @@ import { BiometricDeviceService } from './biometric-device.service';
       </div>
 
       <div class="contract-list">
-        <header class="contract-list__header">
-          <h1>{{ 'biometricDevices.list.title' | translate }}</h1>
-          <gl-button (pressed)="openCreate()">{{ 'biometricDevices.list.newDevice' | translate }}</gl-button>
-        </header>
-
-        <div class="contract-list__filters">
-          <gl-button variant="secondary" (pressed)="toggleShowInactive()">
-            {{ (showInactive() ? 'biometricDevices.list.hideInactive' : 'common.showInactive') | translate }}
-          </gl-button>
-        </div>
-
-        <p-table [value]="devices()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'biometricDevices.list.serial' | translate }}</th>
-              <th>{{ 'common.name' | translate }}</th>
-              <th>{{ 'common.facility' | translate }}</th>
-              <th>{{ 'biometricDevices.list.orgUnit' | translate }}</th>
-              <th>{{ 'common.type' | translate }}</th>
-              <th>{{ 'biometricDevices.list.vendor' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'biometricDevices.list.lastSync' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="devices()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'biometricDevices.list.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="showInactive() ? [('common.showInactive' | translate)] : []"
+          (clearFilters)="showInactive.set(false); load()"
+          (rowClick)="openEdit($event)"
+        >
+          <gl-button toolbar-actions (pressed)="openCreate()">{{ 'biometricDevices.list.newDevice' | translate }}</gl-button>
+          <ng-template glFilters>
+            <gl-button variant="secondary" (pressed)="toggleShowInactive()">
+              {{ (showInactive() ? 'biometricDevices.list.hideInactive' : 'common.showInactive') | translate }}
+            </gl-button>
           </ng-template>
-          <ng-template #body let-device>
-            <tr (click)="openEdit(device)" class="contract-list__row">
-              <td class="contract-list__code">{{ device.deviceSerial }}</td>
-              <td>{{ device.name }}</td>
-              <td>{{ device.facilityName }}</td>
-              <td>{{ device.orgUnitName ?? '—' }}</td>
-              <td>{{ deviceTypeLabel(device.type) }}</td>
-              <td>{{ device.vendorName }}</td>
-              <td><p-tag [severity]="device.isActive ? 'success' : 'secondary'" [value]="(device.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-              <td>{{ device.lastSyncAt ? device.lastSyncAt.substring(0, 10) : '—' }}</td>
-            </tr>
+          <ng-template glCell="status" let-device>
+            <p-tag [severity]="device.isActive ? 'success' : 'secondary'" [value]="(device.isActive ? 'common.active' : 'common.inactive') | translate" />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="8" class="contract-list__loading">{{ 'biometricDevices.list.noResults' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
       </div>
 
       <gl-form-dialog
@@ -159,6 +146,20 @@ export class BiometricDeviceListPage {
   protected readonly devices = signal<BiometricDevice[]>([]);
   protected readonly loading = signal(false);
   protected readonly showInactive = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<BiometricDevice>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'serial', header: this.translate.instant('biometricDevices.list.serial'), alwaysVisible: true, cell: (row) => row.deviceSerial },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'facility', header: this.translate.instant('common.facility'), cell: (row) => row.facilityName },
+      { key: 'orgUnit', header: this.translate.instant('biometricDevices.list.orgUnit'), cell: (row) => row.orgUnitName ?? '—' },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.deviceTypeLabel(row.type) },
+      { key: 'vendor', header: this.translate.instant('biometricDevices.list.vendor'), cell: (row) => row.vendorName },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'lastSync', header: this.translate.instant('biometricDevices.list.lastSync'), cell: (row) => (row.lastSyncAt ? row.lastSyncAt.substring(0, 10) : '—') },
+    ];
+  });
 
   protected readonly deviceTypes = computed(() => {
     this.translate.currentLang();
@@ -335,7 +336,7 @@ export class BiometricDeviceListPage {
     this.orgUnitService.list(facilityId, null, false, 1, 200).subscribe((page) => this.orgUnits.set([...page.items]));
   }
 
-  private load(): void {
+  protected load(): void {
     this.loading.set(true);
 
     this.biometricDeviceService.list(null, this.showInactive()).subscribe({
