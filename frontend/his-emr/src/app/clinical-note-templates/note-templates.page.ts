@@ -1,11 +1,13 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { CLINICAL_NOTE_TYPE_OPTIONS, ClinicalNoteType } from '../clinical-notes/clinical-note.models';
@@ -18,7 +20,7 @@ import {
 import { ClinicalNoteTemplateService } from './clinical-note-template.service';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../clinical-reference/clinical-reference.service';
-import { EmrEnumPipe } from '../shared/enum-label';
+import { EmrEnumPipe, enumLabel } from '../shared/enum-label';
 import { EmrWhenPipe } from '../shared/local-time';
 
 interface DesignerField {
@@ -48,7 +50,8 @@ interface DesignerField {
     InputTextModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     EmrNavComponent,
   ],
@@ -95,33 +98,20 @@ interface DesignerField {
             </form>
           </section>
 
-          <section class="note-templates__card">
-            <h2 class="note-templates__card-title">{{ 'emr.s.templates' | translate }}</h2>
-
-            <p-table [value]="templates()" [loading]="loading()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'emr.s.name' | translate }}</th>
-                  <th>{{ 'emr.s.type' | translate }}</th>
-                  <th>{{ 'emr.s.specialty' | translate }}</th>
-                  <th>{{ 'emr.s.cosign' | translate }}</th>
-                  <th>{{ 'emr.s.status' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-template>
-                <tr (click)="select(template)" class="note-templates__row">
-                  <td>{{ template.name }}</td>
-                  <td>{{ template.noteType | emrEnum }}</td>
-                  <td>{{ template.specialty ?? '—' }}</td>
-                  <td>{{ template.requiresCosignature ? ('emr.s.yes' | translate) : ('emr.s.no' | translate) }}</td>
-                  <td><p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? ('emr.s.active' | translate) : ('emr.s.inactive' | translate)" /></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="note-templates__empty">{{ 'emr.s.noNoteTemplatesYet' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
-          </section>
+          <gl-data-table
+            [items]="templates()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [clickableRows]="true"
+            [rowKey]="'id'"
+            [title]="'emr.s.templates' | translate"
+            (rowClick)="select($event)"
+          >
+            <ng-template glCell="status" let-template>
+              <p-tag [severity]="template.isActive ? 'success' : 'secondary'" [value]="template.isActive ? ('emr.s.active' | translate) : ('emr.s.inactive' | translate)" />
+            </ng-template>
+          </gl-data-table>
         </div>
 
         @if (selectedTemplate(); as template) {
@@ -249,6 +239,21 @@ export class NoteTemplatesPage {
   protected readonly loadingVersion = signal(false);
   protected readonly creating = signal(false);
   protected readonly publishing = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<ClinicalNoteTemplate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'name', header: this.translate.instant('emr.s.name'), alwaysVisible: true, cell: (row) => row.name },
+      { key: 'type', header: this.translate.instant('emr.s.type'), cell: (row) => enumLabel(this.translate, row.noteType) },
+      { key: 'specialty', header: this.translate.instant('emr.s.specialty'), cell: (row) => row.specialty ?? '—' },
+      {
+        key: 'cosign',
+        header: this.translate.instant('emr.s.cosign'),
+        cell: (row) => (row.requiresCosignature ? this.translate.instant('emr.s.yes') : this.translate.instant('emr.s.no')),
+      },
+      { key: 'status', header: this.translate.instant('emr.s.status'), exportable: false },
+    ];
+  });
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
     name: ['', Validators.required],

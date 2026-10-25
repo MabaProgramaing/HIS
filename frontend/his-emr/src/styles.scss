@@ -1013,9 +1013,6 @@ form[class*='-tab__inline-form'],
   font-size: var(--gl-font-size-sm);
 }
 
-.note-templates__row {
-  @include layout.clickable-row;
-}
 
 .note-templates__field--inline {
   flex-direction: row;
