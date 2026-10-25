@@ -1,13 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import {ToastService} from '@greenland/his-shared';
+import { DataTableCellDirective, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { IntegrationDiagnostics } from './integration.models';
+import { ExternalProcessReferenceSummary, IntegrationDiagnostics, OutboxMessageSummary } from './integration.models';
 import { IntegrationService } from './integration.service';
 
 /**
@@ -20,13 +19,15 @@ import { IntegrationService } from './integration.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     InventoryPageComponent,
-    DatePipe,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
   ],
+  // DatePipe is used from the columns() cell callbacks now (not the template).
+  providers: [DatePipe],
   template: `
     <his-inventory-page [title]="'integrationDiagnostics.title' | translate"
       [subtitle]="'integrationDiagnostics.subtitle' | translate"
@@ -58,108 +59,22 @@ import { IntegrationService } from './integration.service';
             </p-tablist>
             <p-tabpanels>
               <p-tabpanel value="outbox">
-                <p-table [value]="d.recentOutbox" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'integrationDiagnostics.eventType' | translate }}</th>
-                      <th>{{ 'integrationDiagnostics.aggregate' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th>{{ 'integrationDiagnostics.attempts' | translate }}</th>
-                      <th>{{ 'integrationDiagnostics.occurredAt' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="d.recentOutbox" [columns]="outboxColumns()" [lazy]="false" [rowKey]="'eventId'">
+                  <ng-template glCell="status" let-row>
+                    <p-tag
+                      [severity]="row.status === 'Published' ? 'success' : row.status === 'Failed' ? 'danger' : 'warn'"
+                      [value]="row.status"
+                    />
                   </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>{{ row.eventType }}</td>
-                      <td>{{ row.aggregateType }}</td>
-                      <td>
-                        <p-tag
-                          [severity]="row.status === 'Published' ? 'success' : row.status === 'Failed' ? 'danger' : 'warn'"
-                          [value]="row.status"
-                        />
-                      </td>
-                      <td>{{ row.attemptCount }}</td>
-                      <td>{{ row.occurredAt | date: 'medium' }}</td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="5">
-                      <div class="inventory-empty">
-                        <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
-                        <p class="inventory-empty__title">{{ 'integrationDiagnostics.emptyBacklogTitle' | translate }}</p>
-                        <p class="inventory-empty__subtitle">{{ 'integrationDiagnostics.emptyBacklogSubtitle' | translate }}</p>
-                      </div>
-                    </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                </gl-data-table>
               </p-tabpanel>
 
               <p-tabpanel value="failed">
-                <p-table [value]="d.failedOutbox" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'integrationDiagnostics.eventType' | translate }}</th>
-                      <th>{{ 'integrationDiagnostics.attempts' | translate }}</th>
-                      <th>{{ 'integrationDiagnostics.lastAttemptAt' | translate }}</th>
-                      <th>{{ 'integrationDiagnostics.error' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>{{ row.eventType }}</td>
-                      <td>{{ row.attemptCount }}</td>
-                      <td>{{ row.lastAttemptAt | date: 'medium' }}</td>
-                      <td class="integration-diagnostics__error">{{ row.error || '—' }}</td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="4">
-                      <div class="inventory-empty">
-                        <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                        <p class="inventory-empty__title">{{ 'integrationDiagnostics.noFailed' | translate }}</p>
-                        <p class="inventory-empty__subtitle">{{ 'integrationDiagnostics.noFailedSubtitle' | translate }}</p>
-                      </div>
-                    </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                <gl-data-table [items]="d.failedOutbox" [columns]="failedOutboxColumns()" [lazy]="false" [rowKey]="'eventId'" />
               </p-tabpanel>
 
               <p-tabpanel value="references">
-                <p-table [value]="d.externalProcessReferences" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'integrationDiagnostics.entityType' | translate }}</th>
-                      <th>{{ 'integrationDiagnostics.processCode' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th>{{ 'integrationDiagnostics.linkedAt' | translate }}</th>
-                      <th>{{ 'integrationDiagnostics.outcomeAt' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>{{ row.inventoryEntityType }}</td>
-                      <td>{{ row.processCode }}</td>
-                      <td>{{ row.status }}</td>
-                      <td>{{ row.linkedAt | date: 'medium' }}</td>
-                      <td>{{ row.outcomeAt ? (row.outcomeAt | date: 'medium') : '—' }}</td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="5">
-                      <div class="inventory-empty">
-                        <span class="inventory-empty__icon"><i class="pi pi-link" aria-hidden="true"></i></span>
-                        <p class="inventory-empty__title">{{ 'integrationDiagnostics.emptyReferencesTitle' | translate }}</p>
-                        <p class="inventory-empty__subtitle">{{ 'integrationDiagnostics.emptyReferencesSubtitle' | translate }}</p>
-                      </div>
-                    </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                <gl-data-table [items]="d.externalProcessReferences" [columns]="referenceColumns()" [lazy]="false" [rowKey]="'id'" />
               </p-tabpanel>
             </p-tabpanels>
           </p-tabs>
@@ -176,9 +91,50 @@ export class IntegrationDiagnosticsPage {
   private readonly integrationService = inject(IntegrationService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
 
   protected readonly diagnostics = signal<IntegrationDiagnostics | null>(null);
   protected readonly loadError = signal<string | null>(null);
+
+  protected readonly outboxColumns = computed<DataTableColumn<OutboxMessageSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'eventType', header: this.translate.instant('integrationDiagnostics.eventType'), alwaysVisible: true, cell: (row) => row.eventType },
+      { key: 'aggregateType', header: this.translate.instant('integrationDiagnostics.aggregate'), cell: (row) => row.aggregateType },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'attemptCount', header: this.translate.instant('integrationDiagnostics.attempts'), cell: (row) => String(row.attemptCount) },
+      { key: 'occurredAt', header: this.translate.instant('integrationDiagnostics.occurredAt'), cell: (row) => this.datePipe.transform(row.occurredAt, 'medium') ?? '' },
+    ];
+  });
+
+  protected readonly failedOutboxColumns = computed<DataTableColumn<OutboxMessageSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'eventType', header: this.translate.instant('integrationDiagnostics.eventType'), alwaysVisible: true, cell: (row) => row.eventType },
+      { key: 'attemptCount', header: this.translate.instant('integrationDiagnostics.attempts'), cell: (row) => String(row.attemptCount) },
+      {
+        key: 'lastAttemptAt',
+        header: this.translate.instant('integrationDiagnostics.lastAttemptAt'),
+        cell: (row) => (row.lastAttemptAt ? (this.datePipe.transform(row.lastAttemptAt, 'medium') ?? '') : ''),
+      },
+      { key: 'error', header: this.translate.instant('integrationDiagnostics.error'), cell: (row) => row.error || '—' },
+    ];
+  });
+
+  protected readonly referenceColumns = computed<DataTableColumn<ExternalProcessReferenceSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'inventoryEntityType', header: this.translate.instant('integrationDiagnostics.entityType'), alwaysVisible: true, cell: (row) => row.inventoryEntityType },
+      { key: 'processCode', header: this.translate.instant('integrationDiagnostics.processCode'), cell: (row) => row.processCode },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => row.status },
+      { key: 'linkedAt', header: this.translate.instant('integrationDiagnostics.linkedAt'), cell: (row) => this.datePipe.transform(row.linkedAt, 'medium') ?? '' },
+      {
+        key: 'outcomeAt',
+        header: this.translate.instant('integrationDiagnostics.outcomeAt'),
+        cell: (row) => (row.outcomeAt ? (this.datePipe.transform(row.outcomeAt, 'medium') ?? '') : '—'),
+      },
+    ];
+  });
 
   constructor() {
     this.load();

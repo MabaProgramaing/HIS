@@ -1,15 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
-import {LocalizedNamePipe, ToastService} from '@greenland/his-shared';
+import { DataTableComponent, LocalizedNamePipe, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
-import { WarehouseTransfer, WarehouseTransferStatus } from './warehouse-transfer.models';
+import { WarehouseTransfer, WarehouseTransferLine, WarehouseTransferStatus } from './warehouse-transfer.models';
 import { WarehouseTransferService } from './warehouse-transfer.service';
 
 @Component({
@@ -18,14 +17,16 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
   imports: [
     InventoryPageComponent,
     InventoryDetailPageComponent,
+    DataTableComponent,
     DatePipe,
     ButtonModule,
     SkeletonModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // Also injected directly for the lineColumns() cell callback (template `imports` alone doesn't add it as a DI provider).
+  providers: [LocalizedNamePipe],
   template: `
     <his-inventory-page bare>
       @if (transfer(); as transfer) {
@@ -59,25 +60,7 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             </div>
           </ng-container>
 
-          <p-table [value]="transfer.lines" dataKey="id" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>
-                  <div class="inventory-identity">
-                    <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                    <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                  </div>
-                </td>
-                <td class="inventory-numeric">{{ line.quantity }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <gl-data-table [items]="transfer.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'" />
         </his-inventory-detail-page>
       } @else if (loadError()) {
         <div class="inventory-empty">
@@ -102,9 +85,23 @@ export class WarehouseTransferDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
+  private readonly localizedName = inject(LocalizedNamePipe);
 
   protected readonly transfer = signal<WarehouseTransfer | null>(null);
   protected readonly loadError = signal<string | null>(null);
+
+  protected readonly lineColumns = computed<DataTableColumn<WarehouseTransferLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'item',
+        header: this.translate.instant('common.item'),
+        alwaysVisible: true,
+        cell: (row) => `${row.itemCode} — ${this.localizedName.transform(row.itemName, row.itemArabicName)}`,
+      },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => String(row.quantity) },
+    ];
+  });
 
   private id: string | null = null;
 

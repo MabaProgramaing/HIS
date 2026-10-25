@@ -1,14 +1,20 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Item } from '../items/item.models';
@@ -24,12 +30,13 @@ import { SupplierService } from './supplier.service';
     RouterLink,
     ReactiveFormsModule,
     InventoryPageComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -43,7 +50,6 @@ import { SupplierService } from './supplier.service';
           [label]="'nav.suppliers' | translate"
           routerLink="/suppliers"
         />
-        <h1>{{ 'supplierItems.title' | translate }}</h1>
 
         @if (canWrite) {
           <p-card>
@@ -94,53 +100,21 @@ import { SupplierService } from './supplier.service';
           </p-card>
         }
 
-        <p-card>
-          <p-table [value]="catalog()" dataKey="id" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'supplierItems.item' | translate }}</th>
-                <th>{{ 'supplierItems.partNumber' | translate }}</th>
-                <th>{{ 'supplierItems.packSize' | translate }}</th>
-                <th>{{ 'supplierItems.leadTimeDays' | translate }}</th>
-                <th>{{ 'supplierItems.moq' | translate }}</th>
-                <th>{{ 'supplierItems.lastPrice' | translate }}</th>
-                <th>{{ 'supplierItems.preferred' | translate }}</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>{{ row.itemCode }} — {{ row.itemName }}</td>
-                <td>{{ row.supplierPartNumber || '—' }}</td>
-                <td>{{ row.packSize ?? '—' }}</td>
-                <td>{{ row.leadTimeDays ?? '—' }}</td>
-                <td>{{ row.minimumOrderQuantity ?? '—' }}</td>
-                <td>{{ row.lastPrice !== null ? row.lastPrice + ' ' + (row.currency || '') : '—' }}</td>
-                <td>
-                  @if (row.isPreferred) {
-                    <p-tag severity="success" [value]="'supplierItems.preferred' | translate" />
-                  }
-                </td>
-                <td>
-                  @if (canWrite) {
-                    <p-button severity="danger" [text]="true" icon="pi pi-trash" (onClick)="remove(row)" />
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="8">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'supplierItems.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'supplierItems.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </p-card>
+        <gl-data-table
+          [items]="catalog()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'supplierItems.title' | translate"
+          [deletable]="canWrite"
+          (delete)="remove($event)"
+        >
+          <ng-template glCell="preferred" let-row>
+            @if (row.isPreferred) {
+              <p-tag severity="success" [value]="'supplierItems.preferred' | translate" />
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
     </his-inventory-page>
   `,
@@ -158,6 +132,23 @@ export class SupplierCatalogPage {
   protected readonly canWrite = this.permissionService.hasPermission('inventory:supplier-items:write');
   protected readonly catalog = signal<SupplierItem[]>([]);
   protected readonly items = signal<Item[]>([]);
+
+  protected readonly columns = computed<DataTableColumn<SupplierItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('supplierItems.item'), alwaysVisible: true, cell: (row) => `${row.itemCode} — ${row.itemName}` },
+      { key: 'partNumber', header: this.translate.instant('supplierItems.partNumber'), cell: (row) => row.supplierPartNumber || '—' },
+      { key: 'packSize', header: this.translate.instant('supplierItems.packSize'), cell: (row) => (row.packSize ?? '—').toString() },
+      { key: 'leadTimeDays', header: this.translate.instant('supplierItems.leadTimeDays'), cell: (row) => (row.leadTimeDays ?? '—').toString() },
+      { key: 'moq', header: this.translate.instant('supplierItems.moq'), cell: (row) => (row.minimumOrderQuantity ?? '—').toString() },
+      {
+        key: 'lastPrice',
+        header: this.translate.instant('supplierItems.lastPrice'),
+        cell: (row) => (row.lastPrice !== null ? `${row.lastPrice} ${row.currency || ''}` : '—'),
+      },
+      { key: 'preferred', header: this.translate.instant('supplierItems.preferred'), exportable: false },
+    ];
+  });
   private readonly supplierId = this.route.snapshot.paramMap.get('id') ?? '';
 
   protected readonly form = this.formBuilder.nonNullable.group({
