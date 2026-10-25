@@ -1,14 +1,20 @@
-import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -29,16 +35,15 @@ function today(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
-    CardModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -49,17 +54,9 @@ function today(): string {
       </div>
 
       <div class="chq-page">
-        <header class="chq-page__header">
-          <div>
-            <h1>{{ 'cheques.title' | translate }}</h1>
-            <p class="chq-page__subtitle" [innerHTML]="'cheques.subtitle' | translate"></p>
-          </div>
-        </header>
+        <p class="chq-page__subtitle" [innerHTML]="'cheques.subtitle' | translate"></p>
 
         <div class="chq-page__issue-forms">
-          <div class="billing-actions-row">
-            <p-button [label]="'cheques.issueOutgoing' | translate" icon="pi pi-plus" (onClick)="issueOutgoingDialogOpen.set(true)" />
-          </div>
           <p-dialog [header]="'cheques.issueOutgoing' | translate" [modal]="true" [(visible)]="issueOutgoingDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="outgoingForm" (ngSubmit)="issueOutgoing()" class="chq-page__form">
               <label class="chq-page__field">
@@ -107,9 +104,6 @@ function today(): string {
             </form>
           </p-dialog>
 
-          <div class="billing-actions-row">
-            <p-button [label]="'cheques.recordIncoming' | translate" icon="pi pi-plus" (onClick)="recordIncomingDialogOpen.set(true)" />
-          </div>
           <p-dialog [header]="'cheques.recordIncoming' | translate" [modal]="true" [(visible)]="recordIncomingDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="chq-page__subtitle">{{ 'cheques.incomingHint' | translate }}</p>
             <form [formGroup]="incomingForm" (ngSubmit)="recordIncoming()" class="chq-page__form">
@@ -155,53 +149,24 @@ function today(): string {
           </p-dialog>
         </div>
 
-        <p-card [header]="'cheques.title' | translate">
-          @if (cheques().length === 0) {
-            <div class="chq-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'cheques.empty.title' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'cheques.empty.subtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="cheques()" [loading]="loading()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'cheques.columns.chequeNo' | translate }}</th>
-                  <th>{{ 'cheques.columns.direction' | translate }}</th>
-                  <th>{{ 'cheques.form.bankAccount' | translate }}</th>
-                  <th>{{ 'cheques.columns.counterparty' | translate }}</th>
-                  <th class="chq-page__amount-col">{{ 'common.amount' | translate }}</th>
-                  <th>{{ 'cheques.form.issueDate' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-cheque>
-                <tr>
-                  <td class="chq-page__code">{{ cheque.chequeNumber }}</td>
-                  <td><p-tag [severity]="cheque.direction === 'Incoming' ? 'success' : 'info'" [value]="('cheques.direction.' + cheque.direction) | translate" /></td>
-                  <td>{{ cheque.bankAccountCode }}</td>
-                  <td>{{ cheque.counterpartyName }}</td>
-                  <td class="chq-page__amount-col">{{ cheque.amount | number: '1.2-2' }}</td>
-                  <td>{{ cheque.issueDate }}</td>
-                  <td><p-tag [severity]="statusSeverity(cheque.status)" [value]="('cheques.status.' + cheque.status) | translate" /></td>
-                  <td class="chq-page__actions">
-                    @if (cheque.direction === 'Incoming' && cheque.status === 'Recorded') {
-                      <p-button severity="secondary" [text]="true" [label]="'cheques.actions.deposit' | translate" (onClick)="deposit(cheque)" />
-                    }
-                    @if (cheque.status === 'Recorded' || cheque.status === 'Deposited') {
-                      <p-button severity="secondary" [text]="true" [label]="'cheques.actions.clear' | translate" (onClick)="clear(cheque)" />
-                      <p-button severity="danger" [text]="true" [label]="'cheques.actions.bounce' | translate" (onClick)="bounce(cheque)" />
-                    }
-                    @if (cheque.status === 'Recorded') {
-                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel(cheque)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="cheques()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'cheques.title' | translate"
+          [rowActions]="rowActions()"
+        >
+          <p-button toolbar-actions [label]="'cheques.issueOutgoing' | translate" icon="pi pi-plus" (onClick)="issueOutgoingDialogOpen.set(true)" />
+          <p-button toolbar-actions [label]="'cheques.recordIncoming' | translate" icon="pi pi-plus" (onClick)="recordIncomingDialogOpen.set(true)" />
+          <ng-template glCell="direction" let-cheque>
+            <p-tag [severity]="cheque.direction === 'Incoming' ? 'success' : 'info'" [value]="('cheques.direction.' + cheque.direction) | translate" />
+          </ng-template>
+          <ng-template glCell="status" let-cheque>
+            <p-tag [severity]="statusSeverity(cheque.status)" [value]="('cheques.status.' + cheque.status) | translate" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -229,6 +194,51 @@ export class ChequePage {
   protected readonly recording = signal(false);
 
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+
+  protected readonly columns = computed<DataTableColumn<Cheque>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'chequeNo', header: this.translate.instant('cheques.columns.chequeNo'), alwaysVisible: true, cell: (row) => row.chequeNumber },
+      { key: 'direction', header: this.translate.instant('cheques.columns.direction'), exportable: false },
+      { key: 'bankAccount', header: this.translate.instant('cheques.form.bankAccount'), cell: (row) => row.bankAccountCode },
+      { key: 'counterparty', header: this.translate.instant('cheques.columns.counterparty'), cell: (row) => row.counterpartyName },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => row.amount.toFixed(2) },
+      { key: 'issueDate', header: this.translate.instant('cheques.form.issueDate'), cell: (row) => row.issueDate },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<Cheque>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-inbox',
+        label: this.translate.instant('cheques.actions.deposit'),
+        visible: (row) => row.direction === 'Incoming' && row.status === 'Recorded',
+        onClick: (row) => this.deposit(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('cheques.actions.clear'),
+        visible: (row) => row.status === 'Recorded' || row.status === 'Deposited',
+        onClick: (row) => this.clear(row),
+      },
+      {
+        icon: 'pi pi-exclamation-triangle',
+        label: this.translate.instant('cheques.actions.bounce'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Recorded' || row.status === 'Deposited',
+        onClick: (row) => this.bounce(row),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('common.cancel'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Recorded',
+        onClick: (row) => this.cancel(row),
+      },
+    ];
+  });
 
   protected readonly outgoingForm = this.formBuilder.nonNullable.group({
     chequeNumber: ['', Validators.required],

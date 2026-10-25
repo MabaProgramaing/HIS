@@ -10,16 +10,8 @@
   }
 }
 
-.chq-page__header {
-  @include page.page-header;
-}
-
 .chq-page__subtitle {
   @include page.page-subtitle;
-}
-
-.chq-page__empty {
-  @include page.empty-state;
 }
 
 .chq-page__issue-forms {
@@ -61,17 +53,3 @@
   align-items: center;
 }
 
-.chq-page__code {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--gl-color-text-muted);
-}
-
-.chq-page__amount-col {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.chq-page__actions {
-  white-space: nowrap;
-}

@@ -2,12 +2,21 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ApiClient, AppShellLayoutComponent, AuthService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
+import {
+  ApiClient,
+  AppShellLayoutComponent,
+  AuthService,
+  DataTableCellDirective,
+  DataTableComponent,
+  InputComponent,
+  SelectComponent,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Observable } from 'rxjs';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -63,8 +72,9 @@ const FREQUENCIES: RecurrenceFrequency[] = ['Weekly', 'Monthly', 'Quarterly', 'Y
     AppShellLayoutComponent,
     BillingNavComponent,
     ButtonModule,
-    CardModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -72,7 +82,6 @@ const FREQUENCIES: RecurrenceFrequency[] = ['Weekly', 'Monthly', 'Quarterly', 'Y
     InvoiceLinesEditorComponent,
     ReactiveFormsModule,
     SelectComponent,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -84,19 +93,6 @@ const FREQUENCIES: RecurrenceFrequency[] = ['Weekly', 'Monthly', 'Quarterly', 'Y
       </div>
 
       <div class="inv-page">
-        <header class="inv-page__header">
-          <div>
-            <h1>{{ 'recurringInvoices.title' | translate }}</h1>
-            <p class="inv-page__subtitle">{{ 'recurringInvoices.subtitle' | translate }}</p>
-          </div>
-          @if (canWrite()) {
-            <p-button [label]="'recurringInvoices.newTitle' | translate" icon="pi pi-plus" (onClick)="templateDialogOpen.set(true)" />
-          }
-          @if (canRun()) {
-            <p-button [label]="'recurringInvoices.raiseDueNow' | translate" icon="pi pi-play" severity="secondary" [loading]="running()" (onClick)="generateDue()" />
-          }
-        </header>
-
         @if (canWrite()) {
           <p-dialog [header]="editing() ? ('recurringInvoices.editTitle' | translate: { code: editing()!.code }) : ('recurringInvoices.newTitle' | translate)" [modal]="true" [(visible)]="templateDialogOpen" (onHide)="resetForm()" [style]="{ width: 'min(64rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
@@ -138,56 +134,30 @@ const FREQUENCIES: RecurrenceFrequency[] = ['Weekly', 'Monthly', 'Quarterly', 'Y
           </p-dialog>
         }
 
-        <p-card [header]="'recurringInvoices.schedules' | translate">
-          @if (recurring().length === 0) {
-            <div class="billing-empty">
-              <span class="billing-empty__icon"><i class="pi pi-replay" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'recurringInvoices.emptyTitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="recurring()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'common.customer' | translate }}</th>
-                  <th>{{ 'recurringInvoices.schedule.title' | translate }}</th>
-                  <th>{{ 'recurringInvoices.next' | translate }}</th>
-                  <th>{{ 'recurringInvoices.raised' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-r>
-                <tr>
-                  <td class="inv-page__number">{{ r.code }}</td>
-                  <td>{{ r.name }}</td>
-                  <td>{{ r.customerName }}</td>
-                  <td>{{ scheduleLabel(r) }}</td>
-                  <td>{{ r.nextRunDate ?? '—' }}</td>
-                  <td>
-                    {{ r.occurrencesGenerated }}
-                    @if (r.recentRuns.length > 0) {
-                      <span class="inv-page__subtitle">{{ 'recurringInvoices.lastRun' | translate: { number: r.recentRuns[0].salesInvoiceNumber, amount: (r.recentRuns[0].amount | number: '1.2-2') } }}</span>
-                    }
-                  </td>
-                  <td><p-tag [severity]="r.status === 'Active' ? 'success' : 'secondary'" [value]="('recurringInvoices.status.' + r.status) | translate" /></td>
-                  <td class="inv-page__actions-col">
-                    @if (canWrite() && r.status !== 'Completed') {
-                      <p-button [text]="true" severity="secondary" [label]="'common.edit' | translate" (onClick)="edit(r)" />
-                    }
-                    @if (canWrite() && r.status === 'Active') {
-                      <p-button [text]="true" severity="secondary" [label]="'recurringInvoices.pause' | translate" (onClick)="setActive(r, false)" />
-                    }
-                    @if (canWrite() && r.status === 'Paused') {
-                      <p-button [text]="true" severity="secondary" [label]="'recurringInvoices.resume' | translate" (onClick)="setActive(r, true)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+        <gl-data-table
+          [items]="recurring()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'recurringInvoices.schedules' | translate"
+          [rowActions]="rowActions()"
+        >
+          @if (canWrite()) {
+            <p-button toolbar-actions [label]="'recurringInvoices.newTitle' | translate" icon="pi pi-plus" (onClick)="templateDialogOpen.set(true)" />
           }
-        </p-card>
+          @if (canRun()) {
+            <p-button toolbar-actions [label]="'recurringInvoices.raiseDueNow' | translate" icon="pi pi-play" severity="secondary" [loading]="running()" (onClick)="generateDue()" />
+          }
+          <ng-template glCell="raised" let-r>
+            {{ r.occurrencesGenerated }}
+            @if (r.recentRuns.length > 0) {
+              <span class="inv-page__subtitle">{{ 'recurringInvoices.lastRun' | translate: { number: r.recentRuns[0].salesInvoiceNumber, amount: (r.recentRuns[0].amount | number: '1.2-2') } }}</span>
+            }
+          </ng-template>
+          <ng-template glCell="status" let-r>
+            <p-tag [severity]="r.status === 'Active' ? 'success' : 'secondary'" [value]="('recurringInvoices.status.' + r.status) | translate" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -212,6 +182,29 @@ export class RecurringInvoicePage {
   protected readonly running = signal(false);
   protected readonly canWrite = computed(() => this.has('billing:recurring-invoices:write'));
   protected readonly canRun = computed(() => this.has('billing:recurring-invoices:run'));
+
+  protected readonly columns = computed<DataTableColumn<RecurringInvoice>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'customer', header: this.translate.instant('common.customer'), cell: (row) => row.customerName },
+      { key: 'schedule', header: this.translate.instant('recurringInvoices.schedule.title'), cell: (row) => this.scheduleLabel(row) },
+      { key: 'next', header: this.translate.instant('recurringInvoices.next'), cell: (row) => row.nextRunDate ?? '—' },
+      { key: 'raised', header: this.translate.instant('recurringInvoices.raised'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<RecurringInvoice>[]>(() => {
+    this.translate.currentLang();
+    const canWrite = this.canWrite();
+    return [
+      { icon: 'pi pi-pencil', label: this.translate.instant('common.edit'), visible: (row) => canWrite && row.status !== 'Completed', onClick: (row) => this.edit(row) },
+      { icon: 'pi pi-pause', label: this.translate.instant('recurringInvoices.pause'), visible: (row) => canWrite && row.status === 'Active', onClick: (row) => this.setActive(row, false) },
+      { icon: 'pi pi-play', label: this.translate.instant('recurringInvoices.resume'), visible: (row) => canWrite && row.status === 'Paused', onClick: (row) => this.setActive(row, true) },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],

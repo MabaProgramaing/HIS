@@ -1,13 +1,21 @@
-import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableExpansionDirective,
+  InputComponent,
+  SelectComponent,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Observable, catchError, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -36,7 +44,9 @@ import { CompanyService } from '../shared/company.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableExpansionDirective,
     DialogModule,
     FormsModule,
     ReactiveFormsModule,
@@ -46,8 +56,6 @@ import { CompanyService } from '../shared/company.service';
     InputComponent,
     SelectComponent,
     ButtonModule,
-    CardModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -59,14 +67,6 @@ import { CompanyService } from '../shared/company.service';
       </div>
 
       <div class="inv-page">
-        <header class="inv-page__header">
-          <div>
-            <h1>{{ 'salesOrders.quotations.title' | translate }}</h1>
-            <p class="inv-page__subtitle">{{ 'salesOrders.quotations.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'salesOrders.quotations.newQuotation' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
-        </header>
-
         <p-dialog [header]="'salesOrders.quotations.newQuotation' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
@@ -105,82 +105,28 @@ import { CompanyService } from '../shared/company.service';
           </form>
         </p-dialog>
 
-        <p-card [header]="'salesOrders.quotations.title' | translate">
-          @if (quotations().length === 0) {
-            <div class="inv-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'salesOrders.quotations.emptyTitle' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'salesOrders.quotations.emptySubtitle' | translate }}</p>
-            </div>
-          } @else {
-            <div class="inv-page__row">
-              <gl-select [label]="'salesOrders.quotations.ordersShipFrom' | translate" [options]="lookups.warehouseOptions()" optionLabel="label" optionValue="id" [placeholder]="'salesOrders.quotations.warehouseForOrders' | translate" [ngModel]="shipFromWarehouseId()" (ngModelChange)="shipFromWarehouseId.set($event)" [ngModelOptions]="{ standalone: true }" />
-            </div>
-            <p-table [value]="quotations()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th class="inv-page__toggle-col"><span class="inv-page__sr-only">{{ 'salesOrders.doc.lines' | translate }}</span></th>
-                  <th>{{ 'salesOrders.doc.number' | translate }}</th>
-                  <th>{{ 'common.customer' | translate }}</th>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'salesOrders.quotations.validUntil' | translate }}</th>
-                  <th>{{ 'common.total' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="inv-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-quotation let-expanded="expanded">
-                <tr>
-                  <td class="inv-page__toggle-col">
-                    <p-button type="button" [pRowToggler]="quotation" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="expanded ? ('salesOrders.doc.hideLines' | translate: { number: quotation.number }) : ('salesOrders.doc.showLines' | translate: { number: quotation.number })" />
-                  </td>
-                  <td class="inv-page__number">{{ quotation.number }} <small>{{ 'salesOrders.quotations.rev' | translate: { revision: quotation.revision } }}</small></td>
-                  <td>{{ quotation.customerCode }} -- {{ quotation.customerName }}</td>
-                  <td>{{ quotation.quotationDate }}</td>
-                  <td>{{ quotation.validUntil }}</td>
-                  <td>{{ quotation.total | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="statusSeverity(quotation.status)" [value]="('salesOrders.quotationStatus.' + quotation.status) | translate" /></td>
-                  <td class="inv-page__actions-col">
-                    @switch (quotation.status) {
-                      @case ('Draft') {
-                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.send' | translate" (onClick)="change(quotation, 'send')" />
-                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.revise' | translate" (onClick)="revise(quotation)" />
-                        <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="change(quotation, 'cancel')" />
-                      }
-                      @case ('Sent') {
-                        <p-button severity="success" [text]="true" [label]="'salesOrders.quotations.accept' | translate" (onClick)="change(quotation, 'accept')" />
-                        <p-button severity="danger" [text]="true" [label]="'common.reject' | translate" (onClick)="change(quotation, 'reject')" />
-                        @if (quotation.validUntil < todayIso) {
-                          <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.expire' | translate" (onClick)="change(quotation, 'expire')" />
-                        }
-                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.revise' | translate" (onClick)="revise(quotation)" />
-                      }
-                      @case ('PendingApproval') {
-                        <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="change(quotation, 'cancel')" />
-                      }
-                      @case ('Accepted') {
-                        <p-button severity="success" [text]="true" [label]="'salesOrders.quotations.convertToOrder' | translate" (onClick)="convert(quotation)" />
-                      }
-                      @case ('Rejected') {
-                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.revise' | translate" (onClick)="revise(quotation)" />
-                      }
-                      @case ('Expired') {
-                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.quotations.revise' | translate" (onClick)="revise(quotation)" />
-                      }
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #expandedrow let-quotation>
-                <tr>
-                  <td colspan="8">
-                    <his-billing-sales-document-lines [lines]="quotation.lines" [lookups]="lookups" />
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <div class="inv-page__row">
+          <gl-select [label]="'salesOrders.quotations.ordersShipFrom' | translate" [options]="lookups.warehouseOptions()" optionLabel="label" optionValue="id" [placeholder]="'salesOrders.quotations.warehouseForOrders' | translate" [ngModel]="shipFromWarehouseId()" (ngModelChange)="shipFromWarehouseId.set($event)" [ngModelOptions]="{ standalone: true }" />
+        </div>
+
+        <gl-data-table
+          [items]="quotations()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [expandable]="true"
+          [title]="'salesOrders.quotations.title' | translate"
+          [description]="'salesOrders.quotations.subtitle' | translate"
+          [rowActions]="rowActions()"
+        >
+          <p-button toolbar-actions [label]="'salesOrders.quotations.newQuotation' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
+          <ng-template glCell="status" let-quotation>
+            <p-tag [severity]="statusSeverity(quotation.status)" [value]="('salesOrders.quotationStatus.' + quotation.status) | translate" />
+          </ng-template>
+          <ng-template glExpansion let-quotation>
+            <his-billing-sales-document-lines [lines]="quotation.lines" [lookups]="lookups" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -242,6 +188,70 @@ export class QuotationListPage {
       )
       .subscribe((sets) => this.discountRuleSets.set(sets));
   }
+
+  protected readonly columns = computed<DataTableColumn<Quotation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'number',
+        header: this.translate.instant('salesOrders.doc.number'),
+        alwaysVisible: true,
+        cell: (row) => `${row.number} ${this.translate.instant('salesOrders.quotations.rev', { revision: row.revision })}`,
+      },
+      { key: 'customer', header: this.translate.instant('common.customer'), cell: (row) => `${row.customerCode} -- ${row.customerName}` },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.quotationDate },
+      { key: 'validUntil', header: this.translate.instant('salesOrders.quotations.validUntil'), cell: (row) => row.validUntil },
+      { key: 'total', header: this.translate.instant('common.total'), cell: (row) => row.total.toFixed(2) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<Quotation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-send', label: this.translate.instant('salesOrders.quotations.send'), visible: (row) => row.status === 'Draft', onClick: (row) => this.change(row, 'send') },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('salesOrders.quotations.accept'),
+        severity: 'success',
+        visible: (row) => row.status === 'Sent',
+        onClick: (row) => this.change(row, 'accept'),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('common.reject'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Sent',
+        onClick: (row) => this.change(row, 'reject'),
+      },
+      {
+        icon: 'pi pi-clock',
+        label: this.translate.instant('salesOrders.quotations.expire'),
+        visible: (row) => row.status === 'Sent' && row.validUntil < this.todayIso,
+        onClick: (row) => this.change(row, 'expire'),
+      },
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('salesOrders.quotations.revise'),
+        visible: (row) => row.status === 'Draft' || row.status === 'Sent' || row.status === 'Rejected' || row.status === 'Expired',
+        onClick: (row) => this.revise(row),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('common.cancel'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Draft' || row.status === 'PendingApproval',
+        onClick: (row) => this.change(row, 'cancel'),
+      },
+      {
+        icon: 'pi pi-arrow-right',
+        label: this.translate.instant('salesOrders.quotations.convertToOrder'),
+        severity: 'success',
+        visible: (row) => row.status === 'Accepted',
+        onClick: (row) => this.convert(row),
+      },
+    ];
+  });
 
   protected statusSeverity(status: QuotationStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
     if (status === 'Accepted' || status === 'Converted') return 'success';
