@@ -1,16 +1,23 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -48,21 +55,22 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryFormDialogComponent,
-    DatePipe,
     DecimalPipe,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     DatePickerModule,
-    IconFieldModule,
-    InputIconModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe/DecimalPipe are also injected directly for the tables' `columns()` cell callbacks.
+  providers: [DatePipe, DecimalPipe],
   template: `
     <his-inventory-page [title]="'nav.reservations' | translate"
       [subtitle]="'reservations.subtitle' | translate"
@@ -80,38 +88,6 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
 
           <p-tabpanels>
             <p-tabpanel value="list">
-              <div class="reservation-list__filters">
-                <p-iconfield class="reservation-list__search">
-                  <p-inputicon styleClass="pi pi-search" />
-                  <input
-                    pInputText
-                    [placeholder]="'reservations.searchPlaceholder' | translate"
-                    [ngModel]="search()"
-                    (ngModelChange)="onSearchChange($event)"
-                  />
-                </p-iconfield>
-
-                <p-select
-                  [ngModel]="statusFilter()"
-                  (ngModelChange)="onStatusFilterChange($event)"
-                  [options]="statusOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [showClear]="true"
-                  [placeholder]="'reservations.allStatuses' | translate"
-                />
-
-                <p-select
-                  [ngModel]="typeFilter()"
-                  (ngModelChange)="onTypeFilterChange($event)"
-                  [options]="typeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [showClear]="true"
-                  [placeholder]="'reservations.allTypes' | translate"
-                />
-              </div>
-
               @if (loadError(); as error) {
                 <div class="inventory-empty">
                   <span class="inventory-empty__icon"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i></span>
@@ -124,63 +100,51 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
                   />
                 </div>
               } @else {
-                  <div class="reservation-list__card">
-                  <p-table [value]="reservations()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                        <th>{{ 'common.item' | translate }}</th>
-                        <th>{{ 'common.warehouse' | translate }}</th>
-                        <th>{{ 'reservations.type' | translate }}</th>
-                        <th>{{ 'reservations.strength' | translate }}</th>
-                        <th>{{ 'reservations.remaining' | translate }}</th>
-                        <th>{{ 'reservations.expiresAt' | translate }}</th>
-                        <th>{{ 'common.status' | translate }}</th>
-                        <th></th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-row>
-                      <tr>
-                        <td>{{ row.number }}</td>
-                        <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                        <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                        <td>{{ 'reservations.reservationType.' + row.type | translate }}</td>
-                        <td>{{ 'reservations.strengthValue.' + row.strength | translate }}</td>
-                        <td>{{ row.remainingQuantity | number: '1.0-4' }} / {{ row.quantity | number: '1.0-4' }}</td>
-                        <td>{{ row.expiresAt ? (row.expiresAt | date: 'short') : '—' }}</td>
-                        <td>
-                          <p-tag
-                            [severity]="severity(row.status)"
-                            [value]="'reservations.statusValue.' + row.status | translate"
-                          />
-                        </td>
-                        <td class="reservation-list__row-actions">
-                          @if (row.status === 'Active' && permissionService.hasPermission('inventory:reservations:write')) {
-                            <p-button [text]="true" [label]="'reservations.issue' | translate" (onClick)="openIssue(row)" />
-                            <p-button
-                              severity="danger"
-                              [text]="true"
-                              [loading]="releasingId() === row.id"
-                              [label]="'reservations.release' | translate"
-                              (onClick)="release(row)"
-                            />
-                          }
-                        </td>
-                      </tr>
-                    </ng-template>
-                    <ng-template #emptymessage>
-                      <tr>
-                        <td colspan="9">
-                          <div class="inventory-empty">
-                            <span class="inventory-empty__icon"><i class="pi pi-bookmark" aria-hidden="true"></i></span>
-                            <p class="inventory-empty__title">{{ 'reservations.emptyTitle' | translate }}</p>
-                            <p class="inventory-empty__subtitle">{{ 'reservations.emptySubtitle' | translate }}</p>
-                          </div>
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                </div>
+                <gl-data-table
+                  [items]="reservations()"
+                  [columns]="listColumns()"
+                  [loading]="loading()"
+                  [lazy]="false"
+                  [rowKey]="'id'"
+                  [searchable]="true"
+                  [search]="search()"
+                  (searchChange)="onSearchChange($event)"
+                  [showFiltersButton]="true"
+                  [activeFilterSummary]="activeFilterSummary()"
+                  [rowActions]="rowActions()"
+                  (clearFilters)="onStatusFilterChange(null); onTypeFilterChange(null)"
+                >
+                  <ng-template glFilters>
+                    <p-select
+                      [ngModel]="statusFilter()"
+                      (ngModelChange)="onStatusFilterChange($event)"
+                      [options]="statusOptions()"
+                      optionLabel="label"
+                      optionValue="value"
+                      [showClear]="true"
+                      [placeholder]="'reservations.allStatuses' | translate"
+                    />
+
+                    <p-select
+                      [ngModel]="typeFilter()"
+                      (ngModelChange)="onTypeFilterChange($event)"
+                      [options]="typeOptions()"
+                      optionLabel="label"
+                      optionValue="value"
+                      [showClear]="true"
+                      [placeholder]="'reservations.allTypes' | translate"
+                    />
+                  </ng-template>
+                  <ng-template glCell="item" let-row>
+                    {{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}
+                  </ng-template>
+                  <ng-template glCell="warehouse" let-row>
+                    {{ row.warehouseName | localizedName: row.warehouseArabicName }}
+                  </ng-template>
+                  <ng-template glCell="status" let-row>
+                    <p-tag [severity]="severity(row.status)" [value]="'reservations.statusValue.' + row.status | translate" />
+                  </ng-template>
+                </gl-data-table>
               }
 
               @if (hasMore()) {
@@ -197,42 +161,19 @@ const STATUS_SEVERITY: Record<ReservationStatus, TagSeverity> = {
             </p-tabpanel>
 
             <p-tabpanel value="coverage">
-              <div class="reservation-list__card">
-                <p-table [value]="coverage()" [loading]="coverageLoading()" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'common.warehouse' | translate }}</th>
-                      <th>{{ 'reservations.available' | translate }}</th>
-                      <th>{{ 'reservations.hardReserved' | translate }}</th>
-                      <th>{{ 'reservations.softReserved' | translate }}</th>
-                      <th>{{ 'reservations.availableToPromise' | translate }}</th>
-                      <th>{{ 'reservations.activeCount' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                      <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                      <td>{{ row.availableQuantity | number: '1.0-4' }}</td>
-                      <td>{{ row.hardReservedQuantity | number: '1.0-4' }}</td>
-                      <td>{{ row.softReservedQuantity | number: '1.0-4' }}</td>
-                      <td>{{ row.availableToPromise | number: '1.0-4' }}</td>
-                      <td>{{ row.activeReservationCount }}</td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="7">
-                        <div class="inventory-empty">
-                          <p class="inventory-empty__title">{{ 'reservations.coverageEmptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'reservations.coverageEmptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="coverage()"
+                [columns]="coverageColumns()"
+                [loading]="coverageLoading()"
+                [lazy]="false"
+              >
+                <ng-template glCell="item" let-row>
+                  {{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}
+                </ng-template>
+                <ng-template glCell="warehouse" let-row>
+                  {{ row.warehouseName | localizedName: row.warehouseArabicName }}
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -362,6 +303,8 @@ export class ReservationListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly reservations = signal<StockReservation[]>([]);
@@ -424,6 +367,71 @@ export class ReservationListPage {
   protected readonly warehouseOptions = computed(() =>
     this.warehouses().map((warehouse) => ({ value: warehouse.id, label: warehouse.name })),
   );
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    const status = this.statusFilter();
+    const type = this.typeFilter();
+    if (status) summary.push(this.translate.instant(`reservations.statusValue.${status}`));
+    if (type) summary.push(this.translate.instant(`reservations.reservationType.${type}`));
+    return summary;
+  });
+
+  protected readonly listColumns = computed<DataTableColumn<StockReservation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'item', header: this.translate.instant('common.item') },
+      { key: 'warehouse', header: this.translate.instant('common.warehouse') },
+      { key: 'type', header: this.translate.instant('reservations.type'), cell: (row) => this.translate.instant('reservations.reservationType.' + row.type) },
+      { key: 'strength', header: this.translate.instant('reservations.strength'), cell: (row) => this.translate.instant('reservations.strengthValue.' + row.strength) },
+      {
+        key: 'remaining',
+        header: this.translate.instant('reservations.remaining'),
+        cell: (row) => `${this.decimalPipe.transform(row.remainingQuantity, '1.0-4')} / ${this.decimalPipe.transform(row.quantity, '1.0-4')}`,
+      },
+      {
+        key: 'expiresAt',
+        header: this.translate.instant('reservations.expiresAt'),
+        cell: (row) => (row.expiresAt ? (this.datePipe.transform(row.expiresAt, 'short') ?? '') : '—'),
+      },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly coverageColumns = computed<DataTableColumn<ReservationCoverage>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'warehouse', header: this.translate.instant('common.warehouse') },
+      { key: 'available', header: this.translate.instant('reservations.available'), cell: (row) => this.decimalPipe.transform(row.availableQuantity, '1.0-4') ?? '' },
+      { key: 'hardReserved', header: this.translate.instant('reservations.hardReserved'), cell: (row) => this.decimalPipe.transform(row.hardReservedQuantity, '1.0-4') ?? '' },
+      { key: 'softReserved', header: this.translate.instant('reservations.softReserved'), cell: (row) => this.decimalPipe.transform(row.softReservedQuantity, '1.0-4') ?? '' },
+      { key: 'availableToPromise', header: this.translate.instant('reservations.availableToPromise'), cell: (row) => this.decimalPipe.transform(row.availableToPromise, '1.0-4') ?? '' },
+      { key: 'activeCount', header: this.translate.instant('reservations.activeCount'), cell: (row) => String(row.activeReservationCount) },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<StockReservation>[]>(() => {
+    this.translate.currentLang();
+    const canWrite = (row: StockReservation) => row.status === 'Active' && this.permissionService.hasPermission('inventory:reservations:write');
+    return [
+      {
+        icon: 'pi pi-send',
+        label: this.translate.instant('reservations.issue'),
+        visible: canWrite,
+        onClick: (row) => this.openIssue(row),
+      },
+      {
+        icon: 'pi pi-times-circle',
+        label: this.translate.instant('reservations.release'),
+        severity: 'danger',
+        visible: canWrite,
+        disabled: (row) => this.releasingId() === row.id,
+        onClick: (row) => this.release(row),
+      },
+    ];
+  });
 
   private nextCursor: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;

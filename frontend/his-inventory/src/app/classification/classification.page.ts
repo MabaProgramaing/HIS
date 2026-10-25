@@ -1,13 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LocalizedNamePipe, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -35,6 +44,8 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
 @Component({
   selector: 'his-inventory-classification-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // DecimalPipe is also injected directly for the tables' `columns()` cell callbacks.
+  providers: [DecimalPipe],
   imports: [
     FormsModule,
     ReactiveFormsModule,
@@ -43,10 +54,12 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
     DatePipe,
     DecimalPipe,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
@@ -85,134 +98,81 @@ const VED_SEVERITY: Record<VedClass, TagSeverity> = {
 
           <p-tabpanels>
             <p-tabpanel value="classified">
-              <div class="classification__filters">
-                <p-select
-                  [ngModel]="abcFilter()"
-                  (ngModelChange)="onAbcFilterChange($event)"
-                  [options]="abcOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [showClear]="true"
-                  [placeholder]="'classification.abc' | translate"
-                />
-
-                <p-select
-                  [ngModel]="vedFilter()"
-                  (ngModelChange)="onVedFilterChange($event)"
-                  [options]="vedOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [showClear]="true"
-                  [placeholder]="'classification.ved' | translate"
-                />
-              </div>
-
               <p class="classification__hint">{{ 'classification.axesHint' | translate }}</p>
 
-              <div class="classification__card">
-                <p-table [value]="classifications()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'classification.abc' | translate }}</th>
-                      <th>{{ 'classification.ved' | translate }}</th>
-                      <th>{{ 'classification.consumptionValue' | translate }}</th>
-                      <th>{{ 'classification.countEvery' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                      <td>
-                        @if (row.abc) {
-                          <p-tag [severity]="abcSeverity(row.abc)" [value]="row.abc" />
-                        } @else {
-                          <span class="classification__none">{{ 'classification.notAnalysed' | translate }}</span>
-                        }
-                      </td>
-                      <td>
-                        @if (row.ved) {
-                          <p-tag
-                            [severity]="vedSeverity(row.ved)"
-                            [value]="'classification.vedValue.' + row.ved | translate"
-                          />
-                        } @else {
-                          <span class="classification__none">{{ 'classification.notJudged' | translate }}</span>
-                        }
-                      </td>
-                      <td>{{ row.annualConsumptionValue !== null ? (row.annualConsumptionValue | number: '1.2-2') : '—' }}</td>
-                      <td>
-                        {{
-                          row.suggestedCountIntervalDays !== null
-                            ? ('classification.everyDays' | translate: { days: row.suggestedCountIntervalDays })
-                            : '—'
-                        }}
-                      </td>
-                      <td class="classification__row-actions">
-                        @if (permissionService.hasPermission('inventory:classification:write')) {
-                          <p-button [text]="true" [label]="'classification.setVed' | translate" (onClick)="openVed(row)" />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="6">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-sort-amount-down" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'classification.emptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'classification.emptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="classifications()"
+                [columns]="classifiedColumns()"
+                [loading]="loading()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="activeFilterSummary()"
+                [rowActions]="rowActions()"
+                (clearFilters)="onAbcFilterChange(null); onVedFilterChange(null)"
+              >
+                <ng-template glFilters>
+                  <p-select
+                    [ngModel]="abcFilter()"
+                    (ngModelChange)="onAbcFilterChange($event)"
+                    [options]="abcOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [showClear]="true"
+                    [placeholder]="'classification.abc' | translate"
+                  />
+
+                  <p-select
+                    [ngModel]="vedFilter()"
+                    (ngModelChange)="onVedFilterChange($event)"
+                    [options]="vedOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [showClear]="true"
+                    [placeholder]="'classification.ved' | translate"
+                  />
+                </ng-template>
+                <ng-template glCell="item" let-row>
+                  {{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}
+                </ng-template>
+                <ng-template glCell="abc" let-row>
+                  @if (row.abc) {
+                    <p-tag [severity]="abcSeverity(row.abc)" [value]="row.abc" />
+                  } @else {
+                    <span class="classification__none">{{ 'classification.notAnalysed' | translate }}</span>
+                  }
+                </ng-template>
+                <ng-template glCell="ved" let-row>
+                  @if (row.ved) {
+                    <p-tag [severity]="vedSeverity(row.ved)" [value]="'classification.vedValue.' + row.ved | translate" />
+                  } @else {
+                    <span class="classification__none">{{ 'classification.notJudged' | translate }}</span>
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
 
             <p-tabpanel value="unclassified">
               <p class="classification__hint">{{ 'classification.unclassifiedHint' | translate }}</p>
 
-              <div class="classification__card">
-                <p-table [value]="unclassified()" dataKey="itemId" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'classification.abc' | translate }}</th>
-                      <th>{{ 'classification.consumptionValue' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                      <td>
-                        @if (row.abc) {
-                          <p-tag [severity]="abcSeverity(row.abc)" [value]="row.abc" />
-                        } @else {
-                          <span class="classification__none">{{ 'classification.notAnalysed' | translate }}</span>
-                        }
-                      </td>
-                      <td>{{ row.annualConsumptionValue !== null ? (row.annualConsumptionValue | number: '1.2-2') : '—' }}</td>
-                      <td class="classification__row-actions">
-                        @if (permissionService.hasPermission('inventory:classification:write')) {
-                          <p-button [text]="true" [label]="'classification.setVed' | translate" (onClick)="openVed(row)" />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="4">
-                        <div class="inventory-empty">
-                          <p class="inventory-empty__title">{{ 'classification.allJudged' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="unclassified()"
+                [columns]="unclassifiedColumns()"
+                [lazy]="false"
+                [rowKey]="'itemId'"
+                [rowActions]="rowActions()"
+              >
+                <ng-template glCell="item" let-row>
+                  {{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}
+                </ng-template>
+                <ng-template glCell="abc" let-row>
+                  @if (row.abc) {
+                    <p-tag [severity]="abcSeverity(row.abc)" [value]="row.abc" />
+                  } @else {
+                    <span class="classification__none">{{ 'classification.notAnalysed' | translate }}</span>
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -301,6 +261,7 @@ export class ClassificationPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly classifications = signal<ItemClassification[]>([]);
@@ -332,6 +293,62 @@ export class ClassificationPage {
   protected readonly vedOptions = computed(() =>
     VED_CLASSES.map((value) => ({ value, label: this.translate.instant(`classification.vedValue.${value}`) })),
   );
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    const abc = this.abcFilter();
+    const ved = this.vedFilter();
+    if (abc) summary.push(abc);
+    if (ved) summary.push(this.translate.instant(`classification.vedValue.${ved}`));
+    return summary;
+  });
+
+  protected readonly classifiedColumns = computed<DataTableColumn<ItemClassification>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'abc', header: this.translate.instant('classification.abc'), exportable: false },
+      { key: 'ved', header: this.translate.instant('classification.ved'), exportable: false },
+      {
+        key: 'consumptionValue',
+        header: this.translate.instant('classification.consumptionValue'),
+        cell: (row) => (row.annualConsumptionValue !== null ? (this.decimalPipe.transform(row.annualConsumptionValue, '1.2-2') ?? '') : '—'),
+      },
+      {
+        key: 'countEvery',
+        header: this.translate.instant('classification.countEvery'),
+        cell: (row) =>
+          row.suggestedCountIntervalDays !== null
+            ? this.translate.instant('classification.everyDays', { days: row.suggestedCountIntervalDays })
+            : '—',
+      },
+    ];
+  });
+
+  protected readonly unclassifiedColumns = computed<DataTableColumn<ItemClassification>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'abc', header: this.translate.instant('classification.abc'), exportable: false },
+      {
+        key: 'consumptionValue',
+        header: this.translate.instant('classification.consumptionValue'),
+        cell: (row) => (row.annualConsumptionValue !== null ? (this.decimalPipe.transform(row.annualConsumptionValue, '1.2-2') ?? '') : '—'),
+      },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<ItemClassification>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check-circle',
+        label: this.translate.instant('classification.setVed'),
+        visible: () => this.permissionService.hasPermission('inventory:classification:write'),
+        onClick: (row) => this.openVed(row),
+      },
+    ];
+  });
 
   constructor() {
     this.loadClassifications();
