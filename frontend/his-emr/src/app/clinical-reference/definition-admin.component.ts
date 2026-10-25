@@ -1,8 +1,10 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ChangeDetectionStrategy, Component, Input, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
+import {
+  ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TagModule } from 'primeng/tag';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -24,8 +26,8 @@ export interface DefinitionFieldConfig {
 @Component({
   selector: 'his-emr-definition-admin',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
-    ButtonComponent, InputComponent, FormsModule, TableModule, TagModule,
+  imports: [TranslatePipe,
+    ButtonComponent, InputComponent, FormsModule, DataTableCellDirective, DataTableComponent, TagModule,
     CheckboxModule, InputNumberModule,
   ],
   template: `
@@ -81,47 +83,26 @@ export interface DefinitionFieldConfig {
         </div>
       }
 
-      <p-table [value]="rows()" [loading]="loading()" [rowHover]="true">
-        <ng-template #header>
-          <tr>
-            <th>{{ 'emr.s.code' | translate }}</th>
-            <th>{{ 'emr.s.nameEn' | translate }}</th>
-            <th>{{ 'emr.s.nameAr' | translate }}</th>
-            @for (field of tableFields; track field.key) {
-              <th>{{ field.label }}</th>
-            }
-            <th>{{ 'emr.s.status' | translate }}</th>
-            <th></th>
-          </tr>
+      <gl-data-table
+        [items]="rows()"
+        [columns]="columns()"
+        [loading]="loading()"
+        [totalCount]="totalCount()"
+        [pageSize]="pageSize"
+        [pageIndex]="pageNumber() - 1"
+        [clickableRows]="true"
+        [rowKey]="'id'"
+        [rowActions]="rowActions()"
+        (pageChange)="onPageChange($event)"
+        (rowClick)="startEdit($event)"
+      >
+        <ng-template glCell="nameAr" let-row>
+          <span dir="rtl">{{ row.nameAr ?? '—' }}</span>
         </ng-template>
-        <ng-template #body let-row>
-          <tr (click)="startEdit(row)" class="definition-admin__row">
-            <td class="definition-admin__code">{{ row.code }}</td>
-            <td>{{ row.nameEn }}</td>
-            <td dir="rtl">{{ row.nameAr ?? '—' }}</td>
-            @for (field of tableFields; track field.key) {
-              <td>{{ formatCell(row[field.key]) }}</td>
-            }
-            <td>
-              <p-tag [severity]="row.isActive ? 'success' : 'secondary'" [value]="row.isActive ? ('emr.s.active' | translate) : ('emr.s.inactive' | translate)" />
-            </td>
-            <td class="definition-admin__actions">
-              <gl-button variant="ghost" (click)="toggleActive(row); $event.stopPropagation()">
-                {{ row.isActive ? ('emr.s.deactivate' | translate) : ('emr.s.activate' | translate) }}
-              </gl-button>
-            </td>
-          </tr>
+        <ng-template glCell="status" let-row>
+          <p-tag [severity]="row.isActive ? 'success' : 'secondary'" [value]="row.isActive ? ('emr.s.active' | translate) : ('emr.s.inactive' | translate)" />
         </ng-template>
-        <ng-template #emptymessage>
-          <tr><td [attr.colspan]="tableFields.length + 5" class="definition-admin__empty">{{ 'emr.s.noEntries' | translate }}</td></tr>
-        </ng-template>
-      </p-table>
-
-      <footer class="definition-admin__pager">
-        <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reload(pageNumber() - 1)">{{ 'emr.s.previous' | translate }}</gl-button>
-        <span>{{ 'emr.s.pageOfTotal' | translate: { page: pageNumber(), total: totalPages() } }}</span>
-        <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reload(pageNumber() + 1)">{{ 'emr.s.next' | translate }}</gl-button>
-      </footer>
+      </gl-data-table>
     </div>
   `,
 })
@@ -149,9 +130,44 @@ export class DefinitionAdminComponent implements OnInit {
   protected readonly editing = signal<DefinitionRow | null>(null);
   protected readonly search = signal('');
   protected readonly pageNumber = signal(1);
-  protected readonly totalPages = signal(1);
+  protected readonly totalCount = signal(0);
+  protected readonly pageSize = 25;
   protected readonly draft = signal<Record<string, unknown>>({});
   protected draftCode = '';
+
+  protected readonly columns = computed<DataTableColumn<DefinitionRow>[]>(() => {
+    this.translate.currentLang();
+    const extra: DataTableColumn<DefinitionRow>[] = this.tableFields.map((field) => ({
+      key: field.key,
+      header: field.label,
+      cell: (row) => this.formatCell(row[field.key]),
+    }));
+    return [
+      { key: 'code', header: this.translate.instant('emr.s.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'nameEn', header: this.translate.instant('emr.s.nameEn'), cell: (row) => row.nameEn },
+      { key: 'nameAr', header: this.translate.instant('emr.s.nameAr'), exportable: false },
+      ...extra,
+      { key: 'status', header: this.translate.instant('emr.s.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<DefinitionRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('emr.s.deactivate'),
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('emr.s.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
+  });
 
   ngOnInit(): void {
     this.fields = [
@@ -167,12 +183,12 @@ export class DefinitionAdminComponent implements OnInit {
   protected reload(page: number): void {
     this.loading.set(true);
     this.referenceService
-      .listDefinitions(this.kindPath, this.search().trim() || null, page, 25)
+      .listDefinitions(this.kindPath, this.search().trim() || null, page, this.pageSize)
       .subscribe({
         next: (result) => {
           this.rows.set([...result.items]);
           this.pageNumber.set(result.pageNumber);
-          this.totalPages.set(Math.max(result.totalPages, 1));
+          this.totalCount.set(result.totalCount);
           this.loading.set(false);
         },
         error: () => {
@@ -180,6 +196,10 @@ export class DefinitionAdminComponent implements OnInit {
           this.loading.set(false);
         },
       });
+  }
+
+  protected onPageChange(pageIndex: number): void {
+    this.reload(pageIndex + 1);
   }
 
   protected startAdd(): void {

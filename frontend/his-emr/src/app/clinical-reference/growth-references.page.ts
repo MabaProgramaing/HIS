@@ -1,20 +1,21 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TableModule } from 'primeng/table';
 import {
   ApiClient,
   AppShellLayoutComponent,
   ButtonComponent,
+  DataTableComponent,
   InputComponent,
   PermissionService,
   ToastService,
+  type DataTableColumn,
 } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
 import { EmptyStateComponent } from '../shared/empty-state.component';
 import { parseCsv } from '../decision-support/knowledge-base-file.util';
-import { EmrEnumPipe } from '../shared/enum-label';
+import { enumLabel } from '../shared/enum-label';
 
 interface GrowthReferenceStatus {
   sex: string;
@@ -40,12 +41,12 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
 @Component({
   selector: 'his-emr-growth-references-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
+  imports: [TranslatePipe,
     ReactiveFormsModule,
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableComponent,
     InputComponent,
-    TableModule,
     EmrNavComponent,
     SectionCardComponent,
     EmptyStateComponent,
@@ -71,24 +72,7 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
               [hint]="'emr.s.theGrowthChartPlotsTheChildSOwnMeasurementsO' | translate"
             />
           } @else {
-            <p-table [value]="status()" styleClass="gl-dense">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'emr.s.measure' | translate }}</th>
-                  <th>{{ 'emr.s.sex' | translate }}</th>
-                  <th>{{ 'emr.s.agePoints' | translate }}</th>
-                  <th>{{ 'emr.s.source' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-row>
-                <tr>
-                  <td class="growth-refs__name">{{ row.measure }}</td>
-                  <td>{{ row.sex | emrEnum }}</td>
-                  <td>{{ row.rowCount }}</td>
-                  <td>{{ row.source }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table [items]="status()" [columns]="columns()" [lazy]="false" />
           }
         </his-emr-section>
 
@@ -144,6 +128,16 @@ export class GrowthReferencesPage {
   private fileText: string | null = null;
 
   protected readonly canManage = computed(() => this.permissionService.hasPermission('emr:reference-data:manage'));
+
+  protected readonly columns = computed<DataTableColumn<GrowthReferenceStatus>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'measure', header: this.translate.instant('emr.s.measure'), alwaysVisible: true, cell: (row) => row.measure },
+      { key: 'sex', header: this.translate.instant('emr.s.sex'), cell: (row) => enumLabel(this.translate, row.sex) },
+      { key: 'agePoints', header: this.translate.instant('emr.s.agePoints'), cell: (row) => `${row.rowCount}` },
+      { key: 'source', header: this.translate.instant('emr.s.source'), cell: (row) => row.source },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     source: ['', Validators.required],
