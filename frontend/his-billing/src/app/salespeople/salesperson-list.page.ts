@@ -1,13 +1,15 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TagModule } from 'primeng/tag';
 import { FiscalPeriod, FiscalYear } from '../fiscal-years/fiscal-year.models';
@@ -23,6 +25,7 @@ import { SalespersonService } from './salesperson.service';
 @Component({
   selector: 'his-billing-salesperson-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DecimalPipe],
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
@@ -32,9 +35,10 @@ import { SalespersonService } from './salesperson.service';
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -45,14 +49,6 @@ import { SalespersonService } from './salesperson.service';
       </div>
 
       <div class="sp-page">
-        <header class="sp-page__header">
-          <div>
-            <h1>{{ 'salespeople.title' | translate }}</h1>
-            <p class="sp-page__subtitle">{{ 'salespeople.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'salespeople.newSalesperson' | translate" icon="pi pi-plus" (onClick)="createSalespersonDialogOpen.set(true)" />
-        </header>
-
         <p-dialog [header]="'salespeople.newSalesperson' | translate" [modal]="true" [(visible)]="createSalespersonDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createSalesperson()" class="sp-page__form">
             <div class="sp-page__row">
@@ -80,46 +76,22 @@ import { SalespersonService } from './salesperson.service';
           </form>
         </p-dialog>
 
-        <p-card [header]="'salespeople.title' | translate">
-          @if (salespeople().length === 0) {
-            <div class="sp-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'salespeople.emptyTitle' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'salespeople.emptyHint' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="salespeople()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedSalesperson" (onRowSelect)="onSelectSalesperson($event.data)">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'salespeople.email' | translate }}</th>
-                  <th>{{ 'salespeople.commissionPercent' | translate }}</th>
-                  <th>{{ 'salespeople.territory' | translate }}</th>
-                  <th>{{ 'salespeople.team' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-salesperson>
-                <tr [pSelectableRow]="salesperson">
-                  <td class="sp-page__code">{{ salesperson.code }}</td>
-                  <td>{{ salesperson.name }}</td>
-                  <td>{{ salesperson.email || '—' }}</td>
-                  <td>{{ salesperson.commissionPercentage | number: '1.0-2' }}%</td>
-                  <td>{{ salesperson.salesTerritoryCode || '—' }}</td>
-                  <td>{{ salesperson.salesTeamCode || '—' }}</td>
-                  <td><p-tag [severity]="salesperson.isActive ? 'success' : 'danger'" [value]="(salesperson.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td>
-                    @if (salesperson.isActive) {
-                      <p-button severity="secondary" [text]="true" [label]="'common.deactivate' | translate" (onClick)="toggleActive(salesperson)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="salespeople()"
+          [columns]="salespersonColumns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'salespeople.title' | translate"
+          [description]="'salespeople.subtitle' | translate"
+          [clickableRows]="true"
+          [rowActions]="salespersonRowActions()"
+          (rowClick)="onSelectSalesperson($event)"
+        >
+          <p-button toolbar-actions [label]="'salespeople.newSalesperson' | translate" icon="pi pi-plus" (onClick)="createSalespersonDialogOpen.set(true)" />
+          <ng-template glCell="status" let-salesperson>
+            <p-tag [severity]="salesperson.isActive ? 'success' : 'danger'" [value]="(salesperson.isActive ? 'common.active' : 'common.inactive') | translate" />
+          </ng-template>
+        </gl-data-table>
 
         @if (selectedSalesperson() !== null) {
           <p-card [header]="'salespeople.performanceFor' | translate: { code: selectedSalesperson()!.code }">
@@ -189,28 +161,13 @@ import { SalespersonService } from './salesperson.service';
             </form>
           </p-dialog>
 
-          <p-card [header]="'salespeople.commissionRulesFor' | translate: { code: selectedSalesperson()!.code }">
-            @if (commissionRules().length === 0) {
-              <div class="sp-page__empty">
-                <p class="billing-empty__subtitle">{{ 'salespeople.noCommissionRules' | translate: { percent: selectedSalesperson()!.commissionPercentage } }}</p>
-              </div>
-            } @else {
-              <p-table [value]="commissionRules()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'salespeople.minimumRevenue' | translate }}</th>
-                    <th class="sp-page__amount-col">{{ 'salespeople.commissionPercent' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-rule>
-                  <tr>
-                    <td class="sp-page__amount-col">{{ rule.minimumRevenue | number: '1.2-2' }}</td>
-                    <td class="sp-page__amount-col">{{ rule.commissionPercentage | number: '1.2-2' }}%</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="commissionRules()"
+            [columns]="commissionRuleColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'salespeople.commissionRulesFor' | translate: { code: selectedSalesperson()!.code }"
+          />
 
           <div class="billing-actions-row">
             <p-button [label]="'salespeople.setSalesTargetFor' | translate: { code: selectedSalesperson()!.code }" icon="pi pi-plus" (onClick)="createTargetDialogOpen.set(true)" />
@@ -234,28 +191,13 @@ import { SalespersonService } from './salesperson.service';
             </form>
           </p-dialog>
 
-          <p-card [header]="'salespeople.salesTargetsFor' | translate: { code: selectedSalesperson()!.code }">
-            @if (targets().length === 0) {
-              <div class="sp-page__empty">
-                <p class="billing-empty__subtitle">{{ 'salespeople.noTargets' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="targets()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'salespeople.period' | translate }}</th>
-                    <th class="sp-page__amount-col">{{ 'salespeople.target' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-target>
-                  <tr>
-                    <td>{{ target.fiscalPeriodName }}</td>
-                    <td class="sp-page__amount-col">{{ target.targetAmount | number: '1.2-2' }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="targets()"
+            [columns]="targetColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'salespeople.salesTargetsFor' | translate: { code: selectedSalesperson()!.code }"
+          />
 
           @if (selectedFiscalPeriodId() !== null) {
             <p-card [header]="'salespeople.targetAchievementFor' | translate: { code: selectedSalesperson()!.code }">
@@ -297,6 +239,7 @@ export class SalespersonListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly createSalespersonDialogOpen = signal(false);
   protected readonly createCommissionRuleDialogOpen = signal(false);
@@ -317,6 +260,48 @@ export class SalespersonListPage {
   protected readonly creating = signal(false);
   protected readonly creatingTarget = signal(false);
   protected readonly creatingCommissionRule = signal(false);
+
+  protected readonly salespersonColumns = computed<DataTableColumn<Salesperson>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'email', header: this.translate.instant('salespeople.email'), cell: (row) => row.email || '—' },
+      { key: 'commission', header: this.translate.instant('salespeople.commissionPercent'), cell: (row) => `${this.decimalPipe.transform(row.commissionPercentage, '1.0-2')}%` },
+      { key: 'territory', header: this.translate.instant('salespeople.territory'), cell: (row) => row.salesTerritoryCode || '—' },
+      { key: 'team', header: this.translate.instant('salespeople.team'), cell: (row) => row.salesTeamCode || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly salespersonRowActions = computed<DataTableRowAction<Salesperson>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger',
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
+  });
+
+  protected readonly commissionRuleColumns = computed<DataTableColumn<CommissionRule>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'minimumRevenue', header: this.translate.instant('salespeople.minimumRevenue'), alwaysVisible: true, cell: (row) => this.decimalPipe.transform(row.minimumRevenue, '1.2-2') ?? '' },
+      { key: 'commission', header: this.translate.instant('salespeople.commissionPercent'), cell: (row) => `${this.decimalPipe.transform(row.commissionPercentage, '1.2-2')}%` },
+    ];
+  });
+
+  protected readonly targetColumns = computed<DataTableColumn<SalesTarget>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'period', header: this.translate.instant('salespeople.period'), alwaysVisible: true, cell: (row) => row.fiscalPeriodName },
+      { key: 'target', header: this.translate.instant('salespeople.target'), cell: (row) => this.decimalPipe.transform(row.targetAmount, '1.2-2') ?? '' },
+    ];
+  });
 
   protected readonly createForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -347,11 +332,7 @@ export class SalespersonListPage {
     });
   }
 
-  protected onSelectSalesperson(salesperson: Salesperson | Salesperson[] | undefined): void {
-    if (!salesperson || Array.isArray(salesperson)) {
-      return;
-    }
-
+  protected onSelectSalesperson(salesperson: Salesperson): void {
     this.selectedSalesperson.set(salesperson);
     this.performance.set(null);
     this.targetAchievement.set(null);

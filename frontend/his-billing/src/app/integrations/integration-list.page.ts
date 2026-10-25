@@ -1,13 +1,15 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal, WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, ToastService,
+  type AppError, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { ApiKeyStatus, ApiKeySummary, ClientApplication, GrantableScope, IntegrationAuditEntry, IssuedApiKey } from './integration.models';
@@ -21,17 +23,18 @@ type KeyDialog =
 @Component({
   selector: 'his-billing-integration-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DatePipe],
   imports: [
     AppShellLayoutComponent,
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
-    DatePipe,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     InputTextModule,
     NgTemplateOutlet,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -122,43 +125,17 @@ type KeyDialog =
                   <span><strong>{{ 'integrations.rateLimit' | translate }}</strong> {{ (application.rateLimitPerMinute === null ? 'integrations.perMinuteDefault' : 'integrations.perMinute') | translate: { count: application.rateLimitPerMinute ?? 600 } }}</span>
                 </p>
 
-                @if (application.keys.length === 0) {
-                  <p class="int-page__no-keys">{{ 'integrations.noKeys' | translate }}</p>
-                } @else {
-                  <p-table [value]="application.keys" dataKey="id" styleClass="billing-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'integrations.key' | translate }}</th>
-                        <th>{{ 'integrations.label' | translate }}</th>
-                        <th>{{ 'common.status' | translate }}</th>
-                        <th>{{ 'integrations.issued' | translate }}</th>
-                        <th>{{ 'integrations.expires' | translate }}</th>
-                        <th>{{ 'integrations.lastUsed' | translate }}</th>
-                        <th class="int-page__actions-col">{{ 'common.actions' | translate }}</th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-key>
-                      <tr>
-                        <td class="int-page__code">glk_{{ key.keyPrefix }}…</td>
-                        <td>{{ key.label ?? '—' }}</td>
-                        <td>
-                          <p-tag [severity]="keySeverity(key.status)" [value]="('integrations.keyStatus.' + key.status) | translate" [title]="key.revokedReason ?? ''" />
-                        </td>
-                        <td>{{ key.issuedAt | date: 'mediumDate' }}</td>
-                        <td>{{ key.expiresAt ? (key.expiresAt | date: 'medium') : ('integrations.never' | translate) }}</td>
-                        <td>{{ key.lastUsedAt ? (key.lastUsedAt | date: 'medium') : ('integrations.never' | translate) }}</td>
-                        <td class="int-page__actions-col">
-                          @if (key.status === 'Active' && application.isActive) {
-                            <p-button severity="secondary" [text]="true" [label]="'integrations.rotate' | translate" (onClick)="openKeyDialog({ kind: 'rotate', application, key })" />
-                          }
-                          @if (key.status === 'Active') {
-                            <p-button severity="danger" [text]="true" [label]="'integrations.revoke' | translate" (onClick)="openKeyDialog({ kind: 'revoke', application, key })" />
-                          }
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                }
+                <gl-data-table
+                  [items]="application.keys"
+                  [columns]="keyColumns()"
+                  [lazy]="false"
+                  [rowKey]="'id'"
+                  [rowActions]="keyRowActions(application)"
+                >
+                  <ng-template glCell="status" let-key>
+                    <p-tag [severity]="keySeverity(key.status)" [value]="('integrations.keyStatus.' + key.status) | translate" [title]="key.revokedReason ?? ''" />
+                  </ng-template>
+                </gl-data-table>
 
                 <div class="int-page__form-actions int-page__card-actions">
                   <p-button
@@ -180,32 +157,11 @@ type KeyDialog =
               </p-card>
             }
 
-            <p-card [header]="'integrations.recentActivity' | translate">
-              @if (audit().length === 0) {
-                <p class="int-page__no-keys">{{ 'integrations.nothingRecorded' | translate }}</p>
-              } @else {
-                <p-table [value]="audit()" dataKey="id" styleClass="billing-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'integrations.when' | translate }}</th>
-                      <th>{{ 'integrations.event' | translate }}</th>
-                      <th>{{ 'integrations.detail' | translate }}</th>
-                      <th>{{ 'integrations.by' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-entry>
-                    <tr>
-                      <td>{{ entry.occurredAt | date: 'medium' }}</td>
-                      <td>
-                        <p-tag [severity]="auditSeverity(entry)" [value]="('integrations.auditEvent.' + entry.event) | translate" />
-                      </td>
-                      <td>{{ entry.detail }}</td>
-                      <td>{{ entry.actor ?? entry.ipAddress ?? ('integrations.theApplication' | translate) }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              }
-            </p-card>
+            <gl-data-table [items]="audit()" [columns]="auditColumns()" [lazy]="false" [rowKey]="'id'" [title]="'integrations.recentActivity' | translate">
+              <ng-template glCell="event" let-entry>
+                <p-tag [severity]="auditSeverity(entry)" [value]="('integrations.auditEvent.' + entry.event) | translate" />
+              </ng-template>
+            </gl-data-table>
           </div>
         </div>
       </div>
@@ -351,6 +307,7 @@ export class IntegrationListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
 
   protected readonly createDialogOpen = signal(false);
   protected readonly applications = signal<ClientApplication[]>([]);
@@ -410,6 +367,54 @@ export class IntegrationListPage {
 
     return entry.event.includes('Revoked') || entry.event.includes('Deactivated') ? 'warn' : 'info';
   }
+
+  protected readonly keyColumns = computed<DataTableColumn<ApiKeySummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'key', header: this.translate.instant('integrations.key'), alwaysVisible: true, cell: (row) => `glk_${row.keyPrefix}…` },
+      { key: 'label', header: this.translate.instant('integrations.label'), cell: (row) => row.label ?? '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'issued', header: this.translate.instant('integrations.issued'), cell: (row) => this.datePipe.transform(row.issuedAt, 'mediumDate') ?? '' },
+      {
+        key: 'expires',
+        header: this.translate.instant('integrations.expires'),
+        cell: (row) => (row.expiresAt ? (this.datePipe.transform(row.expiresAt, 'medium') ?? '') : this.translate.instant('integrations.never')),
+      },
+      {
+        key: 'lastUsed',
+        header: this.translate.instant('integrations.lastUsed'),
+        cell: (row) => (row.lastUsedAt ? (this.datePipe.transform(row.lastUsedAt, 'medium') ?? '') : this.translate.instant('integrations.never')),
+      },
+    ];
+  });
+
+  protected keyRowActions(application: ClientApplication): DataTableRowAction<ApiKeySummary>[] {
+    return [
+      {
+        icon: 'pi pi-sync',
+        label: this.translate.instant('integrations.rotate'),
+        visible: (key) => key.status === 'Active' && application.isActive,
+        onClick: (key) => this.openKeyDialog({ kind: 'rotate', application, key }),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('integrations.revoke'),
+        severity: 'danger',
+        visible: (key) => key.status === 'Active',
+        onClick: (key) => this.openKeyDialog({ kind: 'revoke', application, key }),
+      },
+    ];
+  }
+
+  protected readonly auditColumns = computed<DataTableColumn<IntegrationAuditEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'when', header: this.translate.instant('integrations.when'), alwaysVisible: true, cell: (row) => this.datePipe.transform(row.occurredAt, 'medium') ?? '' },
+      { key: 'event', header: this.translate.instant('integrations.event'), exportable: false },
+      { key: 'detail', header: this.translate.instant('integrations.detail'), cell: (row) => row.detail },
+      { key: 'by', header: this.translate.instant('integrations.by'), cell: (row) => row.actor ?? row.ipAddress ?? this.translate.instant('integrations.theApplication') },
+    ];
+  });
 
   protected create(): void {
     if (this.form.invalid || this.newScopes().size === 0) {

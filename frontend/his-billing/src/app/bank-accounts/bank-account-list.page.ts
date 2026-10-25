@@ -1,14 +1,16 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService, localDateKey,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -26,18 +28,19 @@ function today(): string {
 @Component({
   selector: 'his-billing-bank-account-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DecimalPipe],
   imports: [
     AppShellLayoutComponent,
-    DecimalPipe,
     DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -48,14 +51,6 @@ function today(): string {
       </div>
 
       <div class="bnk-page">
-        <header class="bnk-page__header">
-          <div>
-            <h1>{{ 'bankAccounts.title' | translate }}</h1>
-            <p class="bnk-page__subtitle">{{ 'bankAccounts.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'bankAccounts.newBankAccount' | translate" icon="pi pi-plus" (onClick)="createBankAccountDialogOpen.set(true)" />
-        </header>
-
         <p-dialog [header]="'bankAccounts.newBankAccount' | translate" [modal]="true" [(visible)]="createBankAccountDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createBankAccount()" class="bnk-page__form">
             <div class="bnk-page__row">
@@ -104,59 +99,34 @@ function today(): string {
           </form>
         </p-dialog>
 
-        <p-card [header]="'bankAccounts.listTitle' | translate">
-          @if (bankAccounts().length === 0) {
-            <div class="bnk-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-building-columns" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'bankAccounts.empty.title' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'bankAccounts.empty.subtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="bankAccounts()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedBankAccount" (onRowSelect)="onSelectBankAccount($event.data)">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'bankAccounts.columns.bank' | translate }}</th>
-                  <th>{{ 'bankAccounts.form.glAccount' | translate }}</th>
-                  <th>{{ 'bankAccounts.columns.company' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-bankAccount>
-                <tr [pSelectableRow]="bankAccount">
-                  <td class="bnk-page__code">{{ bankAccount.code }}</td>
-                  <td>{{ bankAccount.name }}</td>
-                  <td>{{ bankAccount.bankName }} -- {{ bankAccount.accountNumber }}</td>
-                  <td>{{ bankAccount.glAccountCode }} -- {{ bankAccount.glAccountName }}</td>
-                  <td (click)="$event.stopPropagation()">
-                    <p-select
-                      [options]="activeCompanies()"
-                      optionLabel="code"
-                      optionValue="id"
-                      placeholder="--"
-                      [showClear]="true"
-                      [ngModel]="bankAccount.companyId"
-                      (ngModelChange)="assignCompany(bankAccount, $event)"
-                      [ngModelOptions]="{ standalone: true }"
-                      [ariaLabel]="'bankAccounts.companyOf' | translate: { code: bankAccount.code }"
-                    />
-                  </td>
-                  <td><p-tag [severity]="bankAccount.isActive ? 'success' : 'danger'" [value]="(bankAccount.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td>
-                    <p-button
-                      severity="secondary"
-                      [text]="true"
-                      [label]="(bankAccount.isActive ? 'common.deactivate' : 'bankAccounts.reactivate') | translate"
-                      (onClick)="toggleActive(bankAccount)"
-                    />
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="bankAccounts()"
+          [columns]="bankAccountColumns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'bankAccounts.listTitle' | translate"
+          [clickableRows]="true"
+          [rowActions]="bankAccountRowActions()"
+          (rowClick)="onSelectBankAccount($event)"
+        >
+          <p-button toolbar-actions [label]="'bankAccounts.newBankAccount' | translate" icon="pi pi-plus" (onClick)="createBankAccountDialogOpen.set(true)" />
+          <ng-template glCell="company" let-bankAccount>
+            <p-select
+              [options]="activeCompanies()"
+              optionLabel="code"
+              optionValue="id"
+              placeholder="--"
+              [showClear]="true"
+              [ngModel]="bankAccount.companyId"
+              (ngModelChange)="assignCompany(bankAccount, $event)"
+              [ngModelOptions]="{ standalone: true }"
+              [ariaLabel]="'bankAccounts.companyOf' | translate: { code: bankAccount.code }"
+            />
+          </ng-template>
+          <ng-template glCell="status" let-bankAccount>
+            <p-tag [severity]="bankAccount.isActive ? 'success' : 'danger'" [value]="(bankAccount.isActive ? 'common.active' : 'common.inactive') | translate" />
+          </ng-template>
+        </gl-data-table>
 
         @if (selectedBankAccount() !== null) {
           <div class="billing-actions-row">
@@ -262,38 +232,18 @@ function today(): string {
             </div>
           </p-dialog>
 
-          <p-card [header]="'bankAccounts.transactionHistory' | translate: { code: selectedBankAccount()!.code }">
-            @if (transactions().length === 0) {
-              <div class="bnk-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'bankAccounts.noTransactions.title' | translate }}</p>
-                <p class="billing-empty__subtitle">{{ 'bankAccounts.noTransactions.subtitle' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="transactions()" [loading]="loadingTransactions()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'bankAccounts.columns.number' | translate }}</th>
-                    <th>{{ 'common.date' | translate }}</th>
-                    <th>{{ 'common.type' | translate }}</th>
-                    <th>{{ 'bankAccounts.columns.counterparty' | translate }}</th>
-                    <th class="bnk-page__amount-col">{{ 'common.amount' | translate }}</th>
-                    <th>{{ 'common.description' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-tx>
-                  <tr>
-                    <td class="bnk-page__code">{{ tx.number }}</td>
-                    <td>{{ tx.transactionDate }}</td>
-                    <td><p-tag [severity]="txSeverity(tx.type)" [value]="('bankAccounts.txType.' + tx.type) | translate" /></td>
-                    <td>{{ tx.counterpartyAccountCode }} -- {{ tx.counterpartyAccountName }}</td>
-                    <td class="bnk-page__amount-col">{{ tx.amount | number: '1.2-2' }}</td>
-                    <td>{{ tx.description || '—' }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="transactions()"
+            [columns]="transactionColumns()"
+            [lazy]="false"
+            [loading]="loadingTransactions()"
+            [rowKey]="'id'"
+            [title]="'bankAccounts.transactionHistory' | translate: { code: selectedBankAccount()!.code }"
+          >
+            <ng-template glCell="type" let-tx>
+              <p-tag [severity]="txSeverity(tx.type)" [value]="('bankAccounts.txType.' + tx.type) | translate" />
+            </ng-template>
+          </gl-data-table>
         }
       </div>
     </gl-app-shell-layout>
@@ -312,6 +262,7 @@ export class BankAccountListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly bankAccounts = signal<BankAccount[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -388,14 +339,53 @@ export class BankAccountListPage {
     return 'info';
   }
 
-  protected onSelectBankAccount(bankAccount: BankAccount | BankAccount[] | undefined): void {
-    if (!bankAccount || Array.isArray(bankAccount)) {
-      return;
-    }
-
+  protected onSelectBankAccount(bankAccount: BankAccount): void {
     this.selectedBankAccount.set(bankAccount);
     this.loadTransactions(bankAccount.id);
   }
+
+  protected readonly bankAccountColumns = computed<DataTableColumn<BankAccount>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'bank', header: this.translate.instant('bankAccounts.columns.bank'), cell: (row) => `${row.bankName} -- ${row.accountNumber}` },
+      { key: 'glAccount', header: this.translate.instant('bankAccounts.form.glAccount'), cell: (row) => `${row.glAccountCode} -- ${row.glAccountName}` },
+      { key: 'company', header: this.translate.instant('bankAccounts.columns.company'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly bankAccountRowActions = computed<DataTableRowAction<BankAccount>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-sync',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger',
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-sync',
+        label: this.translate.instant('bankAccounts.reactivate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
+  });
+
+  protected readonly transactionColumns = computed<DataTableColumn<BankTransaction>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('bankAccounts.columns.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.transactionDate },
+      { key: 'type', header: this.translate.instant('common.type'), exportable: false },
+      { key: 'counterparty', header: this.translate.instant('bankAccounts.columns.counterparty'), cell: (row) => `${row.counterpartyAccountCode} -- ${row.counterpartyAccountName}` },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => this.decimalPipe.transform(row.amount, '1.2-2') ?? '' },
+      { key: 'description', header: this.translate.instant('common.description'), cell: (row) => row.description || '—' },
+    ];
+  });
 
   protected toggleActive(bankAccount: BankAccount): void {
     this.bankAccountService.setActive(bankAccount.id, !bankAccount.isActive).subscribe({

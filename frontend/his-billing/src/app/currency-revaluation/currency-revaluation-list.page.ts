@@ -2,13 +2,13 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService, localDateKey, type DataTableColumn,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -28,17 +28,18 @@ function today(): string {
 @Component({
   selector: 'his-billing-currency-revaluation-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DecimalPipe],
   imports: [
     AppShellLayoutComponent,
     DialogModule,
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
-    CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -49,16 +50,6 @@ function today(): string {
       </div>
 
       <div class="reval-page">
-        <header class="reval-page__header">
-          <div>
-            <h1>{{ 'currencyRevaluation.title' | translate }}</h1>
-            <p class="reval-page__subtitle">
-              {{ 'currencyRevaluation.subtitle' | translate }}
-            </p>
-          </div>
-          <p-button [label]="'currencyRevaluation.runRevaluation' | translate" icon="pi pi-plus" (onClick)="runDialogOpen.set(true)" />
-        </header>
-
         <div class="reval-page__grid">
           <p-dialog [header]="'currencyRevaluation.runRevaluation' | translate" [modal]="true" [(visible)]="runDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="run()" class="reval-page__form">
@@ -107,43 +98,22 @@ function today(): string {
             </form>
           </p-dialog>
 
-          <p-card [header]="'currencyRevaluation.history' | translate">
-            @if (revaluations().length === 0) {
-              <div class="reval-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-sync" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'currencyRevaluation.emptyTitle' | translate }}</p>
-                <p class="billing-empty__subtitle">{{ 'currencyRevaluation.emptySubtitle' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="revaluations()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.account' | translate }}</th>
-                    <th>{{ 'common.currency' | translate }}</th>
-                    <th>{{ 'currencyRevaluation.periodEnd' | translate }}</th>
-                    <th class="reval-page__amount-col">{{ 'currencyRevaluation.foreignBalance' | translate }}</th>
-                    <th class="reval-page__amount-col">{{ 'currencyRevaluation.rateUsed' | translate }}</th>
-                    <th class="reval-page__amount-col">{{ 'currencyRevaluation.adjustment' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-revaluation>
-                  <tr>
-                    <td class="reval-page__code">{{ revaluation.accountCode }} -- {{ revaluation.accountName }}</td>
-                    <td>{{ revaluation.currencyCode }}</td>
-                    <td>{{ revaluation.periodEndDate }}</td>
-                    <td class="reval-page__amount-col">{{ revaluation.foreignBalance | number: '1.2-2' }}</td>
-                    <td class="reval-page__amount-col">{{ revaluation.rateUsed }}</td>
-                    <td class="reval-page__amount-col">
-                      <p-tag
-                        [severity]="revaluation.adjustmentAmount > 0 ? 'success' : 'danger'"
-                        [value]="(revaluation.adjustmentAmount > 0 ? 'currencyRevaluation.gainAmount' : 'currencyRevaluation.lossAmount') | translate: { amount: (revaluation.adjustmentAmount | number: '1.2-2') }"
-                      />
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="revaluations()"
+            [columns]="columns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'currencyRevaluation.title' | translate"
+            [description]="'currencyRevaluation.subtitle' | translate"
+          >
+            <p-button toolbar-actions [label]="'currencyRevaluation.runRevaluation' | translate" icon="pi pi-plus" (onClick)="runDialogOpen.set(true)" />
+            <ng-template glCell="adjustment" let-revaluation>
+              <p-tag
+                [severity]="revaluation.adjustmentAmount > 0 ? 'success' : 'danger'"
+                [value]="(revaluation.adjustmentAmount > 0 ? 'currencyRevaluation.gainAmount' : 'currencyRevaluation.lossAmount') | translate: { amount: (revaluation.adjustmentAmount | number: '1.2-2') }"
+              />
+            </ng-template>
+          </gl-data-table>
         </div>
       </div>
     </gl-app-shell-layout>
@@ -158,6 +128,7 @@ export class CurrencyRevaluationListPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly runDialogOpen = signal(false);
   protected readonly revaluations = signal<CurrencyRevaluation[]>([]);
@@ -198,6 +169,18 @@ export class CurrencyRevaluationListPage {
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
   }
+
+  protected readonly columns = computed<DataTableColumn<CurrencyRevaluation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'account', header: this.translate.instant('common.account'), alwaysVisible: true, cell: (row) => `${row.accountCode} -- ${row.accountName}` },
+      { key: 'currency', header: this.translate.instant('common.currency'), cell: (row) => row.currencyCode },
+      { key: 'periodEnd', header: this.translate.instant('currencyRevaluation.periodEnd'), cell: (row) => row.periodEndDate },
+      { key: 'foreignBalance', header: this.translate.instant('currencyRevaluation.foreignBalance'), cell: (row) => this.decimalPipe.transform(row.foreignBalance, '1.2-2') ?? '' },
+      { key: 'rateUsed', header: this.translate.instant('currencyRevaluation.rateUsed'), cell: (row) => String(row.rateUsed) },
+      { key: 'adjustment', header: this.translate.instant('currencyRevaluation.adjustment'), exportable: false },
+    ];
+  });
 
   protected run(): void {
     if (this.form.invalid) {
