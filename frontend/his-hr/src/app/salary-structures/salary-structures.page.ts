@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -21,12 +22,11 @@ import { SalaryStructuresService } from './salary-structures.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableComponent,
     InputComponent,
     ReactiveFormsModule,
     FormsModule,
     SelectModule,
-    TableModule,
-    TagModule,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -87,36 +87,16 @@ import { SalaryStructuresService } from './salary-structures.service';
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'salaryStructures.bands' | translate }}</h2>
-              <p-table [value]="bands()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.facility' | translate }}</th>
-                    <th>{{ 'salaryStructures.min' | translate }}</th>
-                    <th>{{ 'salaryStructures.mid' | translate }}</th>
-                    <th>{{ 'salaryStructures.max' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-b>
-                  <tr class="master-data-page__row" (click)="selectBand(b)">
-                    <td>{{ b.facilityName ?? ('salaryStructures.allFacilities' | translate) }}</td>
-                    <td>{{ b.minSalary }}</td>
-                    <td>{{ b.midSalary }}</td>
-                    <td>{{ b.maxSalary }}</td>
-                    <td><p-tag [severity]="b.isActive ? 'success' : 'secondary'" [value]="(b.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
-                      <gl-button variant="ghost" (pressed)="toggleBandActive(b)">
-                        {{ (b.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                      </gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="6" class="master-data-page__empty">{{ 'salaryStructures.noBands' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table
+                [items]="bands()"
+                [columns]="bandColumns()"
+                [lazy]="false"
+                [clickableRows]="true"
+                [rowKey]="'id'"
+                [title]="'salaryStructures.bands' | translate"
+                [rowActions]="bandRowActions()"
+                (rowClick)="selectBand($event)"
+              />
             </section>
           </div>
         }
@@ -136,30 +116,14 @@ import { SalaryStructuresService } from './salary-structures.service';
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'salaryStructures.steps' | translate }}</h2>
-              <p-table [value]="steps()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'salaryStructures.step' | translate }}</th>
-                    <th>{{ 'salaryStructures.amount' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-s>
-                  <tr>
-                    <td>{{ s.stepNumber }}</td>
-                    <td>{{ s.amount }}</td>
-                    <td><p-tag [severity]="s.isActive ? 'success' : 'secondary'" [value]="(s.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleStepActive(s)">{{ (s.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="4" class="master-data-page__empty">{{ 'salaryStructures.noSteps' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table
+                [items]="steps()"
+                [columns]="stepColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'salaryStructures.steps' | translate"
+                [rowActions]="stepRowActions()"
+              />
             </section>
           </div>
         }
@@ -225,6 +189,42 @@ export class SalaryStructuresPage {
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly bands = signal<SalaryBand[]>([]);
   protected readonly steps = signal<SalaryStep[]>([]);
+
+  protected readonly bandColumns = computed<DataTableColumn<SalaryBand>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'facility', header: this.translate.instant('common.facility'), alwaysVisible: true, cell: (row) => row.facilityName ?? this.translate.instant('salaryStructures.allFacilities') },
+      { key: 'min', header: this.translate.instant('salaryStructures.min'), cell: (row) => String(row.minSalary) },
+      { key: 'mid', header: this.translate.instant('salaryStructures.mid'), cell: (row) => String(row.midSalary) },
+      { key: 'max', header: this.translate.instant('salaryStructures.max'), cell: (row) => String(row.maxSalary) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive') },
+    ];
+  });
+
+  protected readonly bandRowActions = computed<DataTableRowAction<SalaryBand>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-check-circle', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleBandActive(row) },
+      { icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), severity: 'danger', visible: (row) => row.isActive, onClick: (row) => this.toggleBandActive(row) },
+    ];
+  });
+
+  protected readonly stepColumns = computed<DataTableColumn<SalaryStep>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'step', header: this.translate.instant('salaryStructures.step'), alwaysVisible: true, cell: (row) => String(row.stepNumber) },
+      { key: 'amount', header: this.translate.instant('salaryStructures.amount'), cell: (row) => String(row.amount) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive') },
+    ];
+  });
+
+  protected readonly stepRowActions = computed<DataTableRowAction<SalaryStep>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-check-circle', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleStepActive(row) },
+      { icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), severity: 'danger', visible: (row) => row.isActive, onClick: (row) => this.toggleStepActive(row) },
+    ];
+  });
   protected readonly selectedBandId = signal<string | null>(null);
   protected readonly creatingBand = signal(false);
   protected readonly creatingStep = signal(false);
