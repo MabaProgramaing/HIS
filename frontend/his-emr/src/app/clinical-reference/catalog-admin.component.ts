@@ -1,8 +1,10 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
+import {
+  ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TagModule } from 'primeng/tag';
 import { SelectModule } from 'primeng/select';
 import {
@@ -17,7 +19,7 @@ import {
 @Component({
   selector: 'his-emr-catalog-admin',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, ButtonComponent, InputComponent, FormsModule, TableModule, TagModule, SelectModule],
+  imports: [TranslatePipe, ButtonComponent, InputComponent, FormsModule, DataTableCellDirective, DataTableComponent, TagModule, SelectModule],
   template: `
     <div class="catalog-admin">
       <div class="catalog-admin__toolbar">
@@ -74,47 +76,26 @@ import {
         </div>
       }
 
-      <p-table [value]="items()" [loading]="loading()" [rowHover]="true">
-        <ng-template #header>
-          <tr>
-            <th>{{ 'emr.s.code' | translate }}</th>
-            <th>{{ 'emr.s.nameEn' | translate }}</th>
-            <th>{{ 'emr.s.nameAr' | translate }}</th>
-            <th>{{ 'emr.s.synonyms' | translate }}</th>
-            <th>{{ 'emr.s.standardCode' | translate }}</th>
-            <th>{{ 'emr.s.status' | translate }}</th>
-            <th></th>
-          </tr>
+      <gl-data-table
+        [items]="items()"
+        [columns]="columns()"
+        [loading]="loading()"
+        [totalCount]="totalCount()"
+        [pageSize]="pageSize"
+        [pageIndex]="pageNumber() - 1"
+        [clickableRows]="true"
+        [rowKey]="'id'"
+        [rowActions]="rowActions()"
+        (pageChange)="onPageChange($event)"
+        (rowClick)="startEdit($event)"
+      >
+        <ng-template glCell="nameAr" let-item>
+          <span dir="rtl">{{ item.nameAr ?? '—' }}</span>
         </ng-template>
-        <ng-template #body let-item>
-          <tr (click)="startEdit(item)" class="catalog-admin__row">
-            <td class="catalog-admin__code">{{ item.code }}</td>
-            <td>{{ item.nameEn }}</td>
-            <td dir="rtl">{{ item.nameAr ?? '—' }}</td>
-            <td>{{ item.synonymsCsv ?? '—' }}</td>
-            <td>{{ item.standardCode ?? '—' }}</td>
-            <td>
-              <p-tag [severity]="item.isActive ? 'success' : 'secondary'" [value]="item.isActive ? ('emr.s.active' | translate) : ('emr.s.inactive' | translate)" />
-            </td>
-            <td class="catalog-admin__actions">
-              <gl-button variant="ghost" (click)="toggleActive(item); $event.stopPropagation()">
-                {{ item.isActive ? ('emr.s.deactivate' | translate) : ('emr.s.activate' | translate) }}
-              </gl-button>
-            </td>
-          </tr>
+        <ng-template glCell="status" let-item>
+          <p-tag [severity]="item.isActive ? 'success' : 'secondary'" [value]="item.isActive ? ('emr.s.active' | translate) : ('emr.s.inactive' | translate)" />
         </ng-template>
-        <ng-template #emptymessage>
-          <tr><td colspan="7" class="catalog-admin__empty">
-            {{ selectedCatalog() ? ('emr.s.noItemsInThisCatalog' | translate) : ('emr.s.chooseACatalogToManageItsItems' | translate) }}
-          </td></tr>
-        </ng-template>
-      </p-table>
-
-      <footer class="catalog-admin__pager">
-        <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reloadItems(pageNumber() - 1)">{{ 'emr.s.previous' | translate }}</gl-button>
-        <span>{{ 'emr.s.pageOfTotal' | translate: { page: pageNumber(), total: totalPages() } }}</span>
-        <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reloadItems(pageNumber() + 1)">{{ 'emr.s.next' | translate }}</gl-button>
-      </footer>
+      </gl-data-table>
     </div>
   `,
 })
@@ -133,7 +114,8 @@ export class CatalogAdminComponent {
   protected readonly newCatalogOpen = signal(false);
   protected readonly search = signal('');
   protected readonly pageNumber = signal(1);
-  protected readonly totalPages = signal(1);
+  protected readonly totalCount = signal(0);
+  protected readonly pageSize = 25;
 
   protected draftCode = '';
   protected draftNameEn = '';
@@ -144,6 +126,36 @@ export class CatalogAdminComponent {
   protected newCatalogCode = '';
   protected newCatalogNameEn = '';
   protected newCatalogNameAr = '';
+
+  protected readonly columns = computed<DataTableColumn<ClinicalCatalogItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('emr.s.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'nameEn', header: this.translate.instant('emr.s.nameEn'), cell: (row) => row.nameEn },
+      { key: 'nameAr', header: this.translate.instant('emr.s.nameAr'), exportable: false },
+      { key: 'synonyms', header: this.translate.instant('emr.s.synonyms'), cell: (row) => row.synonymsCsv ?? '—' },
+      { key: 'standardCode', header: this.translate.instant('emr.s.standardCode'), cell: (row) => row.standardCode ?? '—' },
+      { key: 'status', header: this.translate.instant('emr.s.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<ClinicalCatalogItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('emr.s.deactivate'),
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('emr.s.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
+  });
 
   constructor() {
     this.reloadCatalogs();
@@ -167,17 +179,18 @@ export class CatalogAdminComponent {
     const catalog = this.selectedCatalog();
     if (!catalog) {
       this.items.set([]);
+      this.totalCount.set(0);
       return;
     }
 
     this.loading.set(true);
     this.referenceService
-      .listCatalogItems(catalog.id, this.search().trim() || null, page, 25)
+      .listCatalogItems(catalog.id, this.search().trim() || null, page, this.pageSize)
       .subscribe({
         next: (result) => {
           this.items.set([...result.items]);
           this.pageNumber.set(result.pageNumber);
-          this.totalPages.set(Math.max(result.totalPages, 1));
+          this.totalCount.set(result.totalCount);
           this.loading.set(false);
         },
         error: () => {
@@ -185,6 +198,10 @@ export class CatalogAdminComponent {
           this.loading.set(false);
         },
       });
+  }
+
+  protected onPageChange(pageIndex: number): void {
+    this.reloadItems(pageIndex + 1);
   }
 
   protected startAdd(): void {

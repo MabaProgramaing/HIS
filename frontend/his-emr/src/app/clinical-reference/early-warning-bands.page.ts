@@ -1,14 +1,16 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TableModule } from 'primeng/table';
 import {
   ApiClient,
   AppShellLayoutComponent,
   ButtonComponent,
+  DataTableCellDirective,
+  DataTableComponent,
   InputComponent,
   PermissionService,
   ToastService,
+  type DataTableColumn,
 } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
@@ -36,12 +38,13 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
 @Component({
   selector: 'his-emr-early-warning-bands-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
+  imports: [TranslatePipe,
     ReactiveFormsModule,
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     InputComponent,
-    TableModule,
     EmrNavComponent,
     SectionCardComponent,
     EmptyStateComponent,
@@ -67,28 +70,15 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
               [hint]="'emr.s.vitalsAndTheIcuBoardShowNoScoreUntilTheAdopt' | translate"
             />
           } @else {
-            <p-table [value]="bands()" styleClass="gl-dense">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'emr.s.parameter' | translate }}</th>
-                  <th>{{ 'emr.s.band' | translate }}</th>
-                  <th>{{ 'emr.s.points' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="bands()" [columns]="columns()" [lazy]="false" [rowKey]="'id'">
+              <ng-template glCell="band" let-band>
+                @if (band.textValue) {
+                  = {{ band.textValue }}
+                } @else {
+                  {{ band.minValue ?? '−∞' }} – {{ band.maxValue ?? '∞' }}
+                }
               </ng-template>
-              <ng-template #body let-band>
-                <tr>
-                  <td class="growth-refs__name">{{ band.parameter }}</td>
-                  <td>
-                    @if (band.textValue) {
-                      = {{ band.textValue }}
-                    } @else {
-                      {{ band.minValue ?? '−∞' }} – {{ band.maxValue ?? '∞' }}
-                    }
-                  </td>
-                  <td>{{ band.points }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           }
         </his-emr-section>
 
@@ -133,6 +123,15 @@ export class EarlyWarningBandsPage {
   private fileText: string | null = null;
 
   protected readonly canManage = computed(() => this.permissionService.hasPermission('emr:reference-data:manage'));
+
+  protected readonly columns = computed<DataTableColumn<EarlyWarningBand>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'parameter', header: this.translate.instant('emr.s.parameter'), alwaysVisible: true, cell: (row) => row.parameter },
+      { key: 'band', header: this.translate.instant('emr.s.band'), exportable: false },
+      { key: 'points', header: this.translate.instant('emr.s.points'), cell: (row) => `${row.points}` },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     source: ['', Validators.required],
