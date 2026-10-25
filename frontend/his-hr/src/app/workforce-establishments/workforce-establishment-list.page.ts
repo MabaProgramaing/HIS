@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  FormDialogComponent, InputComponent, SelectComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -27,7 +29,9 @@ const PAGE_SIZE = 20;
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -39,72 +43,55 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="we-list">
-        <header class="we-list__header">
-          <h1>{{ 'workforceEstablishments.list.title' | translate }}</h1>
-          <gl-button (pressed)="openCreate()">{{ 'workforceEstablishments.list.new' | translate }}</gl-button>
-        </header>
-
-        <div class="we-list__filters">
-          <gl-select
-            [label]="'common.facility' | translate"
-            [ngModel]="facilityId()"
-            (ngModelChange)="onFacilityChange($event)"
-            [options]="facilities()"
-            optionLabel="name"
-            optionValue="id"
-            [placeholder]="'workforceEstablishments.list.allFacilities' | translate"
-            [showClear]="true"
-          />
-
-          @if (facilityId()) {
+        <gl-data-table
+          [items]="establishments()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'workforceEstablishments.list.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="filterSummary()"
+          (clearFilters)="clearFilters()"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="openEdit($event)"
+        >
+          <gl-button toolbar-actions (pressed)="openCreate()">{{ 'workforceEstablishments.list.new' | translate }}</gl-button>
+          <ng-template glFilters>
             <gl-select
-              [label]="'workforceEstablishments.list.orgUnit' | translate"
-              [ngModel]="orgUnitId()"
-              (ngModelChange)="onOrgUnitChange($event)"
-              [options]="orgUnits()"
+              [label]="'common.facility' | translate"
+              [ngModel]="facilityId()"
+              (ngModelChange)="onFacilityChange($event)"
+              [options]="facilities()"
               optionLabel="name"
               optionValue="id"
-              [placeholder]="'workforceEstablishments.list.allOrgUnits' | translate"
+              [placeholder]="'workforceEstablishments.list.allFacilities' | translate"
               [showClear]="true"
             />
-          }
-        </div>
 
-        <p-table [value]="establishments()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'workforceEstablishments.list.columnJob' | translate }}</th>
-              <th>{{ 'workforceEstablishments.list.orgUnit' | translate }}</th>
-              <th>{{ 'common.facility' | translate }}</th>
-              <th>{{ 'workforceEstablishments.list.columnApproved' | translate }}</th>
-              <th>{{ 'workforceEstablishments.list.columnFilled' | translate }}</th>
-              <th>{{ 'workforceEstablishments.list.columnEffectiveFrom' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+            @if (facilityId()) {
+              <gl-select
+                [label]="'workforceEstablishments.list.orgUnit' | translate"
+                [ngModel]="orgUnitId()"
+                (ngModelChange)="onOrgUnitChange($event)"
+                [options]="orgUnits()"
+                optionLabel="name"
+                optionValue="id"
+                [placeholder]="'workforceEstablishments.list.allOrgUnits' | translate"
+                [showClear]="true"
+              />
+            }
           </ng-template>
-          <ng-template #body let-we>
-            <tr (click)="openEdit(we)" class="we-list__row">
-              <td>{{ we.jobName }}</td>
-              <td>{{ we.orgUnitName }}</td>
-              <td>{{ we.facilityName }}</td>
-              <td>{{ we.approvedHeadcount }}</td>
-              <td [class.we-list__filled--over]="we.filledHeadcount > we.approvedHeadcount">{{ we.filledHeadcount }}</td>
-              <td>{{ we.effectiveFrom }}</td>
-              <td><p-tag [severity]="we.isActive ? 'success' : 'secondary'" [value]="(we.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-            </tr>
+          <ng-template glCell="filled" let-we>
+            <span [class.we-list__filled--over]="we.filledHeadcount > we.approvedHeadcount">{{ we.filledHeadcount }}</span>
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="7" class="we-list__loading">{{ 'workforceEstablishments.list.noResults' | translate }}</td></tr>
+          <ng-template glCell="status" let-we>
+            <p-tag [severity]="we.isActive ? 'success' : 'secondary'" [value]="(we.isActive ? 'common.active' : 'common.inactive') | translate" />
           </ng-template>
-        </p-table>
-
-        @if (totalCount() > 0) {
-          <div class="we-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-            <span class="we-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-          </div>
-        }
+        </gl-data-table>
       </div>
 
       <gl-form-dialog
@@ -195,6 +182,29 @@ export class WorkforceEstablishmentListPage {
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
   protected readonly totalPages = signal(1);
+  protected readonly pageSize = PAGE_SIZE;
+
+  protected readonly columns = computed<DataTableColumn<WorkforceEstablishment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'job', header: this.translate.instant('workforceEstablishments.list.columnJob'), alwaysVisible: true, cell: (row) => row.jobName },
+      { key: 'orgUnit', header: this.translate.instant('workforceEstablishments.list.orgUnit'), cell: (row) => row.orgUnitName },
+      { key: 'facility', header: this.translate.instant('common.facility'), cell: (row) => row.facilityName },
+      { key: 'approved', header: this.translate.instant('workforceEstablishments.list.columnApproved'), cell: (row) => String(row.approvedHeadcount) },
+      { key: 'filled', header: this.translate.instant('workforceEstablishments.list.columnFilled'), exportable: false },
+      { key: 'effectiveFrom', header: this.translate.instant('workforceEstablishments.list.columnEffectiveFrom'), cell: (row) => row.effectiveFrom },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly filterSummary = computed(() => {
+    const summary: string[] = [];
+    const facilityName = this.facilities().find((f) => f.id === this.facilityId())?.name;
+    const orgUnitName = this.orgUnits().find((o) => o.id === this.orgUnitId())?.name;
+    if (facilityName) summary.push(facilityName);
+    if (orgUnitName) summary.push(orgUnitName);
+    return summary;
+  });
 
   protected readonly showDialog = signal(false);
   protected readonly isEditMode = signal(false);
@@ -258,18 +268,17 @@ export class WorkforceEstablishmentListPage {
     }
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
-      this.load();
-    }
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
+    this.load();
   }
 
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-      this.load();
-    }
+  protected clearFilters(): void {
+    this.facilityId.set(null);
+    this.orgUnitId.set(null);
+    this.orgUnits.set([]);
+    this.pageNumber.set(1);
+    this.load();
   }
 
   protected openCreate(): void {
