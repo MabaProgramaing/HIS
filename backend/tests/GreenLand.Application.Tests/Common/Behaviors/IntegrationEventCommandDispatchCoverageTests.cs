@@ -62,12 +62,18 @@ public sealed class IntegrationEventCommandDispatchCoverageTests
     /// </para>
     ///
     /// <para>
-    /// <b>It is empty, and that is the finding.</b> The walk found one command
-    /// (<c>CreateSystemJournalEntryCommand</c>) and it was already marked. This guard pins a property that
-    /// happens to hold today rather than repairing one that did not.
+    /// <b>It holds one entry.</b> The walk first found one command (<c>CreateSystemJournalEntryCommand</c>),
+    /// already marked. The pharmacy charge bridge then added <c>IssueCustomerCreditNoteCommand</c>, which its
+    /// file constructs but hands straight to the command's handler rather than to the pipeline.
     /// </para>
     /// </summary>
-    private static readonly Dictionary<string, string> KnownNotSystemDispatched = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> KnownNotSystemDispatched = new(StringComparer.Ordinal)
+    {
+        // PharmacyChargeCaptureHandler credits returned medication by calling IssueCustomerCreditNoteCommandHandler
+        // directly (PatientChargeCredits), never through ISender, so AuthorizationBehavior does not run and the
+        // triggering user's grants are not consulted. The same command stays permission-gated when a user sends it.
+        ["IssueCustomerCreditNoteCommand"] = "Handled in-process by PatientChargeCredits, not dispatched through the pipeline.",
+    };
 
     [Fact]
     public void EveryCommandSentFromAnIntegrationEventHandler_IsSystemDispatched()
