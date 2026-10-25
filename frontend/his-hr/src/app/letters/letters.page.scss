@@ -29,10 +29,6 @@
   @include layout.card;
 }
 
-.master-data-page__card-header {
-  @include layout.card-header;
-}
-
 .master-data-page__toggle {
   @include layout.toggle-label;
 }
@@ -53,20 +49,8 @@
   @include layout.empty-note;
 }
 
-.master-data-page__row {
-  cursor: pointer;
-
-  &:hover {
-    background: var(--gl-color-surface);
-  }
-}
-
 .master-data-page__code {
   font-weight: 600;
-}
-
-.master-data-page__actions-col {
-  @include layout.actions-col;
 }
 
 .letters-page__field {

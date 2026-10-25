@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -21,7 +23,9 @@ import { DocumentService } from './document.service';
     ReactiveFormsModule,
     FormsModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -116,62 +120,40 @@ import { DocumentService } from './document.service';
           </section>
 
           <section class="documents-page__card">
-            <div class="documents-page__card-header">
-              <h2 class="documents-page__card-title">{{ 'documents.list.cardTitle' | translate }}</h2>
-              <label class="documents-page__field documents-page__filter-field" for="document-filter-employee">
-                {{ 'documents.list.filterByEmployee' | translate }}
-                <p-select
-                  inputId="document-filter-employee"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [ngModel]="filterEmployeeId()"
-                  (ngModelChange)="onFilterEmployeeChange($event)"
-                  [placeholder]="'documents.list.allEmployees' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-            </div>
-
-            <p-table [value]="documents()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'documents.form.employee' | translate }}</th>
-                  <th>{{ 'documents.list.columnType' | translate }}</th>
-                  <th>{{ 'documents.list.columnFile' | translate }}</th>
-                  <th>{{ 'documents.list.columnVersion' | translate }}</th>
-                  <th>{{ 'documents.list.columnExpiry' | translate }}</th>
-                  <th>{{ 'documents.list.columnVerification' | translate }}</th>
-                  <th class="documents-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="documents()"
+              [columns]="columns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'documents.list.cardTitle' | translate"
+              [showFiltersButton]="true"
+              [activeFilterSummary]="activeFilterSummary()"
+              (clearFilters)="onFilterEmployeeChange(null)"
+              [rowActions]="rowActions()"
+            >
+              <ng-template glFilters>
+                <label class="documents-page__field" for="document-filter-employee">
+                  {{ 'documents.list.filterByEmployee' | translate }}
+                  <p-select
+                    inputId="document-filter-employee"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    [ngModel]="filterEmployeeId()"
+                    (ngModelChange)="onFilterEmployeeChange($event)"
+                    [placeholder]="'documents.list.allEmployees' | translate"
+                    [showClear]="true"
+                    [filter]="true"
+                    fluid
+                  />
+                </label>
               </ng-template>
-              <ng-template #body let-doc>
-                <tr>
-                  <td>{{ doc.employeeName }} ({{ doc.employeeNumber }})</td>
-                  <td>{{ documentTypeKey(doc.documentType) | translate }}</td>
-                  <td>{{ doc.fileName }}</td>
-                  <td>v{{ doc.version }}{{ doc.isCurrentVersion ? '' : ' ' + ('documents.list.superseded' | translate) }}</td>
-                  <td>{{ doc.expiryDate ?? '—' }}</td>
-                  <td>
-                    <span class="documents-page__status" [attr.data-status]="doc.verificationStatus">
-                      {{ verificationStatusKey(doc.verificationStatus) | translate }}
-                    </span>
-                  </td>
-                  <td class="documents-page__actions-col">
-                    <gl-button variant="ghost" (pressed)="download(doc)">{{ 'documents.list.download' | translate }}</gl-button>
-                    @if (doc.verificationStatus === 'Pending') {
-                      <gl-button variant="ghost" (pressed)="verify(doc, 1)">{{ 'documents.list.verify' | translate }}</gl-button>
-                      <gl-button variant="ghost" (pressed)="verify(doc, 2)">{{ 'documents.list.reject' | translate }}</gl-button>
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="verification" let-doc>
+                <span class="documents-page__status" [attr.data-status]="doc.verificationStatus">
+                  {{ verificationStatusKey(doc.verificationStatus) | translate }}
+                </span>
               </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="7" class="documents-page__empty">{{ 'documents.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -203,6 +185,49 @@ export class EmployeeDocumentsPage {
   protected readonly selectedFile = signal<File | null>(null);
   protected readonly filterEmployeeId = signal<string | null>(null);
   protected readonly extractingOcr = signal(false);
+
+  protected readonly activeFilterSummary = computed(() => {
+    const id = this.filterEmployeeId();
+    const employee = id ? this.employees().find((e) => e.id === id) : null;
+    return employee ? [employee.fullName] : [];
+  });
+
+  protected readonly columns = computed<DataTableColumn<EmployeeDocument>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('documents.form.employee'), alwaysVisible: true, cell: (row) => `${row.employeeName} (${row.employeeNumber})` },
+      { key: 'type', header: this.translate.instant('documents.list.columnType'), cell: (row) => this.translate.instant(this.documentTypeKey(row.documentType)) },
+      { key: 'file', header: this.translate.instant('documents.list.columnFile'), cell: (row) => row.fileName },
+      {
+        key: 'version',
+        header: this.translate.instant('documents.list.columnVersion'),
+        cell: (row) => `v${row.version}${row.isCurrentVersion ? '' : ' ' + this.translate.instant('documents.list.superseded')}`,
+      },
+      { key: 'expiry', header: this.translate.instant('documents.list.columnExpiry'), cell: (row) => row.expiryDate ?? '—' },
+      { key: 'verification', header: this.translate.instant('documents.list.columnVerification'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<EmployeeDocument>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-download', label: this.translate.instant('documents.list.download'), onClick: (row) => this.download(row) },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('documents.list.verify'),
+        severity: 'success',
+        visible: (row) => row.verificationStatus === 'Pending',
+        onClick: (row) => this.verify(row, 1),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('documents.list.reject'),
+        severity: 'danger',
+        visible: (row) => row.verificationStatus === 'Pending',
+        onClick: (row) => this.verify(row, 2),
+      },
+    ];
+  });
 
   protected readonly uploadForm = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],

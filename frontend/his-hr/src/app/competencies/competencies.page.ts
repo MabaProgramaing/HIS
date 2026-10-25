@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -36,7 +38,9 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TabsModule,
     TagModule,
     HrNavComponent,
@@ -93,51 +97,35 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
             </section>
 
             <section class="master-data-page__card">
-              <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">{{ 'competencies.catalog.listTitle' | translate }}</h2>
-                <label class="master-data-page__toggle" for="competency-show-inactive">
-                  <p-checkbox
-                    inputId="competency-show-inactive"
-                    [binary]="true"
-                    [ngModel]="showInactiveCatalog()"
-                    (onChange)="toggleShowInactiveCatalog()"
+              <gl-data-table
+                [items]="catalog()"
+                [columns]="catalogColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'competencies.catalog.listTitle' | translate"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="catalogFilterSummary()"
+                (clearFilters)="showInactiveCatalog.set(false); loadCatalog()"
+                [rowActions]="catalogRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="master-data-page__toggle" for="competency-show-inactive">
+                    <p-checkbox
+                      inputId="competency-show-inactive"
+                      [binary]="true"
+                      [ngModel]="showInactiveCatalog()"
+                      (onChange)="toggleShowInactiveCatalog()"
+                    />
+                    {{ 'common.showInactive' | translate }}
+                  </label>
+                </ng-template>
+                <ng-template glCell="status" let-c>
+                  <p-tag
+                    [severity]="c.isActive ? 'success' : 'secondary'"
+                    [value]="(c.isActive ? 'common.active' : 'common.inactive') | translate"
                   />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-
-              <p-table [value]="catalog()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'common.type' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
                 </ng-template>
-                <ng-template #body let-c>
-                  <tr>
-                    <td class="master-data-page__code">{{ c.code }}</td>
-                    <td>{{ c.name }}</td>
-                    <td>{{ competencyTypeLabel(c.type) }}</td>
-                    <td>
-                      <p-tag
-                        [severity]="c.isActive ? 'success' : 'secondary'"
-                        [value]="(c.isActive ? 'common.active' : 'common.inactive') | translate"
-                      />
-                    </td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleCatalogActive(c)">
-                        {{ (c.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                      </gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">{{ 'competencies.catalog.empty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           </div>
         }
@@ -162,33 +150,14 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
 
           @if (selectedPositionId()) {
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'competencies.positions.requiredTitle' | translate }}</h2>
-
-              <p-table [value]="positionCompetencies()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'competencies.fields.competency' | translate }}</th>
-                    <th>{{ 'common.type' | translate }}</th>
-                    <th>{{ 'competencies.positions.mandatory' | translate }}</th>
-                    <th>{{ 'competencies.fields.requiredLevel' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-pc>
-                  <tr>
-                    <td>{{ pc.competencyName }}</td>
-                    <td>{{ competencyTypeLabel(pc.competencyType) }}</td>
-                    <td>{{ (pc.isMandatory ? 'competencies.common.yes' : 'competencies.common.no') | translate }}</td>
-                    <td>{{ competencyLevelLabel(pc.requiredLevel) }}</td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="unlink(pc)">{{ 'competencies.positions.remove' | translate }}</gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">{{ 'competencies.positions.empty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table
+                [items]="positionCompetencies()"
+                [columns]="positionCompetencyColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'competencies.positions.requiredTitle' | translate"
+                [rowActions]="positionCompetencyRowActions()"
+              />
 
               <div class="eval-page__row">
                 <label class="master-data-page__field" for="competency-link-competency">
@@ -337,31 +306,17 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
               </section>
 
               <section class="master-data-page__card">
-                <h2 class="master-data-page__card-title">{{ 'competencies.assessments.currentTitle' | translate }}</h2>
-
-                <p-table [value]="employeeCompetencies()" [rowHover]="true">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'competencies.fields.competency' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th>{{ 'competencies.fields.achievedLevel' | translate }}</th>
-                      <th>{{ 'competencies.assessments.lastAssessed' | translate }}</th>
-                      <th>{{ 'competencies.assessments.expiry' | translate }}</th>
-                    </tr>
+                <gl-data-table
+                  [items]="employeeCompetencies()"
+                  [columns]="employeeCompetencyColumns()"
+                  [lazy]="false"
+                  [rowKey]="'id'"
+                  [title]="'competencies.assessments.currentTitle' | translate"
+                >
+                  <ng-template glCell="status" let-ec>
+                    <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(ec.status)">{{ competencyStatusLabel(ec.status) }}</span>
                   </ng-template>
-                  <ng-template #body let-ec>
-                    <tr>
-                      <td>{{ ec.competencyName }}</td>
-                      <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(ec.status)">{{ competencyStatusLabel(ec.status) }}</span></td>
-                      <td>{{ ec.achievedLevel ? competencyLevelLabel(ec.achievedLevel) : '—' }}</td>
-                      <td>{{ ec.lastAssessedAt ? ec.lastAssessedAt.substring(0, 10) : '—' }}</td>
-                      <td>{{ ec.expiryDate ?? '—' }}</td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr><td colspan="5" class="master-data-page__empty">{{ 'competencies.assessments.empty' | translate }}</td></tr>
-                  </ng-template>
-                </p-table>
+                </gl-data-table>
               </section>
             </div>
           }
@@ -403,6 +358,52 @@ export class CompetenciesPage {
   protected readonly employees = signal<Employee[]>([]);
   protected readonly positionCompetencies = signal<PositionCompetency[]>([]);
   protected readonly employeeCompetencies = signal<EmployeeCompetency[]>([]);
+
+  protected readonly catalogFilterSummary = computed(() => (this.showInactiveCatalog() ? [this.translate.instant('common.showInactive')] : []));
+
+  protected readonly catalogColumns = computed<DataTableColumn<Competency>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.competencyTypeLabel(row.type) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly catalogRowActions = computed<DataTableRowAction<Competency>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-power-off', label: this.translate.instant('common.deactivate'), visible: (row) => row.isActive, onClick: (row) => this.toggleCatalogActive(row) },
+      { icon: 'pi pi-check-circle', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleCatalogActive(row) },
+    ];
+  });
+
+  protected readonly positionCompetencyColumns = computed<DataTableColumn<PositionCompetency>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'competency', header: this.translate.instant('competencies.fields.competency'), alwaysVisible: true, cell: (row) => row.competencyName },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.competencyTypeLabel(row.competencyType) },
+      { key: 'mandatory', header: this.translate.instant('competencies.positions.mandatory'), cell: (row) => this.translate.instant(row.isMandatory ? 'competencies.common.yes' : 'competencies.common.no') },
+      { key: 'requiredLevel', header: this.translate.instant('competencies.fields.requiredLevel'), cell: (row) => this.competencyLevelLabel(row.requiredLevel) },
+    ];
+  });
+
+  protected readonly positionCompetencyRowActions = computed<DataTableRowAction<PositionCompetency>[]>(() => {
+    this.translate.currentLang();
+    return [{ icon: 'pi pi-times', label: this.translate.instant('competencies.positions.remove'), severity: 'danger', onClick: (row) => this.unlink(row) }];
+  });
+
+  protected readonly employeeCompetencyColumns = computed<DataTableColumn<EmployeeCompetency>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'competency', header: this.translate.instant('competencies.fields.competency'), alwaysVisible: true, cell: (row) => row.competencyName },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'achievedLevel', header: this.translate.instant('competencies.fields.achievedLevel'), cell: (row) => (row.achievedLevel ? this.competencyLevelLabel(row.achievedLevel) : '—') },
+      { key: 'lastAssessed', header: this.translate.instant('competencies.assessments.lastAssessed'), cell: (row) => (row.lastAssessedAt ? row.lastAssessedAt.substring(0, 10) : '—') },
+      { key: 'expiry', header: this.translate.instant('competencies.assessments.expiry'), cell: (row) => row.expiryDate ?? '—' },
+    ];
+  });
   protected readonly assessments = signal<CompetencyAssessment[]>([]);
   protected readonly selectedPositionId = signal<string | null>(null);
   protected readonly selectedEmployeeId = signal<string | null>(null);
@@ -597,7 +598,7 @@ export class CompetenciesPage {
       });
   }
 
-  private loadCatalog(): void {
+  protected loadCatalog(): void {
     this.competencyService.listCatalog(this.showInactiveCatalog()).subscribe((catalog) => this.catalog.set([...catalog]));
   }
 
