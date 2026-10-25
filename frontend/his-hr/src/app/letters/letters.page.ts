@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
@@ -27,7 +29,9 @@ type LettersTab = 'templates' | 'generated';
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TabsModule,
     TagModule,
     TextareaModule,
@@ -100,51 +104,37 @@ type LettersTab = 'templates' | 'generated';
             </section>
 
             <section class="master-data-page__card">
-              <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">{{ 'letters.list.cardTitle' | translate }}</h2>
-                <label class="master-data-page__toggle" for="letter-templates-show-inactive">
-                  <p-checkbox
-                    inputId="letter-templates-show-inactive"
-                    [binary]="true"
-                    [ngModel]="showInactiveTemplates()"
-                    (onChange)="toggleShowInactiveTemplates()"
+              <gl-data-table
+                [items]="templates()"
+                [columns]="templateColumns()"
+                [lazy]="false"
+                [clickableRows]="true"
+                [rowKey]="'id'"
+                [title]="'letters.list.cardTitle' | translate"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="templateFilterSummary()"
+                (clearFilters)="showInactiveTemplates.set(false); loadTemplates()"
+                [rowActions]="templateRowActions()"
+                (rowClick)="editTemplate($event)"
+              >
+                <ng-template glFilters>
+                  <label class="master-data-page__toggle" for="letter-templates-show-inactive">
+                    <p-checkbox
+                      inputId="letter-templates-show-inactive"
+                      [binary]="true"
+                      [ngModel]="showInactiveTemplates()"
+                      (onChange)="toggleShowInactiveTemplates()"
+                    />
+                    {{ 'common.showInactive' | translate }}
+                  </label>
+                </ng-template>
+                <ng-template glCell="status" let-template>
+                  <p-tag
+                    [severity]="template.isActive ? 'success' : 'secondary'"
+                    [value]="(template.isActive ? 'common.active' : 'common.inactive') | translate"
                   />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-
-              <p-table [value]="templates()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'common.type' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
                 </ng-template>
-                <ng-template #body let-template>
-                  <tr (click)="editTemplate(template)" class="master-data-page__row">
-                    <td class="master-data-page__code">{{ template.code }}</td>
-                    <td>{{ template.name }}</td>
-                    <td>{{ letterTypeKey(template.letterType) | translate }}</td>
-                    <td>
-                      <p-tag
-                        [severity]="template.isActive ? 'success' : 'secondary'"
-                        [value]="(template.isActive ? 'common.active' : 'common.inactive') | translate"
-                      />
-                    </td>
-                    <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
-                      <gl-button variant="ghost" (pressed)="toggleTemplateActive(template)">
-                        {{ (template.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                      </gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">{{ 'letters.list.noResults' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           </div>
         }
@@ -245,6 +235,36 @@ export class LettersPage {
   protected readonly generating = signal(false);
   protected readonly editingTemplateId = signal<string | null>(null);
   protected readonly expandedId = signal<string | null>(null);
+
+  protected readonly templateFilterSummary = computed(() => (this.showInactiveTemplates() ? [this.translate.instant('common.showInactive')] : []));
+
+  protected readonly templateColumns = computed<DataTableColumn<LetterTemplate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.translate.instant(this.letterTypeKey(row.letterType)) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly templateRowActions = computed<DataTableRowAction<LetterTemplate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-power-off',
+        label: this.translate.instant('common.deactivate'),
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleTemplateActive(row),
+      },
+      {
+        icon: 'pi pi-check-circle',
+        label: this.translate.instant('common.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleTemplateActive(row),
+      },
+    ];
+  });
 
   protected readonly templateForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -379,7 +399,7 @@ export class LettersPage {
     });
   }
 
-  private loadTemplates(): void {
+  protected loadTemplates(): void {
     this.letterService.listTemplates(this.showInactiveTemplates()).subscribe((page) => this.templates.set([...page.items]));
   }
 
