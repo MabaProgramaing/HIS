@@ -2,7 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -11,7 +14,6 @@ import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -23,7 +25,9 @@ import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import {
   LogicalKit,
+  ProcedureBomLine,
   ProcedureDemand,
+  ProcedureDemandLine,
   ProcedureTemplate,
   ProcedureTemplateVersion,
   SUBSTITUTE_POLICIES,
@@ -50,11 +54,14 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DecimalPipe is also used from the columns' cell callbacks (not only the template).
+  providers: [DecimalPipe],
   template: `
     <his-inventory-page bare>
       <div class="procedure-detail">
@@ -139,45 +146,27 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
                 ({{ demand.versionEffectiveDate }})
               </p>
 
-              <p-table [value]="demand.lines" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.item' | translate }}</th>
-                    <th>{{ 'procedures.required' | translate }}</th>
-                    <th>{{ 'procedures.onShelf' | translate }}</th>
-                    <th>{{ 'procedures.eligible' | translate }}</th>
-                    <th>{{ 'procedures.shortage' | translate }}</th>
-                    <th>{{ 'procedures.suggestedLot' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="demand.lines" [columns]="demandColumns()" [lazy]="false" [rowKey]="'itemId'">
+                <ng-template glCell="item" let-line>
+                  {{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}
+                  @if (line.fromKitName) {
+                    <p-tag severity="info" [value]="line.fromKitName" />
+                  }
+                  @if (!line.isMandatory) {
+                    <p-tag severity="secondary" [value]="'procedures.optional' | translate" />
+                  }
                 </ng-template>
-                <ng-template #body let-line>
-                  <tr>
-                    <td>
-                      {{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}
-                      @if (line.fromKitName) {
-                        <p-tag severity="info" [value]="line.fromKitName" />
-                      }
-                      @if (!line.isMandatory) {
-                        <p-tag severity="secondary" [value]="'procedures.optional' | translate" />
-                      }
-                    </td>
-                    <td>{{ line.requiredQuantity | number: '1.0-4' }}</td>
-                    <td>{{ line.availableQuantity | number: '1.0-4' }}</td>
-                    <td>{{ line.eligibleQuantity | number: '1.0-4' }}</td>
-                    <td>
-                      @if (line.shortageQuantity > 0) {
-                        <p-tag
-                          [severity]="line.isMandatory ? 'danger' : 'warn'"
-                          [value]="line.shortageQuantity"
-                        />
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td>{{ line.suggestedLotNumber || '—' }}</td>
-                  </tr>
+                <ng-template glCell="shortage" let-line>
+                  @if (line.shortageQuantity > 0) {
+                    <p-tag
+                      [severity]="line.isMandatory ? 'danger' : 'warn'"
+                      [value]="line.shortageQuantity"
+                    />
+                  } @else {
+                    —
+                  }
                 </ng-template>
-              </p-table>
+              </gl-data-table>
             }
           </p-card>
 
@@ -214,54 +203,31 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
                 </div>
               </ng-template>
 
-              <p-table [value]="version.lines" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.item' | translate }}</th>
-                    <th>{{ 'procedures.standardQuantity' | translate }}</th>
-                    <th>{{ 'procedures.range' | translate }}</th>
-                    <th>{{ 'procedures.mandatory' | translate }}</th>
-                    <th>{{ 'procedures.substitutes' | translate }}</th>
-                    <th>{{ 'procedures.kit' | translate }}</th>
-                    <th></th>
-                  </tr>
+              <gl-data-table [items]="version.lines" [columns]="versionLineColumns(version)" [lazy]="false" [rowKey]="'id'">
+                <ng-template glCell="item" let-line>
+                  {{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}
                 </ng-template>
-                <ng-template #body let-line>
-                  <tr>
-                    <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
-                    <td>{{ line.standardQuantity | number: '1.0-4' }} {{ line.uomCode }}</td>
-                    <td>
-                      @if (line.minimumQuantity !== null || line.maximumQuantity !== null) {
-                        {{ line.minimumQuantity ?? '—' }} – {{ line.maximumQuantity ?? '—' }}
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td>{{ (line.isMandatory ? 'common.yes' : 'common.no') | translate }}</td>
-                    <td>{{ 'procedures.substitutePolicy.' + line.substitutePolicy | translate }}</td>
-                    <td>{{ line.logicalKitName || '—' }}</td>
-                    <td>
-                      @if (version.status === 'Draft' && permissionService.hasPermission('inventory:procedure-templates:write')) {
-                        <p-button
-                          severity="danger"
-                          [text]="true"
-                          [label]="'common.remove' | translate"
-                          (onClick)="removeLine(template, version, line.id)"
-                        />
-                      }
-                    </td>
-                  </tr>
+                <ng-template glCell="standardQuantity" let-line>
+                  {{ line.standardQuantity | number: '1.0-4' }} {{ line.uomCode }}
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="7">
-                      <div class="inventory-empty">
-                        <p class="inventory-empty__title">{{ 'procedures.noLines' | translate }}</p>
-                      </div>
-                    </td>
-                  </tr>
+                <ng-template glCell="range" let-line>
+                  @if (line.minimumQuantity !== null || line.maximumQuantity !== null) {
+                    {{ line.minimumQuantity ?? '—' }} – {{ line.maximumQuantity ?? '—' }}
+                  } @else {
+                    —
+                  }
                 </ng-template>
-              </p-table>
+                <ng-template glCell="actions" let-line>
+                  @if (version.status === 'Draft' && permissionService.hasPermission('inventory:procedure-templates:write')) {
+                    <p-button
+                      severity="danger"
+                      [text]="true"
+                      [label]="'common.remove' | translate"
+                      (onClick)="removeLine(template, version, line.id)"
+                    />
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-card>
           }
           </his-inventory-detail-page>
@@ -376,7 +342,67 @@ export class ProcedureTemplateDetailPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
+
+  protected readonly demandColumns = computed<DataTableColumn<ProcedureDemandLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      {
+        key: 'requiredQuantity',
+        header: this.translate.instant('procedures.required'),
+        cell: (row) => this.decimalPipe.transform(row.requiredQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'availableQuantity',
+        header: this.translate.instant('procedures.onShelf'),
+        cell: (row) => this.decimalPipe.transform(row.availableQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'eligibleQuantity',
+        header: this.translate.instant('procedures.eligible'),
+        cell: (row) => this.decimalPipe.transform(row.eligibleQuantity, '1.0-4') ?? '',
+      },
+      { key: 'shortage', header: this.translate.instant('procedures.shortage') },
+      {
+        key: 'suggestedLot',
+        header: this.translate.instant('procedures.suggestedLot'),
+        cell: (row) => row.suggestedLotNumber || '—',
+      },
+    ];
+  });
+
+  /**
+   * Whether the remove-line action is relevant varies per version (only a Draft can still be edited),
+   * so this is a plain method rather than a `computed()` -- each version in the `@for` needs its own
+   * answer, not one shared array.
+   */
+  protected versionLineColumns(version: ProcedureTemplateVersion): DataTableColumn<ProcedureBomLine>[] {
+    const canRemove = version.status === 'Draft' && this.permissionService.hasPermission('inventory:procedure-templates:write');
+
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'standardQuantity', header: this.translate.instant('procedures.standardQuantity') },
+      { key: 'range', header: this.translate.instant('procedures.range') },
+      {
+        key: 'mandatory',
+        header: this.translate.instant('procedures.mandatory'),
+        cell: (row) => this.translate.instant(row.isMandatory ? 'common.yes' : 'common.no'),
+      },
+      {
+        key: 'substitutes',
+        header: this.translate.instant('procedures.substitutes'),
+        cell: (row) => this.translate.instant('procedures.substitutePolicy.' + row.substitutePolicy),
+      },
+      {
+        key: 'kit',
+        header: this.translate.instant('procedures.kit'),
+        cell: (row) => row.logicalKitName || '—',
+      },
+      ...(canRemove ? [{ key: 'actions', header: '', exportable: false }] : []),
+    ];
+  }
 
   protected readonly template = signal<ProcedureTemplate | null>(null);
   protected readonly demand = signal<ProcedureDemand | null>(null);

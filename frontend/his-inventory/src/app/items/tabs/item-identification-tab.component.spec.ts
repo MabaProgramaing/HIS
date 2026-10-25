@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  ConfirmDialogService, GREENLAND_APP_CONFIG, PermissionService, ToastService, type GreenLandAppConfig,
+} from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { ItemBarcode } from '../../barcodes/barcode.models';
@@ -9,6 +13,13 @@ import { RfidService } from '../../rfid/rfid.service';
 import { Item, UpdateItemRequest } from '../item.models';
 import { ItemService } from '../item.service';
 import { ItemIdentificationTabComponent } from './item-identification-tab.component';
+
+const testConfig: GreenLandAppConfig = {
+  apiBaseUrl: 'http://localhost:5080/api/v1',
+  shellUrl: 'http://localhost:4200',
+  moduleCode: 'test',
+  production: false,
+};
 
 const ITEM: Item = {
   id: 'item-1',
@@ -69,6 +80,8 @@ describe('ItemIdentificationTabComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: ItemService, useValue: itemService },
         { provide: BarcodeService, useValue: barcodeService },
@@ -76,6 +89,7 @@ describe('ItemIdentificationTabComponent', () => {
         { provide: ConfirmDialogService, useValue: confirmDialog },
         { provide: ToastService, useValue: toast },
         { provide: PermissionService, useValue: { hasPermission: (code: string) => permissions.has(code) } },
+        { provide: GREENLAND_APP_CONFIG, useValue: testConfig },
       ],
     });
 

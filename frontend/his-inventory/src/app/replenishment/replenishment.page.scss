@@ -12,10 +12,6 @@
   @include page.page-subtitle;
 }
 
-.replenishment__filters {
-  @include page.filter-bar;
-}
-
 .replenishment__search {
   flex: 1;
   min-width: 16rem;
@@ -23,11 +19,6 @@
   input {
     width: 100%;
   }
-}
-
-.replenishment__card {
-  @include page.card;
-  overflow: hidden;
 }
 
 .replenishment__row-actions {
@@ -94,12 +85,6 @@
 
 .replenishment__row--breached td {
   background: var(--gl-color-danger-bg);
-}
-
-// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
-// this include the empty state renders as unstyled left-aligned text with no icon circle.
-.inventory-empty {
-  @include page.empty-state;
 }
 
 .replenishment__hint {

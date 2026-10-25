@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  ConfirmDialogService, GREENLAND_APP_CONFIG, PermissionService, ToastService, type GreenLandAppConfig,
+} from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { StockParLevel } from '../../replenishment/replenishment.models';
@@ -11,6 +15,13 @@ import { WarehouseService } from '../../warehouses/warehouse.service';
 import { Item, Item360Supplier, ItemUnitConversion, UpdateItemRequest } from '../item.models';
 import { ItemService } from '../item.service';
 import { ItemPurchasingTabComponent } from './item-purchasing-tab.component';
+
+const testConfig: GreenLandAppConfig = {
+  apiBaseUrl: 'http://localhost:5080/api/v1',
+  shellUrl: 'http://localhost:4200',
+  moduleCode: 'test',
+  production: false,
+};
 
 const ITEM: Item = {
   id: 'item-1',
@@ -142,6 +153,8 @@ describe('ItemPurchasingTabComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: ItemService, useValue: itemService },
         { provide: ReplenishmentService, useValue: replenishmentService },
@@ -150,6 +163,7 @@ describe('ItemPurchasingTabComponent', () => {
         { provide: ConfirmDialogService, useValue: confirmDialog },
         { provide: ToastService, useValue: toast },
         { provide: PermissionService, useValue: { hasPermission: (code: string) => permissions.has(code) } },
+        { provide: GREENLAND_APP_CONFIG, useValue: testConfig },
       ],
     });
 

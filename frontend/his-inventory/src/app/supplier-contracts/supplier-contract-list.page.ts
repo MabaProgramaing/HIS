@@ -1,8 +1,10 @@
 import { Router } from '@angular/router';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -11,12 +13,10 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from '../shared/currencies';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Supplier } from '../suppliers/supplier.models';
 import { SupplierService } from '../suppliers/supplier.service';
 import { PriceVarianceLine, SupplierContract, SupplierContractStatus } from './supplier-contract.models';
@@ -34,7 +34,6 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
   selector: 'his-inventory-supplier-contract-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     InventoryPageComponent,
     InventoryFormDialogComponent,
     FormsModule,
@@ -43,16 +42,19 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DecimalPipe and LocalizedNamePipe are also used from the columns' cell callbacks (not only the template).
+  providers: [DecimalPipe, LocalizedNamePipe],
   template: `
     <his-inventory-page [title]="'nav.supplierContracts' | translate"
       [subtitle]="'supplierContracts.subtitle' | translate"
@@ -115,64 +117,34 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
                   />
                 </div>
               } @else {
-                  <div class="contracts__card">
-                  <p-table
-                    [value]="contracts()"
-                    [loading]="loading()"
-                    dataKey="id"
-                    styleClass="inventory-table"
-                    [rowHover]="true"
-                  >
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'supplierContracts.number' | translate }}</th>
-                        <th>{{ 'common.supplier' | translate }}</th>
-                        <th>{{ 'supplierContracts.effectivePeriod' | translate }}</th>
-                        <th>{{ 'supplierContracts.scope' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'supplierContracts.pricedItems' | translate }}</th>
-                        <th>{{ 'common.status' | translate }}</th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-row>
-                      <tr class="contracts__row" (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)">
-                        <td>
-                          <span class="contracts__code">{{ row.contractNumber }}</span>
-                          <span class="contracts__muted">{{ row.currencyCode }}</span>
-                        </td>
-                        <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                        <td>
-                          {{ row.effectiveFrom | date: 'mediumDate' }}
-                          @if (row.effectiveTo) {
-                            — {{ row.effectiveTo | date: 'mediumDate' }}
-                          } @else {
-                            <span class="contracts__muted">{{ 'supplierContracts.openEnded' | translate }}</span>
-                          }
-                        </td>
-                        <td>
-                          {{ row.facilityWarehouseName ?? ('supplierContracts.allFacilities' | translate) }}
-                        </td>
-                        <td class="inventory-numeric">{{ row.lineCount }}</td>
-                        <td>
-                          <p-tag [severity]="statusSeverity(row.status)" [value]="'supplierContracts.status.' + row.status | translate" />
-                          @if (row.status === 'Active' && !row.isActiveToday) {
-                            <p-tag severity="secondary" [value]="'supplierContracts.lapsed' | translate" />
-                          }
-                        </td>
-                      </tr>
-                    </ng-template>
-                    <ng-template #emptymessage>
-                      <tr>
-                        <td colspan="6">
-                          <div class="inventory-empty">
-                            <span class="inventory-empty__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
-                            <p class="inventory-empty__title">{{ 'supplierContracts.emptyTitle' | translate }}</p>
-                            <p class="inventory-empty__subtitle">{{ 'supplierContracts.emptySubtitle' | translate }}</p>
-                          </div>
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                </div>
+                <gl-data-table
+                  [items]="contracts()"
+                  [columns]="contractColumns()"
+                  [loading]="loading()"
+                  [lazy]="false"
+                  [rowKey]="'id'"
+                  [clickableRows]="true"
+                  (rowClick)="open($event)"
+                >
+                  <ng-template glCell="number" let-row>
+                    <span class="contracts__code">{{ row.contractNumber }}</span>
+                    <span class="contracts__muted">{{ row.currencyCode }}</span>
+                  </ng-template>
+                  <ng-template glCell="effectivePeriod" let-row>
+                    {{ row.effectiveFrom | date: 'mediumDate' }}
+                    @if (row.effectiveTo) {
+                      — {{ row.effectiveTo | date: 'mediumDate' }}
+                    } @else {
+                      <span class="contracts__muted">{{ 'supplierContracts.openEnded' | translate }}</span>
+                    }
+                  </ng-template>
+                  <ng-template glCell="status" let-row>
+                    <p-tag [severity]="statusSeverity(row.status)" [value]="'supplierContracts.status.' + row.status | translate" />
+                    @if (row.status === 'Active' && !row.isActiveToday) {
+                      <p-tag severity="secondary" [value]="'supplierContracts.lapsed' | translate" />
+                    }
+                  </ng-template>
+                </gl-data-table>
               }
             </p-tabpanel>
 
@@ -181,55 +153,30 @@ const STATUS_SEVERITY: Record<SupplierContractStatus, TagSeverity> = {
                 {{ 'supplierContracts.varianceExplainer' | translate }}
               </p-message>
 
-              <div class="contracts__card">
-                <p-table [value]="variances()" [loading]="loadingVariances()" dataKey="purchaseOrderLineId" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'supplierContracts.purchaseOrder' | translate }}</th>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'common.supplier' | translate }}</th>
-                      <th>{{ 'supplierContracts.contract' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'supplierContracts.contractPrice' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'supplierContracts.orderedPrice' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'supplierContracts.variance' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>
-                        <span class="contracts__code">{{ row.purchaseOrderNumber }}</span>
-                        <span class="contracts__muted">{{ row.createdAt | date: 'mediumDate' }}</span>
-                      </td>
-                      <td>
-                        <span class="contracts__code">{{ row.itemCode }}</span>
-                        <span class="contracts__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
-                      </td>
-                      <td>{{ row.supplierName }}</td>
-                      <td>{{ row.contractNumber }}</td>
-                      <td class="inventory-numeric">{{ row.contractPrice | number: '1.2-4' }}</td>
-                      <td class="inventory-numeric">{{ row.orderedPrice | number: '1.2-4' }}</td>
-                      <td
-                        class="inventory-numeric"
-                        [class.contracts__variance--over]="row.variancePercent > 0"
-                        [class.contracts__variance--under]="row.variancePercent < 0"
-                      >
-                        {{ row.variancePercent > 0 ? '+' : '' }}{{ row.variancePercent | number: '1.1-2' }}%
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="7">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'supplierContracts.noVariancesTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'supplierContracts.noVariancesSubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="variances()"
+                [columns]="varianceColumns()"
+                [loading]="loadingVariances()"
+                [lazy]="false"
+                [rowKey]="'purchaseOrderLineId'"
+              >
+                <ng-template glCell="purchaseOrder" let-row>
+                  <span class="contracts__code">{{ row.purchaseOrderNumber }}</span>
+                  <span class="contracts__muted">{{ row.createdAt | date: 'mediumDate' }}</span>
+                </ng-template>
+                <ng-template glCell="item" let-row>
+                  <span class="contracts__code">{{ row.itemCode }}</span>
+                  <span class="contracts__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
+                </ng-template>
+                <ng-template glCell="variance" let-row>
+                  <span
+                    [class.contracts__variance--over]="row.variancePercent > 0"
+                    [class.contracts__variance--under]="row.variancePercent < 0"
+                  >
+                    {{ row.variancePercent > 0 ? '+' : '' }}{{ row.variancePercent | number: '1.1-2' }}%
+                  </span>
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -296,8 +243,51 @@ export class SupplierContractListPage {
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
+  private readonly localizedName = inject(LocalizedNamePipe);
 
   protected readonly permissionService = inject(PermissionService);
+
+  protected readonly contractColumns = computed<DataTableColumn<SupplierContract>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('supplierContracts.number'), alwaysVisible: true },
+      {
+        key: 'supplier',
+        header: this.translate.instant('common.supplier'),
+        cell: (row) => this.localizedName.transform(row.supplierName, row.supplierArabicName),
+      },
+      { key: 'effectivePeriod', header: this.translate.instant('supplierContracts.effectivePeriod') },
+      {
+        key: 'scope',
+        header: this.translate.instant('supplierContracts.scope'),
+        cell: (row) => row.facilityWarehouseName ?? this.translate.instant('supplierContracts.allFacilities'),
+      },
+      { key: 'pricedItems', header: this.translate.instant('supplierContracts.pricedItems'), cell: (row) => String(row.lineCount) },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly varianceColumns = computed<DataTableColumn<PriceVarianceLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'purchaseOrder', header: this.translate.instant('supplierContracts.purchaseOrder'), alwaysVisible: true },
+      { key: 'item', header: this.translate.instant('common.item') },
+      { key: 'supplier', header: this.translate.instant('common.supplier'), cell: (row) => row.supplierName },
+      { key: 'contract', header: this.translate.instant('supplierContracts.contract'), cell: (row) => row.contractNumber },
+      {
+        key: 'contractPrice',
+        header: this.translate.instant('supplierContracts.contractPrice'),
+        cell: (row) => this.decimalPipe.transform(row.contractPrice, '1.2-4') ?? '',
+      },
+      {
+        key: 'orderedPrice',
+        header: this.translate.instant('supplierContracts.orderedPrice'),
+        cell: (row) => this.decimalPipe.transform(row.orderedPrice, '1.2-4') ?? '',
+      },
+      { key: 'variance', header: this.translate.instant('supplierContracts.variance') },
+    ];
+  });
 
   protected readonly contracts = signal<SupplierContract[]>([]);
   protected readonly variances = signal<PriceVarianceLine[]>([]);

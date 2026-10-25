@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -10,11 +12,12 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { InvoiceMatchStatus, MatchingWorklistItem, ThreeWayMatch } from './invoice-matching.models';
+import {
+  InvoiceMatchStatus, MatchingWorklistItem, PurchaseInvoiceReference, ThreeWayMatch, ThreeWayMatchLine,
+} from './invoice-matching.models';
 import { InvoiceMatchingService } from './invoice-matching.service';
 
 type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary';
@@ -40,14 +43,17 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     InputTextModule,
     MessageModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DecimalPipe and LocalizedNamePipe are also used from the columns' cell callbacks (not only the template).
+  providers: [DecimalPipe, LocalizedNamePipe],
   template: `
     <his-inventory-page [title]="'nav.invoiceMatching' | translate"
       [subtitle]="'invoiceMatching.subtitle' | translate"
@@ -65,62 +71,35 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
           </label>
         </div>
 
-        <div class="invoice-matching__card">
-          <p-table [value]="worklist()" [loading]="loading()" dataKey="purchaseOrderId" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'goodsReceipts.list.purchaseOrder' | translate }}</th>
-                <th>{{ 'common.supplier' | translate }}</th>
-                <th>{{ 'invoiceMatching.readyReceipts' | translate }}</th>
-                <th>{{ 'invoiceMatching.accepted' | translate }}</th>
-                <th>{{ 'invoiceMatching.invoiced' | translate }}</th>
-                <th>{{ 'invoiceMatching.invoices' | translate }}</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>
-                  <a [routerLink]="['/purchase-orders', row.purchaseOrderId]">{{ row.purchaseOrderNumber }}</a>
-                  @if (row.hasVariance) {
-                    <p-tag severity="danger" [value]="'invoiceMatching.variance' | translate" />
-                  }
-                </td>
-                <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                <td>{{ row.readyReceiptCount }}</td>
-                <td>{{ row.acceptedQuantity | number: '1.0-4' }}</td>
-                <td>{{ row.invoicedQuantity | number: '1.0-4' }}</td>
-                <td>{{ row.invoiceCount }}</td>
-                <td class="invoice-matching__row-actions">
-                  <p-button
-                    [text]="true"
-                    [loading]="openingId() === row.purchaseOrderId"
-                    [label]="'invoiceMatching.viewMatch' | translate"
-                    (onClick)="openMatch(row)"
-                  />
-                  @if (permissionService.hasPermission('inventory:invoice-matching:write')) {
-                    <p-button
-                      [text]="true"
-                      [label]="'invoiceMatching.captureInvoice' | translate"
-                      (onClick)="openCapture(row)"
-                    />
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-file-check" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'invoiceMatching.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'invoiceMatching.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
+        <gl-data-table
+          [items]="worklist()"
+          [columns]="worklistColumns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'purchaseOrderId'"
+        >
+          <ng-template glCell="purchaseOrder" let-row>
+            <a [routerLink]="['/purchase-orders', row.purchaseOrderId]">{{ row.purchaseOrderNumber }}</a>
+            @if (row.hasVariance) {
+              <p-tag severity="danger" [value]="'invoiceMatching.variance' | translate" />
+            }
+          </ng-template>
+          <ng-template glCell="actions" let-row>
+            <p-button
+              [text]="true"
+              [loading]="openingId() === row.purchaseOrderId"
+              [label]="'invoiceMatching.viewMatch' | translate"
+              (onClick)="openMatch(row)"
+            />
+            @if (permissionService.hasPermission('inventory:invoice-matching:write')) {
+              <p-button
+                [text]="true"
+                [label]="'invoiceMatching.captureInvoice' | translate"
+                (onClick)="openCapture(row)"
+              />
+            }
+          </ng-template>
+        </gl-data-table>
       </his-inventory-page>
 
       <his-inventory-form-dialog
@@ -156,56 +135,24 @@ const MATCH_SEVERITY: Record<InvoiceMatchStatus, TagSeverity> = {
             </dl>
 
             <h3>{{ 'invoiceMatching.byItem' | translate }}</h3>
-            <p-table [value]="match.lines" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.item' | translate }}</th>
-                  <th>{{ 'invoiceMatching.ordered' | translate }}</th>
-                  <th>{{ 'invoiceMatching.received' | translate }}</th>
-                  <th>{{ 'invoiceMatching.accepted' | translate }}</th>
-                  <th>{{ 'invoiceMatching.variance' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="match.lines" [columns]="matchLineColumns()" [lazy]="false" [rowKey]="'itemId'">
+              <ng-template glCell="item" let-line>
+                {{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}
               </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
-                  <td>{{ line.orderedQuantity | number: '1.0-4' }}</td>
-                  <td>{{ line.receivedQuantity | number: '1.0-4' }}</td>
-                  <td>{{ line.acceptedQuantity | number: '1.0-4' }}</td>
-                  <td>{{ line.quantityVariance | number: '1.0-4' }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
 
             <h3>{{ 'invoiceMatching.invoices' | translate }}</h3>
             @if (match.invoices.length === 0) {
               <p>{{ 'invoiceMatching.noInvoices' | translate }}</p>
             } @else {
-              <p-table [value]="match.invoices" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'invoiceMatching.invoiceNumber' | translate }}</th>
-                    <th>{{ 'invoiceMatching.invoiceDate' | translate }}</th>
-                    <th>{{ 'common.quantity' | translate }}</th>
-                    <th>{{ 'invoiceMatching.amount' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="match.invoices" [columns]="matchInvoiceColumns()" [lazy]="false" [rowKey]="'id'">
+                <ng-template glCell="status" let-invoice>
+                  <p-tag
+                    [severity]="matchSeverity(invoice.matchStatus)"
+                    [value]="'invoiceMatching.status.' + invoice.matchStatus | translate"
+                  />
                 </ng-template>
-                <ng-template #body let-invoice>
-                  <tr>
-                    <td>{{ invoice.supplierInvoiceNumber }}</td>
-                    <td>{{ invoice.invoiceDate }}</td>
-                    <td>{{ invoice.invoicedQuantity | number: '1.0-4' }}</td>
-                    <td>{{ invoice.invoicedAmount | number: '1.2-2' }}</td>
-                    <td>
-                      <p-tag
-                        [severity]="matchSeverity(invoice.matchStatus)"
-                        [value]="'invoiceMatching.status.' + invoice.matchStatus | translate"
-                      />
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             }
           </div>
         }
@@ -281,7 +228,80 @@ export class InvoiceMatchingPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
+  private readonly localizedName = inject(LocalizedNamePipe);
   protected readonly permissionService = inject(PermissionService);
+
+  protected readonly worklistColumns = computed<DataTableColumn<MatchingWorklistItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'purchaseOrder', header: this.translate.instant('goodsReceipts.list.purchaseOrder'), alwaysVisible: true },
+      {
+        key: 'supplier',
+        header: this.translate.instant('common.supplier'),
+        cell: (row) => this.localizedName.transform(row.supplierName, row.supplierArabicName),
+      },
+      { key: 'readyReceiptCount', header: this.translate.instant('invoiceMatching.readyReceipts') },
+      {
+        key: 'acceptedQuantity',
+        header: this.translate.instant('invoiceMatching.accepted'),
+        cell: (row) => this.decimalPipe.transform(row.acceptedQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'invoicedQuantity',
+        header: this.translate.instant('invoiceMatching.invoiced'),
+        cell: (row) => this.decimalPipe.transform(row.invoicedQuantity, '1.0-4') ?? '',
+      },
+      { key: 'invoiceCount', header: this.translate.instant('invoiceMatching.invoices') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly matchLineColumns = computed<DataTableColumn<ThreeWayMatchLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      {
+        key: 'orderedQuantity',
+        header: this.translate.instant('invoiceMatching.ordered'),
+        cell: (row) => this.decimalPipe.transform(row.orderedQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'receivedQuantity',
+        header: this.translate.instant('invoiceMatching.received'),
+        cell: (row) => this.decimalPipe.transform(row.receivedQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'acceptedQuantity',
+        header: this.translate.instant('invoiceMatching.accepted'),
+        cell: (row) => this.decimalPipe.transform(row.acceptedQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'quantityVariance',
+        header: this.translate.instant('invoiceMatching.variance'),
+        cell: (row) => this.decimalPipe.transform(row.quantityVariance, '1.0-4') ?? '',
+      },
+    ];
+  });
+
+  protected readonly matchInvoiceColumns = computed<DataTableColumn<PurchaseInvoiceReference>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'supplierInvoiceNumber', header: this.translate.instant('invoiceMatching.invoiceNumber'), alwaysVisible: true },
+      { key: 'invoiceDate', header: this.translate.instant('invoiceMatching.invoiceDate') },
+      {
+        key: 'invoicedQuantity',
+        header: this.translate.instant('common.quantity'),
+        cell: (row) => this.decimalPipe.transform(row.invoicedQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'invoicedAmount',
+        header: this.translate.instant('invoiceMatching.amount'),
+        cell: (row) => this.decimalPipe.transform(row.invoicedAmount, '1.2-2') ?? '',
+      },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
 
   protected readonly worklist = signal<MatchingWorklistItem[]>([]);
   protected readonly loading = signal(false);

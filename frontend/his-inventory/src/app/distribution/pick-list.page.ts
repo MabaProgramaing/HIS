@@ -1,18 +1,19 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PickLine, PickLineStatus, PickList, PickListSummary } from './distribution.models';
 import { PickingService } from './distribution.service';
 
@@ -29,7 +30,6 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
   selector: 'his-inventory-pick-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
@@ -37,13 +37,16 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
     DecimalPipe,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputTextModule,
     MessageModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DecimalPipe and LocalizedNamePipe are also used from the columns' cell callbacks.
+  providers: [DecimalPipe, LocalizedNamePipe],
   template: `
     <his-inventory-page bare>
       <div class="pick-list">
@@ -93,59 +96,35 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
           }
 
           <p-card [header]="'picking.linesHeader' | translate">
-            <p-table [value]="pickList.lines" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.item' | translate }}</th>
-                  <th>{{ 'picking.requested' | translate }}</th>
-                  <th>{{ 'picking.suggestedLot' | translate }}</th>
-                  <th>{{ 'picking.pickedLot' | translate }}</th>
-                  <th>{{ 'picking.picked' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
+            <gl-data-table
+              [items]="pickList.lines"
+              [columns]="lineColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [rowActions]="lineRowActions()"
+            >
+              <ng-template glCell="suggestedLot" let-line>
+                {{ line.suggestedLotNumber || '—' }}
+                @if (line.suggestedExpiryDate) {
+                  <div class="pick-list__expiry">{{ line.suggestedExpiryDate }}</div>
+                }
               </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.itemCode }} — {{ line.itemName | localizedName: line.itemArabicName }}</td>
-                  <td>{{ line.requestedQuantity | number: '1.0-4' }}</td>
-                  <td>
-                    {{ line.suggestedLotNumber || '—' }}
-                    @if (line.suggestedExpiryDate) {
-                      <div class="pick-list__expiry">{{ line.suggestedExpiryDate }}</div>
-                    }
-                  </td>
-                  <td>
-                    {{ line.pickedLotNumber || '—' }}
-                    @if (line.isLotOverride) {
-                      <p-tag severity="warn" [value]="'picking.override' | translate" />
-                    }
-                    @if (line.overrideReason) {
-                      <div class="pick-list__reason">{{ line.overrideReason }}</div>
-                    }
-                    @if (line.unavailableReason) {
-                      <div class="pick-list__reason">{{ line.unavailableReason }}</div>
-                    }
-                  </td>
-                  <td>{{ line.pickedQuantity | number: '1.0-4' }}</td>
-                  <td>
-                    <p-tag [severity]="lineSeverity(line.status)" [value]="'picking.lineStatus.' + line.status | translate" />
-                  </td>
-                  <td class="pick-list__row-actions">
-                    @if (pickList.status !== 'Completed' && pickList.status !== 'Cancelled'
-                          && permissionService.hasPermission('inventory:picking:write')) {
-                      <p-button [text]="true" [label]="'picking.confirm' | translate" (onClick)="openConfirm(line)" />
-                      <p-button
-                        severity="danger"
-                        [text]="true"
-                        [label]="'picking.unavailable' | translate"
-                        (onClick)="openUnavailable(line)"
-                      />
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="pickedLot" let-line>
+                {{ line.pickedLotNumber || '—' }}
+                @if (line.isLotOverride) {
+                  <p-tag severity="warn" [value]="'picking.override' | translate" />
+                }
+                @if (line.overrideReason) {
+                  <div class="pick-list__reason">{{ line.overrideReason }}</div>
+                }
+                @if (line.unavailableReason) {
+                  <div class="pick-list__reason">{{ line.unavailableReason }}</div>
+                }
               </ng-template>
-            </p-table>
+              <ng-template glCell="status" let-line>
+                <p-tag [severity]="lineSeverity(line.status)" [value]="'picking.lineStatus.' + line.status | translate" />
+              </ng-template>
+            </gl-data-table>
           </p-card>
         } @else if (loading()) {
           <p>{{ 'common.loading' | translate }}</p>
@@ -165,43 +144,19 @@ const LINE_SEVERITY: Record<PickLineStatus, TagSeverity> = {
                 <p-button severity="secondary" [outlined]="true" [label]="'common.retry' | translate" (onClick)="reload()" />
               </div>
             } @else {
-              <div class="pick-list__card">
-                <p-table [value]="worklist()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                      <th>{{ 'nav.departmentRequisitions' | translate }}</th>
-                      <th>{{ 'common.warehouse' | translate }}</th>
-                      <th>{{ 'picking.lines' | translate }}</th>
-                      <th>{{ 'picking.pending' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr (click)="openPickList(row)" hisInventoryClickableRow (rowActivate)="openPickList(row)" class="pick-list__row">
-                      <td>{{ row.number }}</td>
-                      <td>{{ row.departmentRequisitionNumber }}</td>
-                      <td>{{ row.supplyingWarehouseName | localizedName: row.supplyingWarehouseArabicName }}</td>
-                      <td>{{ row.lineCount }}</td>
-                      <td>{{ row.pendingLineCount }}</td>
-                      <td>
-                        <p-tag severity="info" [value]="'picking.statusValue.' + row.status | translate" />
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="6">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'picking.emptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'picking.emptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="worklist()"
+                [columns]="worklistColumns()"
+                [loading]="loading()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [clickableRows]="true"
+                (rowClick)="openPickList($event)"
+              >
+                <ng-template glCell="status" let-row>
+                  <p-tag severity="info" [value]="'picking.statusValue.' + row.status | translate" />
+                </ng-template>
+              </gl-data-table>
             }
           </div>
         }
@@ -291,7 +246,63 @@ export class PickListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
+  private readonly localizedName = inject(LocalizedNamePipe);
   protected readonly permissionService = inject(PermissionService);
+
+  protected readonly lineColumns = computed<DataTableColumn<PickLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'item',
+        header: this.translate.instant('common.item'),
+        alwaysVisible: true,
+        cell: (row) => `${row.itemCode} — ${this.localizedName.transform(row.itemName, row.itemArabicName)}`,
+      },
+      { key: 'requested', header: this.translate.instant('picking.requested'), cell: (row) => this.decimalPipe.transform(row.requestedQuantity, '1.0-4') ?? '' },
+      { key: 'suggestedLot', header: this.translate.instant('picking.suggestedLot') },
+      { key: 'pickedLot', header: this.translate.instant('picking.pickedLot') },
+      { key: 'picked', header: this.translate.instant('picking.picked'), cell: (row) => this.decimalPipe.transform(row.pickedQuantity, '1.0-4') ?? '' },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly lineRowActions = computed<DataTableRowAction<PickLine>[]>(() => {
+    this.translate.currentLang();
+    const pickList = this.pickList();
+    const canAct =
+      !!pickList &&
+      pickList.status !== 'Completed' &&
+      pickList.status !== 'Cancelled' &&
+      this.permissionService.hasPermission('inventory:picking:write');
+
+    return [
+      { icon: 'pi pi-check', label: this.translate.instant('picking.confirm'), visible: () => canAct, onClick: (row) => this.openConfirm(row) },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('picking.unavailable'),
+        severity: 'danger',
+        visible: () => canAct,
+        onClick: (row) => this.openUnavailable(row),
+      },
+    ];
+  });
+
+  protected readonly worklistColumns = computed<DataTableColumn<PickListSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'departmentRequisitionNumber', header: this.translate.instant('nav.departmentRequisitions') },
+      {
+        key: 'warehouse',
+        header: this.translate.instant('common.warehouse'),
+        cell: (row) => this.localizedName.transform(row.supplyingWarehouseName, row.supplyingWarehouseArabicName),
+      },
+      { key: 'lineCount', header: this.translate.instant('picking.lines') },
+      { key: 'pendingLineCount', header: this.translate.instant('picking.pending') },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
 
   protected readonly pickList = signal<PickList | null>(null);
   protected readonly worklist = signal<PickListSummary[]>([]);

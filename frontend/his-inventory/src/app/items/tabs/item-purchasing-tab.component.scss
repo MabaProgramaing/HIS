@@ -39,11 +39,6 @@
   font-size: var(--gl-font-size-sm);
 }
 
-.item-purchasing-tab__num {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
-
 // Wraps to one field per row on a phone rather than squeezing five controls across.
 .item-purchasing-tab__add {
   display: flex;

@@ -16,16 +16,6 @@
   @include page.filter-bar;
 }
 
-.invoice-matching__card {
-  @include page.card;
-  overflow: hidden;
-}
-
-.invoice-matching__row-actions {
-  display: flex;
-  gap: var(--gl-space-1);
-}
-
 .invoice-matching__match {
   display: flex;
   flex-direction: column;
@@ -61,8 +51,4 @@
 .invoice-matching__capture-target {
   margin: 0;
   font-weight: 600;
-}
-
-.inventory-empty {
-  @include page.empty-state;
 }

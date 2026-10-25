@@ -2,19 +2,18 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Observable } from 'rxjs';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, LocalizedNamePipe, PermissionService, ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryRowActionsComponent } from '../shared/inventory-row-actions.component';
 import { Item, UnitOfMeasure } from '../items/item.models';
@@ -28,7 +27,6 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
   selector: 'his-inventory-procedure-template-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
@@ -36,11 +34,11 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
     InventoryRowActionsComponent,
     ButtonModule,
     CheckboxModule,
-    IconFieldModule,
-    InputIconModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     InputTextModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
@@ -73,151 +71,101 @@ import { LogicalKitService, ProcedureTemplateService } from './procedure.service
         <p-tabpanels>
           <p-tabpanel value="templates">
 
-        <div class="procedure-template__filters">
-          <p-iconfield class="procedure-template__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'procedures.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
-            />
-          </p-iconfield>
-
-          <label class="inventory-checkbox" for="template-include-inactive">
-            <p-checkbox
-              inputId="template-include-inactive"
-              [binary]="true"
-              [ngModel]="includeInactive()"
-              (ngModelChange)="onIncludeInactiveChange($event)"
-            />
-            {{ 'procedures.includeInactive' | translate }}
-          </label>
-        </div>
-
-        <div class="procedure-template__card">
-          <p-table [value]="templates()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'procedures.procedureCode' | translate }}</th>
-                <th>{{ 'common.name' | translate }}</th>
-                <th>{{ 'procedures.department' | translate }}</th>
-                <th>{{ 'procedures.currentVersion' | translate }}</th>
-                <th>{{ 'procedures.versions' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="templates()"
+            [columns]="templateColumns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="open($event)"
+            [searchable]="true"
+            [search]="search()"
+            (searchChange)="onSearchChange($event)"
+            [showFiltersButton]="true"
+            [activeFilterSummary]="templateFilterSummary()"
+            (clearFilters)="onIncludeInactiveChange(false)"
+          >
+            <ng-template glFilters>
+              <label class="inventory-checkbox" for="template-include-inactive">
+                <p-checkbox
+                  inputId="template-include-inactive"
+                  [binary]="true"
+                  [ngModel]="includeInactive()"
+                  (ngModelChange)="onIncludeInactiveChange($event)"
+                />
+                {{ 'procedures.includeInactive' | translate }}
+              </label>
             </ng-template>
-            <ng-template #body let-row>
-              <tr (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)" class="procedure-template__row">
-                <td>{{ row.procedureCode }}</td>
-                <td>{{ row.name | localizedName: row.arabicName }}</td>
-                <td>{{ row.departmentWarehouseName || '—' }}</td>
-                <td>
-                  @if (row.currentVersionNumber !== null) {
-                    <p-tag severity="success" [value]="'v' + row.currentVersionNumber" />
-                  } @else {
-                    <p-tag severity="secondary" [value]="'procedures.noPublishedVersion' | translate" />
-                  }
-                </td>
-                <td>{{ row.versionCount }}</td>
-                <td>
-                  <p-tag
-                    [severity]="row.isActive ? 'success' : 'secondary'"
-                    [value]="(row.isActive ? 'common.active' : 'common.inactive') | translate"
-                  />
-                </td>
-              </tr>
+            <ng-template glCell="name" let-row>
+              {{ row.name | localizedName: row.arabicName }}
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'procedures.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'procedures.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
+            <ng-template glCell="currentVersion" let-row>
+              @if (row.currentVersionNumber !== null) {
+                <p-tag severity="success" [value]="'v' + row.currentVersionNumber" />
+              } @else {
+                <p-tag severity="secondary" [value]="'procedures.noPublishedVersion' | translate" />
+              }
             </ng-template>
-          </p-table>
-        </div>
+            <ng-template glCell="status" let-row>
+              <p-tag
+                [severity]="row.isActive ? 'success' : 'secondary'"
+                [value]="(row.isActive ? 'common.active' : 'common.inactive') | translate"
+              />
+            </ng-template>
+          </gl-data-table>
           </p-tabpanel>
 
           <p-tabpanel value="kits">
             <p class="procedure-template__hint">{{ 'procedures.kits.hint' | translate }}</p>
 
-            <div class="procedure-template__card">
-              <p-table [value]="kits()" [loading]="loadingKits()" dataKey="id" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'procedures.kits.components' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th></th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-kit>
-                  <tr>
-                    <td>{{ kit.code }}</td>
-                    <td>{{ kit.name | localizedName: kit.arabicName }}</td>
-                    <td>
-                      @if (kit.components.length) {
-                        <ul class="procedure-template__components">
-                          @for (component of kit.components; track component.id) {
-                            <li>
-                              <span>
-                                {{ component.itemCode }} &mdash; {{ component.quantity }} {{ component.uomCode }}
-                                @if (!component.isMandatory) {
-                                  <span class="procedure-template__optional">
-                                    ({{ 'procedures.optional' | translate }})
-                                  </span>
-                                }
-                              </span>
-                              @if (permissionService.hasPermission('inventory:procedure-templates:write')) {
-                                <p-button
-                                  [text]="true"
-                                  size="small"
-                                  icon="pi pi-times"
-                                  severity="danger"
-                                  [ariaLabel]="'procedures.kits.removeComponent' | translate"
-                                  (onClick)="removeComponent(kit, component)"
-                                />
-                              }
-                            </li>
-                          }
-                        </ul>
-                      } @else {
-                        <span class="procedure-template__optional">{{ 'procedures.kits.noComponents' | translate }}</span>
+          <gl-data-table [items]="kits()" [columns]="kitColumns()" [loading]="loadingKits()" [lazy]="false" [rowKey]="'id'">
+            <ng-template glCell="name" let-kit>
+              {{ kit.name | localizedName: kit.arabicName }}
+            </ng-template>
+            <ng-template glCell="components" let-kit>
+              @if (kit.components.length) {
+                <ul class="procedure-template__components">
+                  @for (component of kit.components; track component.id) {
+                    <li>
+                      <span>
+                        {{ component.itemCode }} &mdash; {{ component.quantity }} {{ component.uomCode }}
+                        @if (!component.isMandatory) {
+                          <span class="procedure-template__optional">
+                            ({{ 'procedures.optional' | translate }})
+                          </span>
+                        }
+                      </span>
+                      @if (permissionService.hasPermission('inventory:procedure-templates:write')) {
+                        <p-button
+                          [text]="true"
+                          size="small"
+                          icon="pi pi-times"
+                          severity="danger"
+                          [ariaLabel]="'procedures.kits.removeComponent' | translate"
+                          (onClick)="removeComponent(kit, component)"
+                        />
                       }
-                    </td>
-                    <td>
-                      <p-tag
-                        [severity]="kit.isActive ? 'success' : 'secondary'"
-                        [value]="(kit.isActive ? 'common.active' : 'common.inactive') | translate"
-                      />
-                    </td>
-                    <td>
-                      <his-inventory-row-actions
-                        [items]="kitActions(kit)"
-                        [label]="'procedures.kits.rowActions' | translate: { kit: kit.code }"
-                      />
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="5">
-                      <div class="inventory-empty">
-                        <span class="inventory-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-                        <p class="inventory-empty__title">{{ 'procedures.kits.emptyTitle' | translate }}</p>
-                        <p class="inventory-empty__subtitle">{{ 'procedures.kits.emptySubtitle' | translate }}</p>
-                      </div>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </div>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <span class="procedure-template__optional">{{ 'procedures.kits.noComponents' | translate }}</span>
+              }
+            </ng-template>
+            <ng-template glCell="status" let-kit>
+              <p-tag
+                [severity]="kit.isActive ? 'success' : 'secondary'"
+                [value]="(kit.isActive ? 'common.active' : 'common.inactive') | translate"
+              />
+            </ng-template>
+            <ng-template glCell="actions" let-kit>
+              <his-inventory-row-actions
+                [items]="kitActions(kit)"
+                [label]="'procedures.kits.rowActions' | translate: { kit: kit.code }"
+              />
+            </ng-template>
+          </gl-data-table>
           </p-tabpanel>
         </p-tabpanels>
       </p-tabs>
@@ -378,6 +326,25 @@ export class ProcedureTemplatePage {
     this.warehouses().map((warehouse) => ({ value: warehouse.id, label: warehouse.name })),
   );
 
+  protected readonly templateColumns = computed<DataTableColumn<ProcedureTemplateSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'procedureCode', header: this.translate.instant('procedures.procedureCode'), alwaysVisible: true },
+      { key: 'name', header: this.translate.instant('common.name') },
+      {
+        key: 'department',
+        header: this.translate.instant('procedures.department'),
+        cell: (row) => row.departmentWarehouseName || '—',
+      },
+      { key: 'currentVersion', header: this.translate.instant('procedures.currentVersion') },
+      { key: 'versionCount', header: this.translate.instant('procedures.versions') },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly templateFilterSummary = computed(() =>
+    this.includeInactive() ? [this.translate.instant('procedures.includeInactive')] : []);
+
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -466,6 +433,17 @@ export class ProcedureTemplatePage {
   protected readonly submittingKit = signal(false);
   protected readonly creatingKit = signal(false);
   protected readonly componentTarget = signal<LogicalKit | null>(null);
+
+  protected readonly kitColumns = computed<DataTableColumn<LogicalKit>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true },
+      { key: 'name', header: this.translate.instant('common.name') },
+      { key: 'components', header: this.translate.instant('procedures.kits.components') },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
 
   protected readonly kitForm = this.formBuilder.nonNullable.group({
     code: ['', [Validators.required, Validators.maxLength(64)]],

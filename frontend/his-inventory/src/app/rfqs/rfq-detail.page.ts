@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, PermissionService, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -10,7 +12,6 @@ import { InputTextModule } from 'primeng/inputtext';
 import { DatePickerModule } from 'primeng/datepicker';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TabsModule } from 'primeng/tabs';
@@ -29,9 +30,22 @@ import {
   Rfq,
   RFQ_INVITATION_RESPONSES,
   RfqInvitation,
+  RfqLine,
   SupplierQuotation,
 } from './rfq.models';
 import { RfqService } from './rfq.service';
+
+/** One editable row in the capture-quotation dialog's line grid, keyed by the RFQ line it answers. */
+interface QuotationLineDraft {
+  rfqLineId: string;
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  quantity: number;
+  unitPrice: number | null;
+  isAvailable: boolean;
+  notes: string;
+}
 
 /**
  * P52: RFQ detail — lines, invited suppliers and their responses, the captured quotations, and the
@@ -57,13 +71,16 @@ import { RfqService } from './rfq.service';
     SkeletonModule,
     TabsModule,
     DatePipe,
-    DecimalPipe,
     ButtonModule,
     CardModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     TranslatePipe,
   ],
+  // DatePipe is also used from the columns' cell callbacks (not only the template); DecimalPipe is
+  // now only used from cell callbacks, no longer as a template pipe.
+  providers: [DecimalPipe, DatePipe],
   template: `
     <his-inventory-page bare>
       @if (rfq(); as r) {
@@ -144,59 +161,49 @@ import { RfqService } from './rfq.service';
                           <h3 class="inventory-section-title">
                             {{ row.itemCode }} &mdash; {{ row.itemName }} ({{ row.quantity }})
                           </h3>
-                          <p-table [value]="row.offers" styleClass="inventory-table">
-                            <ng-template #header>
-                              <tr>
-                                <th>{{ 'rfqs.supplier' | translate }}</th>
-                                <th class="inventory-numeric">{{ 'rfqs.unitPrice' | translate }}</th>
-                                <th class="inventory-numeric">{{ 'rfqs.lineTotal' | translate }}</th>
-                                <th class="inventory-numeric">{{ 'rfqs.leadTime' | translate }}</th>
-                                <th>{{ 'rfqs.history' | translate }}</th>
-                                <th>{{ 'rfqs.awardState' | translate }}</th>
-                                <th></th>
-                              </tr>
+                          <gl-data-table
+                            [items]="row.offers"
+                            [columns]="offerColumns()"
+                            [lazy]="false"
+                            [rowKey]="'quotationId'"
+                            [rowClass]="offerRowClass(row.offers)"
+                          >
+                            <ng-template glCell="supplier" let-offer>
+                              {{ offer.supplierName }}
+                              @if (offer.isExpired) {
+                                <p-tag severity="danger" [value]="'rfqs.expired' | translate" />
+                              }
+                              @if (offer.isStaleVersion) {
+                                <p-tag severity="warn" [value]="'rfqs.staleVersion' | translate" />
+                              }
                             </ng-template>
-                            <ng-template #body let-offer>
-                              <tr [class.rfq-detail__offer--best]="isBestPrice(row.offers, offer)">
-                                <td>
-                                  {{ offer.supplierName }}
-                                  @if (offer.isExpired) {
-                                    <p-tag severity="danger" [value]="'rfqs.expired' | translate" />
-                                  }
-                                  @if (offer.isStaleVersion) {
-                                    <p-tag severity="warn" [value]="'rfqs.staleVersion' | translate" />
-                                  }
-                                </td>
-                                <td class="inventory-numeric">{{ offer.unitPrice | number: '1.2-4' }} {{ offer.currency }}</td>
-                                <td class="inventory-numeric">{{ offer.lineTotal | number: '1.2-2' }}</td>
-                                <td class="inventory-numeric">{{ offer.leadTimeDays !== null ? offer.leadTimeDays : '&mdash;' }}</td>
-                                <td>
-                                  @if (offer.onTimeDeliveryRate !== null) {
-                                    {{ offer.onTimeDeliveryRate }}%
-                                  } @else {
-                                    <span class="inventory-identity__secondary">
-                                      {{ 'rfqs.receiptsCount' | translate: { count: offer.priorReceiptCount } }}
-                                    </span>
-                                  }
-                                </td>
-                                <td><p-tag severity="secondary" [value]="'quotationAwardState.' + offer.awardState | translate" /></td>
-                                <td>
-                                  @if (
-                                    offer.awardState === 'Pending' &&
-                                    offer.isAvailable &&
-                                    permissionService.hasPermission('inventory:quotations:award')
-                                  ) {
-                                    <p-button
-                                      size="small"
-                                      [label]="'rfqs.award' | translate"
-                                      (onClick)="startAward(offer)"
-                                      [loading]="acting()"
-                                    />
-                                  }
-                                </td>
-                              </tr>
+                            <ng-template glCell="history" let-offer>
+                              @if (offer.onTimeDeliveryRate !== null) {
+                                {{ offer.onTimeDeliveryRate }}%
+                              } @else {
+                                <span class="inventory-identity__secondary">
+                                  {{ 'rfqs.receiptsCount' | translate: { count: offer.priorReceiptCount } }}
+                                </span>
+                              }
                             </ng-template>
-                          </p-table>
+                            <ng-template glCell="awardState" let-offer>
+                              <p-tag severity="secondary" [value]="'quotationAwardState.' + offer.awardState | translate" />
+                            </ng-template>
+                            <ng-template glCell="actions" let-offer>
+                              @if (
+                                offer.awardState === 'Pending' &&
+                                offer.isAvailable &&
+                                permissionService.hasPermission('inventory:quotations:award')
+                              ) {
+                                <p-button
+                                  size="small"
+                                  [label]="'rfqs.award' | translate"
+                                  (onClick)="startAward(offer)"
+                                  [loading]="acting()"
+                                />
+                              }
+                            </ng-template>
+                          </gl-data-table>
                         </div>
                       }
                     </div>
@@ -205,80 +212,43 @@ import { RfqService } from './rfq.service';
               }
 
               <p-tabpanel value="lines">
-                <p-table [value]="r.lines" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'rfqs.quantity' | translate }}</th>
-                      <th>{{ 'rfqs.specNotes' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="r.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'">
+                  <ng-template glCell="item" let-line>
+                    <div class="inventory-identity">
+                      <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                      <span class="inventory-identity__secondary">{{ line.itemName }}</span>
+                    </div>
                   </ng-template>
-                  <ng-template #body let-line>
-                    <tr>
-                      <td>
-                        <div class="inventory-identity">
-                          <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                          <span class="inventory-identity__secondary">{{ line.itemName }}</span>
-                        </div>
-                      </td>
-                      <td class="inventory-numeric">{{ line.quantity }}</td>
-                      <td>{{ line.specNotes || '&mdash;' }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                </gl-data-table>
               </p-tabpanel>
 
               <p-tabpanel value="suppliers">
-                <p-table [value]="r.invitations" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.name' | translate }}</th>
-                      <th>{{ 'rfqs.response' | translate }}</th>
-                      <th></th>
-                    </tr>
+                <gl-data-table [items]="r.invitations" [columns]="invitationColumns()" [lazy]="false" [rowKey]="'id'">
+                  <ng-template glCell="name" let-invitation>
+                    <div class="inventory-identity">
+                      <span class="inventory-identity__primary">{{ invitation.supplierCode }}</span>
+                      <span class="inventory-identity__secondary">{{ invitation.supplierName }}</span>
+                    </div>
                   </ng-template>
-                  <ng-template #body let-invitation>
-                    <tr>
-                      <td>
-                        <div class="inventory-identity">
-                          <span class="inventory-identity__primary">{{ invitation.supplierCode }}</span>
-                          <span class="inventory-identity__secondary">{{ invitation.supplierName }}</span>
-                        </div>
-                      </td>
-                      <td><p-tag severity="secondary" [value]="'rfqInvitationResponse.' + invitation.response | translate" /></td>
-                      <td>
-                        <!-- Until this existed every invitation read "Invited" forever, so a buyer
-                             could not tell who had declined and the list's respondedCount was
-                             permanently zero. -->
-                        <his-inventory-row-actions [items]="invitationActions(invitation)" />
-                      </td>
-                    </tr>
+                  <ng-template glCell="response" let-invitation>
+                    <p-tag severity="secondary" [value]="'rfqInvitationResponse.' + invitation.response | translate" />
                   </ng-template>
-                </p-table>
+                  <ng-template glCell="actions" let-invitation>
+                    <!-- Until this existed every invitation read "Invited" forever, so a buyer
+                         could not tell who had declined and the list's respondedCount was
+                         permanently zero. -->
+                    <his-inventory-row-actions [items]="invitationActions(invitation)" />
+                  </ng-template>
+                </gl-data-table>
               </p-tabpanel>
 
               @if (quotations().length > 0) {
                 <p-tabpanel value="quotations">
-                  <p-table [value]="quotations()" styleClass="inventory-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'rfqs.number' | translate }}</th>
-                        <th>{{ 'rfqs.supplier' | translate }}</th>
-                        <th>{{ 'common.status' | translate }}</th>
-                        <th>{{ 'rfqs.validUntil' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'rfqs.netTotal' | translate }}</th>
-                      </tr>
+                  <gl-data-table [items]="quotations()" [columns]="quotationColumns()" [lazy]="false" [rowKey]="'id'">
+                    <ng-template glCell="status" let-q>
+                      <p-tag severity="secondary" [value]="'quotationStatus.' + q.status | translate" />
                     </ng-template>
-                    <ng-template #body let-q>
-                      <tr>
-                        <td>{{ q.number }}</td>
-                        <td>{{ q.supplierName }}</td>
-                        <td><p-tag severity="secondary" [value]="'quotationStatus.' + q.status | translate" /></td>
-                        <td>{{ q.validUntil ? (q.validUntil | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
-                        <td class="inventory-numeric">{{ q.netTotal | number: '1.2-2' }} {{ q.currency }}</td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
+                  </gl-data-table>
                 </p-tabpanel>
               }
             </p-tabpanels>
@@ -363,60 +333,46 @@ import { RfqService } from './rfq.service';
           <h2 class="inventory-section-title">{{ 'rfqs.lines' | translate }}</h2>
           <p class="inventory-section-hint">{{ 'rfqs.captureQuotationHint' | translate }}</p>
 
-          <p-table [value]="quotationLines()" dataKey="rfqLineId" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th class="inventory-numeric">{{ 'rfqs.quantity' | translate }}</th>
-                <th class="inventory-numeric">{{ 'rfqs.unitPrice' | translate }}</th>
-                <th>{{ 'rfqs.available' | translate }}</th>
-                <th>{{ 'common.notes' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="quotationLines()" [columns]="quotationLineColumns()" [lazy]="false" [rowKey]="'rfqLineId'">
+            <ng-template glCell="item" let-line>
+              <div class="inventory-identity">
+                <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                <span class="inventory-identity__secondary">{{ line.itemName }}</span>
+              </div>
             </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>
-                  <div class="inventory-identity">
-                    <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                    <span class="inventory-identity__secondary">{{ line.itemName }}</span>
-                  </div>
-                </td>
-                <td class="inventory-numeric">{{ line.quantity }}</td>
-                <td class="inventory-numeric">
-                  <input
-                    pInputText
-                    type="number"
-                    min="0"
-                    step="0.0001"
-                    class="rfq-detail__price-input"
-                    [disabled]="!line.isAvailable"
-                    [attr.aria-label]="'rfqs.unitPrice' | translate"
-                    [ngModel]="line.unitPrice"
-                    (ngModelChange)="updateQuotationLine(line.rfqLineId, { unitPrice: $event })"
-                    [ngModelOptions]="{ standalone: true }"
-                  />
-                </td>
-                <td>
-                  <p-checkbox
-                    [binary]="true"
-                    [ariaLabel]="'rfqs.available' | translate"
-                    [ngModel]="line.isAvailable"
-                    (ngModelChange)="updateQuotationLine(line.rfqLineId, { isAvailable: $event })"
-                    [ngModelOptions]="{ standalone: true }"
-                  />
-                </td>
-                <td>
-                  <input
-                    pInputText
-                    [attr.aria-label]="'common.notes' | translate"
-                    [ngModel]="line.notes"
-                    (ngModelChange)="updateQuotationLine(line.rfqLineId, { notes: $event })"
-                    [ngModelOptions]="{ standalone: true }"
-                  />
-                </td>
-              </tr>
+            <ng-template glCell="unitPrice" let-line>
+              <input
+                pInputText
+                type="number"
+                min="0"
+                step="0.0001"
+                class="rfq-detail__price-input"
+                [disabled]="!line.isAvailable"
+                [attr.aria-label]="'rfqs.unitPrice' | translate"
+                [ngModel]="line.unitPrice"
+                (ngModelChange)="updateQuotationLine(line.rfqLineId, { unitPrice: $event })"
+                [ngModelOptions]="{ standalone: true }"
+              />
             </ng-template>
-          </p-table>
+            <ng-template glCell="isAvailable" let-line>
+              <p-checkbox
+                [binary]="true"
+                [ariaLabel]="'rfqs.available' | translate"
+                [ngModel]="line.isAvailable"
+                (ngModelChange)="updateQuotationLine(line.rfqLineId, { isAvailable: $event })"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            </ng-template>
+            <ng-template glCell="notes" let-line>
+              <input
+                pInputText
+                [attr.aria-label]="'common.notes' | translate"
+                [ngModel]="line.notes"
+                (ngModelChange)="updateQuotationLine(line.rfqLineId, { notes: $event })"
+                [ngModelOptions]="{ standalone: true }"
+              />
+            </ng-template>
+          </gl-data-table>
         </section>
       </his-inventory-form-dialog>
 
@@ -473,6 +429,86 @@ export class RfqDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   protected readonly permissionService = inject(PermissionService);
+  private readonly decimalPipe = inject(DecimalPipe);
+  private readonly datePipe = inject(DatePipe);
+
+  protected readonly offerColumns = computed<DataTableColumn<QuotationComparisonCell>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'supplier', header: this.translate.instant('rfqs.supplier'), alwaysVisible: true },
+      {
+        key: 'unitPrice',
+        header: this.translate.instant('rfqs.unitPrice'),
+        cell: (row) => `${this.decimalPipe.transform(row.unitPrice, '1.2-4')} ${row.currency}`,
+      },
+      {
+        key: 'lineTotal',
+        header: this.translate.instant('rfqs.lineTotal'),
+        cell: (row) => this.decimalPipe.transform(row.lineTotal, '1.2-2') ?? '',
+      },
+      {
+        key: 'leadTime',
+        header: this.translate.instant('rfqs.leadTime'),
+        cell: (row) => (row.leadTimeDays !== null ? String(row.leadTimeDays) : '—'),
+      },
+      { key: 'history', header: this.translate.instant('rfqs.history') },
+      { key: 'awardState', header: this.translate.instant('rfqs.awardState') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  /** Highlights the cheapest available offer on a row so the buyer sees it at a glance. */
+  protected offerRowClass(offers: QuotationComparisonCell[]): (offer: QuotationComparisonCell) => string {
+    return (offer) => (this.isBestPrice(offers, offer) ? 'rfq-detail__offer--best' : '');
+  }
+
+  protected readonly lineColumns = computed<DataTableColumn<RfqLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'quantity', header: this.translate.instant('rfqs.quantity'), cell: (row) => String(row.quantity) },
+      { key: 'specNotes', header: this.translate.instant('rfqs.specNotes'), cell: (row) => row.specNotes || '—' },
+    ];
+  });
+
+  protected readonly invitationColumns = computed<DataTableColumn<RfqInvitation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'name', header: this.translate.instant('common.name'), alwaysVisible: true },
+      { key: 'response', header: this.translate.instant('rfqs.response') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly quotationColumns = computed<DataTableColumn<SupplierQuotation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('rfqs.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'supplier', header: this.translate.instant('rfqs.supplier'), cell: (row) => row.supplierName },
+      { key: 'status', header: this.translate.instant('common.status') },
+      {
+        key: 'validUntil',
+        header: this.translate.instant('rfqs.validUntil'),
+        cell: (row) => (row.validUntil ? this.datePipe.transform(row.validUntil, 'yyyy-MM-dd') ?? '' : '—'),
+      },
+      {
+        key: 'netTotal',
+        header: this.translate.instant('rfqs.netTotal'),
+        cell: (row) => `${this.decimalPipe.transform(row.netTotal, '1.2-2')} ${row.currency}`,
+      },
+    ];
+  });
+
+  protected readonly quotationLineColumns = computed<DataTableColumn<QuotationLineDraft>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'quantity', header: this.translate.instant('rfqs.quantity'), cell: (row) => String(row.quantity) },
+      { key: 'unitPrice', header: this.translate.instant('rfqs.unitPrice') },
+      { key: 'isAvailable', header: this.translate.instant('rfqs.available') },
+      { key: 'notes', header: this.translate.instant('common.notes') },
+    ];
+  });
 
   protected readonly rfq = signal<Rfq | null>(null);
   protected readonly quotations = signal<SupplierQuotation[]>([]);
@@ -503,9 +539,7 @@ export class RfqDetailPage {
   });
 
   /** One editable row per RFQ line, keyed by line id. */
-  protected readonly quotationLines = signal<
-    { rfqLineId: string; itemId: string; itemCode: string; itemName: string; quantity: number; unitPrice: number | null; isAvailable: boolean; notes: string }[]
-  >([]);
+  protected readonly quotationLines = signal<QuotationLineDraft[]>([]);
 
   /** Only suppliers actually invited can quote, so the picker is the invitation list. */
   protected readonly quotableSuppliers = computed(() =>

@@ -16,8 +16,7 @@
   @include page.filter-bar;
 }
 
-.picking-policy__toggle,
-.picking-policy__card {
+.picking-policy__toggle {
   @include page.card;
   overflow: hidden;
 }
@@ -27,19 +26,10 @@
   font-style: italic;
 }
 
-.picking-policy__row-actions {
-  display: flex;
-  gap: var(--gl-space-1);
-}
-
 .picking-policy__form {
   display: flex;
   flex-direction: column;
   gap: var(--gl-space-4);
-}
-
-.inventory-empty {
-  @include page.empty-state;
 }
 
 /* The preview form sits above its own results in a drawer, so it stacks rather than sitting in the

@@ -4,16 +4,6 @@
   @include page.filter-bar;
 }
 
-.rfid__card {
-  @include page.card;
-  overflow: hidden;
-}
-
-.rfid__row-actions {
-  display: flex;
-  gap: var(--gl-space-1);
-}
-
 .rfid__form {
   display: flex;
   flex-direction: column;
@@ -87,10 +77,4 @@
   font-size: var(--gl-font-size-sm);
   color: var(--gl-color-text-muted);
   font-weight: 400;
-}
-
-// The markup uses .inventory-empty; the class is only a mixin in the shared stylesheet, so without
-// this include the empty state renders as unstyled left-aligned text with no icon circle.
-.inventory-empty {
-  @include page.empty-state;
 }

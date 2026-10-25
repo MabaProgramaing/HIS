@@ -12,13 +12,20 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ConfirmDialogService, PermissionService, ScanInputDirective, ToastService } from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ScanInputDirective,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BARCODE_TYPES, ItemBarcode } from '../../barcodes/barcode.models';
 import { BarcodeService } from '../../barcodes/barcode.service';
@@ -59,13 +66,14 @@ import { udiPairValidator } from '../udi.validator';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputNumberModule,
     InputTextModule,
     ReactiveFormsModule,
     RouterLink,
     ScanInputDirective,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     InventoryDrawerComponent,
@@ -169,38 +177,28 @@ import { udiPairValidator } from '../udi.validator';
           </header>
 
           @if (barcodes().length > 0) {
-            <p-table [value]="barcodes()" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'barcodes.code' | translate }}</th>
-                  <th>{{ 'barcodes.type' | translate }}</th>
-                  <th>{{ 'barcodes.unitsPerScan' | translate }}</th>
-                  <th></th>
-                </tr>
+            <gl-data-table [items]="barcodes()" [columns]="barcodeColumns()" [lazy]="false" [rowKey]="'id'">
+              <ng-template glCell="code" let-barcode>
+                <span class="inventory-code">{{ barcode.code }}</span>
               </ng-template>
-              <ng-template #body let-barcode>
-                <tr>
-                  <td><span class="inventory-code">{{ barcode.code }}</span></td>
-                  <td>{{ 'barcodes.typeValue.' + barcode.type | translate }}</td>
-                  <td>{{ barcode.unitsPerScan }}</td>
-                  <td class="item-identification-tab__row-actions">
-                    @if (barcode.isPrimary) {
-                      <p-tag severity="info" [value]="'barcodes.primary' | translate" />
-                    }
-                    @if (canWriteBarcodes()) {
-                      <p-button
-                        size="small"
-                        severity="danger"
-                        [text]="true"
-                        icon="pi pi-times"
-                        [label]="'barcodes.deactivate' | translate"
-                        (onClick)="deactivate(barcode)"
-                      />
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="actions" let-barcode>
+                <span class="item-identification-tab__row-actions">
+                  @if (barcode.isPrimary) {
+                    <p-tag severity="info" [value]="'barcodes.primary' | translate" />
+                  }
+                  @if (canWriteBarcodes()) {
+                    <p-button
+                      size="small"
+                      severity="danger"
+                      [text]="true"
+                      icon="pi pi-times"
+                      [label]="'barcodes.deactivate' | translate"
+                      (onClick)="deactivate(barcode)"
+                    />
+                  }
+                </span>
               </ng-template>
-            </p-table>
+            </gl-data-table>
           } @else {
             <p class="item-identification-tab__empty">{{ 'barcodes.emptyTitle' | translate }}</p>
           }
@@ -223,22 +221,11 @@ import { udiPairValidator } from '../udi.validator';
           </header>
 
           @if (tags().length > 0) {
-            <p-table [value]="tags()" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'rfid.epc' | translate }}</th>
-                  <th>{{ 'rfid.boundTo' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="tags()" [columns]="tagColumns()" [lazy]="false" [rowKey]="'id'">
+              <ng-template glCell="epc" let-tag>
+                <span class="inventory-code">{{ tag.epc }}</span>
               </ng-template>
-              <ng-template #body let-tag>
-                <tr>
-                  <td><span class="inventory-code">{{ tag.epc }}</span></td>
-                  <td>{{ tag.serialNumber ?? tag.lotNumber ?? ('rfid.boundToItem' | translate) }}</td>
-                  <td>{{ 'rfid.statusValue.' + tag.status | translate }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           } @else {
             <p class="item-identification-tab__empty">{{ 'rfid.noTags' | translate }}</p>
           }
@@ -334,6 +321,37 @@ export class ItemIdentificationTabComponent {
 
   protected readonly barcodes = signal<ItemBarcode[]>([]);
   protected readonly labelOpen = signal(false);
+
+  protected readonly barcodeColumns = computed<DataTableColumn<ItemBarcode>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('barcodes.code'), alwaysVisible: true },
+      {
+        key: 'type',
+        header: this.translate.instant('barcodes.type'),
+        cell: (row) => this.translate.instant('barcodes.typeValue.' + row.type),
+      },
+      { key: 'unitsPerScan', header: this.translate.instant('barcodes.unitsPerScan') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly tagColumns = computed<DataTableColumn<RfidTag>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'epc', header: this.translate.instant('rfid.epc'), alwaysVisible: true },
+      {
+        key: 'boundTo',
+        header: this.translate.instant('rfid.boundTo'),
+        cell: (row) => row.serialNumber ?? row.lotNumber ?? this.translate.instant('rfid.boundToItem'),
+      },
+      {
+        key: 'status',
+        header: this.translate.instant('common.status'),
+        cell: (row) => this.translate.instant('rfid.statusValue.' + row.status),
+      },
+    ];
+  });
 
   /** Printing a label is an action on this item, so it happens here rather than on another page. */
   protected readonly labelTarget = computed(() => {

@@ -4,10 +4,14 @@ import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angu
 import { Router } from '@angular/router';
 import {
   ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
   LocalizedNamePipe,
   PermissionService,
   StockCodePipe,
   ToastService,
+  type DataTableColumn,
 } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { MenuItem } from 'primeng/api';
@@ -16,7 +20,6 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -56,20 +59,23 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
     InventoryPageComponent,
     InventoryFormDialogComponent,
     InventoryRowActionsComponent,
-    DatePipe,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
     StockCodePipe,
   ],
+  // DatePipe, DecimalPipe and LocalizedNamePipe are also used from the columns' cell callbacks (not only the template).
+  providers: [DatePipe, DecimalPipe, LocalizedNamePipe],
   template: `
     <his-inventory-page [title]="'nav.replenishment' | translate"
       [subtitle]="'replenishment.subtitle' | translate"
@@ -114,193 +120,152 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
 
           <p-tabpanels>
             <p-tabpanel value="par-levels">
-              <div class="replenishment__filters">
-                <p-select
-                  [ngModel]="warehouseFilter()"
-                  (ngModelChange)="onWarehouseFilterChange($event)"
-                  [options]="warehouseOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [showClear]="true"
-                  [placeholder]="'common.warehouse' | translate"
-                />
-
-                <label class="inventory-checkbox" for="breached-only">
-                  <p-checkbox
-                    inputId="breached-only"
-                    [ngModel]="breachedOnly()"
-                    (ngModelChange)="onBreachedOnlyChange($event)"
-                    [binary]="true"
-                  />
-                  {{ 'replenishment.breachedOnly' | translate }}
-                </label>
-              </div>
-
               <p class="replenishment__hint">{{ 'replenishment.parLevelHint' | translate }}</p>
 
-              <div class="replenishment__card">
-                <p-table [value]="parLevels()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'common.warehouse' | translate }}</th>
-                      <th>{{ 'replenishment.method' | translate }}</th>
-                      <th>{{ 'replenishment.onHand' | translate }}</th>
-                      <th>{{ 'consignment.reorderPoint' | translate }}</th>
-                      <th>{{ 'replenishment.par' | translate }}</th>
-                      <th>{{ 'consignment.suggested' | translate }}</th>
-                      <th>{{ 'replenishment.cover' | translate }}</th>
-                      <th>{{ 'replenishment.measuredLeadTime' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr [class.replenishment__row--breached]="row.isBreached">
-                      <td>
-                        {{ row.warehouseCode | glStockCode: row.itemCode }} —
-                        {{ row.itemName | localizedName: row.itemArabicName }}
-                      </td>
-                      <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                      <td>{{ 'replenishment.methodValue.' + row.method | translate }}</td>
-                      <td>
-                        {{ row.quantityOnHand | number: '1.0-4' }}
-                        @if (row.isBreached) {
-                          <p-tag severity="danger" [value]="'replenishment.below' | translate" />
-                        }
-                      </td>
-                      <td>{{ row.reorderPoint | number: '1.0-4' }}</td>
-                      <td>{{ row.parQuantity | number: '1.0-4' }}</td>
-                      <td><strong>{{ row.suggestedQuantity | number: '1.0-4' }}</strong></td>
-                      <td>
-                        @let cover = coverFor(row.itemId, row.warehouseId);
-                        @if (cover) {
-                          @if (cover.coverDays !== null) {
-                            <p-tag
-                              [severity]="coverTone(cover.status)"
-                              [value]="('replenishment.coverDays' | translate: { days: cover.coverDays | number: '1.0-1' })"
-                            />
-                          } @else {
-                            <span class="replenishment__muted" [title]="'replenishment.coverNoUse' | translate">—</span>
-                          }
-                        } @else {
-                          <span class="replenishment__muted">—</span>
-                        }
-                      </td>
-                      <td>
-                        @let leadCover = coverFor(row.itemId, row.warehouseId);
-                        @if (leadCover?.supplierLeadTimeDays !== null && leadCover?.supplierLeadTimeDays !== undefined) {
-                          {{ leadCover.supplierLeadTimeDays }} {{ 'replenishment.days' | translate }}
-                        } @else {
-                          <span class="replenishment__muted">{{ 'replenishment.noLeadTime' | translate }}</span>
-                        }
-                      </td>
-                      <td class="replenishment__row-actions">
-                        @if (permissionService.hasPermission('inventory:parlevels:write')) {
-                          <p-button [text]="true" [label]="'common.edit' | translate" (onClick)="openEditPar(row)" />
-                          @if (row.method === 'TwoBinKanban') {
-                            <p-button [text]="true" [label]="'replenishment.addBin' | translate" (onClick)="openCreateBin(row)" />
-                          }
-                          <p-button
-                            severity="danger"
-                            [text]="true"
-                            [label]="'replenishment.deactivate' | translate"
-                            (onClick)="deactivate(row)"
-                          />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="8">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'replenishment.emptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'replenishment.emptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table
+                [items]="parLevels()"
+                [columns]="parLevelColumns()"
+                [loading]="loading()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [rowClass]="parLevelRowClass"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="parLevelFilterSummary()"
+                (clearFilters)="onWarehouseFilterChange(null); onBreachedOnlyChange(false)"
+              >
+                <ng-template glFilters>
+                  <p-select
+                    [ngModel]="warehouseFilter()"
+                    (ngModelChange)="onWarehouseFilterChange($event)"
+                    [options]="warehouseOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [showClear]="true"
+                    [placeholder]="'common.warehouse' | translate"
+                  />
+
+                  <label class="inventory-checkbox" for="breached-only">
+                    <p-checkbox
+                      inputId="breached-only"
+                      [ngModel]="breachedOnly()"
+                      (ngModelChange)="onBreachedOnlyChange($event)"
+                      [binary]="true"
+                    />
+                    {{ 'replenishment.breachedOnly' | translate }}
+                  </label>
+                </ng-template>
+                <ng-template glCell="item" let-row>
+                  {{ row.warehouseCode | glStockCode: row.itemCode }} —
+                  {{ row.itemName | localizedName: row.itemArabicName }}
+                </ng-template>
+                <ng-template glCell="onHand" let-row>
+                  {{ row.quantityOnHand | number: '1.0-4' }}
+                  @if (row.isBreached) {
+                    <p-tag severity="danger" [value]="'replenishment.below' | translate" />
+                  }
+                </ng-template>
+                <ng-template glCell="suggested" let-row>
+                  <strong>{{ row.suggestedQuantity | number: '1.0-4' }}</strong>
+                </ng-template>
+                <ng-template glCell="cover" let-row>
+                  @let cover = coverFor(row.itemId, row.warehouseId);
+                  @if (cover) {
+                    @if (cover.coverDays !== null) {
+                      <p-tag
+                        [severity]="coverTone(cover.status)"
+                        [value]="('replenishment.coverDays' | translate: { days: cover.coverDays | number: '1.0-1' })"
+                      />
+                    } @else {
+                      <span class="replenishment__muted" [title]="'replenishment.coverNoUse' | translate">—</span>
+                    }
+                  } @else {
+                    <span class="replenishment__muted">—</span>
+                  }
+                </ng-template>
+                <ng-template glCell="leadTime" let-row>
+                  @let leadCover = coverFor(row.itemId, row.warehouseId);
+                  @if (leadCover?.supplierLeadTimeDays !== null && leadCover?.supplierLeadTimeDays !== undefined) {
+                    {{ leadCover.supplierLeadTimeDays }} {{ 'replenishment.days' | translate }}
+                  } @else {
+                    <span class="replenishment__muted">{{ 'replenishment.noLeadTime' | translate }}</span>
+                  }
+                </ng-template>
+                <ng-template glCell="actions" let-row>
+                  @if (permissionService.hasPermission('inventory:parlevels:write')) {
+                    <div class="replenishment__row-actions">
+                      <p-button [text]="true" [label]="'common.edit' | translate" (onClick)="openEditPar(row)" />
+                      @if (row.method === 'TwoBinKanban') {
+                        <p-button [text]="true" [label]="'replenishment.addBin' | translate" (onClick)="openCreateBin(row)" />
+                      }
+                      <p-button
+                        severity="danger"
+                        [text]="true"
+                        [label]="'replenishment.deactivate' | translate"
+                        (onClick)="deactivate(row)"
+                      />
+                    </div>
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
 
             <p-tabpanel value="kanban">
-              <div class="replenishment__filters">
-                <p-select
-                  [ngModel]="binStateFilter()"
-                  (ngModelChange)="onBinStateChange($event)"
-                  [options]="binStateOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [showClear]="true"
-                  [placeholder]="'common.status' | translate"
-                />
-              </div>
-
               <p class="replenishment__hint">{{ 'replenishment.kanbanHint' | translate }}</p>
 
-              <div class="replenishment__card">
-                <p-table [value]="bins()" dataKey="id" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'replenishment.bin' | translate }}</th>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'replenishment.binQuantity' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th>{{ 'replenishment.emptiedAt' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td><strong>{{ row.binCode }}</strong></td>
-                      <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                      <td>{{ row.binQuantity | number: '1.0-4' }}</td>
-                      <td>
-                        <p-tag
-                          [severity]="binSeverity(row.state)"
-                          [value]="'replenishment.binStateValue.' + row.state | translate"
+              <gl-data-table
+                [items]="bins()"
+                [columns]="binColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="binFilterSummary()"
+                (clearFilters)="onBinStateChange(null)"
+              >
+                <ng-template glFilters>
+                  <p-select
+                    [ngModel]="binStateFilter()"
+                    (ngModelChange)="onBinStateChange($event)"
+                    [options]="binStateOptions()"
+                    optionLabel="label"
+                    optionValue="value"
+                    [showClear]="true"
+                    [placeholder]="'common.status' | translate"
+                  />
+                </ng-template>
+                <ng-template glCell="bin" let-row>
+                  <strong>{{ row.binCode }}</strong>
+                </ng-template>
+                <ng-template glCell="status" let-row>
+                  <p-tag
+                    [severity]="binSeverity(row.state)"
+                    [value]="'replenishment.binStateValue.' + row.state | translate"
+                  />
+                </ng-template>
+                <ng-template glCell="actions" let-row>
+                  @if (permissionService.hasPermission('inventory:kanban:signal')) {
+                    <div class="replenishment__row-actions">
+                      @if (row.state === 'InUse') {
+                        <p-button
+                          severity="danger"
+                          [text]="true"
+                          [label]="'replenishment.flagEmpty' | translate"
+                          (onClick)="flagEmpty(row)"
                         />
-                      </td>
-                      <td>{{ row.emptiedAt ? (row.emptiedAt | date: 'short') : '—' }}</td>
-                      <td class="replenishment__row-actions">
-                        @if (permissionService.hasPermission('inventory:kanban:signal')) {
-                          @if (row.state === 'InUse') {
-                            <p-button
-                              severity="danger"
-                              [text]="true"
-                              [label]="'replenishment.flagEmpty' | translate"
-                              (onClick)="flagEmpty(row)"
-                            />
-                          }
-                          @if (row.state === 'Empty') {
-                            <p-button
-                              [text]="true"
-                              [label]="'replenishment.markReplenishing' | translate"
-                              (onClick)="markReplenishing(row)"
-                            />
-                          }
-                          @if (row.state !== 'InUse') {
-                            <p-button [text]="true" [label]="'replenishment.refill' | translate" (onClick)="refill(row)" />
-                          }
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="6">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'replenishment.noBins' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'replenishment.noBinsSubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+                      }
+                      @if (row.state === 'Empty') {
+                        <p-button
+                          [text]="true"
+                          [label]="'replenishment.markReplenishing' | translate"
+                          (onClick)="markReplenishing(row)"
+                        />
+                      }
+                      @if (row.state !== 'InUse') {
+                        <p-button [text]="true" [label]="'replenishment.refill' | translate" (onClick)="refill(row)" />
+                      }
+                    </div>
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
 
             <p-tabpanel value="suggestions">
@@ -308,107 +273,65 @@ const BIN_SEVERITY: Record<KanbanBinState, TagSeverity> = {
                 {{ 'replenishment.suggestionsExplainer' | translate }}
               </p-message>
 
-              <div class="replenishment__filters">
-                @if (permissionService.hasPermission('inventory:replenishment:plan')) {
-                  <p-button
-                    icon="pi pi-refresh"
-                    [label]="'replenishment.generate' | translate"
-                    [loading]="generating()"
-                    (onClick)="generateSuggestions()"
-                  />
-                }
-              </div>
-
-              <div class="replenishment__card">
-                <p-table
-                  [value]="suggestions()"
-                  [loading]="loadingSuggestions()"
-                  dataKey="id"
-                  styleClass="inventory-table"
-                >
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'common.warehouse' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'replenishment.onHand' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'consignment.reorderPoint' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'replenishment.onOrder' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'replenishment.dailyUse' | translate }}</th>
-                      <th>{{ 'replenishment.cover' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'replenishment.leadTime' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'replenishment.suggestedQuantity' | translate }}</th>
-                      <th></th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>
-                        <span class="replenishment__code">{{ row.itemCode }}</span>
-                        <span class="replenishment__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
-                      </td>
-                      <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                      <td class="inventory-numeric">{{ row.quantityOnHand | number }}</td>
-                      <td class="inventory-numeric">{{ row.reorderPoint | number }}</td>
-                      <td class="inventory-numeric">{{ row.onOrderQuantity | number }}</td>
-                      <td class="inventory-numeric">{{ row.averageDailyConsumption | number: '1.0-2' }}</td>
-                      <td>
-                        @let suggestionCover = coverFor(row.itemId, row.warehouseId);
-                        @if (suggestionCover && suggestionCover.coverDays !== null) {
-                          <p-tag
-                            [severity]="coverTone(suggestionCover.status)"
-                            [value]="('replenishment.coverDays' | translate: { days: suggestionCover.coverDays | number: '1.0-1' })"
-                          />
-                        } @else {
-                          <span class="replenishment__muted">—</span>
-                        }
-                      </td>
-                      <td class="inventory-numeric">
-                        @if (row.leadTimeDays !== null) {
-                          {{ row.leadTimeDays }} {{ 'replenishment.days' | translate }}
-                        } @else {
-                          <span class="replenishment__muted">{{ 'replenishment.noLeadTime' | translate }}</span>
-                        }
-                      </td>
-                      <td class="inventory-numeric">
-                        <strong>{{ row.suggestedQuantity | number }}</strong>
-                        @if (row.overriddenQuantity !== null) {
-                          <span class="replenishment__muted">
-                            {{ 'replenishment.overriddenTo' | translate }} {{ row.overriddenQuantity | number }}
-                          </span>
-                        }
-                      </td>
-                      <td>
-                        @if (row.status === 'Suggested' && permissionService.hasPermission('inventory:replenishment:plan')) {
-                          <div class="replenishment__row-actions">
-                            <p-button
-                              size="small"
-                              [label]="'replenishment.accept' | translate"
-                              (onClick)="startAccept(row)"
-                            />
-                            <his-inventory-row-actions
-                              [items]="suggestionActions(row)"
-                              [label]="'replenishment.rowActions' | translate: { item: row.itemCode }"
-                            />
-                          </div>
-                        } @else {
-                          <p-tag severity="secondary" [value]="'replenishment.suggestionStatus.' + row.status | translate" />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="9">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'replenishment.noSuggestionsTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'replenishment.noSuggestionsSubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </div>
+              <gl-data-table [items]="suggestions()" [columns]="suggestionColumns()" [loading]="loadingSuggestions()" [lazy]="false" [rowKey]="'id'">
+                <ng-container toolbar-actions>
+                  @if (permissionService.hasPermission('inventory:replenishment:plan')) {
+                    <p-button
+                      icon="pi pi-refresh"
+                      [label]="'replenishment.generate' | translate"
+                      [loading]="generating()"
+                      (onClick)="generateSuggestions()"
+                    />
+                  }
+                </ng-container>
+                <ng-template glCell="item" let-row>
+                  <span class="replenishment__code">{{ row.itemCode }}</span>
+                  <span class="replenishment__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
+                </ng-template>
+                <ng-template glCell="cover" let-row>
+                  @let suggestionCover = coverFor(row.itemId, row.warehouseId);
+                  @if (suggestionCover && suggestionCover.coverDays !== null) {
+                    <p-tag
+                      [severity]="coverTone(suggestionCover.status)"
+                      [value]="('replenishment.coverDays' | translate: { days: suggestionCover.coverDays | number: '1.0-1' })"
+                    />
+                  } @else {
+                    <span class="replenishment__muted">—</span>
+                  }
+                </ng-template>
+                <ng-template glCell="leadTime" let-row>
+                  @if (row.leadTimeDays !== null) {
+                    {{ row.leadTimeDays }} {{ 'replenishment.days' | translate }}
+                  } @else {
+                    <span class="replenishment__muted">{{ 'replenishment.noLeadTime' | translate }}</span>
+                  }
+                </ng-template>
+                <ng-template glCell="suggestedQuantity" let-row>
+                  <strong>{{ row.suggestedQuantity | number }}</strong>
+                  @if (row.overriddenQuantity !== null) {
+                    <span class="replenishment__muted">
+                      {{ 'replenishment.overriddenTo' | translate }} {{ row.overriddenQuantity | number }}
+                    </span>
+                  }
+                </ng-template>
+                <ng-template glCell="actions" let-row>
+                  @if (row.status === 'Suggested' && permissionService.hasPermission('inventory:replenishment:plan')) {
+                    <div class="replenishment__row-actions">
+                      <p-button
+                        size="small"
+                        [label]="'replenishment.accept' | translate"
+                        (onClick)="startAccept(row)"
+                      />
+                      <his-inventory-row-actions
+                        [items]="suggestionActions(row)"
+                        [label]="'replenishment.rowActions' | translate: { item: row.itemCode }"
+                      />
+                    </div>
+                  } @else {
+                    <p-tag severity="secondary" [value]="'replenishment.suggestionStatus.' + row.status | translate" />
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -579,6 +502,9 @@ export class ReplenishmentPage {
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly decimalPipe = inject(DecimalPipe);
+  private readonly datePipe = inject(DatePipe);
+  private readonly localizedName = inject(LocalizedNamePipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly parLevels = signal<StockParLevel[]>([]);
@@ -643,6 +569,123 @@ export class ReplenishmentPage {
   protected readonly warehouseOptions = computed(() =>
     this.warehouses().map((warehouse) => ({ value: warehouse.id, label: warehouse.name })),
   );
+
+  protected readonly parLevelColumns = computed<DataTableColumn<StockParLevel>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      {
+        key: 'warehouse',
+        header: this.translate.instant('common.warehouse'),
+        cell: (row) => this.localizedName.transform(row.warehouseName, row.warehouseArabicName),
+      },
+      {
+        key: 'method',
+        header: this.translate.instant('replenishment.method'),
+        cell: (row) => this.translate.instant('replenishment.methodValue.' + row.method),
+      },
+      { key: 'onHand', header: this.translate.instant('replenishment.onHand') },
+      {
+        key: 'reorderPoint',
+        header: this.translate.instant('consignment.reorderPoint'),
+        cell: (row) => this.decimalPipe.transform(row.reorderPoint, '1.0-4') ?? '',
+      },
+      {
+        key: 'par',
+        header: this.translate.instant('replenishment.par'),
+        cell: (row) => this.decimalPipe.transform(row.parQuantity, '1.0-4') ?? '',
+      },
+      { key: 'suggested', header: this.translate.instant('consignment.suggested') },
+      { key: 'cover', header: this.translate.instant('replenishment.cover') },
+      { key: 'leadTime', header: this.translate.instant('replenishment.measuredLeadTime') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly parLevelRowClass = (row: StockParLevel): string => (row.isBreached ? 'replenishment__row--breached' : '');
+
+  protected readonly parLevelFilterSummary = computed(() => {
+    const chips: string[] = [];
+    const warehouseId = this.warehouseFilter();
+
+    if (warehouseId) {
+      const option = this.warehouseOptions().find((o) => o.value === warehouseId);
+      if (option) {
+        chips.push(option.label);
+      }
+    }
+
+    if (this.breachedOnly()) {
+      chips.push(this.translate.instant('replenishment.breachedOnly'));
+    }
+
+    return chips;
+  });
+
+  protected readonly binColumns = computed<DataTableColumn<KanbanBin>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'bin', header: this.translate.instant('replenishment.bin'), alwaysVisible: true },
+      {
+        key: 'item',
+        header: this.translate.instant('common.item'),
+        cell: (row) => `${row.itemCode} — ${this.localizedName.transform(row.itemName, row.itemArabicName)}`,
+      },
+      {
+        key: 'binQuantity',
+        header: this.translate.instant('replenishment.binQuantity'),
+        cell: (row) => this.decimalPipe.transform(row.binQuantity, '1.0-4') ?? '',
+      },
+      { key: 'status', header: this.translate.instant('common.status') },
+      {
+        key: 'emptiedAt',
+        header: this.translate.instant('replenishment.emptiedAt'),
+        cell: (row) => (row.emptiedAt ? this.datePipe.transform(row.emptiedAt, 'short') ?? '' : '—'),
+      },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly binFilterSummary = computed(() => {
+    const state = this.binStateFilter();
+    return state ? [this.translate.instant(`replenishment.binStateValue.${state}`)] : [];
+  });
+
+  protected readonly suggestionColumns = computed<DataTableColumn<ReplenishmentSuggestion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      {
+        key: 'warehouse',
+        header: this.translate.instant('common.warehouse'),
+        cell: (row) => this.localizedName.transform(row.warehouseName, row.warehouseArabicName),
+      },
+      {
+        key: 'onHand',
+        header: this.translate.instant('replenishment.onHand'),
+        cell: (row) => this.decimalPipe.transform(row.quantityOnHand) ?? '',
+      },
+      {
+        key: 'reorderPoint',
+        header: this.translate.instant('consignment.reorderPoint'),
+        cell: (row) => this.decimalPipe.transform(row.reorderPoint) ?? '',
+      },
+      {
+        key: 'onOrder',
+        header: this.translate.instant('replenishment.onOrder'),
+        cell: (row) => this.decimalPipe.transform(row.onOrderQuantity) ?? '',
+      },
+      {
+        key: 'dailyUse',
+        header: this.translate.instant('replenishment.dailyUse'),
+        cell: (row) => this.decimalPipe.transform(row.averageDailyConsumption, '1.0-2') ?? '',
+      },
+      { key: 'cover', header: this.translate.instant('replenishment.cover') },
+      { key: 'leadTime', header: this.translate.instant('replenishment.leadTime') },
+      { key: 'suggestedQuantity', header: this.translate.instant('replenishment.suggestedQuantity') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
 
   constructor() {
     this.loadParLevels();

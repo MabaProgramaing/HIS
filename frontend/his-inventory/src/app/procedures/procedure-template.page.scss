@@ -1,4 +1,3 @@
-@use '../../../../his-shared/src/lib/ui/styles/layout.scss' as layout;
 @use '../shared/inventory-page' as page;
 
 .procedure-template {
@@ -37,14 +36,9 @@
   }
 }
 
-.procedure-template__toggle,
-.procedure-template__card {
+.procedure-template__toggle {
   @include page.card;
   overflow: hidden;
-}
-
-.procedure-template__row {
-  @include layout.clickable-row;
 }
 
 .procedure-template__form {
@@ -73,10 +67,6 @@
   align-items: center;
   gap: var(--gl-space-3);
   padding: var(--gl-space-3) var(--gl-space-4);
-}
-
-.inventory-empty {
-  @include page.empty-state;
 }
 
 .procedure-template__hint {

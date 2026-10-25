@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -9,7 +12,6 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -19,10 +21,12 @@ import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import {
+  IneligibleLot,
   PICKING_STRATEGIES,
   PickLotSuggestion,
   PickingStrategy,
   PickingStrategyPolicy,
+  SuggestedPickLot,
 } from './picking-policy.models';
 import { PickingPolicyService } from './picking-policy.service';
 
@@ -37,16 +41,17 @@ import { PickingPolicyService } from './picking-policy.service';
     InventoryDrawerComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputTextModule,
     MessageModule,
     SelectModule,
-    DecimalPipe,
-    TableModule,
     TagModule,
-    DatePipe,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe and DecimalPipe are also used from the preview tables' cell callbacks (not only the template).
+  providers: [DatePipe, DecimalPipe],
   template: `
     <his-inventory-page [title]="'nav.pickingPolicies' | translate"
       [subtitle]="'pickingPolicies.subtitle' | translate"
@@ -79,77 +84,51 @@ import { PickingPolicyService } from './picking-policy.service';
           </label>
         </div>
 
-        <div class="picking-policy__card">
-          <p-table [value]="policies()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'pickingPolicies.category' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'pickingPolicies.strategy' | translate }}</th>
-                <th>{{ 'pickingPolicies.minimumShelfLife' | translate }}</th>
-                <th>{{ 'pickingPolicies.belowMinimum' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>
-                  @if (row.itemCategoryName) {
-                    {{ row.itemCategoryName | localizedName: row.itemCategoryArabicName }}
-                  } @else {
-                    <span class="picking-policy__any">{{ 'pickingPolicies.anyCategory' | translate }}</span>
-                  }
-                </td>
-                <td>
-                  @if (row.warehouseName) {
-                    {{ row.warehouseName | localizedName: row.warehouseArabicName }}
-                  } @else {
-                    <span class="picking-policy__any">{{ 'pickingPolicies.anyWarehouse' | translate }}</span>
-                  }
-                </td>
-                <td>{{ 'pickingPolicies.strategyValue.' + row.strategy | translate }}</td>
-                <td>
-                  {{ row.minimumShelfLifeDays !== null ? row.minimumShelfLifeDays : '—' }}
-                </td>
-                <td>
-                  <p-tag
-                    [severity]="row.blockBelowMinimumShelfLife ? 'danger' : 'warn'"
-                    [value]="(row.blockBelowMinimumShelfLife ? 'pickingPolicies.blocks' : 'pickingPolicies.warns') | translate"
-                  />
-                </td>
-                <td>
-                  <p-tag
-                    [severity]="row.isActive ? 'success' : 'secondary'"
-                    [value]="(row.isActive ? 'common.active' : 'common.inactive') | translate"
-                  />
-                </td>
-                <td class="picking-policy__row-actions">
-                  @if (row.isActive && permissionService.hasPermission('inventory:picking-policies:write')) {
-                    <p-button [text]="true" [label]="'common.edit' | translate" (onClick)="openEdit(row)" />
-                    <p-button
-                      severity="danger"
-                      [text]="true"
-                      [label]="'pickingPolicies.deactivate' | translate"
-                      (onClick)="deactivate(row)"
-                    />
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-sort-amount-down" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'pickingPolicies.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'pickingPolicies.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
+        <gl-data-table
+          [items]="policies()"
+          [columns]="policyColumns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+        >
+          <ng-template glCell="category" let-row>
+            @if (row.itemCategoryName) {
+              {{ row.itemCategoryName | localizedName: row.itemCategoryArabicName }}
+            } @else {
+              <span class="picking-policy__any">{{ 'pickingPolicies.anyCategory' | translate }}</span>
+            }
+          </ng-template>
+          <ng-template glCell="warehouse" let-row>
+            @if (row.warehouseName) {
+              {{ row.warehouseName | localizedName: row.warehouseArabicName }}
+            } @else {
+              <span class="picking-policy__any">{{ 'pickingPolicies.anyWarehouse' | translate }}</span>
+            }
+          </ng-template>
+          <ng-template glCell="belowMinimum" let-row>
+            <p-tag
+              [severity]="row.blockBelowMinimumShelfLife ? 'danger' : 'warn'"
+              [value]="(row.blockBelowMinimumShelfLife ? 'pickingPolicies.blocks' : 'pickingPolicies.warns') | translate"
+            />
+          </ng-template>
+          <ng-template glCell="status" let-row>
+            <p-tag
+              [severity]="row.isActive ? 'success' : 'secondary'"
+              [value]="(row.isActive ? 'common.active' : 'common.inactive') | translate"
+            />
+          </ng-template>
+          <ng-template glCell="actions" let-row>
+            @if (row.isActive && permissionService.hasPermission('inventory:picking-policies:write')) {
+              <p-button [text]="true" [label]="'common.edit' | translate" (onClick)="openEdit(row)" />
+              <p-button
+                severity="danger"
+                [text]="true"
+                [label]="'pickingPolicies.deactivate' | translate"
+                (onClick)="deactivate(row)"
+              />
+            }
+          </ng-template>
+        </gl-data-table>
       </his-inventory-page>
 
       <his-inventory-form-dialog
@@ -293,42 +272,18 @@ import { PickingPolicyService } from './picking-policy.service';
               {{ 'pickingPolicies.strategyValue.' + result.strategy | translate }}
             </h2>
 
-            <p-table [value]="result.lots" dataKey="rank" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>#</th>
-                  <th>{{ 'expiringStock.lotNumber' | translate }}</th>
-                  <th>{{ 'expiringStock.expiryDate' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'pickingPolicies.remainingShelfLife' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="result.lots" [columns]="previewLotColumns()" [lazy]="false" [rowKey]="'rank'">
+              <ng-template glCell="remainingShelfLife" let-lot>
+                @if (lot.remainingShelfLifeDays !== null) {
+                  {{ lot.remainingShelfLifeDays }}
+                  @if (lot.belowMinimumShelfLife) {
+                    <p-tag severity="warn" [value]="'pickingPolicies.belowMinimum' | translate" />
+                  }
+                } @else {
+                  &mdash;
+                }
               </ng-template>
-              <ng-template #body let-lot>
-                <tr>
-                  <td>{{ lot.rank }}</td>
-                  <td class="inventory-identifier">{{ lot.lotNumber || '&mdash;' }}</td>
-                  <td>{{ lot.expiryDate ? (lot.expiryDate | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
-                  <td class="inventory-numeric">{{ lot.availableQuantity | number: '1.0-4' }}</td>
-                  <td class="inventory-numeric">
-                    @if (lot.remainingShelfLifeDays !== null) {
-                      {{ lot.remainingShelfLifeDays }}
-                      @if (lot.belowMinimumShelfLife) {
-                        <p-tag severity="warn" [value]="'pickingPolicies.belowMinimum' | translate" />
-                      }
-                    } @else {
-                      &mdash;
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="5">
-                    <p class="inventory-section-hint">{{ 'pickingPolicies.previewNoLots' | translate }}</p>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
 
           <!-- The passed-over batches are the reason to run this at all: "why did it not take the
@@ -337,24 +292,7 @@ import { PickingPolicyService } from './picking-policy.service';
             <section class="inventory-section">
               <h2 class="inventory-section-title">{{ 'pickingPolicies.previewIneligible' | translate }}</h2>
 
-              <p-table [value]="result.ineligible" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'expiringStock.lotNumber' | translate }}</th>
-                    <th>{{ 'expiringStock.expiryDate' | translate }}</th>
-                    <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
-                    <th>{{ 'pickingPolicies.previewReason' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-lot>
-                  <tr>
-                    <td class="inventory-identifier">{{ lot.lotNumber || '&mdash;' }}</td>
-                    <td>{{ lot.expiryDate ? (lot.expiryDate | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
-                    <td class="inventory-numeric">{{ lot.availableQuantity | number: '1.0-4' }}</td>
-                    <td>{{ 'pickingPolicies.ineligibleReason.' + lot.reason | translate }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table [items]="result.ineligible" [columns]="ineligibleLotColumns()" [lazy]="false" />
             </section>
           }
         }
@@ -370,7 +308,71 @@ export class PickingPolicyPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly datePipe = inject(DatePipe);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
+
+  protected readonly policyColumns = computed<DataTableColumn<PickingStrategyPolicy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'category', header: this.translate.instant('pickingPolicies.category'), alwaysVisible: true },
+      { key: 'warehouse', header: this.translate.instant('common.warehouse') },
+      {
+        key: 'strategy',
+        header: this.translate.instant('pickingPolicies.strategy'),
+        cell: (row) => this.translate.instant('pickingPolicies.strategyValue.' + row.strategy),
+      },
+      {
+        key: 'minimumShelfLife',
+        header: this.translate.instant('pickingPolicies.minimumShelfLife'),
+        cell: (row) => (row.minimumShelfLifeDays !== null ? String(row.minimumShelfLifeDays) : '—'),
+      },
+      { key: 'belowMinimum', header: this.translate.instant('pickingPolicies.belowMinimum') },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly previewLotColumns = computed<DataTableColumn<SuggestedPickLot>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'rank', header: '#', alwaysVisible: true },
+      { key: 'lotNumber', header: this.translate.instant('expiringStock.lotNumber'), cell: (row) => row.lotNumber || '—' },
+      {
+        key: 'expiryDate',
+        header: this.translate.instant('expiringStock.expiryDate'),
+        cell: (row) => (row.expiryDate ? this.datePipe.transform(row.expiryDate, 'yyyy-MM-dd') ?? '' : '—'),
+      },
+      {
+        key: 'availableQuantity',
+        header: this.translate.instant('common.quantity'),
+        cell: (row) => this.decimalPipe.transform(row.availableQuantity, '1.0-4') ?? '',
+      },
+      { key: 'remainingShelfLife', header: this.translate.instant('pickingPolicies.remainingShelfLife') },
+    ];
+  });
+
+  protected readonly ineligibleLotColumns = computed<DataTableColumn<IneligibleLot>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'lotNumber', header: this.translate.instant('expiringStock.lotNumber'), alwaysVisible: true, cell: (row) => row.lotNumber || '—' },
+      {
+        key: 'expiryDate',
+        header: this.translate.instant('expiringStock.expiryDate'),
+        cell: (row) => (row.expiryDate ? this.datePipe.transform(row.expiryDate, 'yyyy-MM-dd') ?? '' : '—'),
+      },
+      {
+        key: 'availableQuantity',
+        header: this.translate.instant('common.quantity'),
+        cell: (row) => this.decimalPipe.transform(row.availableQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'reason',
+        header: this.translate.instant('pickingPolicies.previewReason'),
+        cell: (row) => this.translate.instant('pickingPolicies.ineligibleReason.' + row.reason),
+      },
+    ];
+  });
 
   protected readonly policies = signal<PickingStrategyPolicy[]>([]);
   protected readonly categories = signal<ItemCategory[]>([]);

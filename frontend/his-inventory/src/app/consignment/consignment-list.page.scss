@@ -26,16 +26,6 @@
   }
 }
 
-.consignment__card {
-  @include page.card;
-  overflow: hidden;
-}
-
-.consignment__row-actions {
-  display: flex;
-  gap: var(--gl-space-1);
-}
-
 .consignment__load-more {
   @include layout.pager;
 }
@@ -88,8 +78,4 @@
 
 .consignment__hint {
   @include page.field-hint;
-}
-
-.consignment__row {
-  @include layout.clickable-row;
 }
