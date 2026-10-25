@@ -2,13 +2,15 @@ import { DecimalPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, AuthService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, AuthService, DataTableCellDirective, DataTableComponent, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ItemLookup, ItemLookupService } from '../price-lists/item-lookup.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -38,13 +40,14 @@ function numberOrNull(value: unknown): number | null {
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     DecimalPipe,
     FormsModule,
     InputTextModule,
     ReactiveFormsModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -55,13 +58,6 @@ function numberOrNull(value: unknown): number | null {
       </div>
 
       <div class="sc-page">
-        <header class="sc-page__header">
-          <div>
-            <h1>{{ 'salesControls.title' | translate }}</h1>
-            <p class="sc-page__subtitle">{{ 'salesControls.subtitle' | translate }}</p>
-          </div>
-        </header>
-
         <p-card [header]="'salesControls.policy.title' | translate">
           <form [formGroup]="policyForm" (ngSubmit)="savePolicy()" class="sc-page__form">
             <div class="sc-page__row">
@@ -94,8 +90,8 @@ function numberOrNull(value: unknown): number | null {
           </form>
         </p-card>
 
-        <p-card [header]="'salesControls.items.title' | translate">
-          @if (canManage()) {
+        @if (canManage()) {
+          <p-card [header]="'salesControls.items.title' | translate">
             <div class="sc-page__row">
               <label class="sc-page__field">
                 {{ 'salesControls.items.item' | translate }}
@@ -113,64 +109,32 @@ function numberOrNull(value: unknown): number | null {
                 <p-button [label]="'salesControls.items.save' | translate" severity="secondary" [disabled]="!itemId()" (onClick)="saveItem()" />
               </div>
             </div>
-          }
-          @if (itemControls().length === 0) {
-            <p class="sc-page__muted">{{ 'salesControls.items.empty' | translate }}</p>
-          } @else {
-            <p-table [value]="itemControls()" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'salesControls.items.item' | translate }}</th>
-                  <th class="sc-page__num">{{ 'salesControls.items.minimumPrice' | translate }}</th>
-                  <th>{{ 'salesControls.items.restricted' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-c>
-                <tr>
-                  <td>{{ c.itemCode }} -- {{ c.itemName }}</td>
-                  <td class="sc-page__num">{{ c.minimumPrice === null ? '--' : (c.minimumPrice | number: '1.2-4') }}</td>
-                  <td>{{ (c.isRestricted ? 'common.yes' : 'common.no') | translate }}</td>
-                  <td>
-                    @if (canManage()) {
-                      <p-button [text]="true" severity="secondary" [label]="'common.edit' | translate" (onClick)="edit(c)" />
-                      <p-button [text]="true" severity="danger" [label]="'common.remove' | translate" (onClick)="remove(c)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+          </p-card>
+        }
 
-        <p-card [header]="'salesControls.approvals.title' | translate">
-          @if (approvals().length === 0) {
-            <p class="sc-page__muted">{{ 'salesControls.approvals.empty' | translate }}</p>
-          } @else {
-            <p-table [value]="approvals()" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'salesControls.approvals.document' | translate }}</th>
-                  <th>{{ 'common.customer' | translate }}</th>
-                  <th class="sc-page__num">{{ 'common.amount' | translate }}</th>
-                  <th>{{ 'salesControls.approvals.breaches' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'salesControls.approvals.requested' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-a>
-                <tr>
-                  <td>{{ a.documentNumber }}</td>
-                  <td>{{ a.customerName }}</td>
-                  <td class="sc-page__num">{{ a.documentAmount | number: '1.2-2' }}</td>
-                  <td class="sc-page__breaches">{{ a.breaches }}</td>
-                  <td><p-tag [severity]="statusSeverity(a.status)" [value]="('salesControls.approvalStatus.' + a.status) | translate" /></td>
-                  <td>{{ a.requestedAt | date: 'yyyy-MM-dd HH:mm' }} {{ a.requestedBy }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="itemControls()"
+          [columns]="itemControlColumns()"
+          [lazy]="false"
+          [title]="'salesControls.items.title' | translate"
+          [rowActions]="canManage() ? itemControlRowActions() : []"
+        >
+          <ng-template glCell="minimumPrice" let-c>
+            {{ c.minimumPrice === null ? '--' : (c.minimumPrice | number: '1.2-4') }}
+          </ng-template>
+        </gl-data-table>
+
+        <gl-data-table
+          [items]="approvals()"
+          [columns]="approvalColumns()"
+          [lazy]="false"
+          [title]="'salesControls.approvals.title' | translate"
+        >
+          <ng-template glCell="status" let-a>
+            <p-tag [severity]="statusSeverity(a.status)" [value]="('salesControls.approvalStatus.' + a.status) | translate" />
+          </ng-template>
+          <ng-template glCell="requested" let-a> {{ a.requestedAt | date: 'yyyy-MM-dd HH:mm' }} {{ a.requestedBy }} </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -212,6 +176,35 @@ export class SalesControlPage {
     this.loadItems();
     this.service.approvals().subscribe((a) => this.approvals.set(a));
   }
+
+  protected readonly itemControlColumns = computed<DataTableColumn<ItemSalesControl>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('salesControls.items.item'), alwaysVisible: true, cell: (row) => `${row.itemCode} -- ${row.itemName}` },
+      { key: 'minimumPrice', header: this.translate.instant('salesControls.items.minimumPrice'), exportable: false },
+      { key: 'restricted', header: this.translate.instant('salesControls.items.restricted'), cell: (row) => this.translate.instant(row.isRestricted ? 'common.yes' : 'common.no') },
+    ];
+  });
+
+  protected readonly itemControlRowActions = computed<DataTableRowAction<ItemSalesControl>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-pencil', label: this.translate.instant('common.edit'), onClick: (row) => this.edit(row) },
+      { icon: 'pi pi-trash', label: this.translate.instant('common.remove'), severity: 'danger', onClick: (row) => this.remove(row) },
+    ];
+  });
+
+  protected readonly approvalColumns = computed<DataTableColumn<SalesControlApproval>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'document', header: this.translate.instant('salesControls.approvals.document'), alwaysVisible: true, cell: (row) => row.documentNumber },
+      { key: 'customer', header: this.translate.instant('common.customer'), cell: (row) => row.customerName },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => row.documentAmount.toFixed(2) },
+      { key: 'breaches', header: this.translate.instant('salesControls.approvals.breaches'), cell: (row) => row.breaches },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'requested', header: this.translate.instant('salesControls.approvals.requested'), exportable: false },
+    ];
+  });
 
   protected statusSeverity(status: SalesControlApprovalStatus): 'success' | 'warn' | 'danger' | 'secondary' {
     if (status === 'Approved') return 'success';

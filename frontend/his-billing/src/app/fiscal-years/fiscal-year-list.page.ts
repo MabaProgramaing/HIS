@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, ToastService, localDateKey,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -32,9 +34,10 @@ function today(): string {
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -45,14 +48,6 @@ function today(): string {
       </div>
 
       <div class="fiscal-page">
-        <header class="fiscal-page__header">
-          <div>
-            <h1>{{ 'fiscalYears.title' | translate }}</h1>
-            <p class="fiscal-page__subtitle">{{ 'fiscalYears.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'fiscalYears.newFiscalYear' | translate" icon="pi pi-plus" (onClick)="saveYearDialogOpen.set(true)" />
-        </header>
-
         <div class="fiscal-page__grid">
           <p-dialog [header]="'fiscalYears.newFiscalYear' | translate" [modal]="true" [(visible)]="saveYearDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="yearForm" (ngSubmit)="saveYear()" class="fiscal-page__form">
@@ -79,12 +74,6 @@ function today(): string {
           </p-dialog>
 
           <p-card>
-            <ng-template #header>
-              <div class="fiscal-page__card-header">
-                <span class="fiscal-page__card-title">{{ 'fiscalYears.fiscalYears' | translate }}</span>
-              </div>
-            </ng-template>
-
             <label class="fiscal-page__field">
               {{ 'fiscalYears.retainedEarningsAccount' | translate }}
               <p-select [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fiscalYears.selectAccount' | translate" [ngModel]="retainedEarningsAccountId()" (ngModelChange)="retainedEarningsAccountId.set($event)" [ngModelOptions]="{ standalone: true }">
@@ -92,46 +81,24 @@ function today(): string {
                 <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
               </p-select>
             </label>
-
-            @if (fiscalYears().length === 0) {
-              <div class="fiscal-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-calendar" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'fiscalYears.noYearsTitle' | translate }}</p>
-                <p class="billing-empty__subtitle">{{ 'fiscalYears.noYearsSubtitle' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="fiscalYears()" selectionMode="single" [selection]="selectedYear()" dataKey="id" styleClass="billing-table" (onRowSelect)="onYearRowSelect($event.data)">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'fiscalYears.start' | translate }}</th>
-                    <th>{{ 'fiscalYears.end' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="fiscal-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-year>
-                  <tr [pSelectableRow]="year">
-                    <td class="fiscal-page__code">{{ year.code }}</td>
-                    <td>{{ year.name }}</td>
-                    <td>{{ year.startDate }}</td>
-                    <td>{{ year.endDate }}</td>
-                    <td><p-tag [severity]="yearSeverity(year.status)" [value]="('fiscalYears.status.' + year.status) | translate" /></td>
-                    <td class="fiscal-page__actions-col">
-                      @if (year.status === 'Open') {
-                        <p-button severity="secondary" [text]="true" [label]="'common.close' | translate" (onClick)="closeYear(year)" />
-                      }
-                      @if (year.status === 'Closed') {
-                        <p-button severity="secondary" [text]="true" [label]="'fiscalYears.reopen' | translate" (onClick)="reopenYear(year)" />
-                        <p-button severity="secondary" [text]="true" [label]="'fiscalYears.lock' | translate" (onClick)="lockYear(year)" />
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
           </p-card>
+
+          <gl-data-table
+            [items]="fiscalYears()"
+            [columns]="columns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'fiscalYears.title' | translate"
+            [description]="'fiscalYears.subtitle' | translate"
+            [clickableRows]="true"
+            [rowActions]="rowActions()"
+            (rowClick)="onYearRowSelect($event)"
+          >
+            <p-button toolbar-actions [label]="'fiscalYears.newFiscalYear' | translate" icon="pi pi-plus" (onClick)="saveYearDialogOpen.set(true)" />
+            <ng-template glCell="status" let-year>
+              <p-tag [severity]="yearSeverity(year.status)" [value]="('fiscalYears.status.' + year.status) | translate" />
+            </ng-template>
+          </gl-data-table>
         </div>
 
         @if (selectedYear(); as year) {
@@ -261,12 +228,30 @@ export class FiscalYearListPage {
     return 'secondary';
   }
 
-  protected onYearRowSelect(data: FiscalYear | FiscalYear[] | undefined): void {
-    if (data && !Array.isArray(data)) {
-      this.selectedYear.set(data);
-      this.loadPeriods(data.id);
-    }
+  protected onYearRowSelect(year: FiscalYear): void {
+    this.selectedYear.set(year);
+    this.loadPeriods(year.id);
   }
+
+  protected readonly columns = computed<DataTableColumn<FiscalYear>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'start', header: this.translate.instant('fiscalYears.start'), cell: (row) => row.startDate },
+      { key: 'end', header: this.translate.instant('fiscalYears.end'), cell: (row) => row.endDate },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<FiscalYear>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-lock', label: this.translate.instant('common.close'), visible: (row) => row.status === 'Open', onClick: (row) => this.closeYear(row) },
+      { icon: 'pi pi-lock-open', label: this.translate.instant('fiscalYears.reopen'), visible: (row) => row.status === 'Closed', onClick: (row) => this.reopenYear(row) },
+      { icon: 'pi pi-shield', label: this.translate.instant('fiscalYears.lock'), visible: (row) => row.status === 'Closed', onClick: (row) => this.lockYear(row) },
+    ];
+  });
 
   protected saveYear(): void {
     if (this.yearForm.invalid) {

@@ -10,25 +10,6 @@
   }
 }
 
-.numbering-page__header {
-  @include page.page-header;
-}
-
-.numbering-page__subtitle {
-  @include page.page-subtitle;
-}
-
-.numbering-page__grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--gl-space-6);
-  align-items: start;
-}
-
-.numbering-page__empty {
-  @include page.empty-state;
-}
-
 .numbering-page__form {
   @include layout.form-stack;
 }
@@ -54,15 +35,4 @@
 
 .numbering-page__form-actions {
   @include layout.form-actions;
-}
-
-.numbering-page__code {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--gl-color-text-muted);
-}
-
-.numbering-page__amount {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }

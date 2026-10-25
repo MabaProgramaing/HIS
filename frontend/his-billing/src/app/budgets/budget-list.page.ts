@@ -1,14 +1,16 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ToastService, type AppError } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService, type AppError,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -37,10 +39,11 @@ import { BudgetService } from './budget.service';
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -51,14 +54,6 @@ import { BudgetService } from './budget.service';
       </div>
 
       <div class="bud-page">
-        <header class="bud-page__header">
-          <div>
-            <h1>{{ 'budgets.title' | translate }}</h1>
-            <p class="bud-page__subtitle">{{ 'budgets.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'budgets.newBudget' | translate" icon="pi pi-plus" (onClick)="createBudgetDialogOpen.set(true)" />
-        </header>
-
         <p-dialog [header]="'budgets.newBudget' | translate" [modal]="true" [(visible)]="createBudgetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createBudget()" class="bud-page__form">
             <div class="bud-page__row">
@@ -82,61 +77,28 @@ import { BudgetService } from './budget.service';
           </form>
         </p-dialog>
 
-        <p-card [header]="'budgets.title' | translate">
-          @if (budgets().length === 0) {
-            <div class="bud-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'budgets.emptyTitle' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'budgets.emptySubtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="budgets()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedBudget" (onRowSelect)="onSelectBudget($event.data)">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'budgets.fiscalYear' | translate }}</th>
-                  <th>{{ 'budgets.version' | translate }}</th>
-                  <th>{{ 'budgets.controlsSpending' | translate }}</th>
-                  <th class="bud-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-budget>
-                <tr [pSelectableRow]="budget">
-                  <td class="bud-page__code">{{ budget.code }}</td>
-                  <td>{{ budget.name }}</td>
-                  <td>{{ budget.fiscalYearCode }}</td>
-                  <td>
-                    <p-tag [severity]="versionSeverity(budget)" [value]="('budgets.versionKind.' + budget.version) | translate" />
-                    @if (budget.isSuperseded) {
-                      <span class="bud-page__hint">{{ 'budgets.replacedByRevision' | translate }}</span>
-                    }
-                    @if (budget.sourceBudgetId) {
-                      <span class="bud-page__hint">{{ 'budgets.fromSource' | translate: { code: sourceCode(budget) } }}</span>
-                    }
-                  </td>
-                  <td>{{ (budget.isControlling ? 'common.yes' : 'common.no') | translate }}</td>
-                  <td class="bud-page__actions-col">
-                    <p-button
-                      severity="secondary"
-                      [text]="true"
-                      [label]="'budgets.revise' | translate"
-                      [disabled]="budget.version === 'Forecast' || budget.isSuperseded"
-                      (onClick)="openVersion(budget, 'Revised', $event)"
-                    />
-                    <p-button
-                      severity="secondary"
-                      [text]="true"
-                      [label]="'budgets.forecast' | translate"
-                      [disabled]="budget.version === 'Forecast'"
-                      (onClick)="openVersion(budget, 'Forecast', $event)"
-                    />
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="budgets()"
+          [columns]="budgetColumns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'budgets.title' | translate"
+          [description]="'budgets.subtitle' | translate"
+          [clickableRows]="true"
+          [rowActions]="budgetRowActions()"
+          (rowClick)="onSelectBudget($event)"
+        >
+          <p-button toolbar-actions [label]="'budgets.newBudget' | translate" icon="pi pi-plus" (onClick)="createBudgetDialogOpen.set(true)" />
+          <ng-template glCell="version" let-budget>
+            <p-tag [severity]="versionSeverity(budget)" [value]="('budgets.versionKind.' + budget.version) | translate" />
+            @if (budget.isSuperseded) {
+              <span class="bud-page__hint">{{ 'budgets.replacedByRevision' | translate }}</span>
+            }
+            @if (budget.sourceBudgetId) {
+              <span class="bud-page__hint">{{ 'budgets.fromSource' | translate: { code: sourceCode(budget) } }}</span>
+            }
+          </ng-template>
+        </gl-data-table>
 
         @if (selectedBudget() !== null) {
           <div class="billing-actions-row">
@@ -184,66 +146,31 @@ import { BudgetService } from './budget.service';
             </form>
           </p-dialog>
 
-          <p-card [header]="'budgets.linesHeader' | translate: { code: selectedBudget()!.code }">
-            @if (!isEditable(selectedBudget()!)) {
-              <p class="bud-page__hint bud-page__hint--block">{{ 'budgets.originalFixedHint' | translate }}</p>
-            }
-            @if (lines().length === 0) {
-              <div class="bud-page__empty">
-                <p class="billing-empty__subtitle">{{ 'budgets.noLines' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="lines()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'budgets.period' | translate }}</th>
-                    <th>{{ 'common.account' | translate }}</th>
-                    <th>{{ 'budgets.costCenter' | translate }}</th>
-                    <th>{{ 'budgets.department' | translate }}</th>
-                    <th>{{ 'common.branch' | translate }}</th>
-                    <th>{{ 'budgets.project' | translate }}</th>
-                    <th class="bud-page__amount-col">{{ 'budgets.budgeted' | translate }}</th>
-                    @if (isEditable(selectedBudget()!)) {
-                      <th class="bud-page__actions-col">{{ 'common.actions' | translate }}</th>
-                    }
-                  </tr>
-                </ng-template>
-                <ng-template #body let-line>
-                  <tr>
-                    <td>{{ line.fiscalPeriodName }}</td>
-                    <td class="bud-page__code">{{ line.accountCode }}</td>
-                    <td>{{ line.costCenterCode || '—' }}</td>
-                    <td>{{ line.departmentCode || '—' }}</td>
-                    <td>{{ line.branchCode || '—' }}</td>
-                    <td>{{ line.projectCode || '—' }}</td>
-                    <td class="bud-page__amount-col">
-                      @if (isEditable(selectedBudget()!)) {
-                        <input
-                          pInputText
-                          type="number"
-                          min="0.01"
-                          step="0.01"
-                          class="bud-page__inline-amount"
-                          [value]="editedAmount(line)"
-                          (input)="onAmountEdited(line.id, $any($event.target).value)"
-                        />
-                      } @else {
-                        {{ line.budgetedAmount | number: '1.2-2' }}
-                      }
-                    </td>
-                    @if (isEditable(selectedBudget()!)) {
-                      <td class="bud-page__actions-col">
-                        @if (hasPendingEdit(line)) {
-                          <p-button severity="secondary" [text]="true" [label]="'common.save' | translate" (onClick)="saveAmount(line)" />
-                        }
-                        <p-button severity="danger" [text]="true" [label]="'common.remove' | translate" (onClick)="removeLine(line)" />
-                      </td>
-                    }
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="lines()"
+            [columns]="lineColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'budgets.linesHeader' | translate: { code: selectedBudget()!.code }"
+            [description]="isEditable(selectedBudget()!) ? null : ('budgets.originalFixedHint' | translate)"
+            [rowActions]="isEditable(selectedBudget()!) ? lineRowActions() : []"
+          >
+            <ng-template glCell="budgetedAmount" let-line>
+              @if (isEditable(selectedBudget()!)) {
+                <input
+                  pInputText
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  class="bud-page__inline-amount"
+                  [value]="editedAmount(line)"
+                  (input)="onAmountEdited(line.id, $any($event.target).value)"
+                />
+              } @else {
+                {{ line.budgetedAmount | number: '1.2-2' }}
+              }
+            </ng-template>
+          </gl-data-table>
 
           <p-card [header]="'budgets.vsActualHeader' | translate: { code: selectedBudget()!.code }">
             <div class="bud-page__row">
@@ -253,48 +180,18 @@ import { BudgetService } from './budget.service';
               </label>
             </div>
 
-            @if (vsActualLines().length === 0) {
-              <div class="bud-page__empty">
-                <p class="billing-empty__subtitle">{{ 'budgets.noVsActual' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="vsActualLines()" dataKey="accountId" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.account' | translate }}</th>
-                    <th>{{ 'budgets.costCenter' | translate }}</th>
-                    <th>{{ 'budgets.department' | translate }}</th>
-                    <th>{{ 'common.branch' | translate }}</th>
-                    <th>{{ 'budgets.project' | translate }}</th>
-                    <th class="bud-page__amount-col">{{ 'budgets.budgeted' | translate }}</th>
-                    <th class="bud-page__amount-col">{{ 'budgets.actual' | translate }}</th>
-                    <th class="bud-page__amount-col">{{ 'budgets.variance' | translate }}</th>
-                    <th class="bud-page__amount-col">{{ 'budgets.variancePercent' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-line>
-                  <tr>
-                    <td class="bud-page__code">{{ line.accountCode }} -- {{ line.accountName }}</td>
-                    <td>{{ line.costCenterCode || '—' }}</td>
-                    <td>{{ line.departmentCode || '—' }}</td>
-                    <td>{{ line.branchCode || '—' }}</td>
-                    <td>{{ line.projectCode || '—' }}</td>
-                    <td class="bud-page__amount-col">{{ line.budgetedAmount | number: '1.2-2' }}</td>
-                    <td class="bud-page__amount-col">{{ line.actualAmount | number: '1.2-2' }}</td>
-                    <td class="bud-page__amount-col">
-                      <span [class.bud-page__over]="line.varianceAmount < 0">{{ line.varianceAmount | number: '1.2-2' }}</span>
-                    </td>
-                    <td class="bud-page__amount-col">
-                      @if (line.variancePercentage !== null) {
-                        <span [class.bud-page__over]="line.variancePercentage < 0">{{ line.variancePercentage | number: '1.2-2' }}%</span>
-                      } @else {
-                        —
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
+            <gl-data-table [items]="vsActualLines()" [columns]="vsActualColumns()" [lazy]="false" [rowKey]="'accountId'">
+              <ng-template glCell="variance" let-line>
+                <span [class.bud-page__over]="line.varianceAmount < 0">{{ line.varianceAmount | number: '1.2-2' }}</span>
+              </ng-template>
+              <ng-template glCell="variancePercent" let-line>
+                @if (line.variancePercentage !== null) {
+                  <span [class.bud-page__over]="line.variancePercentage < 0">{{ line.variancePercentage | number: '1.2-2' }}%</span>
+                } @else {
+                  —
+                }
+              </ng-template>
+            </gl-data-table>
           </p-card>
         }
       </div>
@@ -401,6 +298,67 @@ export class BudgetListPage {
     return account ? `${account.code} -- ${account.name}` : '';
   }
 
+  protected readonly budgetColumns = computed<DataTableColumn<Budget>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'fiscalYear', header: this.translate.instant('budgets.fiscalYear'), cell: (row) => row.fiscalYearCode },
+      { key: 'version', header: this.translate.instant('budgets.version'), exportable: false },
+      { key: 'controls', header: this.translate.instant('budgets.controlsSpending'), cell: (row) => this.translate.instant(row.isControlling ? 'common.yes' : 'common.no') },
+    ];
+  });
+
+  protected readonly budgetRowActions = computed<DataTableRowAction<Budget>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('budgets.revise'),
+        disabled: (row) => row.version === 'Forecast' || row.isSuperseded,
+        onClick: (row) => this.openVersion(row, 'Revised'),
+      },
+      {
+        icon: 'pi pi-chart-line',
+        label: this.translate.instant('budgets.forecast'),
+        disabled: (row) => row.version === 'Forecast',
+        onClick: (row) => this.openVersion(row, 'Forecast'),
+      },
+    ];
+  });
+
+  protected readonly lineColumns = computed<DataTableColumn<BudgetLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'period', header: this.translate.instant('budgets.period'), alwaysVisible: true, cell: (row) => row.fiscalPeriodName },
+      { key: 'account', header: this.translate.instant('common.account'), cell: (row) => row.accountCode },
+      { key: 'costCenter', header: this.translate.instant('budgets.costCenter'), cell: (row) => row.costCenterCode || '—' },
+      { key: 'department', header: this.translate.instant('budgets.department'), cell: (row) => row.departmentCode || '—' },
+      { key: 'branch', header: this.translate.instant('common.branch'), cell: (row) => row.branchCode || '—' },
+      { key: 'project', header: this.translate.instant('budgets.project'), cell: (row) => row.projectCode || '—' },
+      { key: 'budgetedAmount', header: this.translate.instant('budgets.budgeted'), exportable: false },
+    ];
+  });
+
+  protected readonly lineRowActions = computed<DataTableRowAction<BudgetLine>[]>(() => {
+    this.translate.currentLang();
+    this.pendingAmounts();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('common.save'),
+        visible: (row) => this.hasPendingEdit(row),
+        onClick: (row) => this.saveAmount(row),
+      },
+      {
+        icon: 'pi pi-trash',
+        label: this.translate.instant('common.remove'),
+        severity: 'danger',
+        onClick: (row) => this.removeLine(row),
+      },
+    ];
+  });
+
   protected versionSeverity(budget: Budget): 'success' | 'warn' | 'secondary' {
     if (budget.isSuperseded) {
       return 'secondary';
@@ -466,8 +424,7 @@ export class BudgetListPage {
     });
   }
 
-  protected openVersion(budget: Budget, kind: BudgetVersionKind, event: Event): void {
-    event.stopPropagation();
+  protected openVersion(budget: Budget, kind: BudgetVersionKind): void {
     this.versionCode.set('');
     this.versionName.set('');
     this.versionTarget.set({ budget, kind });
@@ -509,17 +466,28 @@ export class BudgetListPage {
     this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.lineFiscalPeriods.set(periods));
   }
 
-  protected onSelectBudget(budget: Budget | Budget[] | undefined): void {
-    if (!budget || Array.isArray(budget)) {
-      return;
-    }
-
+  protected onSelectBudget(budget: Budget): void {
     this.selectedBudget.set(budget);
     this.vsActualLines.set([]);
     this.vsActualPeriodId.set(null);
     this.loadLines(budget.id);
     this.fiscalYearService.listPeriods(budget.fiscalYearId).subscribe((periods) => this.lineFiscalPeriods.set(periods));
   }
+
+  protected readonly vsActualColumns = computed<DataTableColumn<BudgetVsActualLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'account', header: this.translate.instant('common.account'), alwaysVisible: true, cell: (row) => `${row.accountCode} -- ${row.accountName}` },
+      { key: 'costCenter', header: this.translate.instant('budgets.costCenter'), cell: (row) => row.costCenterCode || '—' },
+      { key: 'department', header: this.translate.instant('budgets.department'), cell: (row) => row.departmentCode || '—' },
+      { key: 'branch', header: this.translate.instant('common.branch'), cell: (row) => row.branchCode || '—' },
+      { key: 'project', header: this.translate.instant('budgets.project'), cell: (row) => row.projectCode || '—' },
+      { key: 'budgeted', header: this.translate.instant('budgets.budgeted'), cell: (row) => row.budgetedAmount.toFixed(2) },
+      { key: 'actual', header: this.translate.instant('budgets.actual'), cell: (row) => row.actualAmount.toFixed(2) },
+      { key: 'variance', header: this.translate.instant('budgets.variance'), exportable: false },
+      { key: 'variancePercent', header: this.translate.instant('budgets.variancePercent'), exportable: false },
+    ];
+  });
 
   protected onVsActualPeriodChange(fiscalPeriodId: string | null): void {
     this.vsActualPeriodId.set(fiscalPeriodId);

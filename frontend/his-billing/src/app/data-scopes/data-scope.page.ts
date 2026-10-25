@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ApiClient, AppShellLayoutComponent, AuthService, ToastService } from '@greenland/his-shared';
+import {
+  ApiClient, AppShellLayoutComponent, AuthService, DataTableComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Branch } from '../branches/branch.models';
 import { BranchService } from '../branches/branch.service';
@@ -22,7 +23,7 @@ interface AppUserOption {
 @Component({
   selector: 'his-billing-data-scope-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, FormsModule, ButtonModule, CardModule, SelectModule, TableModule, TranslatePipe],
+  imports: [AppShellLayoutComponent, BillingNavComponent, FormsModule, ButtonModule, CardModule, DataTableComponent, SelectModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -30,13 +31,6 @@ interface AppUserOption {
       </div>
 
       <div class="ds-page">
-        <header class="ds-page__header">
-          <div>
-            <h1>{{ 'dataScopes.title' | translate }}</h1>
-            <p class="ds-page__subtitle">{{ 'dataScopes.subtitle' | translate }}</p>
-          </div>
-        </header>
-
         <p-card [header]="'dataScopes.assignScope' | translate">
           <div class="ds-page__row">
             <label class="ds-page__field">
@@ -83,28 +77,13 @@ interface AppUserOption {
           </div>
         </p-card>
 
-        <p-card [header]="'dataScopes.currentAssignments' | translate">
-          @if (scopes().length === 0) {
-            <div class="ds-page__empty">{{ 'dataScopes.empty' | translate }}</div>
-          } @else {
-            <p-table [value]="scopes()" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'dataScopes.user' | translate }}</th>
-                  <th>{{ 'common.branch' | translate }}</th>
-                  <th>{{ 'dataScopes.company' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-s>
-                <tr>
-                  <td>{{ userLabel(s.userId) }}</td>
-                  <td>{{ s.branchCode ? s.branchCode + ' -- ' + s.branchName : ('dataScopes.unrestricted' | translate) }}</td>
-                  <td>{{ s.companyCode ? s.companyCode + ' -- ' + s.companyName : ('dataScopes.unrestricted' | translate) }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="scopes()"
+          [columns]="columns()"
+          [lazy]="false"
+          [title]="'dataScopes.currentAssignments' | translate"
+          [description]="'dataScopes.subtitle' | translate"
+        />
       </div>
     </gl-app-shell-layout>
   `,
@@ -148,6 +127,23 @@ export class DataScopePage {
     const user = this.users().find((u) => u.id === userId);
     return user ? `${user.username} (${user.email})` : userId;
   }
+
+  protected readonly columns = computed<DataTableColumn<BillingDataScope>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'user', header: this.translate.instant('dataScopes.user'), alwaysVisible: true, cell: (row) => this.userLabel(row.userId) },
+      {
+        key: 'branch',
+        header: this.translate.instant('common.branch'),
+        cell: (row) => (row.branchCode ? `${row.branchCode} -- ${row.branchName}` : this.translate.instant('dataScopes.unrestricted')),
+      },
+      {
+        key: 'company',
+        header: this.translate.instant('dataScopes.company'),
+        cell: (row) => (row.companyCode ? `${row.companyCode} -- ${row.companyName}` : this.translate.instant('dataScopes.unrestricted')),
+      },
+    ];
+  });
 
   protected save(): void {
     const userId = this.selectedUserId();

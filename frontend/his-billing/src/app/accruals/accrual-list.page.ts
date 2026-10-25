@@ -1,14 +1,14 @@
-import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, ToastService,
+  type AppError, localDateKey, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -26,7 +26,10 @@ function today(): string {
 @Component({
   selector: 'his-billing-accrual-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, DialogModule, InputTextModule, SelectModule, TableModule, TagModule, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule,
+    DataTableCellDirective, DataTableComponent, DialogModule, InputTextModule, SelectModule, TagModule, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -34,14 +37,6 @@ function today(): string {
       </div>
 
       <div class="accrual-page">
-        <header class="accrual-page__header">
-          <div>
-            <h1>{{ 'accruals.title' | translate }}</h1>
-            <p class="accrual-page__subtitle">{{ 'accruals.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'accruals.recordAccrual' | translate" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
-        </header>
-
         <p-dialog [header]="'accruals.recordAccrual' | translate" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="create()" class="accrual-page__form">
             <div class="accrual-page__row">
@@ -103,46 +98,20 @@ function today(): string {
           </form>
         </p-dialog>
 
-        <p-card [header]="'accruals.title' | translate">
-          @if (accruals().length === 0) {
-            <div class="accrual-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'accruals.emptyTitle' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'accruals.emptySubtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="accruals()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'accruals.number' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'accruals.accrualAccount' | translate }}</th>
-                  <th>{{ 'accruals.recognitionAccount' | translate }}</th>
-                  <th class="accrual-page__amount-col">{{ 'common.amount' | translate }}</th>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-row>
-                <tr>
-                  <td class="accrual-page__code">{{ row.number }}</td>
-                  <td>{{ ('accruals.type.' + row.type) | translate }}</td>
-                  <td>{{ row.accrualAccountCode }} -- {{ row.accrualAccountName }}</td>
-                  <td>{{ row.recognitionAccountCode }} -- {{ row.recognitionAccountName }}</td>
-                  <td class="accrual-page__amount-col">{{ row.amount | number: '1.2-2' }}</td>
-                  <td>{{ row.entryDate }}</td>
-                  <td><p-tag [severity]="row.status === 'Posted' ? 'success' : 'secondary'" [value]="('accruals.status.' + row.status) | translate" /></td>
-                  <td>
-                    @if (row.status === 'Posted') {
-                      <p-button severity="secondary" [text]="true" [label]="'accruals.reverse' | translate" (onClick)="reverse(row)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="accruals()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'accruals.title' | translate"
+          [description]="'accruals.subtitle' | translate"
+          [rowActions]="rowActions()"
+        >
+          <p-button toolbar-actions [label]="'accruals.recordAccrual' | translate" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
+          <ng-template glCell="status" let-row>
+            <p-tag [severity]="row.status === 'Posted' ? 'success' : 'secondary'" [value]="('accruals.status.' + row.status) | translate" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -193,6 +162,31 @@ export class AccrualListPage {
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
   }
+
+  protected readonly columns = computed<DataTableColumn<Accrual>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('accruals.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.translate.instant('accruals.type.' + row.type) },
+      { key: 'accrualAccount', header: this.translate.instant('accruals.accrualAccount'), cell: (row) => `${row.accrualAccountCode} -- ${row.accrualAccountName}` },
+      { key: 'recognitionAccount', header: this.translate.instant('accruals.recognitionAccount'), cell: (row) => `${row.recognitionAccountCode} -- ${row.recognitionAccountName}` },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => row.amount.toFixed(2) },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.entryDate },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<Accrual>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-undo',
+        label: this.translate.instant('accruals.reverse'),
+        visible: (row) => row.status === 'Posted',
+        onClick: (row) => this.reverse(row),
+      },
+    ];
+  });
 
   protected onSelectFiscalYear(fiscalYearId: string | null): void {
     this.selectedFiscalYearId.set(fiscalYearId);

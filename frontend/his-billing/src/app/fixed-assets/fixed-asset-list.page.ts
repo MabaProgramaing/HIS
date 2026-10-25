@@ -2,12 +2,14 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, ToastService, localDateKey,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -40,10 +42,11 @@ function today(): string {
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputTextModule,
     SelectModule,
     DialogModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -54,15 +57,6 @@ function today(): string {
       </div>
 
       <div class="fa-page">
-        <header class="fa-page__header">
-          <div>
-            <h1>{{ 'fixedAssets.title' | translate }}</h1>
-            <p class="fa-page__subtitle" [innerHTML]="'fixedAssets.subtitle' | translate"></p>
-          </div>
-          <p-button [label]="'fixedAssets.newFixedAsset' | translate" icon="pi pi-plus" (onClick)="createAssetDialogOpen.set(true)" />
-          <p-button [label]="'fixedAssets.mergeAssets' | translate" icon="pi pi-plus" (onClick)="mergeAssetsDialogOpen.set(true)" />
-        </header>
-
         <p-dialog [header]="'fixedAssets.newFixedAsset' | translate" [modal]="true" [(visible)]="createAssetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createAsset()" class="fa-page__form">
             <div class="fa-page__row">
@@ -146,7 +140,7 @@ function today(): string {
           </form>
         </p-dialog>
 
-        <p-card [header]="'fixedAssets.title' | translate">
+        <p-card>
           <div class="fa-page__toolbar">
             <label class="fa-page__field fa-page__toolbar-field">
               {{ 'fixedAssets.lossOnDisposalAccount' | translate }}
@@ -184,79 +178,48 @@ function today(): string {
               </p-select>
             </label>
           </div>
-          @if (assets().length === 0) {
-            <div class="fa-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'fixedAssets.emptyTitle' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'fixedAssets.emptySubtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="assets()" [loading]="loading()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedAsset" (onRowSelect)="onSelectAsset($event.data)">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'fixedAssets.costCenter' | translate }}</th>
-                  <th>{{ 'fixedAssets.company' | translate }}</th>
-                  <th>{{ 'fixedAssets.cost' | translate }}</th>
-                  <th>{{ 'fixedAssets.methodColumn' | translate }}</th>
-                  <th>{{ 'fixedAssets.nextCharge' | translate }}</th>
-                  <th>{{ 'fixedAssets.accumDep' | translate }}</th>
-                  <th>{{ 'fixedAssets.accumImpair' | translate }}</th>
-                  <th>{{ 'fixedAssets.netBookValue' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-asset>
-                <tr [pSelectableRow]="asset">
-                  <td class="fa-page__code">{{ asset.code }}</td>
-                  <td>{{ asset.name }}</td>
-                  <td>{{ asset.costCenterCode || '—' }}</td>
-                  <td (click)="$event.stopPropagation()">
-                    <p-select
-                      [options]="activeCompanies()"
-                      optionLabel="code"
-                      optionValue="id"
-                      placeholder="--"
-                      [showClear]="true"
-                      [ngModel]="asset.companyId"
-                      (ngModelChange)="assignCompany(asset, $event)"
-                      [ngModelOptions]="{ standalone: true }"
-                      [ariaLabel]="'fixedAssets.companyOf' | translate: { code: asset.code }"
-                    />
-                  </td>
-                  <td class="fa-page__amount-col">{{ asset.acquisitionCost | number: '1.2-2' }}</td>
-                  <td>{{ ('fixedAssets.method.' + asset.depreciationMethod) | translate }}</td>
-                  <td class="fa-page__amount-col">
-                    @if (asset.nextDepreciationAmount !== null) {
-                      {{ asset.nextDepreciationAmount | number: '1.2-2' }}
-                    } @else if (asset.status === 'Active') {
-                      <span class="fa-page__hint">{{ 'fixedAssets.byUse' | translate }}</span>
-                    } @else {
-                      —
-                    }
-                  </td>
-                  <td class="fa-page__amount-col">{{ asset.accumulatedDepreciation | number: '1.2-2' }}</td>
-                  <td class="fa-page__amount-col">{{ asset.accumulatedImpairment | number: '1.2-2' }}</td>
-                  <td class="fa-page__amount-col">{{ asset.netBookValue | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="asset.status === 'Active' ? 'success' : 'danger'" [value]="('fixedAssets.status.' + asset.status) | translate" /></td>
-                  <td class="fa-page__actions">
-                    @if (asset.status === 'Active') {
-                      <p-button severity="secondary" [text]="true" [label]="'fixedAssets.runDepreciation' | translate" (onClick)="runDepreciation(asset)" />
-                      <p-button severity="warn" [text]="true" [label]="'fixedAssets.sell' | translate" (onClick)="onSelectAsset(asset)" />
-                      <p-button severity="warn" [text]="true" [label]="'fixedAssets.impair' | translate" (onClick)="onSelectAsset(asset)" />
-                      <p-button severity="secondary" [text]="true" [label]="'fixedAssets.transfer' | translate" (onClick)="onSelectAsset(asset)" />
-                      <p-button severity="secondary" [text]="true" [label]="'fixedAssets.revalue' | translate" (onClick)="onSelectAsset(asset)" />
-                      <p-button severity="secondary" [text]="true" [label]="'fixedAssets.split' | translate" (onClick)="onSelectAsset(asset)" />
-                      <p-button severity="danger" [text]="true" [label]="'fixedAssets.dispose' | translate" (onClick)="dispose(asset)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
         </p-card>
+
+        <gl-data-table
+          [items]="assets()"
+          [columns]="assetColumns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'fixedAssets.title' | translate"
+          [description]="'fixedAssets.subtitle' | translate"
+          [clickableRows]="true"
+          [rowActions]="assetRowActions()"
+          (rowClick)="onSelectAsset($event)"
+        >
+          <p-button toolbar-actions severity="secondary" [label]="'fixedAssets.mergeAssets' | translate" icon="pi pi-plus" (onClick)="mergeAssetsDialogOpen.set(true)" />
+          <p-button toolbar-actions [label]="'fixedAssets.newFixedAsset' | translate" icon="pi pi-plus" (onClick)="createAssetDialogOpen.set(true)" />
+          <ng-template glCell="company" let-asset>
+            <p-select
+              [options]="activeCompanies()"
+              optionLabel="code"
+              optionValue="id"
+              placeholder="--"
+              [showClear]="true"
+              [ngModel]="asset.companyId"
+              (ngModelChange)="assignCompany(asset, $event)"
+              [ngModelOptions]="{ standalone: true }"
+              [ariaLabel]="'fixedAssets.companyOf' | translate: { code: asset.code }"
+            />
+          </ng-template>
+          <ng-template glCell="nextCharge" let-asset>
+            @if (asset.nextDepreciationAmount !== null) {
+              {{ asset.nextDepreciationAmount | number: '1.2-2' }}
+            } @else if (asset.status === 'Active') {
+              <span class="fa-page__hint">{{ 'fixedAssets.byUse' | translate }}</span>
+            } @else {
+              —
+            }
+          </ng-template>
+          <ng-template glCell="status" let-asset>
+            <p-tag [severity]="asset.status === 'Active' ? 'success' : 'danger'" [value]="('fixedAssets.status.' + asset.status) | translate" />
+          </ng-template>
+        </gl-data-table>
 
         <p-dialog [header]="'fixedAssets.mergeAssets' | translate" [modal]="true" [(visible)]="mergeAssetsDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="fa-page__subtitle">{{ 'fixedAssets.mergeHint' | translate }}</p>
@@ -311,28 +274,13 @@ function today(): string {
         </p-dialog>
 
         @if (selectedAsset() !== null) {
-          <p-card [header]="'fixedAssets.depreciationLedgerHeader' | translate: { code: selectedAsset()!.code }">
-            @if (depreciationEntries().length === 0) {
-              <div class="fa-page__empty">
-                <p class="billing-empty__subtitle">{{ 'fixedAssets.noDepreciation' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="depreciationEntries()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'fixedAssets.periodEnding' | translate }}</th>
-                    <th>{{ 'common.amount' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-entry>
-                  <tr>
-                    <td>{{ entry.periodEndDate }}</td>
-                    <td class="fa-page__amount-col">{{ entry.amount | number: '1.2-2' }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="depreciationEntries()"
+            [columns]="depreciationColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'fixedAssets.depreciationLedgerHeader' | translate: { code: selectedAsset()!.code }"
+          />
 
           @if (selectedAsset()!.status === 'Active') {
             <div class="billing-actions-row">
@@ -359,28 +307,13 @@ function today(): string {
             </p-dialog>
           }
 
-          <p-card [header]="'fixedAssets.impairmentLedgerHeader' | translate: { code: selectedAsset()!.code }">
-            @if (impairments().length === 0) {
-              <div class="fa-page__empty">
-                <p class="billing-empty__subtitle">{{ 'fixedAssets.noImpairments' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="impairments()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.date' | translate }}</th>
-                    <th>{{ 'common.amount' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-entry>
-                  <tr>
-                    <td>{{ entry.impairmentDate }}</td>
-                    <td class="fa-page__amount-col">{{ entry.amount | number: '1.2-2' }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="impairments()"
+            [columns]="impairmentColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'fixedAssets.impairmentLedgerHeader' | translate: { code: selectedAsset()!.code }"
+          />
 
           @if (selectedAsset()!.status === 'Active') {
             <div class="billing-actions-row">
@@ -417,28 +350,13 @@ function today(): string {
             </div>
           </p-card>
 
-          <p-card [header]="'fixedAssets.revaluationLedgerHeader' | translate: { code: selectedAsset()!.code }">
-            @if (revaluations().length === 0) {
-              <div class="fa-page__empty">
-                <p class="billing-empty__subtitle">{{ 'fixedAssets.noRevaluations' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="revaluations()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.date' | translate }}</th>
-                    <th>{{ 'common.amount' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-entry>
-                  <tr>
-                    <td>{{ entry.revaluationDate }}</td>
-                    <td class="fa-page__amount-col">{{ entry.amount | number: '1.2-2' }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="revaluations()"
+            [columns]="revaluationColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'fixedAssets.revaluationLedgerHeader' | translate: { code: selectedAsset()!.code }"
+          />
 
           @if (selectedAsset()!.status === 'Active') {
             <div class="billing-actions-row">
@@ -711,11 +629,67 @@ export class FixedAssetListPage {
     return asset ? `${asset.code} -- ${asset.name} (${asset.acquisitionCost.toFixed(2)})` : '';
   }
 
-  protected onSelectAsset(asset: FixedAsset | FixedAsset[] | undefined): void {
-    if (!asset || Array.isArray(asset)) {
-      return;
-    }
+  protected readonly assetColumns = computed<DataTableColumn<FixedAsset>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'costCenter', header: this.translate.instant('fixedAssets.costCenter'), cell: (row) => row.costCenterCode || '—' },
+      { key: 'company', header: this.translate.instant('fixedAssets.company'), exportable: false },
+      { key: 'cost', header: this.translate.instant('fixedAssets.cost'), cell: (row) => row.acquisitionCost.toFixed(2) },
+      { key: 'method', header: this.translate.instant('fixedAssets.methodColumn'), cell: (row) => this.translate.instant('fixedAssets.method.' + row.depreciationMethod) },
+      { key: 'nextCharge', header: this.translate.instant('fixedAssets.nextCharge'), exportable: false },
+      { key: 'accumDep', header: this.translate.instant('fixedAssets.accumDep'), cell: (row) => row.accumulatedDepreciation.toFixed(2) },
+      { key: 'accumImpair', header: this.translate.instant('fixedAssets.accumImpair'), cell: (row) => row.accumulatedImpairment.toFixed(2) },
+      { key: 'netBookValue', header: this.translate.instant('fixedAssets.netBookValue'), cell: (row) => row.netBookValue.toFixed(2) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
+  protected readonly assetRowActions = computed<DataTableRowAction<FixedAsset>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-calculator',
+        label: this.translate.instant('fixedAssets.runDepreciation'),
+        visible: (row) => row.status === 'Active',
+        onClick: (row) => this.runDepreciation(row),
+      },
+      {
+        icon: 'pi pi-trash',
+        label: this.translate.instant('fixedAssets.dispose'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Active',
+        onClick: (row) => this.dispose(row),
+      },
+    ];
+  });
+
+  protected readonly depreciationColumns = computed<DataTableColumn<DepreciationEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'periodEnding', header: this.translate.instant('fixedAssets.periodEnding'), alwaysVisible: true, cell: (row) => row.periodEndDate },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => row.amount.toFixed(2) },
+    ];
+  });
+
+  protected readonly impairmentColumns = computed<DataTableColumn<AssetImpairment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'date', header: this.translate.instant('common.date'), alwaysVisible: true, cell: (row) => row.impairmentDate },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => row.amount.toFixed(2) },
+    ];
+  });
+
+  protected readonly revaluationColumns = computed<DataTableColumn<RevaluationEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'date', header: this.translate.instant('common.date'), alwaysVisible: true, cell: (row) => row.revaluationDate },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => row.amount.toFixed(2) },
+    ];
+  });
+
+  protected onSelectAsset(asset: FixedAsset): void {
     this.selectedAsset.set(asset);
     this.fixedAssetService.listDepreciationEntries(asset.id).subscribe((entries) => this.depreciationEntries.set(entries));
     this.fixedAssetService.listImpairments(asset.id).subscribe((entries) => this.impairments.set(entries));

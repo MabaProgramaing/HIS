@@ -2,13 +2,14 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ToastService, type AppError, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService, type AppError, localDateKey,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -26,7 +27,10 @@ function today(): string {
 @Component({
   selector: 'his-billing-prepaid-schedule-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, DialogModule, InputTextModule, SelectModule, TableModule, TagModule, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule,
+    DataTableCellDirective, DataTableComponent, DialogModule, InputTextModule, SelectModule, TagModule, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -34,14 +38,6 @@ function today(): string {
       </div>
 
       <div class="ppd-page">
-        <header class="ppd-page__header">
-          <div>
-            <h1>{{ 'prepaidSchedules.title' | translate }}</h1>
-            <p class="ppd-page__subtitle">{{ 'prepaidSchedules.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'prepaidSchedules.newSchedule' | translate" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
-        </header>
-
         <p-dialog [header]="'prepaidSchedules.newSchedule' | translate" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="create()" class="ppd-page__form">
             <div class="ppd-page__row">
@@ -109,62 +105,32 @@ function today(): string {
           </form>
         </p-dialog>
 
-        <p-card [header]="'prepaidSchedules.schedules' | translate">
-          @if (schedules().length === 0) {
-            <div class="ppd-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-calendar" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'prepaidSchedules.emptyTitle' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'prepaidSchedules.emptySubtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="schedules()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedSummary" (onRowSelect)="onSelectSchedule($event.data)">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'prepaidSchedules.number' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'common.description' | translate }}</th>
-                  <th class="ppd-page__amount-col">{{ 'common.total' | translate }}</th>
-                  <th>{{ 'prepaidSchedules.recognized' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-row>
-                <tr [pSelectableRow]="row">
-                  <td class="ppd-page__code">{{ row.number }}</td>
-                  <td>{{ ('prepaidSchedules.type.' + row.type) | translate }}</td>
-                  <td>{{ row.description || '—' }}</td>
-                  <td class="ppd-page__amount-col">{{ row.totalAmount | number: '1.2-2' }}</td>
-                  <td>{{ row.recognizedLineCount }} / {{ row.lineCount }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="schedules()"
+          [columns]="scheduleColumns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'prepaidSchedules.title' | translate"
+          [description]="'prepaidSchedules.subtitle' | translate"
+          [clickableRows]="true"
+          (rowClick)="onSelectSchedule($event)"
+        >
+          <p-button toolbar-actions [label]="'prepaidSchedules.newSchedule' | translate" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
+        </gl-data-table>
 
         @if (schedule() !== null) {
-          <p-card [header]="'prepaidSchedules.linesHeader' | translate: { number: schedule()!.number }">
-            <p-table [value]="schedule()!.lines" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'prepaidSchedules.period' | translate }}</th>
-                  <th class="ppd-page__amount-col">{{ 'common.amount' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.fiscalPeriodName }}</td>
-                  <td class="ppd-page__amount-col">{{ line.amount | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="line.recognized ? 'success' : 'secondary'" [value]="(line.recognized ? 'prepaidSchedules.lineStatus.recognized' : 'prepaidSchedules.lineStatus.pending') | translate" /></td>
-                  <td>
-                    @if (!line.recognized) {
-                      <p-button [text]="true" [label]="'prepaidSchedules.recognize' | translate" (onClick)="recognize(line)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </p-card>
+          <gl-data-table
+            [items]="schedule()!.lines"
+            [columns]="lineColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'prepaidSchedules.linesHeader' | translate: { number: schedule()!.number }"
+            [rowActions]="lineRowActions()"
+          >
+            <ng-template glCell="status" let-line>
+              <p-tag [severity]="line.recognized ? 'success' : 'secondary'" [value]="(line.recognized ? 'prepaidSchedules.lineStatus.recognized' : 'prepaidSchedules.lineStatus.pending') | translate" />
+            </ng-template>
+          </gl-data-table>
         }
       </div>
     </gl-app-shell-layout>
@@ -294,14 +260,42 @@ export class PrepaidScheduleListPage {
       });
   }
 
-  protected onSelectSchedule(summary: PrepaidScheduleSummary | PrepaidScheduleSummary[] | undefined): void {
-    if (!summary || Array.isArray(summary)) {
-      return;
-    }
-
+  protected onSelectSchedule(summary: PrepaidScheduleSummary): void {
     this.selectedSummary.set(summary);
     this.loadSchedule(summary.id);
   }
+
+  protected readonly scheduleColumns = computed<DataTableColumn<PrepaidScheduleSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('prepaidSchedules.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.translate.instant('prepaidSchedules.type.' + row.type) },
+      { key: 'description', header: this.translate.instant('common.description'), cell: (row) => row.description || '—' },
+      { key: 'total', header: this.translate.instant('common.total'), cell: (row) => row.totalAmount.toFixed(2) },
+      { key: 'recognized', header: this.translate.instant('prepaidSchedules.recognized'), cell: (row) => `${row.recognizedLineCount} / ${row.lineCount}` },
+    ];
+  });
+
+  protected readonly lineColumns = computed<DataTableColumn<PrepaidSchedule['lines'][number]>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'period', header: this.translate.instant('prepaidSchedules.period'), alwaysVisible: true, cell: (row) => row.fiscalPeriodName },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => row.amount.toFixed(2) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly lineRowActions = computed<DataTableRowAction<PrepaidSchedule['lines'][number]>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('prepaidSchedules.recognize'),
+        visible: (row) => !row.recognized,
+        onClick: (row) => this.recognize(row),
+      },
+    ];
+  });
 
   protected recognize(line: { id: string }): void {
     const schedule = this.schedule();

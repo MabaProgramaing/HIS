@@ -1,13 +1,15 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, ToastService,
+  type AppError, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { ClientApplication } from './integration.models';
@@ -29,11 +31,12 @@ interface ShownSecret {
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     DialogModule,
     InputTextModule,
     NgTemplateOutlet,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -172,38 +175,20 @@ interface ShownSecret {
                 </div>
 
                 @if (expandedId() === webhook.id) {
-                  @if (deliveries().length === 0) {
-                    <p class="wh-page__no-rows">{{ 'integrations.webhooks.noDeliveries' | translate }}</p>
-                  } @else {
-                    <p-table [value]="deliveries()" dataKey="id" styleClass="billing-table">
-                      <ng-template #header>
-                        <tr>
-                          <th>{{ 'integrations.webhooks.event' | translate }}</th>
-                          <th>{{ 'common.status' | translate }}</th>
-                          <th>{{ 'integrations.webhooks.tries' | translate }}</th>
-                          <th>{{ 'integrations.webhooks.lastTry' | translate }}</th>
-                          <th>{{ 'integrations.webhooks.answer' | translate }}</th>
-                          <th class="wh-page__actions-col"></th>
-                        </tr>
-                      </ng-template>
-                      <ng-template #body let-delivery>
-                        <tr>
-                          <td class="wh-page__code">{{ delivery.eventType }}</td>
-                          <td>
-                            <p-tag [severity]="deliverySeverity(delivery.status)" [value]="('integrations.webhooks.deliveryStatus.' + delivery.status) | translate" />
-                          </td>
-                          <td>{{ delivery.attempts }}</td>
-                          <td>{{ delivery.lastAttemptAt ? (delivery.lastAttemptAt | date: 'medium') : '—' }}</td>
-                          <td>{{ delivery.lastError ?? (delivery.lastStatusCode ? 'HTTP ' + delivery.lastStatusCode : '—') }}</td>
-                          <td class="wh-page__actions-col">
-                            @if (delivery.status === 'Failed') {
-                              <p-button severity="secondary" [text]="true" [label]="'common.retry' | translate" (onClick)="requeue(webhook, delivery)" />
-                            }
-                          </td>
-                        </tr>
-                      </ng-template>
-                    </p-table>
-                  }
+                  <gl-data-table
+                    [items]="deliveries()"
+                    [columns]="deliveryColumns()"
+                    [lazy]="false"
+                    [rowKey]="'id'"
+                    [rowActions]="deliveryRowActions(webhook)"
+                  >
+                    <ng-template glCell="status" let-delivery>
+                      <p-tag [severity]="deliverySeverity(delivery.status)" [value]="('integrations.webhooks.deliveryStatus.' + delivery.status) | translate" />
+                    </ng-template>
+                    <ng-template glCell="lastTry" let-delivery>
+                      {{ delivery.lastAttemptAt ? (delivery.lastAttemptAt | date: 'medium') : '—' }}
+                    </ng-template>
+                  </gl-data-table>
                 }
               </p-card>
             }
@@ -330,6 +315,28 @@ export class WebhookListPage {
 
   protected deliverySeverity(status: WebhookDeliveryStatus): 'success' | 'warn' | 'danger' {
     return status === 'Delivered' ? 'success' : status === 'Pending' ? 'warn' : 'danger';
+  }
+
+  protected readonly deliveryColumns = computed<DataTableColumn<WebhookDelivery>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'event', header: this.translate.instant('integrations.webhooks.event'), alwaysVisible: true, cell: (row) => row.eventType },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'tries', header: this.translate.instant('integrations.webhooks.tries'), cell: (row) => String(row.attempts) },
+      { key: 'lastTry', header: this.translate.instant('integrations.webhooks.lastTry'), exportable: false },
+      { key: 'answer', header: this.translate.instant('integrations.webhooks.answer'), cell: (row) => row.lastError ?? (row.lastStatusCode ? 'HTTP ' + row.lastStatusCode : '—') },
+    ];
+  });
+
+  protected deliveryRowActions(webhook: WebhookSubscription): DataTableRowAction<WebhookDelivery>[] {
+    return [
+      {
+        icon: 'pi pi-refresh',
+        label: this.translate.instant('common.retry'),
+        visible: (delivery) => delivery.status === 'Failed',
+        onClick: (delivery) => this.requeue(webhook, delivery),
+      },
+    ];
   }
 
   protected create(): void {

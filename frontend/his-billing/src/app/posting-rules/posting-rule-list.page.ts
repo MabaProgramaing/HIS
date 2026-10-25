@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Account } from '../accounts/account.models';
@@ -18,7 +19,10 @@ import { PostingRuleService } from './posting-rule.service';
 @Component({
   selector: 'his-billing-posting-rule-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, ReactiveFormsModule, BillingNavComponent, InventoryPostingAccountsComponent, ButtonModule, CardModule, DialogModule, SelectModule, TableModule, TagModule, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, FormsModule, ReactiveFormsModule, BillingNavComponent, InventoryPostingAccountsComponent,
+    ButtonModule, DataTableCellDirective, DataTableComponent, DialogModule, SelectModule, TagModule, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,14 +30,6 @@ import { PostingRuleService } from './posting-rule.service';
       </div>
 
       <div class="pr-page">
-        <header class="pr-page__header">
-          <div>
-            <h1>{{ 'postingRules.title' | translate }}</h1>
-            <p class="pr-page__subtitle">{{ 'postingRules.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'postingRules.newRule' | translate" icon="pi pi-plus" (onClick)="ruleDialogOpen.set(true)" />
-        </header>
-
         <p-dialog [header]="editingId() === null ? ('postingRules.newRule' | translate) : ('postingRules.editRule' | translate: { event: editingEvent() })" [modal]="true" [(visible)]="ruleDialogOpen" (onHide)="cancelEdit()" [style]="{ width: 'min(48rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="pr-page__form">
             <div class="pr-page__row">
@@ -74,39 +70,20 @@ import { PostingRuleService } from './posting-rule.service';
           </form>
         </p-dialog>
 
-        <p-card [header]="'postingRules.title' | translate">
-          @if (rules().length === 0) {
-            <div class="pr-page__empty">
-              <p class="billing-empty__subtitle">{{ 'postingRules.emptyHint' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="rules()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'postingRules.event' | translate }}</th>
-                  <th>{{ 'common.debit' | translate }}</th>
-                  <th>{{ 'common.credit' | translate }}</th>
-                  <th>{{ 'postingRules.tax' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="pr-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-rule>
-                <tr>
-                  <td class="pr-page__code">{{ rule.event }}</td>
-                  <td>{{ rule.debitAccountCode || '—' }}</td>
-                  <td>{{ rule.creditAccountCode || '—' }}</td>
-                  <td>{{ rule.taxAccountCode || '—' }}</td>
-                  <td><p-tag [severity]="rule.isActive ? 'success' : 'secondary'" [value]="(rule.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td class="pr-page__actions-col">
-                    <p-button severity="secondary" [text]="true" [label]="'common.edit' | translate" (onClick)="startEdit(rule)" />
-                    <p-button severity="secondary" [text]="true" [label]="(rule.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(rule)" />
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="rules()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'postingRules.title' | translate"
+          [description]="'postingRules.subtitle' | translate"
+          [rowActions]="rowActions()"
+        >
+          <p-button toolbar-actions [label]="'postingRules.newRule' | translate" icon="pi pi-plus" (onClick)="ruleDialogOpen.set(true)" />
+          <ng-template glCell="status" let-rule>
+            <p-tag [severity]="rule.isActive ? 'success' : 'secondary'" [value]="(rule.isActive ? 'common.active' : 'common.inactive') | translate" />
+          </ng-template>
+        </gl-data-table>
 
         <his-billing-inventory-posting-accounts [accounts]="accounts()" />
       </div>
@@ -153,6 +130,37 @@ export class PostingRuleListPage {
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
   }
+
+  protected readonly columns = computed<DataTableColumn<PostingRule>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'event', header: this.translate.instant('postingRules.event'), alwaysVisible: true, cell: (row) => row.event },
+      { key: 'debit', header: this.translate.instant('common.debit'), cell: (row) => row.debitAccountCode || '—' },
+      { key: 'credit', header: this.translate.instant('common.credit'), cell: (row) => row.creditAccountCode || '—' },
+      { key: 'tax', header: this.translate.instant('postingRules.tax'), cell: (row) => row.taxAccountCode || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<PostingRule>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-pencil', label: this.translate.instant('common.edit'), onClick: (row) => this.startEdit(row) },
+      {
+        icon: 'pi pi-sync',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger',
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-sync',
+        label: this.translate.instant('common.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
+  });
 
   protected startEdit(rule: PostingRule): void {
     this.ruleDialogOpen.set(true);
