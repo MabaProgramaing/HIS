@@ -13,7 +13,7 @@ import {
   PAYER_KINDS,
   PayerKind,
   PayerPlan,
-  SERVICE_CATEGORIES,
+  COVERAGE_CATEGORIES,
   ServiceCategory,
   categoryKey,
   money,
@@ -382,7 +382,7 @@ export class InsurancePayersPage {
     this.copay.set(plan?.visitCopay ?? 0);
     this.cap.set(plan?.annualCap ?? null);
     this.coverage.set(
-      SERVICE_CATEGORIES.map((category) => {
+      COVERAGE_CATEGORIES.map((category) => {
         const row = plan?.coverage.find((c) => c.category === category);
         return { category, covered: !!row, percent: row?.coveragePercent ?? 100, requiresApproval: row?.requiresApproval ?? false };
       }),

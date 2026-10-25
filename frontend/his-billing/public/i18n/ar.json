@@ -190,7 +190,8 @@
     "dataScopes": "نطاقات البيانات",
     "integrations": "التكاملات",
     "webhooks": "خطافات الويب",
-    "profitability": "الربحية"
+    "profitability": "الربحية",
+    "patientCharges": "مطالبات المرضى"
   },
   "bankAccounts": {
     "title": "الحسابات البنكية والنقدية",
@@ -3228,6 +3229,64 @@
       "ProfitCenter": "مركز الربح",
       "BusinessUnit": "وحدة الأعمال",
       "SalesChannel": "قناة البيع"
+    }
+  },
+  "patientCharges": {
+    "title": "مطالبات المرضى",
+    "subtitle": "ما تم احتسابه على المرضى في المستشفى — الأدوية التي صرفتها الصيدلية مسعّرة من قائمة أسعار المرضى — والمرتجعات التي تنتظر إشعار دائن. تُفوتر المطالبات من ملف المريض.",
+    "policy": {
+      "title": "تسعير الأدوية",
+      "priceList": "قائمة أسعار المرضى للأدوية المصروفة",
+      "noPriceList": "لا شيء — تنتظر الأدوية التسعير",
+      "taxCode": "رمز الضريبة على بنود الأدوية",
+      "noTaxCode": "لا شيء — الأدوية غير خاضعة للضريبة",
+      "save": "حفظ"
+    },
+    "list": {
+      "title": "المطالبات",
+      "status": "الحالة",
+      "anyStatus": "أي حالة",
+      "category": "الفئة",
+      "anyCategory": "أي فئة",
+      "creditDueOnly": "المرتجعات التي تنتظر إشعارًا دائنًا فقط",
+      "loading": "جارٍ التحميل…",
+      "emptyTitle": "لا توجد مطالبات مطابقة",
+      "emptyHint": "تظهر الأدوية هنا فور صرفها من الصيدلية.",
+      "awaitingPrice": "بانتظار التسعير",
+      "ofOriginal": "من أصل {{quantity}} مصروفة",
+      "creditDue": "{{quantity}} مرتجعة — مستحق لها إشعار دائن",
+      "credited": "{{quantity}} صدر لها إشعار دائن",
+      "credit": "إصدار إشعار للمرتجعات"
+    },
+    "col": {
+      "chargedAt": "تاريخ الاحتساب",
+      "patient": "المريض",
+      "charge": "المطالبة",
+      "quantity": "الكمية",
+      "unitPrice": "سعر الوحدة",
+      "amount": "المبلغ",
+      "status": "الحالة",
+      "invoice": "الفاتورة",
+      "returns": "المرتجعات"
+    },
+    "status": {
+      "Pending": "معلّقة",
+      "Invoiced": "مفوترة",
+      "Voided": "ملغاة"
+    },
+    "category": {
+      "Pharmacy": "صيدلية",
+      "Consultation": "كشفية",
+      "Procedure": "إجراء",
+      "Laboratory": "مختبر",
+      "Imaging": "أشعة",
+      "Nursing": "تمريض",
+      "Room": "غرفة",
+      "Other": "أخرى"
+    },
+    "toast": {
+      "policySaved": "تم حفظ تسعير الأدوية.",
+      "credited": "صدر إشعار دائن للأدوية المرتجعة."
     }
   }
 }

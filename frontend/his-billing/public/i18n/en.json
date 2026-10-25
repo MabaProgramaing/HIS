@@ -190,7 +190,8 @@
     "dataScopes": "Data Scopes",
     "integrations": "Integrations",
     "webhooks": "Webhooks",
-    "profitability": "Profitability"
+    "profitability": "Profitability",
+    "patientCharges": "Patient Charges"
   },
   "bankAccounts": {
     "title": "Bank & Cash Accounts",
@@ -3228,6 +3229,64 @@
       "ProfitCenter": "Profit Center",
       "BusinessUnit": "Business Unit",
       "SalesChannel": "Sales Channel"
+    }
+  },
+  "patientCharges": {
+    "title": "Patient Charges",
+    "subtitle": "What patients were charged across the hospital — medication dispensed by the pharmacy, priced from the patient price list — and the returns waiting for a credit note. Charges are invoiced from the patient's chart.",
+    "policy": {
+      "title": "Medication pricing",
+      "priceList": "Patient price list for dispensed medication",
+      "noPriceList": "None — medication waits for a price",
+      "taxCode": "Tax code on medication lines",
+      "noTaxCode": "None — medication is untaxed",
+      "save": "Save"
+    },
+    "list": {
+      "title": "Charges",
+      "status": "Status",
+      "anyStatus": "Any status",
+      "category": "Category",
+      "anyCategory": "Any category",
+      "creditDueOnly": "Only returns waiting for a credit",
+      "loading": "Loading…",
+      "emptyTitle": "No charges match",
+      "emptyHint": "Medication appears here as soon as the pharmacy dispenses it.",
+      "awaitingPrice": "Awaiting price",
+      "ofOriginal": "of {{quantity}} dispensed",
+      "creditDue": "{{quantity}} returned — credit due",
+      "credited": "{{quantity}} credited",
+      "credit": "Credit returns"
+    },
+    "col": {
+      "chargedAt": "Charged",
+      "patient": "Patient",
+      "charge": "Charge",
+      "quantity": "Quantity",
+      "unitPrice": "Unit price",
+      "amount": "Amount",
+      "status": "Status",
+      "invoice": "Invoice",
+      "returns": "Returns"
+    },
+    "status": {
+      "Pending": "Pending",
+      "Invoiced": "Invoiced",
+      "Voided": "Voided"
+    },
+    "category": {
+      "Pharmacy": "Pharmacy",
+      "Consultation": "Consultation",
+      "Procedure": "Procedure",
+      "Laboratory": "Laboratory",
+      "Imaging": "Imaging",
+      "Nursing": "Nursing",
+      "Room": "Room",
+      "Other": "Other"
+    },
+    "toast": {
+      "policySaved": "Medication pricing saved.",
+      "credited": "Credit note issued for the returned medication."
     }
   }
 }

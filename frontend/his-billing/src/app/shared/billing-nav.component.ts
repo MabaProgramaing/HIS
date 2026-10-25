@@ -61,6 +61,7 @@ export class BillingNavComponent {
       routerLink: '/sales-invoices',
       tabs: [
         { label: t('nav.salesInvoices'), icon: 'pi-file', routerLink: '/sales-invoices' },
+        { label: t('nav.patientCharges'), icon: 'pi-receipt', routerLink: '/patient-charges' },
         { label: t('nav.customers'), icon: 'pi-users', routerLink: '/customers' },
         { label: t('nav.customerPayments'), icon: 'pi-wallet', routerLink: '/customer-payments' },
         { label: t('nav.quotations'), icon: 'pi-file-edit', routerLink: '/quotations' },

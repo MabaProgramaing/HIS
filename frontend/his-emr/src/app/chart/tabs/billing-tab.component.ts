@@ -197,6 +197,12 @@ const CASH_ACCOUNT_KEY = 'emr.billing.cashAccount';
                           @if (c.copayAmount > 0) {
                             <span class="bill__tag">{{ 'emr.ins.copayTag' | translate: { amount: money(c.copayAmount) } }}</span>
                           }
+                          @if (!c.isPriced) {
+                            <span class="bill__tag bill__tag--warn"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i>{{ 'emr.s.awaitingPrice' | translate }}</span>
+                          }
+                          @if (c.creditDueQuantity > 0) {
+                            <span class="bill__tag bill__tag--warn">{{ 'emr.s.creditDueTag' | translate: { quantity: c.creditDueQuantity } }}</span>
+                          }
                         </span>
                       </td>
                       <td class="bill__num">{{ c.quantity }}</td>

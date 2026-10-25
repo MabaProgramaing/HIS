@@ -6,6 +6,39 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-25 — Billing patient charge bridge (#144) ported onto main
+
+#144 (`billing-patient-charge-bridge`) branched before main grew its own patient billing (service price
+list, insurance split, claims), and introduced a second, incompatible `PatientCharge`. It was ported rather
+than merged, and is closed as superseded.
+
+* **Pharmacy → Billing (DONE):**
+  * A `Pharmacy.DispenseLine.Charged.v1` event becomes a pending `Pharmacy`-category charge on main's
+    `PatientCharge`, keyed `pharmacy-dispense-line:{id}` (the existing unique `SourceKey`, plus the inbox
+    guard `pharmacy-charges`).
+  * The charge is priced from the patient price list when the list prices the item. Otherwise it shows as
+    "Awaiting price". Invoicing prices it, or refuses and names the item.
+  * A return shrinks a pending charge, and voids it when everything came back. After invoicing, the
+    returned quantity is credit due. It is credited automatically on a posted invoice, or later from Billing
+    → Patient Charges, at what the charge's own invoice line billed.
+  * Medication lines carry the item and the policy tax code. Insurers can cover the new `Pharmacy` category.
+* **Policy:** `PatientChargePolicy` holds the default price list and tax code
+  (`GET/PUT billing/charge-policy`, `billing:services:manage`).
+* **Billing app:** new Patient Charges page (`/billing/patient-charges`), with a cross-patient worklist,
+  medication pricing defaults and "Credit returns", in en/ar.
+* **Also from #144:**
+  * Data scope extended to many billing lists.
+  * Profitability-by-dimension report, with its page now translated.
+  * Statement rows link to account activity.
+  * Landed-cost charges in a foreign currency.
+  * Rounding of carried-over shares.
+  * Credit Warn audit record.
+  * Every Billing add/submit form opens from a button, with en/ar keys.
+* **Migration:** `BillingPatientChargeBridge` (after Baseline8) replaces #144's
+  `AddLandedCostChargeCurrency`, which sorted before Baseline8, and backfills both.
+* **Known limit:** crediting a return on an insured medication charge takes back only the patient's line.
+  The insurer share stays as claimed.
+
 ## 2026-10-23 (later) — Hospital map: floors on/off, and the same map in Inventory
 
 * **Floor switches:** every floor on the map switches on and off independently. There are also "Show

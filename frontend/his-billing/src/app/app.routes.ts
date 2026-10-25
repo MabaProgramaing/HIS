@@ -59,6 +59,12 @@ export const appRoutes: Route[] = [
       { path: 'data-scopes', loadComponent: () => import('./data-scopes/data-scope.page').then((m) => m.DataScopePage) },
       { path: 'account-activity', loadComponent: () => import('./account-activity/account-activity.page').then((m) => m.AccountActivityPage) },
       {
+        path: 'patient-charges',
+        canActivate: [permissionGuard],
+        data: { permission: 'billing:patient-charges:read' },
+        loadComponent: () => import('./patient-charges/patient-charges.page').then((m) => m.PatientChargesPage),
+      },
+      {
         path: 'profitability',
         canActivate: [permissionGuard],
         data: { permission: 'billing:profitability:read' },
