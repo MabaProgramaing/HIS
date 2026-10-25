@@ -36,3 +36,15 @@ export interface TableExportRequest {
   /** File name stem; the server adds the timestamp. */
   name: string;
 }
+
+/** An extra, page-specific button in the Actions column, alongside the built-in Edit/Delete. */
+export interface DataTableRowAction<T> {
+  icon: string;
+  label: string;
+  onClick: (row: T) => void;
+  severity?: 'danger' | 'secondary' | 'success' | 'info' | 'warn';
+  /** Hidden for a row when this returns false. Default: always shown. */
+  visible?: (row: T) => boolean;
+  /** Disabled for a row when this returns true. Default: never disabled. */
+  disabled?: (row: T) => boolean;
+}

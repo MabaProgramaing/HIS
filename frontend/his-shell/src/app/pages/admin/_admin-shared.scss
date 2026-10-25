@@ -44,6 +44,10 @@
 .admin-form {
   @extend .admin-card;
   --p-card-body-gap: var(--gl-space-4);
+  // The list page's own container no longer caps its width (so the table can use the full
+  // screen) -- a form of two-column input rows stays readable at its original width rather than
+  // stretching edge to edge with it.
+  max-width: 42rem;
 }
 
 // p-card's own gap only spaces its *direct* projected children -- the <form> nested inside an

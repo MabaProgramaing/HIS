@@ -1,0 +1,25 @@
+{
+  "common": {
+    "actions": "إجراءات",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "apply": "تطبيق",
+    "clear": "مسح",
+    "clearFilters": "مسح عوامل التصفية",
+    "exportCsv": "تصدير CSV",
+    "exportReady": "تم تنزيل التصدير.",
+    "exportTooLarge": "التصدير سيتجاوز 50,000 صف؛ ضيّق عوامل التصفية.",
+    "exportFailed": "تعذر إنشاء التصدير.",
+    "noRecordsFound": "لا توجد سجلات.",
+    "table": {
+      "columns": "الأعمدة",
+      "statusFilter": "موجود / محذوف",
+      "filters": "التصفية",
+      "searchPlaceholder": "بحث...",
+      "filterColumn": "تصفية",
+      "existing": "موجود",
+      "deleted": "محذوف",
+      "all": "الكل"
+    }
+  }
+}

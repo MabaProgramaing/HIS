@@ -1,4 +1,4 @@
-<gl-admin-page-layout title="Users">
+<gl-admin-page-layout title="Users" [fullWidth]="true">
   @if (errorMessage()) {
     <p-message severity="error">{{ errorMessage() }}</p-message>
   }
@@ -59,8 +59,10 @@
     [statusFilterConfig]="true"
     [statusFilter]="statusFilter()"
     [columnFilters]="columnFilters()"
+    [editable]="true"
     (pageChange)="onPageChange($event)"
     (rowClick)="onRowClick($event)"
+    (edit)="onRowClick($event)"
     (searchChange)="onSearchChange($event)"
     (statusFilterChange)="onStatusFilterChange($event)"
     (columnFiltersChange)="onColumnFiltersChange($event)"

@@ -1,0 +1,25 @@
+{
+  "common": {
+    "actions": "Actions",
+    "edit": "Edit",
+    "delete": "Delete",
+    "apply": "Apply",
+    "clear": "Clear",
+    "clearFilters": "Clear filters",
+    "exportCsv": "Export CSV",
+    "exportReady": "Export downloaded.",
+    "exportTooLarge": "The export would exceed 50,000 rows; narrow the filters.",
+    "exportFailed": "The export could not be produced.",
+    "noRecordsFound": "No records found.",
+    "table": {
+      "columns": "Columns",
+      "statusFilter": "Existing / deleted",
+      "filters": "Filters",
+      "searchPlaceholder": "Search...",
+      "filterColumn": "Filter",
+      "existing": "Existing",
+      "deleted": "Deleted",
+      "all": "All"
+    }
+  }
+}

@@ -41,6 +41,40 @@
   .p-datatable-tbody > tr:hover {
     background: var(--gl-color-surface-hover, #eef3f9);
   }
+
+  // The Actions column stays on screen while the table scrolls horizontally (PrimeNG always wraps
+  // the table in an overflow:auto container, so this matters on narrow screens or a wide column
+  // set) -- inset-inline-end rather than right/left so it pins to the trailing edge in both LTR and
+  // RTL instead of always sticking to the physical right.
+  .gl-data-table__actions-cell {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+  }
+
+  .p-datatable-thead > tr > th.gl-data-table__actions-cell {
+    background: var(--gl-color-canvas, #eef2f7);
+  }
+
+  .p-datatable-tbody > tr:nth-child(odd) > td.gl-data-table__actions-cell {
+    background: var(--gl-color-bg, #ffffff);
+  }
+
+  .p-datatable-tbody > tr:nth-child(even) > td.gl-data-table__actions-cell {
+    background: linear-gradient(135deg, var(--gl-color-canvas, #eef2f7) 0%, var(--gl-color-primary-light, #e4f2fb) 100%);
+  }
+
+  .p-datatable-tbody > tr:hover > td.gl-data-table__actions-cell {
+    background: var(--gl-color-surface-hover, #eef3f9);
+  }
+}
+
+.gl-data-table__actions-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gl-space-1, 0.25rem);
+  white-space: nowrap;
 }
 
 // The card everything else sits inside -- the toolbar and the table used to float as two
