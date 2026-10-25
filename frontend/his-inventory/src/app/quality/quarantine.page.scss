@@ -12,15 +12,6 @@
   @include page.page-subtitle;
 }
 
-.quarantine__filters {
-  @include page.filter-bar;
-}
-
-.quarantine__card {
-  @include page.card;
-  overflow: hidden;
-}
-
 .quarantine__form {
   display: flex;
   flex-direction: column;

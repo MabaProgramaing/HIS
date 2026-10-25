@@ -1,13 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LocalizedNamePipe, PermissionService, StockCodePipe, ToastService } from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, LocalizedNamePipe, PermissionService,
+  StockCodePipe, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
-import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -23,86 +24,55 @@ import { QuarantineService } from './quality.service';
     InventoryPageComponent,
     InventoryFormDialogComponent,
     DecimalPipe,
-    ButtonModule,
     CheckboxModule,
     InputTextModule,
     MessageModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
     StockCodePipe,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
   ],
   template: `
     <his-inventory-page [title]="'nav.quarantine' | translate"
       [subtitle]="'quality.quarantine.subtitle' | translate"
     >
-
-        <div class="quarantine__filters">
-          <label class="inventory-checkbox" for="quarantine-include-rejected">
-            <p-checkbox
-              inputId="quarantine-include-rejected"
-              [binary]="true"
-              [ngModel]="includeRejected()"
-              (ngModelChange)="onIncludeRejectedChange($event)"
+        <gl-data-table
+          [items]="rows()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="onIncludeRejectedChange(true)"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glFilters>
+            <label class="inventory-checkbox" for="quarantine-include-rejected">
+              <p-checkbox
+                inputId="quarantine-include-rejected"
+                [binary]="true"
+                [ngModel]="includeRejected()"
+                (ngModelChange)="onIncludeRejectedChange($event)"
+              />
+              {{ 'quality.quarantine.includeRejected' | translate }}
+            </label>
+          </ng-template>
+          <ng-template glCell="item" let-row>
+            {{ row.warehouseCode | glStockCode: row.itemCode }} —
+            {{ row.itemName | localizedName: row.itemArabicName }}
+          </ng-template>
+          <ng-template glCell="warehouse" let-row>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</ng-template>
+          <ng-template glCell="status" let-row>
+            <p-tag
+              [severity]="row.stockStatus === 'Quarantine' ? 'warn' : 'danger'"
+              [value]="'stockStatus.' + row.stockStatus | translate"
             />
-            {{ 'quality.quarantine.includeRejected' | translate }}
-          </label>
-        </div>
-
-        <div class="quarantine__card">
-          <p-table [value]="rows()" [loading]="loading()" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'expiringStock.lotNumber' | translate }}</th>
-                <th>{{ 'expiringStock.expiryDate' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'common.quantity' | translate }}</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>
-                  {{ row.warehouseCode | glStockCode: row.itemCode }} —
-                  {{ row.itemName | localizedName: row.itemArabicName }}
-                </td>
-                <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                <td class="inventory-identifier">{{ row.lotNumber || '—' }}</td>
-                <td>{{ row.expiryDate || '—' }}</td>
-                <td>
-                  <p-tag
-                    [severity]="row.stockStatus === 'Quarantine' ? 'warn' : 'danger'"
-                    [value]="'stockStatus.' + row.stockStatus | translate"
-                  />
-                </td>
-                <td>{{ row.quantity | number: '1.0-4' }}</td>
-                <td>
-                  @if (permissionService.hasPermission('inventory:quarantine:release')) {
-                    <p-button
-                      [text]="true"
-                      [label]="'quality.quarantine.release' | translate"
-                      (onClick)="openRelease(row)"
-                    />
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'quality.quarantine.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'quality.quarantine.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
+          </ng-template>
+          <ng-template glCell="quantity" let-row>{{ row.quantity | number: '1.0-4' }}</ng-template>
+        </gl-data-table>
       </his-inventory-page>
 
       <his-inventory-form-dialog
@@ -159,6 +129,33 @@ export class QuarantinePage {
   protected readonly releaseForm = this.formBuilder.nonNullable.group({
     quantity: [0 as number | null, [Validators.required, Validators.min(0.0001)]],
     reason: [''],
+  });
+
+  protected readonly activeFilterSummary = computed(() =>
+    this.includeRejected() ? [] : [this.translate.instant('quality.quarantine.includeRejected')]);
+
+  protected readonly columns = computed<DataTableColumn<QuarantinedStock>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'warehouse', header: this.translate.instant('common.warehouse') },
+      { key: 'lotNumber', header: this.translate.instant('expiringStock.lotNumber'), cell: (row) => row.lotNumber || '—' },
+      { key: 'expiryDate', header: this.translate.instant('expiringStock.expiryDate'), cell: (row) => row.expiryDate || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<QuarantinedStock>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-unlock',
+        label: this.translate.instant('quality.quarantine.release'),
+        visible: () => this.permissionService.hasPermission('inventory:quarantine:release'),
+        onClick: (row) => this.openRelease(row),
+      },
+    ];
   });
 
   constructor() {

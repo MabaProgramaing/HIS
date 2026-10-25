@@ -1,16 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -26,19 +26,18 @@ import { TraceabilityService } from './traceability.service';
     RouterLink,
     InventoryPageComponent,
     InventoryFormDialogComponent,
-    DatePipe,
     DecimalPipe,
     ButtonModule,
     CheckboxModule,
-    IconFieldModule,
-    InputIconModule,
     InputTextModule,
     MessageModule,
-    TableModule,
     TagModule,
     TranslatePipe,
-    LocalizedNamePipe,
+    DataTableCellDirective,
+    DataTableComponent,
   ],
+  // DatePipe/LocalizedNamePipe are also used from the `columns()` cell callbacks (not just the template).
+  providers: [DatePipe, LocalizedNamePipe],
   template: `
     <his-inventory-page [title]="'nav.consumptionReport' | translate"
       [subtitle]="'consumption.subtitle' | translate"
@@ -49,71 +48,28 @@ import { TraceabilityService } from './traceability.service';
           {{ 'consumption.identifiersOnlyNotice' | translate }}
         </p-message>
 
-        <div class="consumption-report__filters">
-          <p-iconfield class="consumption-report__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'consumption.patientFilterPlaceholder' | translate"
-              [ngModel]="patientFilter()"
-              (ngModelChange)="onPatientFilterChange($event)"
+        <gl-data-table
+          [items]="rows()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [searchable]="true"
+          [search]="patientFilter()"
+          (searchChange)="onPatientFilterChange($event)"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glCell="quantity" let-row>{{ row.quantity | number: '1.0-4' }}</ng-template>
+          <ng-template glCell="status" let-row>
+            <p-tag
+              [severity]="row.status === 'Reversed' ? 'secondary' : 'success'"
+              [value]="'consumption.statusValue.' + row.status | translate"
             />
-          </p-iconfield>
-        </div>
-
-        <div class="consumption-report__card">
-          <p-table [value]="rows()" [loading]="loading()" dataKey="id" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'expiringStock.lotNumber' | translate }}</th>
-                <th>{{ 'common.quantity' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'consumption.patient' | translate }}</th>
-                <th>{{ 'consumption.source' | translate }}</th>
-                <th>{{ 'consumption.consumedAt' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                <td class="inventory-identifier">{{ row.lotNumber || '—' }}</td>
-                <td>{{ row.quantity | number: '1.0-4' }}</td>
-                <td>{{ row.sourceWarehouseName | localizedName: row.sourceWarehouseArabicName }}</td>
-                <td class="consumption-report__identifier">{{ row.patientId || '—' }}</td>
-                <td>{{ 'consumption.sourceValue.' + row.source | translate }}</td>
-                <td>{{ row.consumedAt | date: 'short' }}</td>
-                <td>
-                  <p-tag
-                    [severity]="row.status === 'Reversed' ? 'secondary' : 'success'"
-                    [value]="'consumption.statusValue.' + row.status | translate"
-                  />
-                  @if (row.reversalReason) {
-                    <div class="consumption-report__reason">{{ row.reversalReason }}</div>
-                  }
-                </td>
-                <td>
-                  @if (row.status === 'Recorded' && permissionService.hasPermission('inventory:integration:consume')) {
-                    <p-button [text]="true" [label]="'consumption.reverse' | translate" (onClick)="openReverse(row)" />
-                  }
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="9">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-user" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'consumption.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'consumption.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
+            @if (row.reversalReason) {
+              <div class="consumption-report__reason">{{ row.reversalReason }}</div>
+            }
+          </ng-template>
+        </gl-data-table>
 
         @if (hasMore()) {
           <div class="consumption-report__load-more">
@@ -168,6 +124,8 @@ export class ConsumptionReportPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly datePipe = inject(DatePipe);
+  private readonly localizedName = inject(LocalizedNamePipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly rows = signal<PatientConsumption[]>([]);
@@ -185,7 +143,41 @@ export class ConsumptionReportPage {
   });
 
   private nextCursor: string | null = null;
-  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+
+  protected readonly columns = computed<DataTableColumn<PatientConsumption>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'item',
+        header: this.translate.instant('common.item'),
+        alwaysVisible: true,
+        cell: (row) => `${row.itemCode} — ${this.localizedName.transform(row.itemName, row.itemArabicName)}`,
+      },
+      { key: 'lotNumber', header: this.translate.instant('expiringStock.lotNumber'), cell: (row) => row.lotNumber || '—' },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), exportable: false },
+      {
+        key: 'warehouse',
+        header: this.translate.instant('common.warehouse'),
+        cell: (row) => this.localizedName.transform(row.sourceWarehouseName, row.sourceWarehouseArabicName),
+      },
+      { key: 'patient', header: this.translate.instant('consumption.patient'), cell: (row) => row.patientId || '—' },
+      { key: 'source', header: this.translate.instant('consumption.source'), cell: (row) => this.translate.instant('consumption.sourceValue.' + row.source) },
+      { key: 'consumedAt', header: this.translate.instant('consumption.consumedAt'), cell: (row) => this.datePipe.transform(row.consumedAt, 'short') ?? '' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<PatientConsumption>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-replay',
+        label: this.translate.instant('consumption.reverse'),
+        visible: (row) => row.status === 'Recorded' && this.permissionService.hasPermission('inventory:integration:consume'),
+        onClick: (row) => this.openReverse(row),
+      },
+    ];
+  });
 
   constructor() {
     this.load(true);
@@ -193,8 +185,7 @@ export class ConsumptionReportPage {
 
   protected onPatientFilterChange(value: string): void {
     this.patientFilter.set(value);
-    clearTimeout(this.searchDebounce);
-    this.searchDebounce = setTimeout(() => this.load(true), 300);
+    this.load(true);
   }
 
   protected loadMore(): void {
