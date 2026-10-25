@@ -4,23 +4,6 @@
   @include page.shell;
 }
 
-.locations__header {
-  @include page.page-header;
-}
-
-.locations__subtitle {
-  @include page.page-subtitle;
-}
-
-.locations__filters {
-  @include page.filter-bar;
-}
-
-.locations__search {
-  display: block;
-  min-width: 20rem;
-}
-
 .locations__form {
   display: flex;
   flex-direction: column;
@@ -71,12 +54,6 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--gl-space-2);
-}
-
-.locations__empty {
-  padding: var(--gl-space-8);
-  text-align: center;
-  color: var(--gl-color-text-muted);
 }
 
 .locations__capabilities {

@@ -4,14 +4,6 @@
   @include page.shell;
 }
 
-.label-templates__header {
-  @include page.page-header;
-}
-
-.label-templates__subtitle {
-  @include page.page-subtitle;
-}
-
 .label-templates__dialog {
   display: flex;
   flex-direction: column;
@@ -81,8 +73,3 @@
   font-size: var(--gl-font-size-xs, 0.75rem);
 }
 
-.label-templates__empty {
-  padding: var(--gl-space-8);
-  text-align: center;
-  color: var(--gl-color-text-muted);
-}

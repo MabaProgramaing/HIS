@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -9,7 +16,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
@@ -38,6 +44,8 @@ import { LabelTemplateService } from './label-templates.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     FormsModule,
     InputNumberModule,
@@ -45,7 +53,6 @@ import { LabelTemplateService } from './label-templates.service';
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -56,66 +63,42 @@ import { LabelTemplateService } from './label-templates.service';
       </div>
 
       <div class="label-templates">
-        <header class="label-templates__header">
-          <div>
-            <h1>{{ 'labelTemplates.title' | translate }}</h1>
-            <p class="label-templates__subtitle">{{ 'labelTemplates.subtitle' | translate }}</p>
-          </div>
-          @if (canGovern()) {
-            <p-button icon="pi pi-plus" [label]="'labelTemplates.add' | translate" (onClick)="openNew()" />
-          }
-        </header>
-
         @if (error(); as message) {
           <p-message severity="error" [closable]="false">{{ message }}</p-message>
         }
 
-        <p-table [value]="templates()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'labelTemplates.template' | translate }}</th>
-              <th>{{ 'labelTemplates.class' | translate }}</th>
-              <th>{{ 'labelTemplates.size' | translate }}</th>
-              <th>{{ 'labelTemplates.language' | translate }}</th>
-              <th>{{ 'labelTemplates.blocks' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="templates()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'labelTemplates.title' | translate"
+          [description]="'labelTemplates.subtitle' | translate"
+          [editable]="canGovern()"
+          (edit)="openEdit($event)"
+        >
+          @if (canGovern()) {
+            <p-button toolbar-actions icon="pi pi-plus" [label]="'labelTemplates.add' | translate" (onClick)="openNew()" />
+          }
+          <ng-template glCell="template" let-template>
+            {{ template.nameEn }}
+            <div class="label-templates__meta">{{ template.code }}</div>
+            @if (template.isDefault) {
+              <p-tag severity="success" [value]="'labelTemplates.default' | translate" />
+            }
           </ng-template>
-          <ng-template #body let-template>
-            <tr>
-              <td>
-                {{ template.nameEn }}
-                <div class="label-templates__meta">{{ template.code }}</div>
-                @if (template.isDefault) {
-                  <p-tag severity="success" [value]="'labelTemplates.default' | translate" />
-                }
-              </td>
-              <td>{{ 'labelTemplates.classes.' + template.labelClass | translate }}</td>
-              <td>{{ template.widthMm }} × {{ template.heightMm }} mm</td>
-              <td>{{ 'labelTemplates.languages.' + template.languageOrder | translate }}</td>
-              <td>
-                <div class="label-templates__blocks">
-                  @for (block of template.blocks; track block) {
-                    <p-tag
-                      [severity]="template.mandatoryBlocks.includes(block) ? 'info' : 'secondary'"
-                      [value]="'labelTemplates.blockNames.' + block | translate"
-                    />
-                  }
-                </div>
-              </td>
-              <td>
-                @if (canGovern()) {
-                  <p-button [text]="true" [label]="'common.edit' | translate" (onClick)="openEdit(template)" />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="blocks" let-template>
+            <div class="label-templates__blocks">
+              @for (block of template.blocks; track block) {
+                <p-tag
+                  [severity]="template.mandatoryBlocks.includes(block) ? 'info' : 'secondary'"
+                  [value]="'labelTemplates.blockNames.' + block | translate"
+                />
+              }
+            </div>
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="6" class="label-templates__empty">{{ 'labelTemplates.none' | translate }}</td>
-            </tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
       </div>
 
       <p-dialog
@@ -264,6 +247,17 @@ export class LabelTemplatesPage {
     { value: 'EnglishFirst', label: this.translate.instant('labelTemplates.languages.EnglishFirst') },
     { value: 'ArabicFirst', label: this.translate.instant('labelTemplates.languages.ArabicFirst') },
   ];
+
+  protected readonly columns = computed<DataTableColumn<PharmacyLabelTemplate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'template', header: this.translate.instant('labelTemplates.template'), alwaysVisible: true, exportable: false },
+      { key: 'class', header: this.translate.instant('labelTemplates.class'), cell: (row) => this.translate.instant('labelTemplates.classes.' + row.labelClass) },
+      { key: 'size', header: this.translate.instant('labelTemplates.size'), cell: (row) => `${row.widthMm} × ${row.heightMm} mm` },
+      { key: 'language', header: this.translate.instant('labelTemplates.language'), cell: (row) => this.translate.instant('labelTemplates.languages.' + row.languageOrder) },
+      { key: 'blocks', header: this.translate.instant('labelTemplates.blocks'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();

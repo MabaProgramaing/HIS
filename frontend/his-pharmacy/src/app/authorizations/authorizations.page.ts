@@ -1,14 +1,22 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, AuthService, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  AuthService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { TextareaModule } from 'primeng/textarea';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { PharmacyAuthorizationRequest, PharmacyAuthorizationStatus } from './authorization.models';
@@ -29,13 +37,15 @@ import { PharmacyAuthorizationService } from './authorization.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     DialogModule,
     TextareaModule,
     DatePipe,
     FormsModule,
     MessageModule,
     PharmacyNavComponent,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -46,12 +56,24 @@ import { PharmacyAuthorizationService } from './authorization.service';
       </div>
 
       <div class="authorizations">
-        <header class="authorizations__header">
-          <div>
-            <h1>{{ 'authorizations.title' | translate }}</h1>
-            <p class="authorizations__subtitle">{{ 'authorizations.subtitle' | translate }}</p>
-          </div>
-          <div class="authorizations__header-actions">
+        @if (error(); as message) {
+          <p-message severity="error" [closable]="false">{{ message }}</p-message>
+        }
+
+        <gl-data-table
+          [items]="rows()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'authorizations.title' | translate"
+          [description]="'authorizations.subtitle' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="onMineOnlyChange(false); onOpenOnlyChange(false)"
+        >
+          <p-button toolbar-actions icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
+          <ng-template glFilters>
             <label class="authorizations__check" for="authorizations-mine">
               <p-checkbox inputId="authorizations-mine" [binary]="true" [ngModel]="mineOnly()" (ngModelChange)="onMineOnlyChange($event)" />
               {{ 'authorizations.mineOnly' | translate }}
@@ -60,107 +82,79 @@ import { PharmacyAuthorizationService } from './authorization.service';
               <p-checkbox inputId="authorizations-open" [binary]="true" [ngModel]="openOnly()" (ngModelChange)="onOpenOnlyChange($event)" />
               {{ 'authorizations.openOnly' | translate }}
             </label>
-            <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
-          </div>
-        </header>
-
-        @if (error(); as message) {
-          <p-message severity="error" [closable]="false">{{ message }}</p-message>
-        }
-
-        <p-table [value]="rows()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'authorizations.kind' | translate }}</th>
-              <th>{{ 'queue.medication' | translate }}</th>
-              <th>{{ 'queue.patient' | translate }}</th>
-              <th>{{ 'authorizations.rationale' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'authorizations.requested' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
           </ng-template>
-          <ng-template #body let-row>
-            <tr>
-              <td>
-                {{ 'authorizations.kinds.' + row.kind | translate }}
-                @if (row.requestVersion > 1) {
-                  <span class="authorizations__meta">v{{ row.requestVersion }}</span>
-                }
-              </td>
-              <td>{{ row.medicationDisplay || row.medicationGenericName || '—' }}</td>
-              <td>{{ row.patientName || '—' }}</td>
-              <td>
-                {{ row.clinicalRationaleName || '—' }}
-                @if (row.rationaleNote) {
-                  <span class="authorizations__meta">{{ row.rationaleNote }}</span>
-                }
-              </td>
-              <td>
-                <p-tag [severity]="statusTone(row.status)" [value]="'authorizations.statuses.' + row.status | translate" />
-                @if (row.wasEmergencyOverride) {
-                  <p-tag severity="danger" [value]="'authorizations.overrideTaken' | translate" />
-                }
-                @if (row.authorizes) {
-                  <p-tag severity="success" [value]="'authorizations.authorizes' | translate" />
-                }
-              </td>
-              <td>
-                {{ row.requestedAt | date: 'short' }}
-                <span class="authorizations__meta">{{ row.requestedByName }}</span>
-              </td>
-              <td class="authorizations__row-actions">
-                @if (row.taskDeepLink) {
-                  <a class="authorizations__link" [href]="row.taskDeepLink" target="_blank" rel="noopener">
-                    {{ 'authorizations.openTask' | translate }}
-                  </a>
-                }
-                @if (row.pharmacyOrderId) {
-                  <p-button
-                    icon="pi pi-search"
-                    [text]="true"
-                    size="small"
-                    [label]="'queue.review' | translate"
-                    (onClick)="openOrder(row)"
-                  />
-                }
-                @if (canReturn(row)) {
-                  <p-button
-                    icon="pi pi-replay"
-                    [text]="true"
-                    size="small"
-                    [label]="'authorizations.returnForInformation' | translate"
-                    (onClick)="openReason('return', row)"
-                  />
-                }
-                @if (canWithdraw(row)) {
-                  <p-button
-                    icon="pi pi-times"
-                    [text]="true"
-                    size="small"
-                    severity="danger"
-                    [label]="'authorizations.withdraw' | translate"
-                    (onClick)="openReason('cancel', row)"
-                  />
-                }
-                @if (row.status === 'Returned' && canRequest()) {
-                  <p-button
-                    icon="pi pi-send"
-                    [text]="true"
-                    size="small"
-                    [label]="'authorizations.resubmit' | translate"
-                    (onClick)="resubmit(row)"
-                  />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="kind" let-row>
+            {{ 'authorizations.kinds.' + row.kind | translate }}
+            @if (row.requestVersion > 1) {
+              <span class="authorizations__meta">v{{ row.requestVersion }}</span>
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7">{{ 'authorizations.empty' | translate }}</td>
-            </tr>
+          <ng-template glCell="rationale" let-row>
+            {{ row.clinicalRationaleName || '—' }}
+            @if (row.rationaleNote) {
+              <span class="authorizations__meta">{{ row.rationaleNote }}</span>
+            }
           </ng-template>
-        </p-table>
+          <ng-template glCell="status" let-row>
+            <p-tag [severity]="statusTone(row.status)" [value]="'authorizations.statuses.' + row.status | translate" />
+            @if (row.wasEmergencyOverride) {
+              <p-tag severity="danger" [value]="'authorizations.overrideTaken' | translate" />
+            }
+            @if (row.authorizes) {
+              <p-tag severity="success" [value]="'authorizations.authorizes' | translate" />
+            }
+          </ng-template>
+          <ng-template glCell="requested" let-row>
+            {{ row.requestedAt | date: 'short' }}
+            <span class="authorizations__meta">{{ row.requestedByName }}</span>
+          </ng-template>
+          <ng-template glCell="actions" let-row>
+            <div class="authorizations__row-actions">
+              @if (row.taskDeepLink) {
+                <a class="authorizations__link" [href]="row.taskDeepLink" target="_blank" rel="noopener">
+                  {{ 'authorizations.openTask' | translate }}
+                </a>
+              }
+              @if (row.pharmacyOrderId) {
+                <p-button
+                  icon="pi pi-search"
+                  [text]="true"
+                  size="small"
+                  [label]="'queue.review' | translate"
+                  (onClick)="openOrder(row)"
+                />
+              }
+              @if (canReturn(row)) {
+                <p-button
+                  icon="pi pi-replay"
+                  [text]="true"
+                  size="small"
+                  [label]="'authorizations.returnForInformation' | translate"
+                  (onClick)="openReason('return', row)"
+                />
+              }
+              @if (canWithdraw(row)) {
+                <p-button
+                  icon="pi pi-times"
+                  [text]="true"
+                  size="small"
+                  severity="danger"
+                  [label]="'authorizations.withdraw' | translate"
+                  (onClick)="openReason('cancel', row)"
+                />
+              }
+              @if (row.status === 'Returned' && canRequest()) {
+                <p-button
+                  icon="pi pi-send"
+                  [text]="true"
+                  size="small"
+                  [label]="'authorizations.resubmit' | translate"
+                  (onClick)="resubmit(row)"
+                />
+              }
+            </div>
+          </ng-template>
+        </gl-data-table>
       </div>
 
       <p-dialog
@@ -206,6 +200,26 @@ export class AuthorizationsPage {
   private readonly authService = inject(AuthService);
   private readonly hasReturnPermission = computed(() => this.permissions.hasPermission('pharmacy:authorizations:return'));
   private readonly currentUserId = computed(() => this.authService.currentUser()?.userId ?? null);
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    if (this.mineOnly()) summary.push(this.translate.instant('authorizations.mineOnly'));
+    if (this.openOnly()) summary.push(this.translate.instant('authorizations.openOnly'));
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<PharmacyAuthorizationRequest>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'kind', header: this.translate.instant('authorizations.kind'), alwaysVisible: true, exportable: false },
+      { key: 'medication', header: this.translate.instant('queue.medication'), cell: (row) => row.medicationDisplay || row.medicationGenericName || '—' },
+      { key: 'patient', header: this.translate.instant('queue.patient'), cell: (row) => row.patientName || '—' },
+      { key: 'rationale', header: this.translate.instant('authorizations.rationale'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'requested', header: this.translate.instant('authorizations.requested'), exportable: false },
+      { key: 'actions', header: this.translate.instant('common.actions'), exportable: false },
+    ];
+  });
 
   protected readonly reasonFor = signal<PharmacyAuthorizationRequest | null>(null);
   protected readonly reasonAction = signal<'return' | 'cancel'>('cancel');

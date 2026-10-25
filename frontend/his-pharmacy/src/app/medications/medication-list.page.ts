@@ -1,21 +1,22 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
 import {
   AppShellLayoutComponent,
   ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
   LocalizedNamePipe,
   PermissionService,
   ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
 } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { MedicationConceptLookup } from './medication.models';
@@ -37,10 +38,9 @@ import { MedicationService } from './medication.service';
     PharmacyNavComponent,
     ButtonModule,
     CheckboxModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -52,106 +52,72 @@ import { MedicationService } from './medication.service';
       </div>
 
       <div class="medication-list">
-        <header class="medication-list__header">
-          <div>
-            <h1>{{ 'medications.title' | translate }}</h1>
-            <p class="medication-list__subtitle">{{ 'medications.subtitle' | translate }}</p>
-          </div>
+        <gl-data-table
+          [items]="medications()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'medications.title' | translate"
+          [description]="'medications.subtitle' | translate"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="controlledOnly.set(false); showInactive.set(false); load()"
+          [rowActions]="rowActions()"
+        >
           @if (permissionService.hasPermission('pharmacy:medications:write')) {
-            <p-button icon="pi pi-plus" [label]="'medications.newButton' | translate" routerLink="/medications/new" />
+            <p-button toolbar-actions icon="pi pi-plus" [label]="'medications.newButton' | translate" routerLink="/medications/new" />
           }
-        </header>
+          <ng-template glFilters>
+            <label class="medication-list__toggle" for="med-controlled-only">
+              <p-checkbox inputId="med-controlled-only" [ngModel]="controlledOnly()" (ngModelChange)="toggleControlledOnly()" [binary]="true" />
+              {{ 'medications.controlledOnly' | translate }}
+            </label>
 
-        <div class="medication-list__filters">
-          <p-iconfield class="medication-list__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'medications.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
-            />
-          </p-iconfield>
-
-          <label class="medication-list__toggle" for="med-controlled-only">
-            <p-checkbox inputId="med-controlled-only" [ngModel]="controlledOnly()" (ngModelChange)="toggleControlledOnly()" [binary]="true" />
-            {{ 'medications.controlledOnly' | translate }}
-          </label>
-
-          <label class="medication-list__toggle" for="med-show-inactive">
-            <p-checkbox inputId="med-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" />
-            {{ 'common.showInactive' | translate }}
-          </label>
-        </div>
-
-        <p-table [value]="medications()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'common.code' | translate }}</th>
-              <th>{{ 'medications.genericName' | translate }}</th>
-              <th>{{ 'medications.strength' | translate }}</th>
-              <th>{{ 'medications.doseForm' | translate }}</th>
-              <th>{{ 'medications.safetyFlags' | translate }}</th>
-              <th>{{ 'formulary.status' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+            <label class="medication-list__toggle" for="med-show-inactive">
+              <p-checkbox inputId="med-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" />
+              {{ 'common.showInactive' | translate }}
+            </label>
           </ng-template>
-          <ng-template #body let-medication>
-            <tr>
-              <td>{{ medication.code }}</td>
-              <td>{{ medication.genericNameEn | localizedName: medication.genericNameAr }}</td>
-              <td>{{ medication.strengthDisplay || '—' }}</td>
-              <td>{{ medication.doseForm || '—' }}</td>
-              <td>
-                <div class="medication-list__flags">
-                  @if (medication.isControlled) {
-                    <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
-                  }
-                  @if (medication.isHighAlert) {
-                    <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
-                  }
-                  @if (medication.isHazardous) {
-                    <p-tag severity="warn" [value]="'medications.flags.hazardous' | translate" />
-                  }
-                  @if (medication.lasaGroupItemId) {
-                    <p-tag severity="info" [value]="'medications.flags.lasa' | translate" />
-                  }
-                  @if (!medication.isControlled && !medication.isHighAlert && !medication.isHazardous && !medication.lasaGroupItemId) {
-                    <span class="medication-list__muted">—</span>
-                  }
-                </div>
-              </td>
-              <td>
-                @if (medication.formularyStatus) {
-                  <p-tag
-                    [severity]="formularySeverity(medication.formularyStatus)"
-                    [value]="'formulary.statuses.' + medication.formularyStatus | translate"
-                  />
-                  @if (medication.requiresFormularyApproval) {
-                    <p-tag severity="warn" [value]="'formulary.approvalRequiredShort' | translate" />
-                  }
-                } @else {
-                  <span class="medication-list__muted">{{ 'formulary.noDecision' | translate }}</span>
-                }
-              </td>
-              <td>
-                <p-button icon="pi pi-eye" [text]="true" [ariaLabel]="'common.view' | translate" [routerLink]="['/medications', medication.id]" />
-                @if (permissionService.hasPermission('pharmacy:medications:write')) {
-                  <p-button
-                    [text]="true"
-                    [label]="'common.deactivate' | translate"
-                    (onClick)="deactivate(medication)"
-                  />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="genericName" let-medication>
+            {{ medication.genericNameEn | localizedName: medication.genericNameAr }}
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7" class="medication-list__empty">{{ 'medications.empty' | translate }}</td>
-            </tr>
+          <ng-template glCell="safetyFlags" let-medication>
+            <div class="medication-list__flags">
+              @if (medication.isControlled) {
+                <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
+              }
+              @if (medication.isHighAlert) {
+                <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
+              }
+              @if (medication.isHazardous) {
+                <p-tag severity="warn" [value]="'medications.flags.hazardous' | translate" />
+              }
+              @if (medication.lasaGroupItemId) {
+                <p-tag severity="info" [value]="'medications.flags.lasa' | translate" />
+              }
+              @if (!medication.isControlled && !medication.isHighAlert && !medication.isHazardous && !medication.lasaGroupItemId) {
+                <span class="medication-list__muted">—</span>
+              }
+            </div>
           </ng-template>
-        </p-table>
+          <ng-template glCell="formularyStatus" let-medication>
+            @if (medication.formularyStatus) {
+              <p-tag
+                [severity]="formularySeverity(medication.formularyStatus)"
+                [value]="'formulary.statuses.' + medication.formularyStatus | translate"
+              />
+              @if (medication.requiresFormularyApproval) {
+                <p-tag severity="warn" [value]="'formulary.approvalRequiredShort' | translate" />
+              }
+            } @else {
+              <span class="medication-list__muted">{{ 'formulary.noDecision' | translate }}</span>
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -162,6 +128,7 @@ export class MedicationListPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
+  private readonly router = inject(Router);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly medications = signal<MedicationConceptLookup[]>([]);
@@ -171,6 +138,36 @@ export class MedicationListPage {
   protected readonly loading = signal(false);
 
   private readonly searchChanged = new Subject<string>();
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    if (this.controlledOnly()) summary.push(this.translate.instant('medications.controlledOnly'));
+    if (this.showInactive()) summary.push(this.translate.instant('common.showInactive'));
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<MedicationConceptLookup>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'genericName', header: this.translate.instant('medications.genericName'), exportable: false },
+      { key: 'strength', header: this.translate.instant('medications.strength'), cell: (row) => row.strengthDisplay || '—' },
+      { key: 'doseForm', header: this.translate.instant('medications.doseForm'), cell: (row) => row.doseForm || '—' },
+      { key: 'safetyFlags', header: this.translate.instant('medications.safetyFlags'), exportable: false },
+      { key: 'formularyStatus', header: this.translate.instant('formulary.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<MedicationConceptLookup>[]>(() => {
+    this.translate.currentLang();
+    const actions: DataTableRowAction<MedicationConceptLookup>[] = [
+      { icon: 'pi pi-eye', label: this.translate.instant('common.view'), onClick: (row) => this.router.navigate(['/medications', row.id]) },
+    ];
+    if (this.permissionService.hasPermission('pharmacy:medications:write')) {
+      actions.push({ icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), severity: 'danger', onClick: (row) => this.deactivate(row) });
+    }
+    return actions;
+  });
 
   constructor() {
     this.load();
@@ -232,7 +229,7 @@ export class MedicationListPage {
     });
   }
 
-  private load(): void {
+  protected load(): void {
     this.loading.set(true);
     this.medicationService
       .search(this.search() || null, {

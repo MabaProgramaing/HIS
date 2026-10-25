@@ -4,21 +4,6 @@
   @include page.shell;
 }
 
-.authorizations__header {
-  @include page.page-header;
-}
-
-.authorizations__subtitle {
-  @include page.page-subtitle;
-}
-
-.authorizations__header-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--gl-space-3);
-  flex-wrap: wrap;
-}
-
 .authorizations__check {
   display: flex;
   align-items: center;
