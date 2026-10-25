@@ -103,6 +103,14 @@ const SEARCH_DEBOUNCE_MS = 300;
               (onClick)="exportService.download(exportRequest()!)"
             />
           }
+
+          <!-- The page's own primary action, if it has one. It belongs in here rather than floating
+               above the card: "Create user" acts on the list it sits over, and a button outside the
+               card reads as belonging to the page instead of to the table. Last in the row, so the
+               icon buttons stay grouped and the commitment sits at the end. -->
+          <span class="gl-table-toolbar__cta">
+            <ng-content select="[toolbar-actions]" />
+          </span>
         </div>
       </div>
     </div>

@@ -1,4 +1,13 @@
 :host ::ng-deep {
+  // The type size for the data itself. Without this the table inherited the page's body size,
+  // which is set for reading a paragraph rather than scanning a grid -- so a row of six short
+  // values took as much vertical space as a line of prose, and twenty of them filled the screen.
+  // It is a density token, because row height follows the type as much as the padding.
+  .p-datatable-thead > tr > th,
+  .p-datatable-tbody > tr > td {
+    font-size: var(--gl-table-font-size, 0.875rem);
+  }
+
   .gl-data-table--clickable .p-datatable-tbody > tr {
     cursor: pointer;
   }

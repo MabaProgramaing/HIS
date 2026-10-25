@@ -3,12 +3,6 @@
     <p-message severity="error">{{ errorMessage() }}</p-message>
   }
 
-  <div class="admin-list-page__toolbar">
-    <gl-button variant="primary" (pressed)="toggleCreateForm()">
-      {{ showCreateForm() ? 'Cancel' : 'Create user' }}
-    </gl-button>
-  </div>
-
   @if (showCreateForm()) {
     <p-card class="admin-form">
       <form class="admin-form__form" [formGroup]="form" (ngSubmit)="submit()">
@@ -70,5 +64,9 @@
     (searchChange)="onSearchChange($event)"
     (statusFilterChange)="onStatusFilterChange($event)"
     (columnFiltersChange)="onColumnFiltersChange($event)"
-  />
+  >
+    <gl-button toolbar-actions variant="primary" (pressed)="toggleCreateForm()">
+      {{ showCreateForm() ? 'Cancel' : 'Create user' }}
+    </gl-button>
+  </gl-data-table>
 </gl-admin-page-layout>

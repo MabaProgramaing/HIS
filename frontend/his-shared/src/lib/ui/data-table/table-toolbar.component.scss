@@ -45,6 +45,19 @@
   margin-inline-start: auto;
 }
 
+// Sits a little away from the icon buttons so the primary action is not read as a fourth icon.
+// Empty when the page projects nothing, and an empty inline-flex with no children takes no space,
+// so the gap does not appear on a table without an action.
+.gl-table-toolbar__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2, 0.5rem);
+
+  &:not(:empty) {
+    margin-inline-start: var(--gl-space-2, 0.5rem);
+  }
+}
+
 .gl-table-toolbar__filters-btn {
   position: relative;
   display: inline-flex;

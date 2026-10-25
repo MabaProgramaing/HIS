@@ -106,6 +106,7 @@ describe('design tokens: contrast', () => {
     const missing = [
       'gl-table-cell-padding-y',
       'gl-table-cell-padding-x',
+      'gl-table-font-size',
       'gl-card-padding',
       'gl-control-padding-y',
       'gl-stack-gap',

@@ -201,6 +201,11 @@
   // only way to change all of them without touching 60 files.
   --gl-table-cell-padding-y: 0.75rem;
   --gl-table-cell-padding-x: 0.75rem;
+  // A table's own type size. It had none, so every data table inherited the page's 1rem body size
+  // -- which is a reading size, not a scanning size, and it is why a grid of twenty rows read as
+  // large as the prose above it. Density moves it, because "compact" means more rows on screen and
+  // the row height is set by the type as much as by the padding.
+  --gl-table-font-size: 0.875rem;
   // The rest of what density means (HIS-070): card padding, control height, the gap between
   // stacked blocks. PrimeNG reads the same three through the preset, so p-table / p-inputtext /
   // p-button tighten with the gl-* components rather than staying comfortable beside them.
@@ -259,6 +264,7 @@
 [data-density='compact'] {
   --gl-table-cell-padding-y: 0.375rem;
   --gl-table-cell-padding-x: 0.625rem;
+  --gl-table-font-size: 0.8125rem;
   --gl-card-padding: var(--gl-space-4);
   --gl-control-padding-y: 0.375rem;
   --gl-stack-gap: var(--gl-space-4);

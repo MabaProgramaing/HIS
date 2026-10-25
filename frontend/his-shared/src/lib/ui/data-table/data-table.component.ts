@@ -57,7 +57,17 @@ import type { DataTableColumn, RecordStatusFilter, SortChange, SortDirection, Ta
         [exportRequest]="exportRequest()"
         [statusFilter]="statusFilterConfig() ? statusFilter() : null"
         (statusFilterChange)="statusFilterChange.emit($event)"
-      />
+      >
+        <!-- Forwarded one level down, so a page writes [toolbar-actions] on gl-data-table and does
+             not need to know the toolbar exists.
+
+             ngProjectAs is required, not decorative. Re-projecting through a second component
+             matches the parent's select against *this* ng-content node rather than against the
+             button that lands in it, and an ng-content carries no attributes -- so without it the
+             toolbar's own select matches nothing and the button silently disappears from the page
+             entirely. -->
+        <ng-content select="[toolbar-actions]" ngProjectAs="[toolbar-actions]" />
+      </gl-table-toolbar>
 
       <p-table
         [value]="tableValue()"
