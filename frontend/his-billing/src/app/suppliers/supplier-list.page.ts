@@ -1,15 +1,16 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  ToastService, type AppError, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Currency } from '../currencies/currency.models';
 import { CurrencyService } from '../currencies/currency.service';
@@ -26,13 +27,14 @@ import { SupplierService } from './supplier.service';
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
-    CardModule,
     CheckboxModule,
     DecimalPipe,
     DialogModule,
     InputTextModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     TranslatePipe,
   ],
@@ -43,127 +45,83 @@ import { SupplierService } from './supplier.service';
       </div>
 
       <div class="supp-page">
-        <header class="supp-page__header">
-          <div>
-            <h1>{{ 'suppliers.title' | translate }}</h1>
-            <p class="supp-page__subtitle">{{ 'suppliers.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'suppliers.newSupplier' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
-        </header>
+        <p-dialog [header]="'suppliers.newSupplier' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
+          <form [formGroup]="form" (ngSubmit)="save()" class="supp-page__form">
+            <label class="supp-page__field">
+              {{ 'common.code' | translate }} <span class="supp-page__required" aria-hidden="true">*</span>
+              <input pInputText formControlName="code" />
+            </label>
+            <label class="supp-page__field">
+              {{ 'common.name' | translate }} <span class="supp-page__required" aria-hidden="true">*</span>
+              <input pInputText formControlName="name" />
+            </label>
+            <label class="supp-page__field">
+              {{ 'suppliers.email' | translate }}
+              <input pInputText type="email" formControlName="email" />
+            </label>
+            <label class="supp-page__field">
+              {{ 'suppliers.paymentTermsDays' | translate }}
+              <input pInputText type="number" min="0" formControlName="paymentTermsDays" />
+            </label>
+            <div class="supp-page__form-actions">
+              <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'suppliers.addSupplier' | translate" />
+            </div>
+          </form>
+        </p-dialog>
 
-        <div class="supp-page__grid">
-          <p-dialog [header]="'suppliers.newSupplier' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="form" (ngSubmit)="save()" class="supp-page__form">
-              <label class="supp-page__field">
-                {{ 'common.code' | translate }} <span class="supp-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" />
-              </label>
-              <label class="supp-page__field">
-                {{ 'common.name' | translate }} <span class="supp-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
-              </label>
-              <label class="supp-page__field">
-                {{ 'suppliers.email' | translate }}
-                <input pInputText type="email" formControlName="email" />
-              </label>
-              <label class="supp-page__field">
-                {{ 'suppliers.paymentTermsDays' | translate }}
-                <input pInputText type="number" min="0" formControlName="paymentTermsDays" />
-              </label>
-              <div class="supp-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'suppliers.addSupplier' | translate" />
-              </div>
-            </form>
-          </p-dialog>
-
-          <p-card>
-            <ng-template #header>
-              <div class="supp-page__card-header">
-                <span class="supp-page__card-title">{{ 'suppliers.title' | translate }}</span>
-                <label class="supp-page__toggle" for="supp-show-inactive">
-                  <p-checkbox inputId="supp-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-            </ng-template>
-
-            @if (suppliers().length === 0) {
-              <div class="supp-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'suppliers.empty' | translate }}</p>
-                <p class="billing-empty__subtitle">{{ 'suppliers.emptyHint' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="suppliers()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'suppliers.email' | translate }}</th>
-                    <th>{{ 'suppliers.col.terms' | translate }}</th>
-                    <th>{{ 'common.currency' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th>{{ 'suppliers.col.procurement' | translate }}</th>
-                    <th>{{ 'suppliers.col.invoiceAccuracy' | translate }}</th>
-                    <th>{{ 'suppliers.col.owedLimit' | translate }}</th>
-                    <th class="supp-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-supplier>
-                  <tr>
-                    <td class="supp-page__code">{{ supplier.code }}</td>
-                    <td>{{ supplier.name }}</td>
-                    <td>{{ supplier.email }}</td>
-                    <td>{{ 'suppliers.termsDays' | translate: { days: supplier.paymentTermsDays } }}</td>
-                    <td>
-                      <p-select
-                        [options]="currencies()"
-                        optionLabel="code"
-                        optionValue="code"
-                        [placeholder]="'suppliers.baseCurrency' | translate: { code: baseCurrencyCode() }"
-                        [showClear]="true"
-                        [ngModel]="supplier.currencyCode"
-                        (ngModelChange)="setCurrency(supplier, $event)"
-                        [ngModelOptions]="{ standalone: true }"
-                        [ariaLabel]="'suppliers.invoicingCurrencyOf' | translate: { name: supplier.name }"
-                      />
-                    </td>
-                    <td><p-tag [severity]="supplier.isActive ? 'success' : 'secondary'" [value]="(supplier.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td>
-                      <p-tag
-                        [severity]="procurementSeverity(supplier.procurementStatus)"
-                        [value]="('suppliers.procurementStatus.' + supplier.procurementStatus) | translate"
-                        [title]="supplier.procurementStatusReason ?? ''"
-                      />
-                    </td>
-                    <td>{{ accuracyLabel(supplier.id) }}</td>
-                    <td [class.supp-page__over]="supplier.purchaseLimit !== null && supplier.openPayables > supplier.purchaseLimit">
-                      {{ supplier.openPayables | number: '1.2-2' }}
-                      @if (supplier.purchaseLimit !== null) {
-                        / {{ supplier.purchaseLimit | number: '1.2-2' }}
-                      } @else {
-                        <span class="supp-page__muted">{{ 'suppliers.noLimitParen' | translate }}</span>
-                      }
-                    </td>
-                    <td class="supp-page__actions-col">
-                      @if (supplier.procurementStatus !== 'Approved') {
-                        <p-button severity="secondary" [text]="true" [label]="'common.approve' | translate" (onClick)="approve(supplier)" />
-                      }
-                      @if (supplier.procurementStatus !== 'OnHold') {
-                        <p-button severity="warn" [text]="true" [label]="'suppliers.hold' | translate" (onClick)="openStatus(supplier, 'OnHold')" />
-                      }
-                      @if (supplier.procurementStatus !== 'Blacklisted') {
-                        <p-button severity="danger" [text]="true" [label]="'suppliers.blacklist' | translate" (onClick)="openStatus(supplier, 'Blacklisted')" />
-                      }
-                      <p-button severity="secondary" [text]="true" [label]="'suppliers.limit' | translate" (onClick)="openLimit(supplier)" />
-                      <p-button severity="secondary" [text]="true" [label]="(supplier.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(supplier)" />
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
-        </div>
+        <gl-data-table
+          [items]="suppliers()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'suppliers.title' | translate"
+          [description]="'suppliers.subtitle' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="showInactive.set(false); loadSuppliers()"
+          [rowActions]="rowActions()"
+        >
+          <p-button toolbar-actions [label]="'suppliers.newSupplier' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
+          <ng-template glFilters>
+            <label class="supp-page__toggle" for="supp-show-inactive">
+              <p-checkbox inputId="supp-show-inactive" [ngModel]="showInactive()" (ngModelChange)="showInactive.set($event); loadSuppliers()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
+              {{ 'common.showInactive' | translate }}
+            </label>
+          </ng-template>
+          <ng-template glCell="currency" let-supplier>
+            <p-select
+              [options]="currencies()"
+              optionLabel="code"
+              optionValue="code"
+              [placeholder]="'suppliers.baseCurrency' | translate: { code: baseCurrencyCode() }"
+              [showClear]="true"
+              [ngModel]="supplier.currencyCode"
+              (ngModelChange)="setCurrency(supplier, $event)"
+              [ngModelOptions]="{ standalone: true }"
+              [ariaLabel]="'suppliers.invoicingCurrencyOf' | translate: { name: supplier.name }"
+            />
+          </ng-template>
+          <ng-template glCell="status" let-supplier>
+            <p-tag [severity]="supplier.isActive ? 'success' : 'secondary'" [value]="(supplier.isActive ? 'common.active' : 'common.inactive') | translate" />
+          </ng-template>
+          <ng-template glCell="procurement" let-supplier>
+            <p-tag
+              [severity]="procurementSeverity(supplier.procurementStatus)"
+              [value]="('suppliers.procurementStatus.' + supplier.procurementStatus) | translate"
+              [title]="supplier.procurementStatusReason ?? ''"
+            />
+          </ng-template>
+          <ng-template glCell="owedLimit" let-supplier>
+            <span [class.supp-page__over]="supplier.purchaseLimit !== null && supplier.openPayables > supplier.purchaseLimit">
+              {{ supplier.openPayables | number: '1.2-2' }}
+              @if (supplier.purchaseLimit !== null) {
+                / {{ supplier.purchaseLimit | number: '1.2-2' }}
+              } @else {
+                <span class="supp-page__muted">{{ 'suppliers.noLimitParen' | translate }}</span>
+              }
+            </span>
+          </ng-template>
+        </gl-data-table>
       </div>
 
       <p-dialog
@@ -245,6 +203,67 @@ export class SupplierListPage {
     paymentTermsDays: [30, [Validators.min(0)]],
   });
 
+  protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
+
+  protected readonly columns = computed<DataTableColumn<Supplier>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'email', header: this.translate.instant('suppliers.email'), cell: (row) => row.email },
+      { key: 'terms', header: this.translate.instant('suppliers.col.terms'), cell: (row) => this.translate.instant('suppliers.termsDays', { days: row.paymentTermsDays }) },
+      { key: 'currency', header: this.translate.instant('common.currency'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'procurement', header: this.translate.instant('suppliers.col.procurement'), exportable: false },
+      { key: 'invoiceAccuracy', header: this.translate.instant('suppliers.col.invoiceAccuracy'), cell: (row) => this.accuracyLabel(row.id) },
+      { key: 'owedLimit', header: this.translate.instant('suppliers.col.owedLimit'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<Supplier>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('common.approve'),
+        visible: (row) => row.procurementStatus !== 'Approved',
+        onClick: (row) => this.approve(row),
+      },
+      {
+        icon: 'pi pi-pause',
+        label: this.translate.instant('suppliers.hold'),
+        severity: 'warn',
+        visible: (row) => row.procurementStatus !== 'OnHold',
+        onClick: (row) => this.openStatus(row, 'OnHold'),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('suppliers.blacklist'),
+        severity: 'danger',
+        visible: (row) => row.procurementStatus !== 'Blacklisted',
+        onClick: (row) => this.openStatus(row, 'Blacklisted'),
+      },
+      {
+        icon: 'pi pi-wallet',
+        label: this.translate.instant('suppliers.limit'),
+        onClick: (row) => this.openLimit(row),
+      },
+      {
+        icon: 'pi pi-sync',
+        label: this.translate.instant('common.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'secondary',
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
+  });
+
   constructor() {
     this.loadSuppliers();
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
@@ -261,11 +280,6 @@ export class SupplierListPage {
       },
       error: (err) => this.toastService.error(err?.error?.detail ?? this.translate.instant('suppliers.toast.currencyFailed')),
     });
-  }
-
-  protected toggleShowInactive(): void {
-    this.showInactive.update((value) => !value);
-    this.loadSuppliers();
   }
 
   protected save(): void {
@@ -394,7 +408,7 @@ export class SupplierListPage {
     });
   }
 
-  private loadSuppliers(): void {
+  protected loadSuppliers(): void {
     this.supplierService.list(this.showInactive()).subscribe((suppliers) => this.suppliers.set(suppliers));
     this.supplierService.invoiceAccuracy().subscribe((rows) =>
       this.accuracy.set(Object.fromEntries(rows.map((row) => [row.supplierId, row]))),

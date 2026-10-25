@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -23,10 +24,11 @@ import { CurrencyService } from './currency.service';
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
-    CardModule,
     CheckboxModule,
     InputTextModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     TranslatePipe,
   ],
@@ -37,105 +39,68 @@ import { CurrencyService } from './currency.service';
       </div>
 
       <div class="currency-page">
-        <header class="currency-page__header">
-          <div>
-            <h1>{{ 'currencies.title' | translate }}</h1>
-            <p class="currency-page__subtitle">{{ 'currencies.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'currencies.newCurrency' | translate" icon="pi pi-plus" (onClick)="saveCurrencyDialogOpen.set(true)" />
-        </header>
+        <p-dialog [header]="'currencies.newCurrency' | translate" [modal]="true" [(visible)]="saveCurrencyDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
+          <form [formGroup]="currencyForm" (ngSubmit)="saveCurrency()" class="currency-page__form">
+            <label class="currency-page__field">
+              {{ 'currencies.codeIso' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
+              <input pInputText formControlName="code" maxlength="3" placeholder="USD" />
+            </label>
+            <label class="currency-page__field">
+              {{ 'common.name' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
+              <input pInputText formControlName="name" [placeholder]="'currencies.namePlaceholder' | translate" />
+            </label>
+            <label class="currency-page__field">
+              {{ 'currencies.symbol' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
+              <input pInputText formControlName="symbol" placeholder="$" />
+            </label>
+            <label class="currency-page__field">
+              {{ 'currencies.decimalPlaces' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
+              <input pInputText type="number" min="0" max="6" formControlName="decimalPlaces" />
+            </label>
+            <label class="currency-page__checkbox">
+              <p-checkbox formControlName="isBaseCurrency" [binary]="true" inputId="currency-base" />
+              {{ 'currencies.baseCurrency' | translate }}
+            </label>
+            <div class="currency-page__form-actions">
+              <p-button type="submit" [loading]="creatingCurrency()" [disabled]="currencyForm.invalid" [label]="'currencies.addCurrency' | translate" />
+            </div>
+          </form>
+        </p-dialog>
 
-        <div class="currency-page__grid">
-          <p-dialog [header]="'currencies.newCurrency' | translate" [modal]="true" [(visible)]="saveCurrencyDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="currencyForm" (ngSubmit)="saveCurrency()" class="currency-page__form">
-              <label class="currency-page__field">
-                {{ 'currencies.codeIso' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" maxlength="3" placeholder="USD" />
-              </label>
-              <label class="currency-page__field">
-                {{ 'common.name' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" [placeholder]="'currencies.namePlaceholder' | translate" />
-              </label>
-              <label class="currency-page__field">
-                {{ 'currencies.symbol' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="symbol" placeholder="$" />
-              </label>
-              <label class="currency-page__field">
-                {{ 'currencies.decimalPlaces' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0" max="6" formControlName="decimalPlaces" />
-              </label>
-              <label class="currency-page__checkbox">
-                <p-checkbox formControlName="isBaseCurrency" [binary]="true" inputId="currency-base" />
-                {{ 'currencies.baseCurrency' | translate }}
-              </label>
-              <div class="currency-page__form-actions">
-                <p-button type="submit" [loading]="creatingCurrency()" [disabled]="currencyForm.invalid" [label]="'currencies.addCurrency' | translate" />
-              </div>
-            </form>
-          </p-dialog>
-
-          <p-card>
-            <ng-template #header>
-              <div class="currency-page__card-header">
-                <span class="currency-page__card-title">{{ 'currencies.title' | translate }}</span>
-                <label class="currency-page__toggle" for="currency-show-inactive">
-                  <p-checkbox
-                    inputId="currency-show-inactive"
-                    [ngModel]="showInactive()"
-                    (ngModelChange)="toggleShowInactive()"
-                    [binary]="true"
-                    [ngModelOptions]="{ standalone: true }"
-                  />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-            </ng-template>
-
-            @if (currencies().length === 0) {
-              <div class="currency-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-money-bill" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'currencies.emptyTitle' | translate }}</p>
-                <p class="billing-empty__subtitle">{{ 'currencies.emptyHint' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="currencies()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'currencies.symbol' | translate }}</th>
-                    <th>{{ 'currencies.decimals' | translate }}</th>
-                    <th>{{ 'currencies.base' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="currency-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-currency>
-                  <tr>
-                    <td class="currency-page__code">{{ currency.code }}</td>
-                    <td>{{ currency.name }}</td>
-                    <td>{{ currency.symbol }}</td>
-                    <td>{{ currency.decimalPlaces }}</td>
-                    <td>
-                      @if (currency.isBaseCurrency) {
-                        <p-tag severity="info" [value]="'currencies.base' | translate" />
-                      }
-                    </td>
-                    <td><p-tag [severity]="currency.isActive ? 'success' : 'secondary'" [value]="(currency.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="currency-page__actions-col">
-                      <p-button
-                        severity="secondary"
-                        [text]="true"
-                        [label]="(currency.isActive ? 'common.deactivate' : 'common.activate') | translate"
-                        (onClick)="toggleCurrencyActive(currency)"
-                      />
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
+        <gl-data-table
+          [items]="currencies()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'currencies.title' | translate"
+          [description]="'currencies.subtitle' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="showInactive.set(false); loadCurrencies()"
+          [rowActions]="rowActions()"
+        >
+          <p-button toolbar-actions [label]="'currencies.newCurrency' | translate" icon="pi pi-plus" (onClick)="saveCurrencyDialogOpen.set(true)" />
+          <ng-template glFilters>
+            <label class="currency-page__toggle" for="currency-show-inactive">
+              <p-checkbox
+                inputId="currency-show-inactive"
+                [ngModel]="showInactive()"
+                (ngModelChange)="showInactive.set($event); loadCurrencies()"
+                [binary]="true"
+                [ngModelOptions]="{ standalone: true }"
+              />
+              {{ 'common.showInactive' | translate }}
+            </label>
+          </ng-template>
+          <ng-template glCell="base" let-currency>
+            @if (currency.isBaseCurrency) {
+              <p-tag severity="info" [value]="'currencies.base' | translate" />
             }
-          </p-card>
-        </div>
+          </ng-template>
+          <ng-template glCell="status" let-currency>
+            <p-tag [severity]="currency.isActive ? 'success' : 'secondary'" [value]="(currency.isActive ? 'common.active' : 'common.inactive') | translate" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -161,12 +126,40 @@ export class CurrencyListPage {
     isBaseCurrency: [false],
   });
 
-  constructor() {
-    this.loadCurrencies();
-  }
+  protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
 
-  protected toggleShowInactive(): void {
-    this.showInactive.update((value) => !value);
+  protected readonly columns = computed<DataTableColumn<Currency>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'symbol', header: this.translate.instant('currencies.symbol'), cell: (row) => row.symbol },
+      { key: 'decimalPlaces', header: this.translate.instant('currencies.decimals'), cell: (row) => String(row.decimalPlaces) },
+      { key: 'base', header: this.translate.instant('currencies.base'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-sync',
+        label: this.translate.instant('common.activate'),
+        visible: (row: Currency) => !row.isActive,
+        onClick: (row: Currency) => this.toggleCurrencyActive(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger' as const,
+        visible: (row: Currency) => row.isActive,
+        onClick: (row: Currency) => this.toggleCurrencyActive(row),
+      },
+    ];
+  });
+
+  constructor() {
     this.loadCurrencies();
   }
 
@@ -218,7 +211,7 @@ export class CurrencyListPage {
     });
   }
 
-  private loadCurrencies(): void {
+  protected loadCurrencies(): void {
     this.currencyService.list(this.showInactive()).subscribe((currencies) => this.currencies.set(currencies));
   }
 }
