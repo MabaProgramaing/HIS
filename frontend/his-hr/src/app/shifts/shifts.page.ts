@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective, InputComponent, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
-import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -23,14 +24,14 @@ type ShiftsTab = 'templates' | 'assignments';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableComponent,
+    DataTableFiltersDirective,
     InputComponent,
     ReactiveFormsModule,
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
     TabsModule,
-    TagModule,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -108,48 +109,29 @@ type ShiftsTab = 'templates' | 'assignments';
             </section>
 
             <section class="master-data-page__card">
-              <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">{{ 'shifts.list.title' | translate }}</h2>
-                <label class="master-data-page__toggle" for="shifts-show-inactive">
-                  <p-checkbox
-                    inputId="shifts-show-inactive"
-                    [binary]="true"
-                    [ngModel]="showInactiveShifts()"
-                    (onChange)="toggleShowInactiveShifts()"
-                  />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-
-              <p-table [value]="shifts()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'common.facility' | translate }}</th>
-                    <th>{{ 'shifts.list.columnHours' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table
+                [items]="shifts()"
+                [columns]="shiftColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'shifts.list.title' | translate"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="showInactiveShifts() ? [('common.showInactive' | translate)] : []"
+                (clearFilters)="showInactiveShifts.set(false); loadShifts()"
+                [rowActions]="shiftRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="master-data-page__toggle" for="shifts-show-inactive">
+                    <p-checkbox
+                      inputId="shifts-show-inactive"
+                      [binary]="true"
+                      [ngModel]="showInactiveShifts()"
+                      (onChange)="toggleShowInactiveShifts()"
+                    />
+                    {{ 'common.showInactive' | translate }}
+                  </label>
                 </ng-template>
-                <ng-template #body let-s>
-                  <tr>
-                    <td class="master-data-page__code">{{ s.code }}</td>
-                    <td>{{ s.name }}</td>
-                    <td>{{ s.facilityName }}</td>
-                    <td>{{ s.startTime.substring(0, 5) }}–{{ s.endTime.substring(0, 5) }}</td>
-                    <td><p-tag [severity]="s.isActive ? 'success' : 'secondary'" [value]="(s.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleShiftActive(s)">
-                        {{ (s.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                      </gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="6" class="master-data-page__empty">{{ 'shifts.list.empty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           </div>
         }
@@ -174,27 +156,13 @@ type ShiftsTab = 'templates' | 'assignments';
 
           @if (selectedEmployeeId()) {
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'shifts.assignments.historyTitle' | translate }}</h2>
-
-              <p-table [value]="assignments()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'shifts.assignments.shift' | translate }}</th>
-                    <th>{{ 'shifts.assignments.effectiveFrom' | translate }}</th>
-                    <th>{{ 'shifts.assignments.effectiveTo' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-a>
-                  <tr>
-                    <td>{{ a.shiftCode }} — {{ a.shiftName }}</td>
-                    <td>{{ a.effectiveFrom }}</td>
-                    <td>{{ a.effectiveTo ?? ('shifts.assignments.ongoing' | translate) }}</td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="3" class="master-data-page__empty">{{ 'shifts.assignments.empty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table
+                [items]="assignments()"
+                [columns]="assignmentColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'shifts.assignments.historyTitle' | translate"
+              />
 
               <div class="eval-page__row">
                 <label class="master-data-page__field" for="shift-assignment-shift">
@@ -248,6 +216,34 @@ export class ShiftsPage {
       .map((s) => ({ label: `${s.code} — ${s.name}`, value: s.id })),
   );
   protected readonly assignments = signal<EmployeeShiftAssignment[]>([]);
+
+  protected readonly shiftColumns = computed<DataTableColumn<Shift>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'facility', header: this.translate.instant('common.facility'), cell: (row) => row.facilityName },
+      { key: 'hours', header: this.translate.instant('shifts.list.columnHours'), cell: (row) => `${row.startTime.substring(0, 5)}–${row.endTime.substring(0, 5)}` },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive') },
+    ];
+  });
+
+  protected readonly shiftRowActions = computed<DataTableRowAction<Shift>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-check-circle', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleShiftActive(row) },
+      { icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), severity: 'danger', visible: (row) => row.isActive, onClick: (row) => this.toggleShiftActive(row) },
+    ];
+  });
+
+  protected readonly assignmentColumns = computed<DataTableColumn<EmployeeShiftAssignment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'shift', header: this.translate.instant('shifts.assignments.shift'), alwaysVisible: true, cell: (row) => `${row.shiftCode} — ${row.shiftName}` },
+      { key: 'effectiveFrom', header: this.translate.instant('shifts.assignments.effectiveFrom'), cell: (row) => row.effectiveFrom },
+      { key: 'effectiveTo', header: this.translate.instant('shifts.assignments.effectiveTo'), cell: (row) => row.effectiveTo ?? this.translate.instant('shifts.assignments.ongoing') },
+    ];
+  });
   protected readonly selectedEmployeeId = signal<string | null>(null);
   protected readonly showInactiveShifts = signal(false);
   protected readonly creatingShift = signal(false);
@@ -389,7 +385,7 @@ export class ShiftsPage {
       });
   }
 
-  private loadShifts(): void {
+  protected loadShifts(): void {
     this.shiftService.listShifts(null, this.showInactiveShifts()).subscribe((shifts) => this.shifts.set([...shifts]));
   }
 

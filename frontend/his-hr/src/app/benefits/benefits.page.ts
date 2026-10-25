@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
-import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -23,14 +24,13 @@ type BenefitsTab = 'plans' | 'enrollments';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
+    DataTableComponent,
     InputComponent,
     ReactiveFormsModule,
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
     TabsModule,
-    TagModule,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -85,36 +85,14 @@ type BenefitsTab = 'plans' | 'enrollments';
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'benefits.plans.listTitle' | translate }}</h2>
-              <p-table [value]="plans()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'common.type' | translate }}</th>
-                    <th>{{ 'benefits.plans.employerCost' | translate }}</th>
-                    <th>{{ 'benefits.plans.employeeCost' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-p>
-                  <tr>
-                    <td class="master-data-page__code">{{ p.code }}</td>
-                    <td>{{ p.name }}</td>
-                    <td>{{ planTypeLabel(p.planType) }}</td>
-                    <td>{{ p.employerCost }}</td>
-                    <td>{{ p.employeeCost }}</td>
-                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="togglePlanActive(p)">{{ (p.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="7" class="master-data-page__empty">{{ 'benefits.plans.empty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table
+                [items]="plans()"
+                [columns]="planColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'benefits.plans.listTitle' | translate"
+                [rowActions]="planRowActions()"
+              />
             </section>
           </div>
         }
@@ -193,35 +171,14 @@ type BenefitsTab = 'plans' | 'enrollments';
               </section>
 
               <section class="master-data-page__card">
-                <h2 class="master-data-page__card-title">{{ 'benefits.enrollments.listTitle' | translate }}</h2>
-                <p-table [value]="enrollments()" [rowHover]="true">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'benefits.enrollments.columnPlan' | translate }}</th>
-                      <th>{{ 'benefits.enrollments.columnDependent' | translate }}</th>
-                      <th>{{ 'benefits.enrollments.columnEffective' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-e>
-                    <tr>
-                      <td>{{ e.benefitPlanName }}</td>
-                      <td>{{ e.dependentName ?? '—' }}</td>
-                      <td>{{ e.effectiveFrom }}@if (e.effectiveTo) { – {{ e.effectiveTo }} }</td>
-                      <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(e.status)">{{ enrollmentStatusLabel(e.status) }}</span></td>
-                      <td class="master-data-page__actions-col">
-                        @if (e.status === 'Active') {
-                          <gl-button variant="ghost" (pressed)="startTerminate(e)">{{ 'benefits.enrollments.terminate' | translate }}</gl-button>
-                          <gl-button variant="ghost" (pressed)="cancelEnrollment(e)">{{ 'common.cancel' | translate }}</gl-button>
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr><td colspan="5" class="master-data-page__empty">{{ 'benefits.enrollments.empty' | translate }}</td></tr>
-                  </ng-template>
-                </p-table>
+                <gl-data-table
+                  [items]="enrollments()"
+                  [columns]="enrollmentColumns()"
+                  [lazy]="false"
+                  [rowKey]="'id'"
+                  [title]="'benefits.enrollments.listTitle' | translate"
+                  [rowActions]="enrollmentRowActions()"
+                />
 
                 @if (terminatingEnrollment(); as t) {
                   <div class="master-data-page__form">
@@ -266,7 +223,6 @@ export class BenefitsPage {
   private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
-  protected readonly badgeTone = statusBadgeTone;
   protected readonly activeTab = signal<BenefitsTab>('plans');
   protected readonly planTypes = computed(() => {
     this.translate.currentLang();
@@ -277,12 +233,80 @@ export class BenefitsPage {
   protected readonly planOptions = computed(() => this.plans().map((p) => ({ label: `${p.code} — ${p.name}`, value: p.id })));
   protected readonly creatingPlan = signal(false);
 
+  protected readonly planColumns = computed<DataTableColumn<BenefitPlan>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.planTypeLabel(row.planType) },
+      { key: 'employerCost', header: this.translate.instant('benefits.plans.employerCost'), cell: (row) => String(row.employerCost) },
+      { key: 'employeeCost', header: this.translate.instant('benefits.plans.employeeCost'), cell: (row) => String(row.employeeCost) },
+      {
+        key: 'status',
+        header: this.translate.instant('common.status'),
+        cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive'),
+      },
+    ];
+  });
+
+  protected readonly planRowActions = computed<DataTableRowAction<BenefitPlan>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check-circle',
+        label: this.translate.instant('common.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.togglePlanActive(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger',
+        visible: (row) => row.isActive,
+        onClick: (row) => this.togglePlanActive(row),
+      },
+    ];
+  });
+
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly dependents = signal<EmployeeDependent[]>([]);
   protected readonly dependentOptions = computed(() => this.dependents().map((d) => ({ label: `${d.fullName} (${d.relationship})`, value: d.id })));
   protected readonly enrollments = signal<BenefitEnrollment[]>([]);
   protected readonly enrolling = signal(false);
+
+  protected readonly enrollmentColumns = computed<DataTableColumn<BenefitEnrollment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'plan', header: this.translate.instant('benefits.enrollments.columnPlan'), alwaysVisible: true, cell: (row) => row.benefitPlanName },
+      { key: 'dependent', header: this.translate.instant('benefits.enrollments.columnDependent'), cell: (row) => row.dependentName ?? '—' },
+      {
+        key: 'effective',
+        header: this.translate.instant('benefits.enrollments.columnEffective'),
+        cell: (row) => (row.effectiveTo ? `${row.effectiveFrom} – ${row.effectiveTo}` : row.effectiveFrom),
+      },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.enrollmentStatusLabel(row.status) },
+    ];
+  });
+
+  protected readonly enrollmentRowActions = computed<DataTableRowAction<BenefitEnrollment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-calendar-times',
+        label: this.translate.instant('benefits.enrollments.terminate'),
+        visible: (row) => row.status === 'Active',
+        onClick: (row) => this.startTerminate(row),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('common.cancel'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Active',
+        onClick: (row) => this.cancelEnrollment(row),
+      },
+    ];
+  });
 
   protected selectedEmployeeIdInput: string | null = null;
 
