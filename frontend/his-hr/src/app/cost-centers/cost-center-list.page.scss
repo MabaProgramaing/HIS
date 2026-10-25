@@ -4,35 +4,6 @@
   @include layout.page;
 }
 
-.cost-center-list__header {
-  @include layout.page-header;
-}
-
-.cost-center-list__filters {
-  @include layout.filters-row;
-}
-
-.cost-center-list__row {
-  @include layout.clickable-row;
-}
-
-.cost-center-list__code {
-  @include layout.code-cell;
-}
-
-.cost-center-list__loading {
-  @include layout.loading-cell;
-}
-
-.cost-center-list__pager {
-  @include layout.pager;
-}
-
-.cost-center-list__pager-label {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
 .cost-center-list__dialog-form {
   @include layout.form-stack;
 }

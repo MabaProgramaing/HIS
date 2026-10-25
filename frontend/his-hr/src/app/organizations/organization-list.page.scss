@@ -3,35 +3,6 @@
   @include layout.page;
 }
 
-.organization-list__header {
-  @include layout.page-header;
-}
-
-.organization-list__search {
-  max-width: 24rem;
-}
-
-.organization-list__row {
-  @include layout.clickable-row;
-}
-
-.organization-list__code {
-  @include layout.code-cell;
-}
-
-.organization-list__loading {
-  @include layout.loading-cell;
-}
-
-.organization-list__pager {
-  @include layout.pager;
-}
-
-.organization-list__pager-label {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
-}
-
 .organization-list__dialog-form {
   @include layout.form-stack;
 }

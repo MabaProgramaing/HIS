@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  FormDialogComponent, InputComponent, SelectComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -24,7 +26,9 @@ const PAGE_SIZE = 20;
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -36,69 +40,45 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="facility-list">
-        <header class="facility-list__header">
-          <h1>{{ 'facilities.list.title' | translate }}</h1>
-          <gl-button (pressed)="openCreate()">{{ 'facilities.list.new' | translate }}</gl-button>
-        </header>
-
-        <div class="facility-list__filters">
-          <gl-input
-            [label]="'common.search' | translate"
-            [placeholder]="'facilities.list.searchPlaceholder' | translate"
-            [ngModel]="search()"
-            (ngModelChange)="onSearchChange($event)"
-          />
-
-          <gl-select
-            [label]="'facilities.list.organization' | translate"
-            [options]="organizationOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="organizationId()"
-            (ngModelChange)="onOrganizationChange($event)"
-            [placeholder]="'facilities.list.allOrganizations' | translate"
-            [showClear]="true"
-          />
-        </div>
-
-        <p-table [value]="facilities()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'common.code' | translate }}</th>
-              <th>{{ 'common.name' | translate }}</th>
-              <th>{{ 'facilities.list.organization' | translate }}</th>
-              <th>{{ 'common.type' | translate }}</th>
-              <th>{{ 'common.city' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="facilities()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'facilities.list.title' | translate"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="onOrganizationChange(null)"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="edit($event)"
+        >
+          <gl-button toolbar-actions (pressed)="openCreate()">{{ 'facilities.list.new' | translate }}</gl-button>
+          <ng-template glFilters>
+            <gl-select
+              [label]="'facilities.list.organization' | translate"
+              [options]="organizationOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="organizationId()"
+              (ngModelChange)="onOrganizationChange($event)"
+              [placeholder]="'facilities.list.allOrganizations' | translate"
+              [showClear]="true"
+            />
           </ng-template>
-          <ng-template #body let-facility>
-            <tr (click)="edit(facility)" class="facility-list__row">
-              <td class="facility-list__code">{{ facility.code }}</td>
-              <td>{{ facility.name }}</td>
-              <td>{{ facility.organizationName }}</td>
-              <td>{{ facilityTypeLabel(facility.type) }}</td>
-              <td>{{ facility.city || '—' }}</td>
-              <td>
-                <p-tag
-                  [severity]="facility.isActive ? 'success' : 'secondary'"
-                  [value]="(facility.isActive ? 'common.active' : 'common.inactive') | translate"
-                />
-              </td>
-            </tr>
+          <ng-template glCell="status" let-facility>
+            <p-tag
+              [severity]="facility.isActive ? 'success' : 'secondary'"
+              [value]="(facility.isActive ? 'common.active' : 'common.inactive') | translate"
+            />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="6" class="facility-list__loading">{{ 'facilities.list.noResults' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
-
-        @if (totalCount() > 0) {
-          <div class="facility-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-            <span class="facility-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-          </div>
-        }
+        </gl-data-table>
       </div>
 
       <gl-form-dialog
@@ -178,7 +158,26 @@ export class FacilityListPage {
   protected readonly loading = signal(false);
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
-  protected readonly totalPages = signal(1);
+  protected readonly pageSize = PAGE_SIZE;
+
+  protected readonly activeFilterSummary = computed(() => {
+    const organizationId = this.organizationId();
+    if (!organizationId) return [];
+    const organization = this.organizations().find((o) => o.id === organizationId);
+    return organization ? [organization.name] : [];
+  });
+
+  protected readonly columns = computed<DataTableColumn<Facility>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'organization', header: this.translate.instant('facilities.list.organization'), cell: (row) => row.organizationName },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.facilityTypeLabel(row.type) },
+      { key: 'city', header: this.translate.instant('common.city'), cell: (row) => row.city || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly showDialog = signal(false);
   protected readonly saving = signal(false);
@@ -266,18 +265,9 @@ export class FacilityListPage {
     this.load();
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
-      this.load();
-    }
-  }
-
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-      this.load();
-    }
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
+    this.load();
   }
 
   protected edit(facility: Facility): void {
@@ -296,7 +286,6 @@ export class FacilityListPage {
       next: (page) => {
         this.facilities.set([...page.items]);
         this.totalCount.set(page.totalCount);
-        this.totalPages.set(Math.max(page.totalPages, 1));
         this.loading.set(false);
       },
       error: () => {

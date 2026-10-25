@@ -5,74 +5,8 @@
   @include layout.page;
 }
 
-.position-list__header {
-  @include layout.page-header;
-}
-
-.position-list__filters {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--gl-space-4);
-  flex-wrap: wrap;
-
-  > * {
-    max-width: 20rem;
-    flex: 1;
-    min-width: 14rem;
-  }
-}
-
 .position-list__field {
   @include forms.field-label;
-}
-
-.position-list__row {
-  @include layout.clickable-row;
-}
-
-.position-list__code {
-  @include layout.code-cell;
-}
-
-.position-list__status {
-  display: inline-block;
-  padding: 0.2em 0.6em;
-  border-radius: 999px;
-  font-size: var(--gl-font-size-sm);
-  font-weight: 600;
-
-  &[data-status='Vacant'] {
-    background: color-mix(in srgb, var(--gl-color-text-muted) 15%, transparent);
-    color: var(--gl-color-text-muted);
-  }
-
-  &[data-status='Filled'] {
-    background: color-mix(in srgb, var(--gl-color-success, green) 15%, transparent);
-    color: var(--gl-color-success, green);
-  }
-
-  &[data-status='Frozen'] {
-    background: color-mix(in srgb, var(--gl-color-info) 15%, transparent);
-    color: var(--gl-color-info);
-  }
-
-  &[data-status='Abolished'] {
-    background: color-mix(in srgb, var(--gl-color-danger) 15%, transparent);
-    color: var(--gl-color-danger);
-  }
-}
-
-.position-list__loading {
-  @include layout.loading-cell;
-}
-
-.position-list__pager {
-  @include layout.pager;
-}
-
-.position-list__pager-label {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
 }
 
 // Colored status pill -- replaces a plain-text status cell.

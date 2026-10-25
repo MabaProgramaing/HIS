@@ -4,28 +4,12 @@
   @include layout.page;
 }
 
-.org-unit-list__header {
-  @include layout.page-header;
-}
-
 .org-unit-list__filters {
   @include layout.filters-row;
 }
 
 .org-unit-list__hint {
   color: var(--gl-color-text-muted);
-}
-
-.org-unit-list__row {
-  @include layout.clickable-row;
-}
-
-.org-unit-list__code {
-  @include layout.code-cell;
-}
-
-.org-unit-list__loading {
-  @include layout.loading-cell;
 }
 
 .org-unit-list__dialog-form {

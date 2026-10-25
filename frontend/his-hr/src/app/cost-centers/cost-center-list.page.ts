@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  FormDialogComponent, InputComponent, SelectComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
@@ -24,7 +26,9 @@ const PAGE_SIZE = 20;
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -36,65 +40,45 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="cost-center-list">
-        <header class="cost-center-list__header">
-          <h1>{{ 'costCenters.list.title' | translate }}</h1>
-          <gl-button (pressed)="openCreate()">{{ 'costCenters.list.new' | translate }}</gl-button>
-        </header>
-
-        <div class="cost-center-list__filters">
-          <gl-input
-            [label]="'common.search' | translate"
-            [placeholder]="'costCenters.list.searchPlaceholder' | translate"
-            [ngModel]="search()"
-            (ngModelChange)="onSearchChange($event)"
-          />
-
-          <gl-select
-            [label]="'common.facility' | translate"
-            [options]="facilityOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="facilityId()"
-            (ngModelChange)="onFacilityChange($event)"
-            [placeholder]="'costCenters.list.allFacilities' | translate"
-            [showClear]="true"
-          />
-        </div>
-
-        <p-table [value]="costCenters()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'common.code' | translate }}</th>
-              <th>{{ 'common.name' | translate }}</th>
-              <th>{{ 'common.facility' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="costCenters()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'costCenters.list.title' | translate"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="onFacilityChange(null)"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="openEdit($event)"
+        >
+          <gl-button toolbar-actions (pressed)="openCreate()">{{ 'costCenters.list.new' | translate }}</gl-button>
+          <ng-template glFilters>
+            <gl-select
+              [label]="'common.facility' | translate"
+              [options]="facilityOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="facilityId()"
+              (ngModelChange)="onFacilityChange($event)"
+              [placeholder]="'costCenters.list.allFacilities' | translate"
+              [showClear]="true"
+            />
           </ng-template>
-          <ng-template #body let-cc>
-            <tr (click)="openEdit(cc)" class="cost-center-list__row">
-              <td class="cost-center-list__code">{{ cc.code }}</td>
-              <td>{{ cc.name }}</td>
-              <td>{{ cc.facilityName }}</td>
-              <td>
-                <p-tag
-                  [severity]="cc.isActive ? 'success' : 'secondary'"
-                  [value]="(cc.isActive ? 'common.active' : 'common.inactive') | translate"
-                />
-              </td>
-            </tr>
+          <ng-template glCell="status" let-cc>
+            <p-tag
+              [severity]="cc.isActive ? 'success' : 'secondary'"
+              [value]="(cc.isActive ? 'common.active' : 'common.inactive') | translate"
+            />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="4" class="cost-center-list__loading">{{ 'costCenters.list.noResults' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
-
-        @if (totalCount() > 0) {
-          <div class="cost-center-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-            <span class="cost-center-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-          </div>
-        }
+        </gl-data-table>
       </div>
 
       <gl-form-dialog
@@ -158,7 +142,24 @@ export class CostCenterListPage {
   protected readonly loading = signal(false);
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
-  protected readonly totalPages = signal(1);
+  protected readonly pageSize = PAGE_SIZE;
+
+  protected readonly activeFilterSummary = computed(() => {
+    const facilityId = this.facilityId();
+    if (!facilityId) return [];
+    const facility = this.facilities().find((f) => f.id === facilityId);
+    return facility ? [facility.name] : [];
+  });
+
+  protected readonly columns = computed<DataTableColumn<CostCenter>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'facility', header: this.translate.instant('common.facility'), cell: (row) => row.facilityName },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly showDialog = signal(false);
   protected readonly isEditMode = signal(false);
@@ -196,18 +197,9 @@ export class CostCenterListPage {
     this.load();
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
-      this.load();
-    }
-  }
-
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-      this.load();
-    }
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
+    this.load();
   }
 
   protected openCreate(): void {
@@ -306,7 +298,6 @@ export class CostCenterListPage {
       next: (page) => {
         this.costCenters.set([...page.items]);
         this.totalCount.set(page.totalCount);
-        this.totalPages.set(Math.max(page.totalPages, 1));
         this.loading.set(false);
       },
       error: () => {

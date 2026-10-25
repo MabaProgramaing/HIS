@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, FormDialogComponent,
+  InputComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Organization } from './organization.models';
@@ -21,7 +23,8 @@ const PAGE_SIZE = 20;
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -33,56 +36,30 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="organization-list">
-        <header class="organization-list__header">
-          <h1>{{ 'orgs.list.title' | translate }}</h1>
-          <gl-button (pressed)="openCreate()">{{ 'orgs.list.new' | translate }}</gl-button>
-        </header>
-
-        <div class="organization-list__search">
-          <gl-input
-            [label]="'common.search' | translate"
-            [placeholder]="'orgs.list.searchPlaceholder' | translate"
-            [ngModel]="search()"
-            (ngModelChange)="onSearchChange($event)"
-          />
-        </div>
-
-        <p-table [value]="organizations()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'common.code' | translate }}</th>
-              <th>{{ 'common.name' | translate }}</th>
-              <th>{{ 'orgs.list.legalName' | translate }}</th>
-              <th>{{ 'orgs.list.country' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="organizations()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'orgs.list.title' | translate"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="openEdit($event)"
+        >
+          <gl-button toolbar-actions (pressed)="openCreate()">{{ 'orgs.list.new' | translate }}</gl-button>
+          <ng-template glCell="status" let-org>
+            <p-tag
+              [severity]="org.isActive ? 'success' : 'secondary'"
+              [value]="(org.isActive ? 'common.active' : 'common.inactive') | translate"
+            />
           </ng-template>
-          <ng-template #body let-org>
-            <tr (click)="openEdit(org)" class="organization-list__row">
-              <td class="organization-list__code">{{ org.code }}</td>
-              <td>{{ org.name }}</td>
-              <td>{{ org.legalName || '—' }}</td>
-              <td>{{ org.country || '—' }}</td>
-              <td>
-                <p-tag
-                  [severity]="org.isActive ? 'success' : 'secondary'"
-                  [value]="(org.isActive ? 'common.active' : 'common.inactive') | translate"
-                />
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="5" class="organization-list__loading">{{ 'orgs.list.noResults' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
-
-        @if (totalCount() > 0) {
-          <div class="organization-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-            <span class="organization-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-          </div>
-        }
+        </gl-data-table>
       </div>
 
       <gl-form-dialog
@@ -136,7 +113,18 @@ export class OrganizationListPage {
   protected readonly loading = signal(false);
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
-  protected readonly totalPages = signal(1);
+  protected readonly pageSize = PAGE_SIZE;
+
+  protected readonly columns = computed<DataTableColumn<Organization>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'legalName', header: this.translate.instant('orgs.list.legalName'), cell: (row) => row.legalName || '—' },
+      { key: 'country', header: this.translate.instant('orgs.list.country'), cell: (row) => row.country || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly showDialog = signal(false);
   protected readonly isEditMode = signal(false);
@@ -168,18 +156,9 @@ export class OrganizationListPage {
     }, 300);
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
-      this.load();
-    }
-  }
-
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-      this.load();
-    }
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
+    this.load();
   }
 
   protected openCreate(): void {
@@ -275,7 +254,6 @@ export class OrganizationListPage {
       next: (page) => {
         this.organizations.set([...page.items]);
         this.totalCount.set(page.totalCount);
-        this.totalPages.set(Math.max(page.totalPages, 1));
         this.loading.set(false);
       },
       error: () => {

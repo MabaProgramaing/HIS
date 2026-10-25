@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, FormDialogComponent,
+  InputComponent, SelectComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -26,7 +28,8 @@ const PAGE_SIZE = 50;
     FormDialogComponent,
     FormsModule,
     ReactiveFormsModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     HrNavComponent,
     TranslatePipe,
@@ -38,13 +41,6 @@ const PAGE_SIZE = 50;
       </div>
 
       <div class="org-unit-list">
-        <header class="org-unit-list__header">
-          <h1>{{ 'orgUnits.list.title' | translate }}</h1>
-          <gl-button [disabled]="!facilityId()" (pressed)="openCreate()">
-            {{ 'orgUnits.list.new' | translate }}
-          </gl-button>
-        </header>
-
         <div class="org-unit-list__filters">
           <gl-select
             [label]="'common.facility' | translate"
@@ -56,50 +52,34 @@ const PAGE_SIZE = 50;
             (ngModelChange)="onFacilityChange($event)"
             [placeholder]="'orgUnits.list.selectFacility' | translate"
           />
-
-          @if (facilityId()) {
-            <gl-input
-              [label]="'common.search' | translate"
-              [placeholder]="'orgUnits.list.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
-            />
-          }
         </div>
 
         @if (!facilityId()) {
           <p class="org-unit-list__hint">{{ 'orgUnits.list.hint' | translate }}</p>
         } @else {
-          <p-table [value]="orgUnits()" [loading]="loading()" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.code' | translate }}</th>
-                <th>{{ 'common.name' | translate }}</th>
-                <th>{{ 'common.type' | translate }}</th>
-                <th>{{ 'orgUnits.list.parent' | translate }}</th>
-                <th>{{ 'orgUnits.list.costCenter' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="orgUnits()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [clickableRows]="true"
+            [rowKey]="'id'"
+            [title]="'orgUnits.list.title' | translate"
+            [searchable]="true"
+            [search]="search()"
+            (searchChange)="onSearchChange($event)"
+            (rowClick)="edit($event)"
+          >
+            <gl-button toolbar-actions (pressed)="openCreate()">
+              {{ 'orgUnits.list.new' | translate }}
+            </gl-button>
+            <ng-template glCell="status" let-unit>
+              <p-tag
+                [severity]="unit.isActive ? 'success' : 'secondary'"
+                [value]="(unit.isActive ? 'common.active' : 'common.inactive') | translate"
+              />
             </ng-template>
-            <ng-template #body let-unit>
-              <tr (click)="edit(unit)" class="org-unit-list__row">
-                <td class="org-unit-list__code">{{ unit.code }}</td>
-                <td>{{ unit.name }}</td>
-                <td>{{ orgUnitTypeLabel(unit.type) }}</td>
-                <td>{{ unit.parentName || ('orgUnits.list.rootPlaceholder' | translate) }}</td>
-                <td>{{ unit.costCenterName || '—' }}</td>
-                <td>
-                  <p-tag
-                    [severity]="unit.isActive ? 'success' : 'secondary'"
-                    [value]="(unit.isActive ? 'common.active' : 'common.inactive') | translate"
-                  />
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr><td colspan="6" class="org-unit-list__loading">{{ 'orgUnits.list.noResults' | translate }}</td></tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
         }
       </div>
 
@@ -173,6 +153,18 @@ export class OrgUnitListPage {
   protected readonly orgUnitTypes = computed(() => {
     this.translate.currentLang();
     return ORG_UNIT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`orgUnits.types.${t.translationKey}`) }));
+  });
+
+  protected readonly columns = computed<DataTableColumn<OrgUnit>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.orgUnitTypeLabel(row.type) },
+      { key: 'parent', header: this.translate.instant('orgUnits.list.parent'), cell: (row) => row.parentName || this.translate.instant('orgUnits.list.rootPlaceholder') },
+      { key: 'costCenter', header: this.translate.instant('orgUnits.list.costCenter'), cell: (row) => row.costCenterName || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
   });
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
