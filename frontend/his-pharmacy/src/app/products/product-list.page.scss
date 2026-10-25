@@ -4,23 +4,6 @@
   @include page.shell;
 }
 
-.product-list__header {
-  @include page.page-header;
-}
-
-.product-list__subtitle {
-  @include page.page-subtitle;
-}
-
-.product-list__filters {
-  @include page.filter-bar;
-}
-
-.product-list__search {
-  display: block;
-  min-width: 20rem;
-}
-
 .product-list__toggle,
 .product-list__check {
   display: flex;
@@ -72,12 +55,6 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--gl-space-2);
-}
-
-.product-list__empty {
-  padding: var(--gl-space-8);
-  text-align: center;
-  color: var(--gl-color-text-muted);
 }
 
 .product-list__section {

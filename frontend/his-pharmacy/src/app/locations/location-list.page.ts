@@ -1,7 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
-import { AppShellLayoutComponent, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -11,7 +20,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { PharmacyLocation, PharmacyServiceType, SavePharmacyLocationRequest } from './location.models';
@@ -44,12 +52,13 @@ const SERVICE_TYPES: PharmacyServiceType[] = [
     AutoCompleteModule,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     InputNumberModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -61,16 +70,6 @@ const SERVICE_TYPES: PharmacyServiceType[] = [
       </div>
 
       <div class="locations">
-        <header class="locations__header">
-          <div>
-            <h1>{{ 'locations.title' | translate }}</h1>
-            <p class="locations__subtitle">{{ 'locations.subtitle' | translate }}</p>
-          </div>
-          @if (canWrite()) {
-            <p-button icon="pi pi-plus" [label]="'locations.newButton' | translate" (onClick)="openNew()" />
-          }
-        </header>
-
         <p-dialog
           [(visible)]="dialogVisible"
           (onHide)="resetForm()"
@@ -183,71 +182,47 @@ const SERVICE_TYPES: PharmacyServiceType[] = [
           </form>
         </p-dialog>
 
-        <p-table [value]="locations()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'common.code' | translate }}</th>
-              <th>{{ 'common.name' | translate }}</th>
-              <th>{{ 'locations.serviceType' | translate }}</th>
-              <th>{{ 'locations.warehouse' | translate }}</th>
-              <th>{{ 'locations.hours' | translate }}</th>
-              <th>{{ 'locations.capabilities' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="locations()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'locations.title' | translate"
+          [description]="'locations.subtitle' | translate"
+          [editable]="canWrite()"
+          (edit)="startEdit($event)"
+          [rowActions]="rowActions()"
+        >
+          @if (canWrite()) {
+            <p-button toolbar-actions icon="pi pi-plus" [label]="'locations.newButton' | translate" (onClick)="openNew()" />
+          }
+          <ng-template glCell="name" let-location>
+            {{ location.nameEn | localizedName: location.nameAr }}
           </ng-template>
-          <ng-template #body let-location>
-            <tr>
-              <td>{{ location.code }}</td>
-              <td>{{ location.nameEn | localizedName: location.nameAr }}</td>
-              <td>{{ 'locations.serviceTypes.' + location.serviceType | translate }}</td>
-              <td>{{ location.warehouseName | localizedName: location.warehouseArabicName }}</td>
-              <td>
-                @if (location.operatesAroundTheClock) {
-                  {{ 'locations.aroundTheClock' | translate }}
-                } @else if (location.opensAt && location.closesAt) {
-                  {{ location.opensAt }} – {{ location.closesAt }}
-                } @else {
-                  <span class="locations__meta">—</span>
-                }
-              </td>
-              <td>
-                <div class="locations__capabilities">
-                  @if (location.allowsControlledDrugs) {
-                    <p-tag severity="danger" [value]="'locations.controlledShort' | translate" />
-                  }
-                  @if (location.allowsHazardous) {
-                    <p-tag severity="warn" [value]="'locations.hazardousShort' | translate" />
-                  }
-                  @if (location.allowsCompounding) {
-                    <p-tag severity="info" [value]="'locations.compoundingShort' | translate" />
-                  }
-                </div>
-              </td>
-              <td>
-                <p-tag
-                  [severity]="location.isActive ? 'success' : 'secondary'"
-                  [value]="(location.isActive ? 'common.active' : 'common.inactive') | translate"
-                />
-              </td>
-              <td>
-                @if (canWrite()) {
-                  <p-button icon="pi pi-pencil" [text]="true" [ariaLabel]="'common.edit' | translate" (onClick)="startEdit(location)" />
-                  <p-button
-                    [text]="true"
-                    [label]="(location.isActive ? 'common.deactivate' : 'common.activate') | translate"
-                    (onClick)="toggleActive(location)"
-                  />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="warehouse" let-location>
+            {{ location.warehouseName | localizedName: location.warehouseArabicName }}
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="8" class="locations__empty">{{ 'locations.empty' | translate }}</td>
-            </tr>
+          <ng-template glCell="capabilities" let-location>
+            <div class="locations__capabilities">
+              @if (location.allowsControlledDrugs) {
+                <p-tag severity="danger" [value]="'locations.controlledShort' | translate" />
+              }
+              @if (location.allowsHazardous) {
+                <p-tag severity="warn" [value]="'locations.hazardousShort' | translate" />
+              }
+              @if (location.allowsCompounding) {
+                <p-tag severity="info" [value]="'locations.compoundingShort' | translate" />
+              }
+            </div>
           </ng-template>
-        </p-table>
+          <ng-template glCell="status" let-location>
+            <p-tag
+              [severity]="location.isActive ? 'success' : 'secondary'"
+              [value]="(location.isActive ? 'common.active' : 'common.inactive') | translate"
+            />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -289,6 +264,47 @@ export class LocationListPage {
   protected readonly serviceTypeOptions = computed(() => {
     this.translate.currentLang();
     return SERVICE_TYPES.map((value) => ({ value, label: this.translate.instant(`locations.serviceTypes.${value}`) }));
+  });
+
+  protected readonly columns = computed<DataTableColumn<PharmacyLocation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), exportable: false },
+      { key: 'serviceType', header: this.translate.instant('locations.serviceType'), cell: (row) => this.translate.instant('locations.serviceTypes.' + row.serviceType) },
+      { key: 'warehouse', header: this.translate.instant('locations.warehouse'), exportable: false },
+      {
+        key: 'hours',
+        header: this.translate.instant('locations.hours'),
+        cell: (row) =>
+          row.operatesAroundTheClock
+            ? this.translate.instant('locations.aroundTheClock')
+            : row.opensAt && row.closesAt
+              ? `${row.opensAt} – ${row.closesAt}`
+              : '—',
+      },
+      { key: 'capabilities', header: this.translate.instant('locations.capabilities'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<PharmacyLocation>[]>(() => {
+    this.translate.currentLang();
+    if (!this.canWrite()) return [];
+    return [
+      {
+        icon: 'pi pi-check-circle',
+        label: this.translate.instant('common.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
   });
 
   constructor() {

@@ -1,12 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
@@ -32,11 +39,13 @@ import { PharmacyCredentialsService } from './credentials.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     FormsModule,
     InputTextModule,
     MessageModule,
     PharmacyNavComponent,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -47,13 +56,26 @@ import { PharmacyCredentialsService } from './credentials.service';
       </div>
 
       <div class="credentials">
-        <header class="credentials__header">
-          <div>
-            <h1>{{ 'credentials.title' | translate }}</h1>
-            <p class="credentials__subtitle">{{ 'credentials.subtitle' | translate }}</p>
-          </div>
+        @if (error(); as message) {
+          <p-message severity="error" [closable]="false">{{ message }}</p-message>
+        }
 
-          <div class="credentials__controls">
+        <p-message severity="info" [closable]="false">{{ 'credentials.notice' | translate }}</p-message>
+
+        <gl-data-table
+          [items]="rows()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'appUserId'"
+          [title]="'credentials.title' | translate"
+          [description]="'credentials.subtitle' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="setBlockedOnly(false)"
+        >
+          <p-button toolbar-actions icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
+          <ng-template glFilters>
             <p-checkbox
               inputId="blocked-only"
               [binary]="true"
@@ -61,97 +83,65 @@ import { PharmacyCredentialsService } from './credentials.service';
               (ngModelChange)="setBlockedOnly($event)"
             />
             <label for="blocked-only">{{ 'credentials.blockedOnly' | translate }}</label>
-            <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
-          </div>
-        </header>
-
-        @if (error(); as message) {
-          <p-message severity="error" [closable]="false">{{ message }}</p-message>
-        }
-
-        <p-message severity="info" [closable]="false">{{ 'credentials.notice' | translate }}</p-message>
-
-        <p-table [value]="rows()" dataKey="appUserId" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'credentials.person' | translate }}</th>
-              <th>{{ 'credentials.licence' | translate }}</th>
-              <th>{{ 'credentials.expiry' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
           </ng-template>
-
-          <ng-template #body let-row>
-            <tr>
-              <td>{{ row.userName }}</td>
-              <td>
-                {{ row.credentialNumber ?? ('credentials.noLicence' | translate) }}
-                @if (row.issuingAuthority) {
-                  <div class="credentials__meta">{{ row.issuingAuthority }}</div>
-                }
-              </td>
-              <td>{{ row.expiryDate ?? '—' }}</td>
-              <td>
-                <p-tag [severity]="toneOf(row)" [value]="'credentials.states.' + stateOf(row) | translate" />
-                @if (row.blockingReason) {
-                  <div class="credentials__meta">
-                    {{ 'credentials.reasons.' + row.blockingReason | translate }}
-                    @if (row.suspendedFrom) {
-                      · {{ row.suspendedFrom }}
-                    }
-                  </div>
-                }
-                @if (row.suspensionNote) {
-                  <div class="credentials__meta">{{ row.suspensionNote }}</div>
-                }
-              </td>
-              <td>
-                @if (canGovern()) {
-                  @if (liftableOf(row)) {
-                    <input
-                      pInputText
-                      [id]="'reason-' + row.appUserId"
-                      [ngModel]="reasons[row.appUserId] ?? ''"
-                      (ngModelChange)="reasons[row.appUserId] = $event"
-                      [placeholder]="'credentials.liftReason' | translate"
-                    />
-                    <p-button
-                      size="small"
-                      [label]="'credentials.lift' | translate"
-                      [disabled]="!reasons[row.appUserId]?.trim()"
-                      (onClick)="lift(row)"
-                    />
-                  } @else if (!row.isBlocked) {
-                    <input
-                      pInputText
-                      [id]="'suspend-' + row.appUserId"
-                      [ngModel]="reasons[row.appUserId] ?? ''"
-                      (ngModelChange)="reasons[row.appUserId] = $event"
-                      [placeholder]="'credentials.suspendReason' | translate"
-                    />
-                    <p-button
-                      size="small"
-                      severity="danger"
-                      [text]="true"
-                      [label]="'credentials.suspend' | translate"
-                      [disabled]="!reasons[row.appUserId]?.trim()"
-                      (onClick)="suspend(row)"
-                    />
-                  } @else {
-                    <span class="credentials__meta">{{ 'credentials.fixInHr' | translate }}</span>
-                  }
-                }
-              </td>
-            </tr>
+          <ng-template glCell="licence" let-row>
+            {{ row.credentialNumber ?? ('credentials.noLicence' | translate) }}
+            @if (row.issuingAuthority) {
+              <div class="credentials__meta">{{ row.issuingAuthority }}</div>
+            }
           </ng-template>
-
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="5">{{ 'credentials.empty' | translate }}</td>
-            </tr>
+          <ng-template glCell="status" let-row>
+            <p-tag [severity]="toneOf(row)" [value]="'credentials.states.' + stateOf(row) | translate" />
+            @if (row.blockingReason) {
+              <div class="credentials__meta">
+                {{ 'credentials.reasons.' + row.blockingReason | translate }}
+                @if (row.suspendedFrom) {
+                  · {{ row.suspendedFrom }}
+                }
+              </div>
+            }
+            @if (row.suspensionNote) {
+              <div class="credentials__meta">{{ row.suspensionNote }}</div>
+            }
           </ng-template>
-        </p-table>
+          <ng-template glCell="actions" let-row>
+            @if (canGovern()) {
+              @if (liftableOf(row)) {
+                <input
+                  pInputText
+                  [id]="'reason-' + row.appUserId"
+                  [ngModel]="reasons[row.appUserId] ?? ''"
+                  (ngModelChange)="reasons[row.appUserId] = $event"
+                  [placeholder]="'credentials.liftReason' | translate"
+                />
+                <p-button
+                  size="small"
+                  [label]="'credentials.lift' | translate"
+                  [disabled]="!reasons[row.appUserId]?.trim()"
+                  (onClick)="lift(row)"
+                />
+              } @else if (!row.isBlocked) {
+                <input
+                  pInputText
+                  [id]="'suspend-' + row.appUserId"
+                  [ngModel]="reasons[row.appUserId] ?? ''"
+                  (ngModelChange)="reasons[row.appUserId] = $event"
+                  [placeholder]="'credentials.suspendReason' | translate"
+                />
+                <p-button
+                  size="small"
+                  severity="danger"
+                  [text]="true"
+                  [label]="'credentials.suspend' | translate"
+                  [disabled]="!reasons[row.appUserId]?.trim()"
+                  (onClick)="suspend(row)"
+                />
+              } @else {
+                <span class="credentials__meta">{{ 'credentials.fixInHr' | translate }}</span>
+              }
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -175,6 +165,19 @@ export class PharmacyCredentialsPage {
   protected readonly toneOf = credentialTone;
   protected readonly stateOf = credentialState;
   protected readonly liftableOf = canLift;
+
+  protected readonly activeFilterSummary = computed(() => (this.blockedOnly() ? [this.translate.instant('credentials.blockedOnly')] : []));
+
+  protected readonly columns = computed<DataTableColumn<PharmacyCredentialStatus>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'person', header: this.translate.instant('credentials.person'), alwaysVisible: true, cell: (row) => row.userName },
+      { key: 'licence', header: this.translate.instant('credentials.licence'), exportable: false },
+      { key: 'expiry', header: this.translate.instant('credentials.expiry'), cell: (row) => row.expiryDate ?? '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'actions', header: this.translate.instant('common.actions'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();

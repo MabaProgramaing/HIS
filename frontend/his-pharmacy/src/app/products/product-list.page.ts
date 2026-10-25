@@ -5,21 +5,23 @@ import {
   AppShellLayoutComponent,
   AutocompleteComponent,
   ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
   LocalizedNamePipe,
   PermissionService,
   ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
 } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { MedicationConceptLookup } from '../medications/medication.models';
 import { MedicationPickerComponent } from '../shared/medication-picker.component';
@@ -50,13 +52,13 @@ function unitOption(id: string | null, name: string | null): PharmacyUnitOfMeasu
     AutoCompleteModule,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     DialogModule,
-    IconFieldModule,
-    InputIconModule,
     InputNumberModule,
     InputTextModule,
     MessageModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -68,33 +70,6 @@ function unitOption(id: string | null, name: string | null): PharmacyUnitOfMeasu
       </div>
 
       <div class="product-list">
-        <header class="product-list__header">
-          <div>
-            <h1>{{ 'products.title' | translate }}</h1>
-            <p class="product-list__subtitle">{{ 'products.subtitle' | translate }}</p>
-          </div>
-          @if (canWrite()) {
-            <p-button icon="pi pi-plus" [label]="'products.newButton' | translate" (onClick)="openNew()" />
-          }
-        </header>
-
-        <div class="product-list__filters">
-          <p-iconfield class="product-list__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'products.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
-            />
-          </p-iconfield>
-
-          <label class="product-list__toggle" for="product-show-inactive">
-            <p-checkbox inputId="product-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" />
-            {{ 'common.showInactive' | translate }}
-          </label>
-        </div>
-
         <p-dialog
           [(visible)]="dialogVisible"
           (onHide)="resetForm()"
@@ -337,80 +312,60 @@ function unitOption(id: string | null, name: string | null): PharmacyUnitOfMeasu
           </form>
         </p-dialog>
 
-        <p-table [value]="products()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'common.code' | translate }}</th>
-              <th>{{ 'products.brand' | translate }}</th>
-              <th>{{ 'products.medication' | translate }}</th>
-              <th>{{ 'products.inventoryItem' | translate }}</th>
-              <th>{{ 'products.packSize' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="products()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'products.title' | translate"
+          [description]="'products.subtitle' | translate"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="showInactive.set(false); load()"
+          [editable]="canWrite()"
+          (edit)="startEdit($event)"
+          [rowActions]="rowActions()"
+        >
+          @if (canWrite()) {
+            <p-button toolbar-actions icon="pi pi-plus" [label]="'products.newButton' | translate" (onClick)="openNew()" />
+          }
+          <ng-template glFilters>
+            <label class="product-list__toggle" for="product-show-inactive">
+              <p-checkbox inputId="product-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" />
+              {{ 'common.showInactive' | translate }}
+            </label>
           </ng-template>
-          <ng-template #body let-product>
-            <tr>
-              <td>{{ product.code }}</td>
-              <td>
-                {{ product.brandNameEn | localizedName: product.brandNameAr }}
-                @if (product.isPreferred) {
-                  <p-tag severity="info" [value]="'products.preferredShort' | translate" />
-                }
-                @if (product.preferredFacilityIds.length > 0) {
-                  <p-tag severity="secondary" [value]="'products.preferredAtCount' | translate: { count: product.preferredFacilityIds.length }" />
-                }
-              </td>
-              <td>{{ product.medicationGenericName }} {{ product.medicationStrength }}</td>
-              <td>
-                {{ product.inventoryItemName }}
-                <div class="product-list__trace">
-                  @if (product.inventoryLotTracked) {
-                    <p-tag severity="success" [value]="'products.lotTracked' | translate" />
-                  }
-                  @if (product.inventoryExpiryTracked) {
-                    <p-tag severity="success" [value]="'products.expiryTracked' | translate" />
-                  }
-                </div>
-              </td>
-              <td>
-                {{ product.unitsPerPackage }}
-                @if (product.dispensingUnitName) {
-                  {{ product.dispensingUnitName }}
-                }
-                @if (product.packageUnitName) {
-                  / {{ product.packageUnitName }}
-                }
-                @if (product.administrationUnitName) {
-                  <div class="product-list__meta">
-                    {{ product.administrationUnitsPerDispensingUnit }} {{ product.administrationUnitName }} / {{ product.dispensingUnitName }}
-                  </div>
-                }
-              </td>
-              <td>
-                <p-tag
-                  [severity]="product.isActive ? 'success' : 'secondary'"
-                  [value]="(product.isActive ? 'common.active' : 'common.inactive') | translate"
-                />
-              </td>
-              <td>
-                @if (canWrite()) {
-                  <p-button icon="pi pi-pencil" [text]="true" [ariaLabel]="'common.edit' | translate" (onClick)="startEdit(product)" />
-                  <p-button
-                    [text]="true"
-                    [label]="(product.isActive ? 'common.deactivate' : 'common.activate') | translate"
-                    (onClick)="toggleActive(product)"
-                  />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="brand" let-product>
+            {{ product.brandNameEn | localizedName: product.brandNameAr }}
+            @if (product.isPreferred) {
+              <p-tag severity="info" [value]="'products.preferredShort' | translate" />
+            }
+            @if (product.preferredFacilityIds.length > 0) {
+              <p-tag severity="secondary" [value]="'products.preferredAtCount' | translate: { count: product.preferredFacilityIds.length }" />
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7" class="product-list__empty">{{ 'products.empty' | translate }}</td>
-            </tr>
+          <ng-template glCell="inventoryItem" let-product>
+            {{ product.inventoryItemName }}
+            <div class="product-list__trace">
+              @if (product.inventoryLotTracked) {
+                <p-tag severity="success" [value]="'products.lotTracked' | translate" />
+              }
+              @if (product.inventoryExpiryTracked) {
+                <p-tag severity="success" [value]="'products.expiryTracked' | translate" />
+              }
+            </div>
           </ng-template>
-        </p-table>
+          <ng-template glCell="status" let-product>
+            <p-tag
+              [severity]="product.isActive ? 'success' : 'secondary'"
+              [value]="(product.isActive ? 'common.active' : 'common.inactive') | translate"
+            />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -457,6 +412,51 @@ export class ProductListPage {
   protected readonly preferredFacilities = signal<PharmacyFacility[]>([]);
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('pharmacy:products:write'));
+
+  protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
+
+  protected readonly columns = computed<DataTableColumn<MedicationProduct>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'brand', header: this.translate.instant('products.brand'), exportable: false },
+      { key: 'medication', header: this.translate.instant('products.medication'), cell: (row) => `${row.medicationGenericName} ${row.medicationStrength}` },
+      { key: 'inventoryItem', header: this.translate.instant('products.inventoryItem'), exportable: false },
+      {
+        key: 'packSize',
+        header: this.translate.instant('products.packSize'),
+        cell: (row) => {
+          const parts = [String(row.unitsPerPackage)];
+          if (row.dispensingUnitName) parts.push(row.dispensingUnitName);
+          if (row.packageUnitName) parts.push('/ ' + row.packageUnitName);
+          if (row.administrationUnitName) {
+            parts.push(`(${row.administrationUnitsPerDispensingUnit} ${row.administrationUnitName} / ${row.dispensingUnitName})`);
+          }
+          return parts.join(' ');
+        },
+      },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<MedicationProduct>[]>(() => {
+    this.translate.currentLang();
+    if (!this.canWrite()) return [];
+    return [
+      {
+        icon: 'pi pi-check-circle',
+        label: this.translate.instant('common.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
+  });
 
   private readonly searchChanged = new Subject<string>();
 
@@ -764,7 +764,7 @@ export class ProductListPage {
     });
   }
 
-  private load(): void {
+  protected load(): void {
     this.loading.set(true);
     this.productService
       .list({ search: this.search() || null, isActive: this.showInactive() ? undefined : true })

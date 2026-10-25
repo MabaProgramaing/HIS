@@ -4,23 +4,6 @@
   @include page.shell;
 }
 
-.medication-list__header {
-  @include page.page-header;
-}
-
-.medication-list__subtitle {
-  @include page.page-subtitle;
-}
-
-.medication-list__filters {
-  @include page.filter-bar;
-}
-
-.medication-list__search {
-  display: block;
-  min-width: 20rem;
-}
-
 .medication-list__toggle {
   display: flex;
   align-items: center;
@@ -38,8 +21,3 @@
   color: var(--gl-color-text-muted);
 }
 
-.medication-list__empty {
-  padding: var(--gl-space-8);
-  text-align: center;
-  color: var(--gl-color-text-muted);
-}
