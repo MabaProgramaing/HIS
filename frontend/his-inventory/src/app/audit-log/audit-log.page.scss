@@ -12,10 +12,6 @@
   @include page.page-subtitle;
 }
 
-.audit-log__filters {
-  @include page.filter-bar;
-}
-
 .audit-log__filter-field {
   display: flex;
   flex-direction: column;
@@ -26,11 +22,6 @@
 .audit-log__filter-label {
   font-weight: 600;
   color: var(--gl-color-text-muted);
-}
-
-.audit-log__card {
-  @include page.card;
-  overflow: hidden;
 }
 
 .audit-log__action {
@@ -56,9 +47,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.audit-log__detail-row td {
-  padding-block-start: 0;
-  border-block-start: none;
+.audit-log__detail {
+  margin-block-start: var(--gl-space-2);
 }
 
 .audit-log__json {

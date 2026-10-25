@@ -1,14 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LocalizedNamePipe, StockCodePipe, ToastService } from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, LocalizedNamePipe, StockCodePipe,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { ExpiringStockLine, ExpiringStockReport } from '../ledger/ledger.models';
@@ -21,18 +20,18 @@ import { WarehouseService } from '../warehouses/warehouse.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     InventoryPageComponent,
-    DatePipe,
     FormsModule,
-    IconFieldModule,
-    InputIconModule,
-    InputTextModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
     StockCodePipe,
   ],
+  // DatePipe is used from the `columns()` cell callback now (not the template).
+  providers: [DatePipe],
   template: `
     <his-inventory-page [title]="'expiringStock.title' | translate"
       [subtitle]="'expiringStock.subtitle' | translate"
@@ -48,77 +47,47 @@ import { WarehouseService } from '../warehouses/warehouse.service';
           </div>
         </div>
 
-        <div class="expiring-stock__filters">
-          <p-iconfield class="expiring-stock__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'expiringStock.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
+        <gl-data-table
+          [items]="report()?.lines ?? []"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'lotNumber'"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFiltersPanel()"
+        >
+          <ng-template glFilters>
+            <p-select
+              [options]="warehouseOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="warehouseId()"
+              (ngModelChange)="onWarehouseChange($event)"
+              [placeholder]="'stockOverview.allWarehouses' | translate"
             />
-          </p-iconfield>
 
-          <p-select
-            [options]="warehouseOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="warehouseId()"
-            (ngModelChange)="onWarehouseChange($event)"
-            [placeholder]="'stockOverview.allWarehouses' | translate"
-          />
+            <p-select
+              [options]="withinDaysOptions"
+              optionLabel="label"
+              optionValue="value"
+              [ngModel]="withinDays()"
+              (ngModelChange)="onWithinDaysChange($event)"
+            />
+          </ng-template>
 
-          <p-select
-            [options]="withinDaysOptions"
-            optionLabel="label"
-            optionValue="value"
-            [ngModel]="withinDays()"
-            (ngModelChange)="onWithinDaysChange($event)"
-          />
-        </div>
+          <ng-template glCell="item" let-line>
+            <span class="expiring-stock__code">{{ line.warehouseCode | glStockCode: line.itemCode }}</span>
+            <span class="expiring-stock__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+          </ng-template>
 
-        <div class="expiring-stock__card">
-          <p-table [value]="report()?.lines ?? []" [loading]="loading()" dataKey="lotNumber" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'expiringStock.lotNumber' | translate }}</th>
-                <th>{{ 'expiringStock.expiryDate' | translate }}</th>
-                <th>{{ 'expiringStock.daysLeft' | translate }}</th>
-                <th class="inventory-numeric">{{ 'stockOverview.columnOnHand' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>
-                  <span class="expiring-stock__code">{{ line.warehouseCode | glStockCode: line.itemCode }}</span>
-                  <span class="expiring-stock__item-name">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                </td>
-                <td>{{ line.warehouseCode }} — {{ line.warehouseName | localizedName: line.warehouseArabicName }}</td>
-                <td class="inventory-identifier">{{ line.lotNumber || '—' }}</td>
-                <td>{{ line.expiryDate | date: 'mediumDate' }}</td>
-                <td>
-                  <p-tag [severity]="daysLeftSeverity(line)" [value]="daysLeftLabel(line)" />
-                </td>
-                <td class="inventory-numeric">{{ line.quantityOnHand }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'expiringStock.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">
-                      {{ 'expiringStock.emptySubtitle' | translate }}
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
-        </div>
+          <ng-template glCell="daysLeft" let-line>
+            <p-tag [severity]="daysLeftSeverity(line)" [value]="daysLeftLabel(line)" />
+          </ng-template>
+        </gl-data-table>
       </his-inventory-page>
   `,
   styleUrl: './expiring-stock.page.scss',
@@ -128,6 +97,7 @@ export class ExpiringStockPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
 
   protected readonly withinDaysOptions = [
     { label: this.translate.instant('expiringStock.next30Days'), value: 30 },
@@ -145,7 +115,42 @@ export class ExpiringStockPage {
     { label: this.translate.instant('stockOverview.allWarehouses'), value: null },
   ]);
 
-  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+  protected readonly columns = computed<DataTableColumn<ExpiringStockLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true, exportable: false },
+      {
+        key: 'warehouse',
+        header: this.translate.instant('common.warehouse'),
+        cell: (row) => `${row.warehouseCode} — ${row.warehouseName}`,
+      },
+      { key: 'lotNumber', header: this.translate.instant('expiringStock.lotNumber'), cell: (row) => row.lotNumber || '—' },
+      {
+        key: 'expiryDate',
+        header: this.translate.instant('expiringStock.expiryDate'),
+        cell: (row) => this.datePipe.transform(row.expiryDate, 'mediumDate') ?? '',
+      },
+      { key: 'daysLeft', header: this.translate.instant('expiringStock.daysLeft'), exportable: false },
+      { key: 'quantityOnHand', header: this.translate.instant('stockOverview.columnOnHand'), cell: (row) => String(row.quantityOnHand) },
+    ];
+  });
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    const warehouseId = this.warehouseId();
+    if (warehouseId) {
+      const option = this.warehouseOptions().find((o) => o.value === warehouseId);
+      if (option) summary.push(option.label);
+    }
+    summary.push(this.withinDaysOptions.find((o) => o.value === this.withinDays())?.label ?? '');
+    return summary.filter(Boolean);
+  });
+
+  protected clearFiltersPanel(): void {
+    this.warehouseId.set(null);
+    this.withinDays.set(90);
+    this.load();
+  }
 
   constructor() {
     // A dashboard tile (HIS-061) arrives with the window it promised in the URL.
@@ -185,9 +190,9 @@ export class ExpiringStockPage {
   }
 
   protected onSearchChange(value: string): void {
+    // gl-data-table's own search box already debounces before emitting this.
     this.search.set(value);
-    clearTimeout(this.searchDebounce);
-    this.searchDebounce = setTimeout(() => this.load(), 300);
+    this.load();
   }
 
   protected onWarehouseChange(warehouseId: string | null): void {
