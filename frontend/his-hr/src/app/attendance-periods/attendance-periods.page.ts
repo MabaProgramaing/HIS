@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -22,7 +23,7 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
 @Component({
   selector: 'his-hr-attendance-periods-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, DataTableComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -58,29 +59,15 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'attendancePeriods.listTitle' | translate }}</h2>
-
-            <p-table [value]="periods()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.facility' | translate }}</th>
-                  <th>{{ 'attendancePeriods.columns.start' | translate }}</th>
-                  <th>{{ 'attendancePeriods.columns.end' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-p>
-                <tr (click)="open(p)" class="master-data-page__row">
-                  <td>{{ p.facilityName }}</td>
-                  <td>{{ p.periodStart }}</td>
-                  <td>{{ p.periodEnd }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(p.status)">{{ statusLabel(p.status) }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">{{ 'attendancePeriods.empty' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table
+              [items]="periods()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'attendancePeriods.listTitle' | translate"
+              (rowClick)="open($event)"
+            />
           </section>
         </div>
       </div>
@@ -105,6 +92,16 @@ export class AttendancePeriodsPage {
     facilityId: [null as string | null, Validators.required],
     periodStart: ['', Validators.required],
     periodEnd: ['', Validators.required],
+  });
+
+  protected readonly columns = computed<DataTableColumn<AttendancePeriod>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'facility', header: this.translate.instant('common.facility'), alwaysVisible: true, cell: (row) => row.facilityName },
+      { key: 'start', header: this.translate.instant('attendancePeriods.columns.start'), cell: (row) => row.periodStart },
+      { key: 'end', header: this.translate.instant('attendancePeriods.columns.end'), cell: (row) => row.periodEnd },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabel(row.status) },
+    ];
   });
 
   constructor() {

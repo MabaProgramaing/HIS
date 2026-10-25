@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, DataTableComponent, DataTableFiltersDirective, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { POTENTIAL_RATINGS, READINESS_LEVELS, RISK_LEVELS, SuccessionCandidate } from './succession-plans.models';
 import { SuccessionPlanService } from './succession-plans.service';
@@ -11,7 +12,7 @@ import { SuccessionPlanService } from './succession-plans.service';
 @Component({
   selector: 'his-hr-talent-pool-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, FormsModule, SelectModule, DataTableComponent, DataTableFiltersDirective, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -19,10 +20,17 @@ import { SuccessionPlanService } from './succession-plans.service';
       </div>
 
       <div class="master-data-page">
-        <h1>{{ 'successionPlans.talentPool.title' | translate }}</h1>
-
-        <section class="master-data-page__card">
-          <div class="eval-page__row">
+        <gl-data-table
+          [items]="candidates()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'employeeName'"
+          [title]="'successionPlans.talentPool.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFilters()"
+        >
+          <ng-template glFilters>
             <label class="master-data-page__field" for="talent-readiness-filter">
               {{ 'successionPlans.fields.readiness' | translate }}
               <p-select
@@ -65,34 +73,8 @@ import { SuccessionPlanService } from './succession-plans.service';
                 fluid
               />
             </label>
-          </div>
-
-          <p-table [value]="candidates()" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'successionPlans.fields.employee' | translate }}</th>
-                <th>{{ 'successionPlans.fields.position' | translate }}</th>
-                <th>{{ 'successionPlans.fields.readiness' | translate }}</th>
-                <th>{{ 'successionPlans.fields.potential' | translate }}</th>
-                <th>{{ 'successionPlans.fields.retentionRisk' | translate }}</th>
-                <th>{{ 'successionPlans.fields.developmentNeeds' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-c>
-              <tr>
-                <td>{{ c.employeeName }}</td>
-                <td>{{ c.positionCode }}</td>
-                <td>{{ readinessLevelLabel(c.readinessLevel) }}</td>
-                <td>{{ potentialRatingLabel(c.potentialRating) }}</td>
-                <td>{{ riskLevelLabel(c.retentionRisk) }}</td>
-                <td>{{ c.developmentNeeds ?? '—' }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr><td colspan="6" class="master-data-page__empty">{{ 'successionPlans.talentPool.empty' | translate }}</td></tr>
-            </ng-template>
-          </p-table>
-        </section>
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -121,7 +103,38 @@ export class TalentPoolPage {
   protected potentialFilter: number | null = null;
   protected retentionRiskFilter: number | null = null;
 
+  protected readonly activeFilterSummary = computed(() => {
+    this.translate.currentLang();
+    const summary: string[] = [];
+    const readiness = this.readinessLevels().find((r) => r.value === this.readinessFilter);
+    const potential = this.potentialRatings().find((r) => r.value === this.potentialFilter);
+    const risk = this.riskLevels().find((r) => r.value === this.retentionRiskFilter);
+    if (readiness) summary.push(readiness.label);
+    if (potential) summary.push(potential.label);
+    if (risk) summary.push(risk.label);
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<SuccessionCandidate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('successionPlans.fields.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'position', header: this.translate.instant('successionPlans.fields.position'), cell: (row) => row.positionCode },
+      { key: 'readiness', header: this.translate.instant('successionPlans.fields.readiness'), cell: (row) => this.readinessLevelLabel(row.readinessLevel) },
+      { key: 'potential', header: this.translate.instant('successionPlans.fields.potential'), cell: (row) => this.potentialRatingLabel(row.potentialRating) },
+      { key: 'retentionRisk', header: this.translate.instant('successionPlans.fields.retentionRisk'), cell: (row) => this.riskLevelLabel(row.retentionRisk) },
+      { key: 'developmentNeeds', header: this.translate.instant('successionPlans.fields.developmentNeeds'), cell: (row) => row.developmentNeeds ?? '—' },
+    ];
+  });
+
   constructor() {
+    this.load();
+  }
+
+  protected clearFilters(): void {
+    this.readinessFilter = null;
+    this.potentialFilter = null;
+    this.retentionRiskFilter = null;
     this.load();
   }
 
