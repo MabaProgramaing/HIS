@@ -1,15 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import {ConfirmDialogService, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, PermissionService, ToastService,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -28,12 +29,13 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
     InventoryPageComponent,
     InventoryFormDialogComponent,
     ButtonModule,
-    CardModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
@@ -88,80 +90,41 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 </div>
               </his-inventory-form-dialog>
 
-              <p-card>
-                <ng-template #header>
-                  <div class="master-data-page__card-header">
-                    <span class="master-data-page__card-title">{{ 'itemMasterData.tabCategories' | translate }}</span>
-                    <label class="inventory-checkbox" for="master-data-show-inactive-categories">
-                      <p-checkbox
-                        inputId="master-data-show-inactive-categories"
-                        [ngModel]="showInactiveCategories()"
-                        (ngModelChange)="toggleShowInactiveCategories()"
-                        [binary]="true"
-                      />
-                      {{ 'suppliers.list.showInactive' | translate }}
-                    </label>
-                  </div>
+              <gl-data-table
+                [items]="categories()"
+                [columns]="categoryColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'itemMasterData.tabCategories' | translate"
+                [searchable]="true"
+                [search]="categorySearch()"
+                (searchChange)="onCategorySearchChange($event)"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="categoryFilterSummary()"
+                (clearFilters)="showInactiveCategories.set(false); loadCategories()"
+                [rowActions]="categoryRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="inventory-checkbox" for="master-data-show-inactive-categories">
+                    <p-checkbox
+                      inputId="master-data-show-inactive-categories"
+                      [ngModel]="showInactiveCategories()"
+                      (ngModelChange)="toggleShowInactiveCategories()"
+                      [binary]="true"
+                    />
+                    {{ 'suppliers.list.showInactive' | translate }}
+                  </label>
                 </ng-template>
-
-                <p-iconfield class="master-data-page__search">
-                  <p-inputicon styleClass="pi pi-search" />
-                  <input
-                    pInputText
-                    [placeholder]="'itemMasterData.searchCategoriesPlaceholder' | translate"
-                    [ngModel]="categorySearch()"
-                    (ngModelChange)="onCategorySearchChange($event)"
-                    [ngModelOptions]="{ standalone: true }"
+                <ng-template glCell="arabicName" let-category>
+                  <span class="gl-rtl-field">{{ category.arabicName || '—' }}</span>
+                </ng-template>
+                <ng-template glCell="status" let-category>
+                  <p-tag
+                    [severity]="category.isActive ? 'success' : 'secondary'"
+                    [value]="category.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
                   />
-                </p-iconfield>
-
-                <p-table [value]="categories()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.code' | translate }}</th>
-                      <th>{{ 'itemMasterData.nameEn' | translate }}</th>
-                      <th>{{ 'itemMasterData.nameAr' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-category>
-                    <tr>
-                      <td class="master-data-page__code">{{ category.code }}</td>
-                      <td>{{ category.name }}</td>
-                      <td class="master-data-page__arabic gl-rtl-field">{{ category.arabicName || '—' }}</td>
-                      <td>
-                        <p-tag
-                          [severity]="category.isActive ? 'success' : 'secondary'"
-                          [value]="category.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
-                        />
-                      </td>
-                      <td class="master-data-page__actions-col">
-                        @if (permissionService.hasPermission('inventory:item-categories:write')) {
-                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditCategory(category)" />
-                          <p-button
-                            severity="secondary"
-                            [text]="true"
-                            [label]="(category.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
-                            (onClick)="toggleCategoryActive(category)"
-                          />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="5">
-                        <div class="master-data-page__empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-tag" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'itemMasterData.noCategoriesTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'itemMasterData.noCategoriesSubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </p-card>
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
 
             <p-tabpanel value="uom">
@@ -201,80 +164,41 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 </div>
               </his-inventory-form-dialog>
 
-              <p-card>
-                <ng-template #header>
-                  <div class="master-data-page__card-header">
-                    <span class="master-data-page__card-title">{{ 'itemMasterData.tabUom' | translate }}</span>
-                    <label class="inventory-checkbox" for="master-data-show-inactive-uom">
-                      <p-checkbox
-                        inputId="master-data-show-inactive-uom"
-                        [ngModel]="showInactiveUom()"
-                        (ngModelChange)="toggleShowInactiveUom()"
-                        [binary]="true"
-                      />
-                      {{ 'suppliers.list.showInactive' | translate }}
-                    </label>
-                  </div>
+              <gl-data-table
+                [items]="unitsOfMeasure()"
+                [columns]="uomColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'itemMasterData.tabUom' | translate"
+                [searchable]="true"
+                [search]="uomSearch()"
+                (searchChange)="onUomSearchChange($event)"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="uomFilterSummary()"
+                (clearFilters)="showInactiveUom.set(false); loadUnitsOfMeasure()"
+                [rowActions]="uomRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="inventory-checkbox" for="master-data-show-inactive-uom">
+                    <p-checkbox
+                      inputId="master-data-show-inactive-uom"
+                      [ngModel]="showInactiveUom()"
+                      (ngModelChange)="toggleShowInactiveUom()"
+                      [binary]="true"
+                    />
+                    {{ 'suppliers.list.showInactive' | translate }}
+                  </label>
                 </ng-template>
-
-                <p-iconfield class="master-data-page__search">
-                  <p-inputicon styleClass="pi pi-search" />
-                  <input
-                    pInputText
-                    [placeholder]="'itemMasterData.searchUomPlaceholder' | translate"
-                    [ngModel]="uomSearch()"
-                    (ngModelChange)="onUomSearchChange($event)"
-                    [ngModelOptions]="{ standalone: true }"
+                <ng-template glCell="arabicName" let-uom>
+                  <span class="gl-rtl-field">{{ uom.arabicName || '—' }}</span>
+                </ng-template>
+                <ng-template glCell="status" let-uom>
+                  <p-tag
+                    [severity]="uom.isActive ? 'success' : 'secondary'"
+                    [value]="uom.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
                   />
-                </p-iconfield>
-
-                <p-table [value]="unitsOfMeasure()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.code' | translate }}</th>
-                      <th>{{ 'itemMasterData.nameEn' | translate }}</th>
-                      <th>{{ 'itemMasterData.nameAr' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-uom>
-                    <tr>
-                      <td class="master-data-page__code">{{ uom.code }}</td>
-                      <td>{{ uom.name }}</td>
-                      <td class="master-data-page__arabic gl-rtl-field">{{ uom.arabicName || '—' }}</td>
-                      <td>
-                        <p-tag
-                          [severity]="uom.isActive ? 'success' : 'secondary'"
-                          [value]="uom.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
-                        />
-                      </td>
-                      <td class="master-data-page__actions-col">
-                        @if (permissionService.hasPermission('inventory:units-of-measure:write')) {
-                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditUom(uom)" />
-                          <p-button
-                            severity="secondary"
-                            [text]="true"
-                            [label]="(uom.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
-                            (onClick)="toggleUomActive(uom)"
-                          />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="5">
-                        <div class="master-data-page__empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-box" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'itemMasterData.noUomTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'itemMasterData.noUomSubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </p-card>
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
 
             <p-tabpanel value="tags">
@@ -309,78 +233,41 @@ type MasterDataTab = 'categories' | 'uom' | 'tags';
                 </div>
               </his-inventory-form-dialog>
 
-              <p-card>
-                <ng-template #header>
-                  <div class="master-data-page__card-header">
-                    <span class="master-data-page__card-title">{{ 'itemMasterData.tabTags' | translate }}</span>
-                    <label class="inventory-checkbox" for="master-data-show-inactive-tags">
-                      <p-checkbox
-                        inputId="master-data-show-inactive-tags"
-                        [ngModel]="showInactiveTags()"
-                        (ngModelChange)="toggleShowInactiveTags()"
-                        [binary]="true"
-                      />
-                      {{ 'suppliers.list.showInactive' | translate }}
-                    </label>
-                  </div>
+              <gl-data-table
+                [items]="tags()"
+                [columns]="tagColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'itemMasterData.tabTags' | translate"
+                [searchable]="true"
+                [search]="tagSearch()"
+                (searchChange)="onTagSearchChange($event)"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="tagFilterSummary()"
+                (clearFilters)="showInactiveTags.set(false); loadTags()"
+                [rowActions]="tagRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="inventory-checkbox" for="master-data-show-inactive-tags">
+                    <p-checkbox
+                      inputId="master-data-show-inactive-tags"
+                      [ngModel]="showInactiveTags()"
+                      (ngModelChange)="toggleShowInactiveTags()"
+                      [binary]="true"
+                    />
+                    {{ 'suppliers.list.showInactive' | translate }}
+                  </label>
                 </ng-template>
-
-                <p-iconfield class="master-data-page__search">
-                  <p-inputicon styleClass="pi pi-search" />
-                  <input
-                    pInputText
-                    [placeholder]="'itemMasterData.searchTagsPlaceholder' | translate"
-                    [ngModel]="tagSearch()"
-                    (ngModelChange)="onTagSearchChange($event)"
-                    [ngModelOptions]="{ standalone: true }"
+                <ng-template glCell="arabicName" let-tag>
+                  <span class="gl-rtl-field">{{ tag.arabicName || '—' }}</span>
+                </ng-template>
+                <ng-template glCell="status" let-tag>
+                  <p-tag
+                    [severity]="tag.isActive ? 'success' : 'secondary'"
+                    [value]="tag.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
                   />
-                </p-iconfield>
-
-                <p-table [value]="tags()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.name' | translate }}</th>
-                      <th>{{ 'common.arabicName' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-tag>
-                    <tr>
-                      <td>{{ tag.name }}</td>
-                      <td class="master-data-page__arabic gl-rtl-field">{{ tag.arabicName || '—' }}</td>
-                      <td>
-                        <p-tag
-                          [severity]="tag.isActive ? 'success' : 'secondary'"
-                          [value]="tag.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
-                        />
-                      </td>
-                      <td class="master-data-page__actions-col">
-                        @if (permissionService.hasPermission('inventory:item-tags:write')) {
-                          <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditTag(tag)" />
-                          <p-button
-                            severity="secondary"
-                            [text]="true"
-                            [label]="(tag.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
-                            (onClick)="toggleTagActive(tag)"
-                          />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="3">
-                        <div class="master-data-page__empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-tags" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'itemMasterData.noTagsTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'itemMasterData.noTagsSubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </p-card>
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -420,6 +307,104 @@ export class ItemMasterDataPage {
   private readonly categorySearchChanged = new Subject<string>();
   private readonly uomSearchChanged = new Subject<string>();
   private readonly tagSearchChanged = new Subject<string>();
+
+  protected readonly categoryColumns = computed<DataTableColumn<ItemCategory>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true },
+      { key: 'name', header: this.translate.instant('itemMasterData.nameEn') },
+      { key: 'arabicName', header: this.translate.instant('itemMasterData.nameAr') },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly uomColumns = computed<DataTableColumn<UnitOfMeasure>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true },
+      { key: 'name', header: this.translate.instant('itemMasterData.nameEn') },
+      { key: 'arabicName', header: this.translate.instant('itemMasterData.nameAr') },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly tagColumns = computed<DataTableColumn<ItemTag>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'name', header: this.translate.instant('common.name'), alwaysVisible: true },
+      { key: 'arabicName', header: this.translate.instant('common.arabicName') },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly categoryFilterSummary = computed(() =>
+    this.showInactiveCategories() ? [this.translate.instant('suppliers.list.showInactive')] : []);
+
+  protected readonly uomFilterSummary = computed(() =>
+    this.showInactiveUom() ? [this.translate.instant('suppliers.list.showInactive')] : []);
+
+  protected readonly tagFilterSummary = computed(() =>
+    this.showInactiveTags() ? [this.translate.instant('suppliers.list.showInactive')] : []);
+
+  protected readonly categoryRowActions = computed<DataTableRowAction<ItemCategory>[]>(() => {
+    this.translate.currentLang();
+    const canManage = this.permissionService.hasPermission('inventory:item-categories:write');
+    return [
+      { icon: 'pi pi-pencil', label: this.translate.instant('common.edit'), visible: () => canManage, onClick: (row) => this.startEditCategory(row) },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('items.form.deactivate'),
+        visible: (row) => canManage && row.isActive,
+        onClick: (row) => this.toggleCategoryActive(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('items.form.activate'),
+        visible: (row) => canManage && !row.isActive,
+        onClick: (row) => this.toggleCategoryActive(row),
+      },
+    ];
+  });
+
+  protected readonly uomRowActions = computed<DataTableRowAction<UnitOfMeasure>[]>(() => {
+    this.translate.currentLang();
+    const canManage = this.permissionService.hasPermission('inventory:units-of-measure:write');
+    return [
+      { icon: 'pi pi-pencil', label: this.translate.instant('common.edit'), visible: () => canManage, onClick: (row) => this.startEditUom(row) },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('items.form.deactivate'),
+        visible: (row) => canManage && row.isActive,
+        onClick: (row) => this.toggleUomActive(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('items.form.activate'),
+        visible: (row) => canManage && !row.isActive,
+        onClick: (row) => this.toggleUomActive(row),
+      },
+    ];
+  });
+
+  protected readonly tagRowActions = computed<DataTableRowAction<ItemTag>[]>(() => {
+    this.translate.currentLang();
+    const canManage = this.permissionService.hasPermission('inventory:item-tags:write');
+    return [
+      { icon: 'pi pi-pencil', label: this.translate.instant('common.edit'), visible: () => canManage, onClick: (row) => this.startEditTag(row) },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('items.form.deactivate'),
+        visible: (row) => canManage && row.isActive,
+        onClick: (row) => this.toggleTagActive(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('items.form.activate'),
+        visible: (row) => canManage && !row.isActive,
+        onClick: (row) => this.toggleTagActive(row),
+      },
+    ];
+  });
 
   protected readonly categoryForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
@@ -702,19 +687,19 @@ export class ItemMasterDataPage {
     });
   }
 
-  private loadCategories(): void {
+  protected loadCategories(): void {
     this.itemService
       .listCategories(this.showInactiveCategories(), this.categorySearch() || null)
       .subscribe((categories) => this.categories.set(categories));
   }
 
-  private loadUnitsOfMeasure(): void {
+  protected loadUnitsOfMeasure(): void {
     this.itemService
       .listUnitsOfMeasure(this.showInactiveUom(), this.uomSearch() || null)
       .subscribe((uoms) => this.unitsOfMeasure.set(uoms));
   }
 
-  private loadTags(): void {
+  protected loadTags(): void {
     this.itemService
       .listTags(this.showInactiveTags(), this.tagSearch() || null)
       .subscribe((tags) => this.tags.set(tags));
