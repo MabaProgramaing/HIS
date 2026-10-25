@@ -1,13 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  PermissionService, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
@@ -64,10 +66,12 @@ const TYPES: InterventionType[] = [
     PharmacyNavComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     DialogModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -79,14 +83,6 @@ const TYPES: InterventionType[] = [
       </div>
 
       <div class="interventions">
-        <header class="interventions__header">
-          <div>
-            <h1>{{ 'interventions.title' | translate }}</h1>
-            <p class="interventions__subtitle">{{ 'interventions.subtitle' | translate }}</p>
-          </div>
-          <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
-        </header>
-
         @if (statistics(); as stats) {
           <div class="pharmacy-kpi-grid">
             <article class="pharmacy-kpi-card">
@@ -118,72 +114,57 @@ const TYPES: InterventionType[] = [
           }
         }
 
-        <div class="interventions__filters">
-          <label class="interventions__toggle" for="interventions-pending">
-            <p-checkbox
-              inputId="interventions-pending"
-              [ngModel]="pendingOnly()"
-              (ngModelChange)="togglePendingOnly()"
-              [binary]="true"
+        <gl-data-table
+          [items]="interventions()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'interventions.title' | translate"
+          [description]="'interventions.subtitle' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="pendingOnly.set(false); load()"
+          [rowActions]="rowActions()"
+        >
+          <p-button toolbar-actions icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
+          <ng-template glFilters>
+            <label class="interventions__toggle" for="interventions-pending">
+              <p-checkbox
+                inputId="interventions-pending"
+                [ngModel]="pendingOnly()"
+                (ngModelChange)="togglePendingOnly()"
+                [binary]="true"
+              />
+              {{ 'interventions.pendingOnly' | translate }}
+            </label>
+          </ng-template>
+          <ng-template glCell="patient" let-intervention>
+            {{ intervention.patientName }}
+            <div class="interventions__meta">{{ intervention.patientMrn }}</div>
+          </ng-template>
+          <ng-template glCell="severity" let-intervention>
+            <p-tag
+              [severity]="severityTone(intervention.severity)"
+              [value]="'review.severities.' + intervention.severity | translate"
             />
-            {{ 'interventions.pendingOnly' | translate }}
-          </label>
-        </div>
-
-        <p-table [value]="interventions()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'queue.patient' | translate }}</th>
-              <th>{{ 'interventions.type' | translate }}</th>
-              <th>{{ 'review.severity' | translate }}</th>
-              <th>{{ 'interventions.recommendation' | translate }}</th>
-              <th>{{ 'interventions.pharmacist' | translate }}</th>
-              <th>{{ 'interventions.outcome' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
           </ng-template>
-          <ng-template #body let-intervention>
-            <tr>
-              <td>
-                {{ intervention.patientName }}
-                <div class="interventions__meta">{{ intervention.patientMrn }}</div>
-              </td>
-              <td>{{ 'interventions.types.' + intervention.interventionType | translate }}</td>
-              <td>
-                <p-tag
-                  [severity]="severityTone(intervention.severity)"
-                  [value]="'review.severities.' + intervention.severity | translate"
-                />
-              </td>
-              <td>
-                {{ intervention.recommendation }}
-                @if (intervention.medicationName) {
-                  <div class="interventions__meta">{{ intervention.medicationName }}</div>
-                }
-                @if (intervention.prescriberResponse) {
-                  <div class="interventions__meta">↳ {{ intervention.prescriberResponse }}</div>
-                }
-              </td>
-              <td>{{ intervention.pharmacistName }}</td>
-              <td>
-                <p-tag
-                  [severity]="outcomeTone(intervention.outcome)"
-                  [value]="'interventions.outcomes.' + intervention.outcome | translate"
-                />
-              </td>
-              <td>
-                @if (intervention.outcome === 'Pending' && canRecord()) {
-                  <p-button [text]="true" [label]="'interventions.recordOutcome' | translate" (onClick)="openOutcome(intervention)" />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="recommendation" let-intervention>
+            {{ intervention.recommendation }}
+            @if (intervention.medicationName) {
+              <div class="interventions__meta">{{ intervention.medicationName }}</div>
+            }
+            @if (intervention.prescriberResponse) {
+              <div class="interventions__meta">↳ {{ intervention.prescriberResponse }}</div>
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7" class="interventions__empty">{{ 'interventions.empty' | translate }}</td>
-            </tr>
+          <ng-template glCell="outcome" let-intervention>
+            <p-tag
+              [severity]="outcomeTone(intervention.outcome)"
+              [value]="'interventions.outcomes.' + intervention.outcome | translate"
+            />
           </ng-template>
-        </p-table>
+        </gl-data-table>
 
         <p-dialog
           [(visible)]="outcomeVisible"
@@ -258,6 +239,33 @@ export class InterventionsPage {
   protected readonly typeOptions = computed(() => {
     this.translate.currentLang();
     return TYPES.map((value) => ({ value, label: this.translate.instant(`interventions.types.${value}`) }));
+  });
+
+  protected readonly activeFilterSummary = computed(() =>
+    this.pendingOnly() ? [this.translate.instant('interventions.pendingOnly')] : []);
+
+  protected readonly columns = computed<DataTableColumn<Intervention>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'patient', header: this.translate.instant('queue.patient'), alwaysVisible: true },
+      { key: 'type', header: this.translate.instant('interventions.type'), cell: (row) => this.translate.instant('interventions.types.' + row.interventionType) },
+      { key: 'severity', header: this.translate.instant('review.severity'), exportable: false },
+      { key: 'recommendation', header: this.translate.instant('interventions.recommendation'), exportable: false },
+      { key: 'pharmacist', header: this.translate.instant('interventions.pharmacist'), cell: (row) => row.pharmacistName },
+      { key: 'outcome', header: this.translate.instant('interventions.outcome'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<Intervention>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check-circle',
+        label: this.translate.instant('interventions.recordOutcome'),
+        visible: (row) => row.outcome === 'Pending' && this.canRecord(),
+        onClick: (row) => this.openOutcome(row),
+      },
+    ];
   });
 
   constructor() {

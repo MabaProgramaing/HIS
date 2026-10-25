@@ -1,13 +1,15 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import { Router } from '@angular/router';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyLocation } from '../locations/location.models';
 import { LocationService } from '../locations/location.service';
@@ -28,13 +30,14 @@ import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
   imports: [
     AppShellLayoutComponent,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     DatePickerModule,
     DecimalPipe,
     FormsModule,
     PharmacyNavComponent,
-    RouterLink,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -45,91 +48,69 @@ import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
       </div>
 
       <div class="reconciliation">
-        <header class="reconciliation__header">
-          <div>
-            <h1>{{ 'reconciliation.title' | translate }}</h1>
-            <p class="reconciliation__subtitle">{{ 'reconciliation.subtitle' | translate }}</p>
-          </div>
-          <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
-        </header>
-
-        <div class="reconciliation__filters">
-          <label class="reconciliation__field" for="reconciliation-from">
-            {{ 'analytics.from' | translate }}
-            <p-datepicker inputId="reconciliation-from" [ngModel]="from()" (ngModelChange)="from.set($event)" dateFormat="yy-mm-dd" appendTo="body" />
-          </label>
-          <label class="reconciliation__field" for="reconciliation-to">
-            {{ 'analytics.to' | translate }}
-            <p-datepicker inputId="reconciliation-to" [ngModel]="to()" (ngModelChange)="to.set($event)" dateFormat="yy-mm-dd" appendTo="body" />
-          </label>
-          <label class="reconciliation__field" for="reconciliation-location">
-            {{ 'locations.title' | translate }}
-            <p-select
-              inputId="reconciliation-location"
-              [ngModel]="locationId()"
-              (ngModelChange)="locationId.set($event)"
-              [options]="locations()"
-              optionLabel="nameEn"
-              optionValue="id"
-              [showClear]="true"
-              [placeholder]="'reconciliation.allLocations' | translate"
-              appendTo="body"
-            />
-          </label>
-          <p-button [label]="'analytics.apply' | translate" (onClick)="load()" />
-        </div>
-
-        <p-table [value]="rows()" dataKey="dispenseLineId" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'review.dispenseNumber' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'reconciliation.patient' | translate }}</th>
-              <th>{{ 'products.medication' | translate }}</th>
-              <th>{{ 'locations.title' | translate }}</th>
-              <th class="reconciliation__num">{{ 'reconciliation.dispensed' | translate }}</th>
-              <th class="reconciliation__num">{{ 'reconciliation.issued' | translate }}</th>
-              <th>{{ 'reconciliation.kind' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="rows()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'dispenseLineId'"
+          [title]="'reconciliation.title' | translate"
+          [description]="'reconciliation.subtitle' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="locationId.set(null); load()"
+          [rowActions]="rowActions()"
+        >
+          <p-button toolbar-actions icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
+          <ng-template glFilters>
+            <label class="reconciliation__field" for="reconciliation-from">
+              {{ 'analytics.from' | translate }}
+              <p-datepicker inputId="reconciliation-from" [ngModel]="from()" (ngModelChange)="from.set($event)" dateFormat="yy-mm-dd" appendTo="body" />
+            </label>
+            <label class="reconciliation__field" for="reconciliation-to">
+              {{ 'analytics.to' | translate }}
+              <p-datepicker inputId="reconciliation-to" [ngModel]="to()" (ngModelChange)="to.set($event)" dateFormat="yy-mm-dd" appendTo="body" />
+            </label>
+            <label class="reconciliation__field" for="reconciliation-location">
+              {{ 'locations.title' | translate }}
+              <p-select
+                inputId="reconciliation-location"
+                [ngModel]="locationId()"
+                (ngModelChange)="locationId.set($event)"
+                [options]="locations()"
+                optionLabel="nameEn"
+                optionValue="id"
+                [showClear]="true"
+                [placeholder]="'reconciliation.allLocations' | translate"
+                appendTo="body"
+              />
+            </label>
+            <p-button [label]="'analytics.apply' | translate" (onClick)="load()" />
           </ng-template>
-          <ng-template #body let-row>
-            <tr>
-              <td>
-                {{ row.dispenseNumber }}
-                <div class="reconciliation__meta">{{ row.dispenseCreatedAt.slice(0, 10) }}</div>
-              </td>
-              <td>
-                <p-tag [severity]="row.dispenseStatus === 'StockIssuePending' ? 'danger' : 'secondary'" [value]="'dispenseStatuses.' + row.dispenseStatus | translate" />
-                @if (row.stockCommitError) {
-                  <div class="reconciliation__meta">{{ row.stockCommitError }}</div>
-                }
-              </td>
-              <td>{{ row.patientName }}</td>
-              <td>
-                {{ row.medicationGenericName }}
-                <div class="reconciliation__meta">{{ row.productCode }} · {{ row.brandNameEn }}</div>
-              </td>
-              <td>{{ row.locationName }}</td>
-              <td class="reconciliation__num">
-                {{ row.dispensedQuantity | number: '1.0-4' }}
-                @if (row.dispensedStockQuantity !== null) {
-                  <div class="reconciliation__meta">= {{ row.dispensedStockQuantity | number: '1.0-4' }}</div>
-                }
-              </td>
-              <td class="reconciliation__num">{{ row.issuedQuantity === null ? '—' : (row.issuedQuantity | number: '1.0-4') }}</td>
-              <td><p-tag severity="warn" [value]="'reconciliation.kinds.' + row.kind | translate" /></td>
-              <td>
-                <p-button [text]="true" size="small" [label]="'queue.review' | translate" [routerLink]="['/queue', row.pharmacyOrderId ?? '']" [disabled]="!row.pharmacyOrderId" />
-              </td>
-            </tr>
+          <ng-template glCell="dispenseNumber" let-row>
+            {{ row.dispenseNumber }}
+            <div class="reconciliation__meta">{{ row.dispenseCreatedAt.slice(0, 10) }}</div>
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="9" class="reconciliation__empty">{{ (ran() ? 'reconciliation.clean' : 'reconciliation.prompt') | translate }}</td>
-            </tr>
+          <ng-template glCell="status" let-row>
+            <p-tag [severity]="row.dispenseStatus === 'StockIssuePending' ? 'danger' : 'secondary'" [value]="'dispenseStatuses.' + row.dispenseStatus | translate" />
+            @if (row.stockCommitError) {
+              <div class="reconciliation__meta">{{ row.stockCommitError }}</div>
+            }
           </ng-template>
-        </p-table>
+          <ng-template glCell="medication" let-row>
+            {{ row.medicationGenericName }}
+            <div class="reconciliation__meta">{{ row.productCode }} · {{ row.brandNameEn }}</div>
+          </ng-template>
+          <ng-template glCell="dispensed" let-row>
+            {{ row.dispensedQuantity | number: '1.0-4' }}
+            @if (row.dispensedStockQuantity !== null) {
+              <div class="reconciliation__meta">= {{ row.dispensedStockQuantity | number: '1.0-4' }}</div>
+            }
+          </ng-template>
+          <ng-template glCell="kind" let-row>
+            <p-tag severity="warn" [value]="'reconciliation.kinds.' + row.kind | translate" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -140,6 +121,7 @@ export class DispenseIssueReconciliationPage {
   private readonly locationService = inject(LocationService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
 
   protected readonly rows = signal<DispenseIssueDiscrepancy[]>([]);
   protected readonly locations = signal<PharmacyLocation[]>([]);
@@ -148,6 +130,41 @@ export class DispenseIssueReconciliationPage {
   protected readonly locationId = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly ran = signal(false);
+
+  protected readonly activeFilterSummary = computed(() => {
+    const location = this.locations().find((l) => l.id === this.locationId());
+    return location ? [location.nameEn] : [];
+  });
+
+  protected readonly columns = computed<DataTableColumn<DispenseIssueDiscrepancy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'dispenseNumber', header: this.translate.instant('review.dispenseNumber'), alwaysVisible: true },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'patient', header: this.translate.instant('reconciliation.patient'), cell: (row) => row.patientName },
+      { key: 'medication', header: this.translate.instant('products.medication'), exportable: false },
+      { key: 'location', header: this.translate.instant('locations.title'), cell: (row) => row.locationName },
+      { key: 'dispensed', header: this.translate.instant('reconciliation.dispensed'), exportable: false },
+      {
+        key: 'issued',
+        header: this.translate.instant('reconciliation.issued'),
+        cell: (row) => (row.issuedQuantity === null ? '—' : String(row.issuedQuantity)),
+      },
+      { key: 'kind', header: this.translate.instant('reconciliation.kind'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<DispenseIssueDiscrepancy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-search',
+        label: this.translate.instant('queue.review'),
+        disabled: (row) => !row.pharmacyOrderId,
+        onClick: (row) => void this.router.navigate(['/queue', row.pharmacyOrderId ?? '']),
+      },
+    ];
+  });
 
   constructor() {
     this.locationService.list({ isActive: true }).subscribe({
