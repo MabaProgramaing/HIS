@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -23,10 +24,11 @@ import { ProfitCenterService } from './profit-center.service';
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
-    CardModule,
     CheckboxModule,
     InputTextModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     TranslatePipe,
   ],
@@ -37,72 +39,45 @@ import { ProfitCenterService } from './profit-center.service';
       </div>
 
       <div class="pc-page">
-        <header class="pc-page__header">
-          <div>
-            <h1>{{ 'profitCenters.title' | translate }}</h1>
-            <p class="pc-page__subtitle">{{ 'profitCenters.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'profitCenters.new' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
-        </header>
+        <p-dialog [header]="'profitCenters.new' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
+          <form [formGroup]="form" (ngSubmit)="save()" class="pc-page__form">
+            <label class="pc-page__field">
+              {{ 'common.code' | translate }} <span class="pc-page__required" aria-hidden="true">*</span>
+              <input pInputText formControlName="code" />
+            </label>
+            <label class="pc-page__field">
+              {{ 'common.name' | translate }} <span class="pc-page__required" aria-hidden="true">*</span>
+              <input pInputText formControlName="name" />
+            </label>
+            <div class="pc-page__form-actions">
+              <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'profitCenters.add' | translate" />
+            </div>
+          </form>
+        </p-dialog>
 
-        <div class="pc-page__grid">
-          <p-dialog [header]="'profitCenters.new' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="form" (ngSubmit)="save()" class="pc-page__form">
-              <label class="pc-page__field">
-                {{ 'common.code' | translate }} <span class="pc-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" />
-              </label>
-              <label class="pc-page__field">
-                {{ 'common.name' | translate }} <span class="pc-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
-              </label>
-              <div class="pc-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'profitCenters.add' | translate" />
-              </div>
-            </form>
-          </p-dialog>
-
-          <p-card>
-            <ng-template #header>
-              <div class="pc-page__card-header">
-                <span class="pc-page__card-title">{{ 'profitCenters.title' | translate }}</span>
-                <label class="pc-page__toggle" for="pc-show-inactive">
-                  <p-checkbox inputId="pc-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-            </ng-template>
-
-            @if (profitCenters().length === 0) {
-              <div class="pc-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-chart-line" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'profitCenters.emptyTitle' | translate }}</p>
-                <p class="billing-empty__subtitle">{{ 'profitCenters.emptyHint' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="profitCenters()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="pc-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-profitCenter>
-                  <tr>
-                    <td class="pc-page__code">{{ profitCenter.code }}</td>
-                    <td>{{ profitCenter.name }}</td>
-                    <td><p-tag [severity]="profitCenter.isActive ? 'success' : 'secondary'" [value]="(profitCenter.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="pc-page__actions-col">
-                      <p-button severity="secondary" [text]="true" [label]="(profitCenter.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(profitCenter)" />
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
-        </div>
+        <gl-data-table
+          [items]="profitCenters()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'profitCenters.title' | translate"
+          [description]="'profitCenters.subtitle' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="showInactive.set(false); loadProfitCenters()"
+          [rowActions]="rowActions()"
+        >
+          <p-button toolbar-actions [label]="'profitCenters.new' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
+          <ng-template glFilters>
+            <label class="pc-page__toggle" for="pc-show-inactive">
+              <p-checkbox inputId="pc-show-inactive" [ngModel]="showInactive()" (ngModelChange)="showInactive.set($event); loadProfitCenters()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
+              {{ 'common.showInactive' | translate }}
+            </label>
+          </ng-template>
+          <ng-template glCell="status" let-profitCenter>
+            <p-tag [severity]="profitCenter.isActive ? 'success' : 'secondary'" [value]="(profitCenter.isActive ? 'common.active' : 'common.inactive') | translate" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -125,12 +100,37 @@ export class ProfitCenterListPage {
     name: ['', Validators.required],
   });
 
-  constructor() {
-    this.loadProfitCenters();
-  }
+  protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
 
-  protected toggleShowInactive(): void {
-    this.showInactive.update((value) => !value);
+  protected readonly columns = computed<DataTableColumn<ProfitCenter>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-sync',
+        label: this.translate.instant('common.activate'),
+        visible: (row: ProfitCenter) => !row.isActive,
+        onClick: (row: ProfitCenter) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger' as const,
+        visible: (row: ProfitCenter) => row.isActive,
+        onClick: (row: ProfitCenter) => this.toggleActive(row),
+      },
+    ];
+  });
+
+  constructor() {
     this.loadProfitCenters();
   }
 
@@ -182,7 +182,7 @@ export class ProfitCenterListPage {
     });
   }
 
-  private loadProfitCenters(): void {
+  protected loadProfitCenters(): void {
     this.profitCenterService.list(this.showInactive()).subscribe((profitCenters) => this.profitCenters.set(profitCenters));
   }
 }
