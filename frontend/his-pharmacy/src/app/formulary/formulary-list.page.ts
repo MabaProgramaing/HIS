@@ -1,18 +1,24 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { FormularyStatus, MedicationConceptLookup } from '../medications/medication.models';
@@ -45,14 +51,14 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
     PharmacyNavComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     DatePickerModule,
     DialogModule,
-    IconFieldModule,
-    InputIconModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -64,46 +70,6 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
       </div>
 
       <div class="formulary">
-        <header class="formulary__header">
-          <div>
-            <h1>{{ 'formulary.title' | translate }}</h1>
-            <p class="formulary__subtitle">{{ 'formulary.subtitle' | translate }}</p>
-          </div>
-          @if (canGovern()) {
-            <p-button icon="pi pi-plus" [label]="'formulary.recordDecision' | translate" (onClick)="openDecision()" />
-          }
-        </header>
-
-        <div class="formulary__filters">
-          <p-iconfield class="formulary__search">
-            <p-inputicon styleClass="pi pi-search" />
-            <input
-              pInputText
-              [placeholder]="'formulary.searchPlaceholder' | translate"
-              [ngModel]="search()"
-              (ngModelChange)="onSearchChange($event)"
-            />
-          </p-iconfield>
-
-          <label class="formulary__field" for="formulary-status-filter">
-            {{ 'formulary.status' | translate }}
-            <p-select
-              inputId="formulary-status-filter"
-              [ngModel]="statusFilter()"
-              (ngModelChange)="onStatusFilterChange($event)"
-              [options]="statusFilterOptions()"
-              optionLabel="label"
-              optionValue="value"
-              appendTo="body"
-            />
-          </label>
-
-          <label class="formulary__field" for="formulary-as-of">
-            {{ 'formulary.asOf' | translate }}
-            <p-datepicker inputId="formulary-as-of" [ngModel]="asOf()" (ngModelChange)="onAsOfChange($event)" dateFormat="yy-mm-dd" appendTo="body" />
-          </label>
-        </div>
-
         <p-dialog
           [(visible)]="decisionVisible"
           (onHide)="resetDecision()"
@@ -181,31 +147,14 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
           [style]="{ width: '46rem' }"
           [header]="'formulary.historyTitle' | translate"
         >
-          <p-table [value]="history()" dataKey="id" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'formulary.version' | translate }}</th>
-                <th>{{ 'formulary.status' | translate }}</th>
-                <th>{{ 'formulary.effectiveFrom' | translate }}</th>
-                <th>{{ 'formulary.effectiveTo' | translate }}</th>
-                <th>{{ 'formulary.decisionReference' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="history()" [columns]="historyColumns()" [lazy]="false" [rowKey]="'id'">
+            <ng-template glCell="version" let-entry>
+              v{{ entry.version }}
+              @if (entry.isInForce) {
+                <p-tag severity="success" [value]="'formulary.inForce' | translate" />
+              }
             </ng-template>
-            <ng-template #body let-entry>
-              <tr>
-                <td>
-                  v{{ entry.version }}
-                  @if (entry.isInForce) {
-                    <p-tag severity="success" [value]="'formulary.inForce' | translate" />
-                  }
-                </td>
-                <td>{{ 'formulary.statuses.' + entry.status | translate }}</td>
-                <td>{{ entry.effectiveFrom }}</td>
-                <td>{{ entry.effectiveTo || '—' }}</td>
-                <td>{{ entry.decisionReference || '—' }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
         </p-dialog>
 
         <p-dialog
@@ -263,61 +212,70 @@ const FORMULARY_STATUSES: FormularyStatus[] = [
           }
         </p-dialog>
 
-        <p-table [value]="entries()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'products.medication' | translate }}</th>
-              <th>{{ 'formulary.status' | translate }}</th>
-              <th>{{ 'formulary.approval' | translate }}</th>
-              <th>{{ 'formulary.restrictions' | translate }}</th>
-              <th>{{ 'formulary.effectiveFrom' | translate }}</th>
-              <th>{{ 'formulary.reviewDate' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="entries()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'formulary.title' | translate"
+          [description]="'formulary.subtitle' | translate"
+          [searchable]="true"
+          [search]="search()"
+          (searchChange)="onSearchChange($event)"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFilters()"
+          [rowActions]="rowActions()"
+        >
+          @if (canGovern()) {
+            <p-button toolbar-actions icon="pi pi-plus" [label]="'formulary.recordDecision' | translate" (onClick)="openDecision()" />
+          }
+          <ng-template glFilters>
+            <label class="formulary__field" for="formulary-status-filter">
+              {{ 'formulary.status' | translate }}
+              <p-select
+                inputId="formulary-status-filter"
+                [ngModel]="statusFilter()"
+                (ngModelChange)="onStatusFilterChange($event)"
+                [options]="statusFilterOptions()"
+                optionLabel="label"
+                optionValue="value"
+                appendTo="body"
+              />
+            </label>
+
+            <label class="formulary__field" for="formulary-as-of">
+              {{ 'formulary.asOf' | translate }}
+              <p-datepicker inputId="formulary-as-of" [ngModel]="asOf()" (ngModelChange)="onAsOfChange($event)" dateFormat="yy-mm-dd" appendTo="body" />
+            </label>
           </ng-template>
-          <ng-template #body let-entry>
-            <tr>
-              <td>
-                {{ entry.medicationGenericName }} {{ entry.medicationStrength }}
-                <div class="formulary__meta">{{ entry.medicationCode }}</div>
-              </td>
-              <td>
-                <p-tag [severity]="statusSeverity(entry.status)" [value]="'formulary.statuses.' + entry.status | translate" />
-              </td>
-              <td>
-                @if (entry.requiresApproval) {
-                  <p-tag severity="warn" [value]="'formulary.approvalRequiredShort' | translate" />
-                } @else {
-                  <span class="formulary__meta">—</span>
-                }
-              </td>
-              <td>
-                @if (entry.restrictions.length) {
-                  <div class="formulary__restrictions">
-                    @for (restriction of entry.restrictions; track restriction.id) {
-                      <p-tag severity="secondary" [value]="'formulary.restrictionTypes.' + restriction.restrictionType | translate" />
-                    }
-                  </div>
-                } @else {
-                  <span class="formulary__meta">—</span>
-                }
-              </td>
-              <td>{{ entry.effectiveFrom }}</td>
-              <td>{{ entry.reviewDate || '—' }}</td>
-              <td>
-                <p-button icon="pi pi-history" [text]="true" [ariaLabel]="'formulary.historyTitle' | translate" (onClick)="showHistory(entry)" />
-                @if (canGovern()) {
-                  <p-button icon="pi pi-pencil" [text]="true" [ariaLabel]="'formulary.amendTitle' | translate" (onClick)="openAmend(entry)" />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="medication" let-entry>
+            {{ entry.medicationGenericName }} {{ entry.medicationStrength }}
+            <div class="formulary__meta">{{ entry.medicationCode }}</div>
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7" class="formulary__empty">{{ 'formulary.empty' | translate }}</td>
-            </tr>
+          <ng-template glCell="status" let-entry>
+            <p-tag [severity]="statusSeverity(entry.status)" [value]="'formulary.statuses.' + entry.status | translate" />
           </ng-template>
-        </p-table>
+          <ng-template glCell="approval" let-entry>
+            @if (entry.requiresApproval) {
+              <p-tag severity="warn" [value]="'formulary.approvalRequiredShort' | translate" />
+            } @else {
+              <span class="formulary__meta">—</span>
+            }
+          </ng-template>
+          <ng-template glCell="restrictions" let-entry>
+            @if (entry.restrictions.length) {
+              <div class="formulary__restrictions">
+                @for (restriction of entry.restrictions; track restriction.id) {
+                  <p-tag severity="secondary" [value]="'formulary.restrictionTypes.' + restriction.restrictionType | translate" />
+                }
+              </div>
+            } @else {
+              <span class="formulary__meta">—</span>
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -375,6 +333,54 @@ export class FormularyListPage {
     { value: null, label: this.translate.instant('common.all') },
     ...this.statusOptions(),
   ]);
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    const status = this.statusFilter();
+    if (status) summary.push(this.translate.instant('formulary.statuses.' + status));
+    if (this.asOf()) summary.push(this.translate.instant('formulary.asOf'));
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<FormularyEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true, exportable: false },
+      { key: 'status', header: this.translate.instant('formulary.status'), exportable: false },
+      { key: 'approval', header: this.translate.instant('formulary.approval'), exportable: false },
+      { key: 'restrictions', header: this.translate.instant('formulary.restrictions'), exportable: false },
+      { key: 'effectiveFrom', header: this.translate.instant('formulary.effectiveFrom'), cell: (row) => row.effectiveFrom },
+      { key: 'reviewDate', header: this.translate.instant('formulary.reviewDate'), cell: (row) => row.reviewDate || '—' },
+    ];
+  });
+
+  protected readonly historyColumns = computed<DataTableColumn<FormularyEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'version', header: this.translate.instant('formulary.version'), alwaysVisible: true, exportable: false },
+      { key: 'status', header: this.translate.instant('formulary.status'), cell: (row) => this.translate.instant('formulary.statuses.' + row.status) },
+      { key: 'effectiveFrom', header: this.translate.instant('formulary.effectiveFrom'), cell: (row) => row.effectiveFrom },
+      { key: 'effectiveTo', header: this.translate.instant('formulary.effectiveTo'), cell: (row) => row.effectiveTo || '—' },
+      { key: 'decisionReference', header: this.translate.instant('formulary.decisionReference'), cell: (row) => row.decisionReference || '—' },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<FormularyEntry>[]>(() => {
+    this.translate.currentLang();
+    const actions: DataTableRowAction<FormularyEntry>[] = [
+      { icon: 'pi pi-history', label: this.translate.instant('formulary.historyTitle'), onClick: (row) => this.showHistory(row) },
+    ];
+    if (this.canGovern()) {
+      actions.push({ icon: 'pi pi-pencil', label: this.translate.instant('formulary.amendTitle'), onClick: (row) => this.openAmend(row) });
+    }
+    return actions;
+  });
+
+  protected clearFilters(): void {
+    this.statusFilter.set(null);
+    this.asOf.set(null);
+    this.load();
+  }
 
   constructor() {
     this.load();

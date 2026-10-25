@@ -1,13 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { PharmacyAttachmentService } from '../attachments/attachments.service';
@@ -41,6 +48,8 @@ const WRITTEN_LANGUAGES: CounselingLanguage[] = ['English', 'Arabic'];
   imports: [
     AppShellLayoutComponent,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     FormsModule,
     InputTextModule,
@@ -49,7 +58,6 @@ const WRITTEN_LANGUAGES: CounselingLanguage[] = ['English', 'Arabic'];
     PharmacyLookupComponent,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -125,62 +133,21 @@ const WRITTEN_LANGUAGES: CounselingLanguage[] = ['English', 'Arabic'];
             @if (leaflet.versions.length === 0) {
               <p class="leaflets__empty">{{ 'leaflets.noVersions' | translate }}</p>
             } @else {
-              <p-table [value]="leaflet.versions" styleClass="p-datatable-sm">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'leaflets.version' | translate }}</th>
-                    <th>{{ 'leaflets.status' | translate }}</th>
-                    <th>{{ 'leaflets.document' | translate }}</th>
-                    <th>{{ 'leaflets.publishedBy' | translate }}</th>
-                    <th>{{ 'leaflets.summary' | translate }}</th>
-                    <th></th>
-                  </tr>
+              <gl-data-table [items]="leaflet.versions" [columns]="versionColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="canGovern() ? versionRowActions() : []">
+                <ng-template glCell="status" let-version>
+                  <p-tag
+                    [severity]="statusTone(version.status)"
+                    [value]="'leaflets.statuses.' + version.status | translate"
+                  />
                 </ng-template>
-                <ng-template #body let-version>
-                  <tr>
-                    <td>{{ version.version }}</td>
-                    <td>
-                      <p-tag
-                        [severity]="statusTone(version.status)"
-                        [value]="'leaflets.statuses.' + version.status | translate"
-                      />
-                    </td>
-                    <td>
-                      @if (version.attachmentFileName) {
-                        {{ version.attachmentFileName }}
-                      } @else {
-                        <span class="leaflets__warn">{{ 'leaflets.noDocument' | translate }}</span>
-                      }
-                    </td>
-                    <td>{{ version.publishedByName ?? '—' }}</td>
-                    <td>{{ version.summary ?? '—' }}</td>
-                    <td class="leaflets__row">
-                      @if (canGovern() && version.status === 'Draft') {
-                        <p-button
-                          icon="pi pi-upload"
-                          [text]="true"
-                          [label]="'leaflets.attach' | translate"
-                          (onClick)="pickFile(version)"
-                        />
-                        <p-button
-                          [text]="true"
-                          [label]="'leaflets.publish' | translate"
-                          [disabled]="!version.pharmacyAttachmentId"
-                          (onClick)="publish(version)"
-                        />
-                      }
-                      @if (canGovern() && version.status === 'Published') {
-                        <p-button
-                          severity="danger"
-                          [text]="true"
-                          [label]="'leaflets.retire' | translate"
-                          (onClick)="retire(version)"
-                        />
-                      }
-                    </td>
-                  </tr>
+                <ng-template glCell="document" let-version>
+                  @if (version.attachmentFileName) {
+                    {{ version.attachmentFileName }}
+                  } @else {
+                    <span class="leaflets__warn">{{ 'leaflets.noDocument' | translate }}</span>
+                  }
                 </ng-template>
-              </p-table>
+              </gl-data-table>
             }
           </section>
         }
@@ -326,6 +293,43 @@ export class PatientLeafletsPage {
   protected readonly languageFilters = this.languageOptions;
 
   protected readonly canGovern = computed(() => this.permissionService.hasPermission('pharmacy:counseling:govern'));
+
+  protected readonly versionColumns = computed<DataTableColumn<PatientLeafletVersion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'version', header: this.translate.instant('leaflets.version'), alwaysVisible: true, cell: (row) => String(row.version) },
+      { key: 'status', header: this.translate.instant('leaflets.status'), exportable: false },
+      { key: 'document', header: this.translate.instant('leaflets.document'), exportable: false },
+      { key: 'publishedBy', header: this.translate.instant('leaflets.publishedBy'), cell: (row) => row.publishedByName ?? '—' },
+      { key: 'summary', header: this.translate.instant('leaflets.summary'), cell: (row) => row.summary ?? '—' },
+    ];
+  });
+
+  protected readonly versionRowActions = computed<DataTableRowAction<PatientLeafletVersion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-upload',
+        label: this.translate.instant('leaflets.attach'),
+        visible: (row) => row.status === 'Draft',
+        onClick: (row) => this.pickFile(row),
+      },
+      {
+        icon: 'pi pi-send',
+        label: this.translate.instant('leaflets.publish'),
+        visible: (row) => row.status === 'Draft',
+        disabled: (row) => !row.pharmacyAttachmentId,
+        onClick: (row) => this.publish(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('leaflets.retire'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Published',
+        onClick: (row) => this.retire(row),
+      },
+    ];
+  });
 
   constructor() {
     this.load();
