@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,7 +16,10 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
 @Component({
   selector: 'his-hr-attendance-adjustments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -22,8 +27,6 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
       </div>
 
       <div class="master-data-page">
-        <h1>{{ 'attendanceAdjustments.list.title' | translate }}</h1>
-
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'attendanceAdjustments.form.title' | translate }}</h2>
@@ -74,31 +77,19 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'attendanceAdjustments.list.requestsTitle' | translate }}</h2>
-
-            <p-table [value]="requests()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'attendanceAdjustments.list.employee' | translate }}</th>
-                  <th>{{ 'attendanceAdjustments.list.date' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'attendanceAdjustments.list.stage' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="requests()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'attendanceAdjustments.list.requestsTitle' | translate"
+              (rowClick)="open($event)"
+            >
+              <ng-template glCell="status" let-r>
+                <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span>
               </ng-template>
-              <ng-template #body let-r>
-                <tr (click)="open(r)" class="master-data-page__row">
-                  <td>{{ r.employeeName }}</td>
-                  <td>{{ r.attendanceDate }}</td>
-                  <td>{{ adjustmentTypeLabel(r.adjustmentType) }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span></td>
-                  <td>{{ r.currentStage ? stageLabel(r.currentStage) : '—' }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">{{ 'attendanceAdjustments.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -126,6 +117,17 @@ export class AttendanceAdjustmentsPage {
   protected readonly employees = signal<Employee[]>([]);
   protected readonly requests = signal<AttendanceAdjustmentRequest[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<AttendanceAdjustmentRequest>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('attendanceAdjustments.list.employee'), alwaysVisible: true, cell: (r) => r.employeeName },
+      { key: 'date', header: this.translate.instant('attendanceAdjustments.list.date'), cell: (r) => r.attendanceDate },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (r) => this.adjustmentTypeLabel(r.adjustmentType) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'stage', header: this.translate.instant('attendanceAdjustments.list.stage'), cell: (r) => (r.currentStage ? this.stageLabel(r.currentStage) : '—') },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],

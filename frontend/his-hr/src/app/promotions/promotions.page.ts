@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective, InputComponent,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -24,7 +26,8 @@ import { PromotionService } from './promotions.service';
     FormsModule,
     RouterLink,
     SelectModule,
-    TableModule,
+    DataTableComponent,
+    DataTableFiltersDirective,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -35,8 +38,6 @@ import { PromotionService } from './promotions.service';
       </div>
 
       <div class="master-data-page">
-        <h1>{{ 'promotions.title' | translate }}</h1>
-
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'promotions.form.cardTitle' | translate }}</h2>
@@ -139,49 +140,35 @@ import { PromotionService } from './promotions.service';
           </section>
 
           <section class="master-data-page__card">
-            <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">{{ 'promotions.history.cardTitle' | translate }}</h2>
-              <label class="master-data-page__field" for="promotion-sel-4">
-                {{ 'promotions.employee' | translate }}
-                <p-select
-                  inputId="promotion-sel-4"
-                  [ngModel]="historyEmployeeId()"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="setHistoryEmployee($event)"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'promotions.history.allEmployees' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-            </div>
-
-            <p-table [value]="history()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'promotions.employee' | translate }}</th>
-                  <th>{{ 'promotions.history.columnPosition' | translate }}</th>
-                  <th>{{ 'promotions.history.columnEffectiveFrom' | translate }}</th>
-                  <th>{{ 'promotions.history.columnEffectiveTo' | translate }}</th>
-                  <th>{{ 'promotions.form.reason' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="history()"
+              [columns]="columns()"
+              [lazy]="false"
+              [rowKey]="'assignmentId'"
+              [title]="'promotions.history.cardTitle' | translate"
+              [showFiltersButton]="true"
+              [activeFilterSummary]="activeFilterSummary()"
+              (clearFilters)="setHistoryEmployee(null)"
+            >
+              <ng-template glFilters>
+                <label class="master-data-page__field" for="promotion-sel-4">
+                  {{ 'promotions.employee' | translate }}
+                  <p-select
+                    inputId="promotion-sel-4"
+                    [ngModel]="historyEmployeeId()"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="setHistoryEmployee($event)"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    [placeholder]="'promotions.history.allEmployees' | translate"
+                    [showClear]="true"
+                    [filter]="true"
+                    fluid
+                  />
+                </label>
               </ng-template>
-              <ng-template #body let-h>
-                <tr>
-                  <td>{{ h.employeeName }}</td>
-                  <td>{{ h.positionCode }}</td>
-                  <td>{{ h.effectiveFrom }}</td>
-                  <td>{{ h.effectiveTo ?? '—' }}</td>
-                  <td>{{ h.reason ?? '—' }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">{{ 'promotions.history.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -205,6 +192,24 @@ export class PromotionsPage {
   protected readonly promoting = signal(false);
   protected readonly lastResult = signal<PromoteEmployeeResult | null>(null);
   protected readonly historyEmployeeId = signal<string | null>(null);
+
+  protected readonly activeFilterSummary = computed(() => {
+    const id = this.historyEmployeeId();
+    if (!id) return [];
+    const match = this.employees().find((e) => e.id === id);
+    return match ? [match.fullName] : [];
+  });
+
+  protected readonly columns = computed<DataTableColumn<PromotionHistory>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('promotions.employee'), alwaysVisible: true, cell: (h) => h.employeeName },
+      { key: 'position', header: this.translate.instant('promotions.history.columnPosition'), cell: (h) => h.positionCode },
+      { key: 'effectiveFrom', header: this.translate.instant('promotions.history.columnEffectiveFrom'), cell: (h) => h.effectiveFrom },
+      { key: 'effectiveTo', header: this.translate.instant('promotions.history.columnEffectiveTo'), cell: (h) => h.effectiveTo ?? '—' },
+      { key: 'reason', header: this.translate.instant('promotions.form.reason'), cell: (h) => h.reason ?? '—' },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],
