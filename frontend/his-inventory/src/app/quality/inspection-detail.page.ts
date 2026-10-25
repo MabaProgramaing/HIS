@@ -2,12 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { MenuItem } from 'primeng/api';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
@@ -33,6 +35,8 @@ import { QualityInspectionService } from './quality.service';
 @Component({
   selector: 'his-inventory-inspection-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // DecimalPipe is also injected directly for the lines table's `lineColumns()` cell callbacks.
+  providers: [DecimalPipe],
   imports: [
     RouterLink,
     ReactiveFormsModule,
@@ -40,11 +44,12 @@ import { QualityInspectionService } from './quality.service';
     InventoryDetailPageComponent,
     InventoryFormDialogComponent,
     InventoryRowActionsComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     SkeletonModule,
     SelectModule,
     DatePipe,
     DecimalPipe,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -103,53 +108,32 @@ import { QualityInspectionService } from './quality.service';
             }
           </ng-container>
 
-          <p-table [value]="inspection.lines" dataKey="id" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'expiringStock.lotNumber' | translate }}</th>
-                <th class="inventory-numeric">{{ 'goodsReceipts.list.received' | translate }}</th>
-                <th class="inventory-numeric">{{ 'quality.register.accepted' | translate }}</th>
-                <th class="inventory-numeric">{{ 'quality.register.rejected' | translate }}</th>
-                <th>{{ 'quality.register.outcome' | translate }}</th>
-                <th>{{ 'quality.register.disposition' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table [items]="inspection.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'">
+            <ng-template glCell="item" let-line>
+              <div class="inventory-identity">
+                <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                <span class="inventory-identity__secondary">
+                  {{ line.itemName | localizedName: line.itemArabicName }}
+                </span>
+              </div>
             </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>
-                  <div class="inventory-identity">
-                    <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                    <span class="inventory-identity__secondary">
-                      {{ line.itemName | localizedName: line.itemArabicName }}
-                    </span>
-                  </div>
-                </td>
-                <td class="inventory-identifier">{{ line.lotNumber || '&mdash;' }}</td>
-                <td class="inventory-numeric">{{ line.receivedQuantity | number: '1.0-4' }}</td>
-                <td class="inventory-numeric">{{ line.acceptedQuantity | number: '1.0-4' }}</td>
-                <td class="inventory-numeric">{{ line.rejectedQuantity | number: '1.0-4' }}</td>
-                <td>{{ 'quality.outcome.' + line.outcome | translate }}</td>
-                <td>
-                  @if (line.rejectedQuantity > 0) {
-                    <p-tag
-                      [severity]="line.disposition === 'Pending' ? 'warn' : 'secondary'"
-                      [value]="'quality.disposition.' + line.disposition | translate"
-                    />
-                  } @else {
-                    &mdash;
-                  }
-                </td>
-                <td class="inventory-numeric">
-                  <his-inventory-row-actions
-                    [items]="lineActions(line)"
-                    [label]="'quality.register.lineActions' | translate: { item: line.itemCode }"
-                  />
-                </td>
-              </tr>
+            <ng-template glCell="disposition" let-line>
+              @if (line.rejectedQuantity > 0) {
+                <p-tag
+                  [severity]="line.disposition === 'Pending' ? 'warn' : 'secondary'"
+                  [value]="'quality.disposition.' + line.disposition | translate"
+                />
+              } @else {
+                &mdash;
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="actions" let-line>
+              <his-inventory-row-actions
+                [items]="lineActions(line)"
+                [label]="'quality.register.lineActions' | translate: { item: line.itemCode }"
+              />
+            </ng-template>
+          </gl-data-table>
         </his-inventory-detail-page>
       } @else {
         <div class="inventory-empty">
@@ -199,10 +183,37 @@ export class InspectionDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
   private readonly formBuilder = inject(FormBuilder);
   private readonly permissionService = inject(PermissionService);
 
   protected readonly inspection = signal<QualityInspection | null>(null);
+
+  protected readonly lineColumns = computed<DataTableColumn<QualityInspectionLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'lotNumber', header: this.translate.instant('expiringStock.lotNumber'), cell: (row) => row.lotNumber || '—' },
+      {
+        key: 'received',
+        header: this.translate.instant('goodsReceipts.list.received'),
+        cell: (row) => this.decimalPipe.transform(row.receivedQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'accepted',
+        header: this.translate.instant('quality.register.accepted'),
+        cell: (row) => this.decimalPipe.transform(row.acceptedQuantity, '1.0-4') ?? '',
+      },
+      {
+        key: 'rejected',
+        header: this.translate.instant('quality.register.rejected'),
+        cell: (row) => this.decimalPipe.transform(row.rejectedQuantity, '1.0-4') ?? '',
+      },
+      { key: 'outcome', header: this.translate.instant('quality.register.outcome'), cell: (row) => this.translate.instant('quality.outcome.' + row.outcome) },
+      { key: 'disposition', header: this.translate.instant('quality.register.disposition'), exportable: false },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
   protected readonly dispositionTarget = signal<QualityInspectionLine | null>(null);

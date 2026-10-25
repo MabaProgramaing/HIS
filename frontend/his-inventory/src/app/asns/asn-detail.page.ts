@@ -2,7 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -10,7 +13,6 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryDetailPageComponent } from '../shared/inventory-detail-page.component';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -18,19 +20,23 @@ import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { gs1CheckDigit } from '../items/gtin.validator';
 import { PurchaseOrder } from '../purchase-orders/purchase-order.models';
 import { PurchaseOrderService } from '../purchase-orders/purchase-order.service';
-import { Asn, AsnStatus } from './asn.models';
+import { Asn, AsnLine, AsnStatus } from './asn.models';
 import { AsnService } from './asn.service';
 import { asnStatusSeverity, toDateOnly } from './asn.shared';
 
 @Component({
   selector: 'his-inventory-asn-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // DecimalPipe is also injected directly for the lines table's `lineColumns()` cell callbacks.
+  providers: [DecimalPipe],
   imports: [
     ReactiveFormsModule,
     RouterLink,
     InventoryPageComponent,
     InventoryDetailPageComponent,
     InventoryFormDialogComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -39,7 +45,6 @@ import { asnStatusSeverity, toDateOnly } from './asn.shared';
     MessageModule,
     SelectModule,
     SkeletonModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -142,59 +147,25 @@ import { asnStatusSeverity, toDateOnly } from './asn.shared';
             }
           </ng-container>
 
-          <div class="asn-detail__lines-header">
-            <h2 class="inventory-section-title">{{ 'asns.lines' | translate }}</h2>
+          <gl-data-table
+            [items]="asn.lines"
+            [columns]="lineColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'asns.lines' | translate"
+            [deletable]="asn.status === 'Draft' && permissionService.hasPermission('inventory:asn:write')"
+            (delete)="removeLine(asn, $event.id)"
+          >
             @if (asn.status === 'Draft' && permissionService.hasPermission('inventory:asn:write')) {
-              <p-button icon="pi pi-plus" [text]="true" [label]="'asns.addLine' | translate" (onClick)="openAddLine()" />
+              <p-button toolbar-actions icon="pi pi-plus" [text]="true" [label]="'asns.addLine' | translate" (onClick)="openAddLine()" />
             }
-          </div>
-
-          <p-table [value]="asn.lines" dataKey="id" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th class="inventory-numeric">{{ 'asns.announcedQuantity' | translate }}</th>
-                <th>{{ 'asns.sscc' | translate }}</th>
-                <th>{{ 'expiringStock.lotNumber' | translate }}</th>
-                <th>{{ 'expiringStock.expiryDate' | translate }}</th>
-                @if (asn.status === 'Draft') {
-                  <th></th>
-                }
-              </tr>
+            <ng-template glCell="item" let-line>
+              <div class="inventory-identity">
+                <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+              </div>
             </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>
-                  <div class="inventory-identity">
-                    <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                    <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                  </div>
-                </td>
-                <td class="inventory-numeric">{{ line.announcedQuantity | number: '1.0-4' }}</td>
-                <td class="asn-detail__sscc">{{ line.sscc || '&mdash;' }}</td>
-                <td class="inventory-identifier">{{ line.lotNumber || '&mdash;' }}</td>
-                <td>{{ line.expiryDate || '&mdash;' }}</td>
-                @if (asn.status === 'Draft') {
-                  <td class="asn-detail__row-actions">
-                    @if (permissionService.hasPermission('inventory:asn:write')) {
-                      <p-button severity="danger" [text]="true" icon="pi pi-trash" (onClick)="removeLine(asn, line.id)" />
-                    }
-                  </td>
-                }
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'asns.noLinesTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'asns.noLinesSubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
         </his-inventory-detail-page>
       } @else {
         <p-message severity="error" [closable]="false">{{ 'asns.loadError' | translate }}</p-message>
@@ -289,6 +260,7 @@ export class AsnDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly asn = signal<Asn | null>(null);
@@ -302,6 +274,21 @@ export class AsnDetailPage {
   protected readonly receiveError = signal<string | null>(null);
 
   protected readonly totalAnnounced = computed(() => (this.asn()?.lines ?? []).reduce((sum, l) => sum + l.announcedQuantity, 0));
+
+  protected readonly lineColumns = computed<DataTableColumn<AsnLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      {
+        key: 'announcedQuantity',
+        header: this.translate.instant('asns.announcedQuantity'),
+        cell: (row) => this.decimalPipe.transform(row.announcedQuantity, '1.0-4') ?? '',
+      },
+      { key: 'sscc', header: this.translate.instant('asns.sscc'), cell: (row) => row.sscc || '—' },
+      { key: 'lotNumber', header: this.translate.instant('expiringStock.lotNumber'), cell: (row) => row.lotNumber || '—' },
+      { key: 'expiryDate', header: this.translate.instant('expiringStock.expiryDate'), cell: (row) => row.expiryDate || '—' },
+    ];
+  });
 
   protected readonly lineForm = this.formBuilder.nonNullable.group({
     purchaseOrderLineId: ['', [Validators.required]],

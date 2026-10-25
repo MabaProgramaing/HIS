@@ -2,13 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { CURRENCY_OPTIONS, DEFAULT_CURRENCY } from '../shared/currencies';
-import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -43,18 +45,20 @@ const STATUS_SEVERITY: Record<ConsignmentAgreementStatus, TagSeverity> = {
 @Component({
   selector: 'his-inventory-consignment-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // DecimalPipe is injected directly for the held-stock table's `lineColumns()` cell callbacks.
+  providers: [DecimalPipe],
   imports: [
     RouterLink,
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryDetailPageComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     SkeletonModule,
     DatePipe,
-    DecimalPipe,
     ButtonModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -107,55 +111,23 @@ const STATUS_SEVERITY: Record<ConsignmentAgreementStatus, TagSeverity> = {
           </ng-container>
 
           <section class="inventory-section">
-            <h2 class="inventory-section-title">{{ 'consignment.heldStockDialogTitle' | translate }}</h2>
-            <p class="inventory-section-hint">{{ 'consignment.heldStockHint' | translate }}</p>
-
-            <p-table [value]="lines()" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.item' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'consignment.unitPrice' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'consignment.onShelf' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'consignment.reorderPoint' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'consignment.target' | translate }}</th>
-                  <th></th>
-                </tr>
+            <gl-data-table
+              [items]="lines()"
+              [columns]="lineColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'consignment.heldStockDialogTitle' | translate"
+              [description]="'consignment.heldStockHint' | translate"
+              [deletable]="permissionService.hasPermission('inventory:consignment:write')"
+              (delete)="removeLine($event)"
+            >
+              <ng-template glCell="item" let-line>
+                <div class="inventory-identity">
+                  <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                  <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                </div>
               </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>
-                    <div class="inventory-identity">
-                      <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                      <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                    </div>
-                  </td>
-                  <td class="inventory-numeric">{{ line.unitPrice | number: '1.2-2' }} {{ line.currencyCode }}</td>
-                  <td class="inventory-numeric">{{ line.quantityOnShelf | number: '1.0-4' }}</td>
-                  <td class="inventory-numeric">{{ line.reorderPoint ?? '&mdash;' }}</td>
-                  <td class="inventory-numeric">{{ line.targetQuantity ?? '&mdash;' }}</td>
-                  <td>
-                    @if (permissionService.hasPermission('inventory:consignment:write')) {
-                      <p-button
-                        severity="danger"
-                        [text]="true"
-                        [label]="'common.remove' | translate"
-                        (onClick)="removeLine(line)"
-                      />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="6">
-                    <div class="inventory-empty">
-                      <span class="inventory-empty__icon"><i class="pi pi-handshake" aria-hidden="true"></i></span>
-                      <p class="inventory-empty__title">{{ 'consignment.noLines' | translate }}</p>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
 
             @if (permissionService.hasPermission('inventory:consignment:write')) {
               <!-- Every control had a placeholder and no label, so the moment a value was typed the
@@ -220,6 +192,7 @@ export class ConsignmentDetailPage {
   private readonly itemService = inject(ItemService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
   private readonly formBuilder = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   protected readonly permissionService = inject(PermissionService);
@@ -228,6 +201,25 @@ export class ConsignmentDetailPage {
   protected readonly lines = signal<ConsignmentAgreementLine[]>([]);
   protected readonly items = signal<Item[]>([]);
   protected readonly loading = signal(true);
+
+  protected readonly lineColumns = computed<DataTableColumn<ConsignmentAgreementLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      {
+        key: 'unitPrice',
+        header: this.translate.instant('consignment.unitPrice'),
+        cell: (row) => `${this.decimalPipe.transform(row.unitPrice, '1.2-2') ?? ''} ${row.currencyCode}`,
+      },
+      {
+        key: 'onShelf',
+        header: this.translate.instant('consignment.onShelf'),
+        cell: (row) => this.decimalPipe.transform(row.quantityOnShelf, '1.0-4') ?? '',
+      },
+      { key: 'reorderPoint', header: this.translate.instant('consignment.reorderPoint'), cell: (row) => row.reorderPoint?.toString() ?? '—' },
+      { key: 'target', header: this.translate.instant('consignment.target'), cell: (row) => row.targetQuantity?.toString() ?? '—' },
+    ];
+  });
 
   protected readonly lineForm = this.formBuilder.nonNullable.group({
     itemId: ['', [Validators.required]],
