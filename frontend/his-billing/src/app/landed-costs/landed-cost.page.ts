@@ -2,14 +2,24 @@ import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
+  InputComponent,
+  SelectComponent,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -102,6 +112,9 @@ interface LineInfo {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     DecimalPipe,
     NgTemplateOutlet,
     FormsModule,
@@ -110,11 +123,9 @@ interface LineInfo {
     InputComponent,
     SelectComponent,
     ButtonModule,
-    CardModule,
     CheckboxModule,
     DialogModule,
     InputTextModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -125,14 +136,6 @@ interface LineInfo {
       </div>
 
       <div class="inv-page">
-        <header class="inv-page__header">
-          <div>
-            <h1>{{ 'landedCosts.title' | translate }}</h1>
-            <p class="inv-page__subtitle">{{ 'landedCosts.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'landedCosts.newLandedCost' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
-        </header>
-
         <p-dialog [header]="'landedCosts.newLandedCost' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="form" (ngSubmit)="save()" class="inv-page__form">
             <div class="inv-page__row">
@@ -227,57 +230,29 @@ interface LineInfo {
           }
         </p-dialog>
 
-        <p-card [header]="'landedCosts.title' | translate">
-          <div class="inv-page__row">
+        <gl-data-table
+          [items]="allocations()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'landedCosts.title' | translate"
+          [description]="'landedCosts.subtitle' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="onStatusFilter(null)"
+          [rowActions]="rowActions()"
+        >
+          <p-button toolbar-actions [label]="'landedCosts.newLandedCost' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
+          <ng-template glFilters>
             <gl-select [label]="'common.status' | translate" [options]="statuses()" optionLabel="label" optionValue="id" [showClear]="true" [placeholder]="'common.all' | translate" [ngModel]="statusFilter()" (ngModelChange)="onStatusFilter($event)" [ngModelOptions]="{ standalone: true }" />
-          </div>
+          </ng-template>
+          <ng-template glCell="status" let-row>
+            <p-tag [severity]="statusSeverity(row.status)" [value]="('landedCosts.status.' + row.status) | translate" />
+          </ng-template>
+        </gl-data-table>
 
-          @if (allocations().length === 0) {
-            <div class="inv-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'landedCosts.empty' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'landedCosts.emptyHint' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="allocations()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'landedCosts.col.number' | translate }}</th>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'landedCosts.col.receipts' | translate }}</th>
-                  <th>{{ 'landedCosts.col.charges' | translate }}</th>
-                  <th>{{ 'landedCosts.col.inventoryCost' | translate }}</th>
-                  <th>{{ 'landedCosts.col.expense' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="inv-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-row>
-                <tr>
-                  <td class="inv-page__number">{{ row.number }}</td>
-                  <td>{{ row.allocationDate }}</td>
-                  <td>{{ row.goodsReceiptNumbers.join(', ') }}</td>
-                  <td>{{ row.chargeCount }}</td>
-                  <td>{{ row.inventoryCostTotal | number: '1.2-2' }}</td>
-                  <td>{{ row.expenseTotal | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="statusSeverity(row.status)" [value]="('landedCosts.status.' + row.status) | translate" /></td>
-                  <td class="inv-page__actions-col">
-                    <p-button severity="secondary" [text]="true" [label]="'common.view' | translate" (onClick)="view(row)" />
-                    @if (row.status === 'Draft') {
-                      <p-button severity="success" [text]="true" [label]="'common.post' | translate" (onClick)="post(row)" />
-                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel(row)" />
-                    }
-                    @if (row.status === 'Posted') {
-                      <p-button severity="danger" [text]="true" [label]="'landedCosts.reverse' | translate" (onClick)="reverse(row)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-
-          @if (selected(); as s) {
-            <h3>{{ s.number }} -- {{ ('landedCosts.status.' + s.status) | translate }}</h3>
+        @if (selected(); as s) {
+          <h3>{{ s.number }} -- {{ ('landedCosts.status.' + s.status) | translate }}</h3>
             <table class="inv-page__lines">
               <thead>
                 <tr><th>#</th><th>{{ 'landedCosts.charge' | translate }}</th><th>{{ 'landedCosts.classification' | translate }}</th><th>{{ 'landedCosts.billedBy' | translate }}</th><th>{{ 'landedCosts.col.basis' | translate }}</th><th>{{ 'common.amount' | translate }}</th><th>{{ 'landedCosts.col.tax' | translate }}</th><th>{{ 'landedCosts.col.cost' | translate }}</th></tr>
@@ -299,7 +274,6 @@ interface LineInfo {
             </table>
             <ng-container *ngTemplateOutlet="impact; context: { $implicit: s }" />
           }
-        </p-card>
       </div>
     </gl-app-shell-layout>
 
@@ -392,6 +366,34 @@ export class LandedCostPage {
   protected readonly allocations = signal<LandedCostAllocationSummary[]>([]);
   protected readonly selected = signal<LandedCostAllocation | null>(null);
   protected readonly preview = signal<LandedCostAllocation | null>(null);
+
+  protected readonly activeFilterSummary = computed(() => {
+    const status = this.statusFilter();
+    return status ? [this.statuses().find((s) => s.id === status)?.label ?? status] : [];
+  });
+
+  protected readonly columns = computed<DataTableColumn<LandedCostAllocationSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('landedCosts.col.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.allocationDate },
+      { key: 'receipts', header: this.translate.instant('landedCosts.col.receipts'), cell: (row) => row.goodsReceiptNumbers.join(', ') },
+      { key: 'charges', header: this.translate.instant('landedCosts.col.charges'), cell: (row) => String(row.chargeCount) },
+      { key: 'inventoryCost', header: this.translate.instant('landedCosts.col.inventoryCost'), cell: (row) => row.inventoryCostTotal.toFixed(2) },
+      { key: 'expense', header: this.translate.instant('landedCosts.col.expense'), cell: (row) => row.expenseTotal.toFixed(2) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<LandedCostAllocationSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-eye', label: this.translate.instant('common.view'), onClick: (row) => this.view(row) },
+      { icon: 'pi pi-check', label: this.translate.instant('common.post'), severity: 'success', visible: (row) => row.status === 'Draft', onClick: (row) => this.post(row) },
+      { icon: 'pi pi-times', label: this.translate.instant('common.cancel'), severity: 'danger', visible: (row) => row.status === 'Draft', onClick: (row) => this.cancel(row) },
+      { icon: 'pi pi-replay', label: this.translate.instant('landedCosts.reverse'), severity: 'danger', visible: (row) => row.status === 'Posted', onClick: (row) => this.reverse(row) },
+    ];
+  });
   protected readonly lineInfo = signal<Record<string, LineInfo>>({});
   protected readonly receiptId = signal<string | null>(null);
   protected readonly statusFilter = signal<LandedCostAllocationStatus | null>(null);
