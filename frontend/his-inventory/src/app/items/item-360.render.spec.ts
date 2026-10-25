@@ -1,7 +1,9 @@
 import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { PermissionService, ToastService } from '@greenland/his-shared';
+import { GREENLAND_APP_CONFIG, PermissionService, ToastService, type GreenLandAppConfig } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import { LedgerService } from '../ledger/ledger.service';
@@ -98,6 +100,13 @@ const ANALYSIS = {
  * reaches its slot through content projection; and the `@if (data(); as data)` alias is still in
  * scope *inside* the new templates, which is where a panel would silently lose the item it renders.
  */
+const testConfig: GreenLandAppConfig = {
+  apiBaseUrl: 'http://localhost:5080/api/v1',
+  shellUrl: 'http://localhost:4200',
+  moduleCode: 'test',
+  production: false,
+};
+
 describe('Item360Page rendering', () => {
   const service = { get360: jest.fn() };
   const pharmacy = { forItem: jest.fn(), panelLabels: () => ({}), toLots: () => [], toAlternatives: () => [] };
@@ -108,7 +117,10 @@ describe('Item360Page rendering', () => {
       imports: [Item360Page],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
+        { provide: GREENLAND_APP_CONFIG, useValue: testConfig },
         { provide: ItemService, useValue: service },
         { provide: PharmacyAvailabilityService, useValue: pharmacy },
         { provide: LedgerService, useValue: ledger },
