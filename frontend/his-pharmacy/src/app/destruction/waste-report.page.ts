@@ -1,17 +1,16 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { AppShellLayoutComponent, DataTableComponent, DataTableFiltersDirective, type DataTableColumn } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { PharmacyLocation } from '../locations/location.models';
 import { LocationService } from '../locations/location.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
-import { WasteReport } from './destruction.models';
+import { WasteReport, WasteReportRow } from './destruction.models';
 import { DestructionService } from './destruction.service';
 
 /**
@@ -34,16 +33,19 @@ import { DestructionService } from './destruction.service';
 @Component({
   selector: 'his-pharmacy-waste-report-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // DecimalPipe is also injected directly for the report table's `columns()` cell callbacks.
+  providers: [DecimalPipe],
   imports: [
     AppShellLayoutComponent,
     ButtonModule,
+    DataTableComponent,
+    DataTableFiltersDirective,
     DatePickerModule,
     DecimalPipe,
     FormsModule,
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TranslatePipe,
   ],
   template: `
@@ -53,49 +55,6 @@ import { DestructionService } from './destruction.service';
       </div>
 
       <div class="waste">
-        <header class="waste__header">
-          <div>
-            <h1>{{ 'waste.title' | translate }}</h1>
-            <p class="waste__subtitle">{{ 'waste.subtitle' | translate }}</p>
-          </div>
-          <div class="waste__header-actions">
-            <label class="waste__field" for="waste-from">
-              {{ 'waste.from' | translate }}
-              <p-datepicker
-                inputId="waste-from"
-                [ngModel]="fromDate()"
-                (ngModelChange)="fromDate.set($event)"
-                dateFormat="yy-mm-dd"
-                [showIcon]="true"
-              />
-            </label>
-            <label class="waste__field" for="waste-to">
-              {{ 'waste.to' | translate }}
-              <p-datepicker
-                inputId="waste-to"
-                [ngModel]="toDate()"
-                (ngModelChange)="toDate.set($event)"
-                dateFormat="yy-mm-dd"
-                [showIcon]="true"
-              />
-            </label>
-            <label class="waste__field" for="waste-location">
-              {{ 'destruction.location' | translate }}
-              <p-select
-                inputId="waste-location"
-                [ngModel]="locationId()"
-                (ngModelChange)="locationId.set($event)"
-                [options]="locations()"
-                optionLabel="nameEn"
-                optionValue="id"
-                [showClear]="true"
-                [placeholder]="'waste.allLocations' | translate"
-              />
-            </label>
-            <p-button icon="pi pi-search" [label]="'waste.run' | translate" (onClick)="load()" />
-          </div>
-        </header>
-
         @if (error(); as message) {
           <p-message severity="error" [closable]="false">{{ message }}</p-message>
         }
@@ -125,31 +84,55 @@ import { DestructionService } from './destruction.service';
             {{ 'waste.separateCounts' | translate }}
           </p>
 
-          <p-table [value]="report.byReason" dataKey="reason" styleClass="pharmacy-table" [loading]="loading()">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'destruction.reason' | translate }}</th>
-                <th class="waste__num">{{ 'destruction.quantity' | translate }}</th>
-                <th class="waste__num">{{ 'waste.batches' | translate }}</th>
-                <th class="waste__num">{{ 'destruction.lines' | translate }}</th>
-                <th class="waste__num">{{ 'waste.products' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="report.byReason"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'reason'"
+            [title]="'waste.title' | translate"
+            [description]="'waste.subtitle' | translate"
+            [showFiltersButton]="true"
+            [activeFilterSummary]="activeFilterSummary()"
+            (clearFilters)="clearFilters()"
+          >
+            <ng-template glFilters>
+              <label class="waste__field" for="waste-from">
+                {{ 'waste.from' | translate }}
+                <p-datepicker
+                  inputId="waste-from"
+                  [ngModel]="fromDate()"
+                  (ngModelChange)="fromDate.set($event)"
+                  dateFormat="yy-mm-dd"
+                  [showIcon]="true"
+                />
+              </label>
+              <label class="waste__field" for="waste-to">
+                {{ 'waste.to' | translate }}
+                <p-datepicker
+                  inputId="waste-to"
+                  [ngModel]="toDate()"
+                  (ngModelChange)="toDate.set($event)"
+                  dateFormat="yy-mm-dd"
+                  [showIcon]="true"
+                />
+              </label>
+              <label class="waste__field" for="waste-location">
+                {{ 'destruction.location' | translate }}
+                <p-select
+                  inputId="waste-location"
+                  [ngModel]="locationId()"
+                  (ngModelChange)="locationId.set($event)"
+                  [options]="locations()"
+                  optionLabel="nameEn"
+                  optionValue="id"
+                  [showClear]="true"
+                  [placeholder]="'waste.allLocations' | translate"
+                />
+              </label>
+              <p-button icon="pi pi-search" [label]="'waste.run' | translate" (onClick)="load()" />
             </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>{{ 'destruction.reasons.' + row.reason | translate }}</td>
-                <td class="waste__num">{{ row.quantity | number: '1.0-2' }}</td>
-                <td class="waste__num">{{ row.batchCount }}</td>
-                <td class="waste__num">{{ row.lineCount }}</td>
-                <td class="waste__num">{{ row.productCount }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="5" class="waste__empty">{{ 'waste.none' | translate }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
         }
       </div>
     </gl-app-shell-layout>
@@ -160,6 +143,7 @@ export class WasteReportPage {
   private readonly destructionService = inject(DestructionService);
   private readonly locationService = inject(LocationService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly report = signal<WasteReport | null>(null);
   protected readonly locations = signal<PharmacyLocation[]>([]);
@@ -169,6 +153,32 @@ export class WasteReportPage {
   protected readonly fromDate = signal<Date | null>(null);
   protected readonly toDate = signal<Date | null>(null);
   protected readonly locationId = signal<string | null>(null);
+
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    if (this.fromDate()) summary.push(this.translate.instant('waste.from'));
+    if (this.toDate()) summary.push(this.translate.instant('waste.to'));
+    if (this.locationId()) summary.push(this.translate.instant('destruction.location'));
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<WasteReportRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'reason', header: this.translate.instant('destruction.reason'), alwaysVisible: true, cell: (row) => this.translate.instant('destruction.reasons.' + row.reason) },
+      { key: 'quantity', header: this.translate.instant('destruction.quantity'), cell: (row) => this.decimalPipe.transform(row.quantity, '1.0-2') ?? '' },
+      { key: 'batchCount', header: this.translate.instant('waste.batches'), cell: (row) => String(row.batchCount) },
+      { key: 'lineCount', header: this.translate.instant('destruction.lines'), cell: (row) => String(row.lineCount) },
+      { key: 'productCount', header: this.translate.instant('waste.products'), cell: (row) => String(row.productCount) },
+    ];
+  });
+
+  protected clearFilters(): void {
+    this.fromDate.set(null);
+    this.toDate.set(null);
+    this.locationId.set(null);
+    this.load();
+  }
 
   constructor() {
     this.load();

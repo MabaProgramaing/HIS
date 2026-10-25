@@ -1,13 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { ParameterPolicy, RenalFunctionMethod } from './dose-safety.models';
@@ -29,12 +35,13 @@ import { DoseSafetyService } from './dose-safety.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     FormsModule,
     InputNumberModule,
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -45,89 +52,76 @@ import { DoseSafetyService } from './dose-safety.service';
       </div>
 
       <div class="parameter-policies">
-        <header class="parameter-policies__header">
-          <div>
-            <h1>{{ 'doseSafety.policyTitle' | translate }}</h1>
-            <p class="parameter-policies__subtitle">{{ 'doseSafety.policySubtitle' | translate }}</p>
-          </div>
-          <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
-        </header>
-
         @if (error(); as message) {
           <p-message severity="error" [closable]="false">{{ message }}</p-message>
         }
 
         <p-message severity="info" [closable]="false">{{ 'doseSafety.policyNotice' | translate }}</p-message>
 
-        <p-table [value]="policies()" dataKey="riskClass" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'doseSafety.riskClass' | translate }}</th>
-              <th>{{ 'doseSafety.weightDays' | translate }}</th>
-              <th>{{ 'doseSafety.creatinineDays' | translate }}</th>
-              <th>{{ 'doseSafety.hepaticDays' | translate }}</th>
-              <th>{{ 'doseSafety.renalMethod' | translate }}</th>
-              <th>{{ 'doseSafety.allowStaleOverride' | translate }}</th>
-              <th>{{ 'highAlert.source' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="policies()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'riskClass'"
+          [title]="'doseSafety.policyTitle' | translate"
+          [description]="'doseSafety.policySubtitle' | translate"
+        >
+          <p-button toolbar-actions icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
+          <ng-template glCell="weightDays" let-row>
+            <p-inputnumber
+              [ngModel]="weightDaysOf(row)"
+              (ngModelChange)="save(row, { weight: $event })"
+              [min]="1"
+              [max]="365"
+              [disabled]="!canGovern()"
+              [inputId]="'weight-' + row.riskClass"
+            />
           </ng-template>
-          <ng-template #body let-row>
-            <tr>
-              <td>{{ 'doseSafety.riskClasses.' + row.riskClass | translate }}</td>
-              <td>
-                <p-inputnumber
-                  [ngModel]="weightDaysOf(row)"
-                  (ngModelChange)="save(row, { weight: $event })"
-                  [min]="1"
-                  [max]="365"
-                  [disabled]="!canGovern()"
-                  [inputId]="'weight-' + row.riskClass"
-                />
-              </td>
-              <td>
-                <p-inputnumber
-                  [ngModel]="row.maxAge.creatinineDays"
-                  (ngModelChange)="save(row, { creatinine: $event })"
-                  [min]="1"
-                  [max]="365"
-                  [disabled]="!canGovern()"
-                  [inputId]="'creatinine-' + row.riskClass"
-                />
-              </td>
-              <td>
-                <p-inputnumber
-                  [ngModel]="row.maxAge.hepaticDays"
-                  (ngModelChange)="save(row, { hepatic: $event })"
-                  [min]="1"
-                  [max]="365"
-                  [disabled]="!canGovern()"
-                  [inputId]="'hepatic-' + row.riskClass"
-                />
-              </td>
-              <td>
-                <p-select
-                  [options]="methods"
-                  [ngModel]="row.renalMethod"
-                  (ngModelChange)="save(row, { method: $event })"
-                  [disabled]="!canGovern()"
-                  optionLabel="label"
-                  optionValue="value"
-                />
-              </td>
-              <td>
-                <p-checkbox
-                  [binary]="true"
-                  [ngModel]="row.allowStaleOverride"
-                  (ngModelChange)="save(row, { allowOverride: $event })"
-                  [disabled]="!canGovern()"
-                  [inputId]="'override-' + row.riskClass"
-                  [ariaLabel]="'doseSafety.allowStaleOverride' | translate"
-                />
-              </td>
-              <td><p-tag severity="secondary" [value]="row.scopeSource" /></td>
-            </tr>
+          <ng-template glCell="creatinineDays" let-row>
+            <p-inputnumber
+              [ngModel]="row.maxAge.creatinineDays"
+              (ngModelChange)="save(row, { creatinine: $event })"
+              [min]="1"
+              [max]="365"
+              [disabled]="!canGovern()"
+              [inputId]="'creatinine-' + row.riskClass"
+            />
           </ng-template>
-        </p-table>
+          <ng-template glCell="hepaticDays" let-row>
+            <p-inputnumber
+              [ngModel]="row.maxAge.hepaticDays"
+              (ngModelChange)="save(row, { hepatic: $event })"
+              [min]="1"
+              [max]="365"
+              [disabled]="!canGovern()"
+              [inputId]="'hepatic-' + row.riskClass"
+            />
+          </ng-template>
+          <ng-template glCell="renalMethod" let-row>
+            <p-select
+              [options]="methods"
+              [ngModel]="row.renalMethod"
+              (ngModelChange)="save(row, { method: $event })"
+              [disabled]="!canGovern()"
+              optionLabel="label"
+              optionValue="value"
+            />
+          </ng-template>
+          <ng-template glCell="allowStaleOverride" let-row>
+            <p-checkbox
+              [binary]="true"
+              [ngModel]="row.allowStaleOverride"
+              (ngModelChange)="save(row, { allowOverride: $event })"
+              [disabled]="!canGovern()"
+              [inputId]="'override-' + row.riskClass"
+              [ariaLabel]="'doseSafety.allowStaleOverride' | translate"
+            />
+          </ng-template>
+          <ng-template glCell="source" let-row>
+            <p-tag severity="secondary" [value]="row.scopeSource" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -150,6 +144,19 @@ export class ParameterPoliciesPage {
     { label: 'CKD-EPI 2021', value: 'CkdEpi2021' },
     { label: 'Reported by laboratory', value: 'ReportedByLaboratory' },
   ];
+
+  protected readonly columns = computed<DataTableColumn<ParameterPolicy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'riskClass', header: this.translate.instant('doseSafety.riskClass'), alwaysVisible: true, cell: (row) => this.translate.instant('doseSafety.riskClasses.' + row.riskClass) },
+      { key: 'weightDays', header: this.translate.instant('doseSafety.weightDays'), exportable: false },
+      { key: 'creatinineDays', header: this.translate.instant('doseSafety.creatinineDays'), exportable: false },
+      { key: 'hepaticDays', header: this.translate.instant('doseSafety.hepaticDays'), exportable: false },
+      { key: 'renalMethod', header: this.translate.instant('doseSafety.renalMethod'), exportable: false },
+      { key: 'allowStaleOverride', header: this.translate.instant('doseSafety.allowStaleOverride'), exportable: false },
+      { key: 'source', header: this.translate.instant('highAlert.source'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();

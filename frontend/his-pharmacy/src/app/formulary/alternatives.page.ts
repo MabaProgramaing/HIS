@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -8,7 +16,6 @@ import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { FormularyStatus, MedicationConceptLookup } from '../medications/medication.models';
@@ -37,11 +44,12 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
     PharmacyNavComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     InputNumberModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -53,81 +61,48 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
       </div>
 
       <div class="alternatives">
-        <header class="alternatives__header">
-          <div>
-            <h1>{{ 'alternatives.title' | translate }}</h1>
-            <p class="alternatives__subtitle">{{ 'alternatives.subtitle' | translate }}</p>
-          </div>
-          @if (canWrite() && subject()) {
-            <p-button icon="pi pi-plus" [label]="'alternatives.addButton' | translate" (onClick)="openAdd()" />
-          }
-        </header>
-
-        <div class="alternatives__filters">
-          <his-pharmacy-medication-picker
-            class="alternatives__field"
-            [label]="'alternatives.subjectMedication' | translate"
-            [ngModel]="subject()"
-            (ngModelChange)="onSubjectChange($event)"
-          />
-        </div>
+        <his-pharmacy-medication-picker
+          class="alternatives__field"
+          [label]="'alternatives.subjectMedication' | translate"
+          [ngModel]="subject()"
+          (ngModelChange)="onSubjectChange($event)"
+        />
 
         @if (!subject()) {
           <p-message severity="info" [closable]="false">{{ 'alternatives.selectPrompt' | translate }}</p-message>
         } @else {
-          <p-table [value]="alternatives()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'alternatives.rank' | translate }}</th>
-                <th>{{ 'alternatives.alternative' | translate }}</th>
-                <th>{{ 'alternatives.type' | translate }}</th>
-                <th>{{ 'formulary.status' | translate }}</th>
-                <th>{{ 'alternatives.prescriberApproval' | translate }}</th>
-                <th>{{ 'common.actions' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="alternatives()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'alternatives.title' | translate"
+            [description]="'alternatives.subtitle' | translate"
+            [rowActions]="rowActions()"
+          >
+            @if (canWrite()) {
+              <p-button toolbar-actions icon="pi pi-plus" [label]="'alternatives.addButton' | translate" (onClick)="openAdd()" />
+            }
+            <ng-template glCell="alternative" let-alternative>
+              {{ alternative.alternativeGenericName }} {{ alternative.alternativeStrength }}
+              <div class="alternatives__meta">{{ alternative.alternativeCode }}</div>
             </ng-template>
-            <ng-template #body let-alternative>
-              <tr>
-                <td>{{ alternative.rank }}</td>
-                <td>
-                  {{ alternative.alternativeGenericName }} {{ alternative.alternativeStrength }}
-                  <div class="alternatives__meta">{{ alternative.alternativeCode }}</div>
-                </td>
-                <td>{{ 'alternatives.types.' + alternative.alternativeType | translate }}</td>
-                <td>
-                  @if (alternative.alternativeFormularyStatus; as status) {
-                    <p-tag [severity]="statusSeverity(status)" [value]="'formulary.statuses.' + status | translate" />
-                  } @else {
-                    <span class="alternatives__meta">{{ 'formulary.noDecision' | translate }}</span>
-                  }
-                </td>
-                <td>
-                  @if (alternative.requiresPrescriberApproval) {
-                    <p-tag severity="warn" [value]="'common.yes' | translate" />
-                  } @else {
-                    <span class="alternatives__meta">{{ 'common.no' | translate }}</span>
-                  }
-                </td>
-                <td>
-                  @if (alternative.alternativeType === 'TherapeuticInterchange' && canGovernInterchange() && alternative.isActive) {
-                    <p-button icon="pi pi-sliders-h" [text]="true" [label]="'interchange.protocol' | translate" (onClick)="openProtocol(alternative)" />
-                  }
-                  @if (canWrite()) {
-                    <p-button
-                      [text]="true"
-                      [label]="(alternative.isActive ? 'common.deactivate' : 'common.activate') | translate"
-                      (onClick)="toggleActive(alternative)"
-                    />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="status" let-alternative>
+              @if (alternative.alternativeFormularyStatus; as status) {
+                <p-tag [severity]="statusSeverity(status)" [value]="'formulary.statuses.' + status | translate" />
+              } @else {
+                <span class="alternatives__meta">{{ 'formulary.noDecision' | translate }}</span>
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6" class="alternatives__empty">{{ 'alternatives.empty' | translate }}</td>
-              </tr>
+            <ng-template glCell="prescriberApproval" let-alternative>
+              @if (alternative.requiresPrescriberApproval) {
+                <p-tag severity="warn" [value]="'common.yes' | translate" />
+              } @else {
+                <span class="alternatives__meta">{{ 'common.no' | translate }}</span>
+              }
             </ng-template>
-          </p-table>
+          </gl-data-table>
         }
 
         <his-pharmacy-interchange-protocol-dialog
@@ -231,6 +206,47 @@ export class AlternativesPage {
   protected readonly typeOptions = computed(() => {
     this.translate.currentLang();
     return ALTERNATIVE_TYPES.map((value) => ({ value, label: this.translate.instant(`alternatives.types.${value}`) }));
+  });
+
+  protected readonly columns = computed<DataTableColumn<MedicationAlternative>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'rank', header: this.translate.instant('alternatives.rank'), alwaysVisible: true, cell: (row) => String(row.rank) },
+      { key: 'alternative', header: this.translate.instant('alternatives.alternative'), exportable: false },
+      { key: 'type', header: this.translate.instant('alternatives.type'), cell: (row) => this.translate.instant('alternatives.types.' + row.alternativeType) },
+      { key: 'status', header: this.translate.instant('formulary.status'), exportable: false },
+      { key: 'prescriberApproval', header: this.translate.instant('alternatives.prescriberApproval'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<MedicationAlternative>[]>(() => {
+    this.translate.currentLang();
+    const actions: DataTableRowAction<MedicationAlternative>[] = [];
+    if (this.canGovernInterchange()) {
+      actions.push({
+        icon: 'pi pi-sliders-h',
+        label: this.translate.instant('interchange.protocol'),
+        visible: (row) => row.alternativeType === 'TherapeuticInterchange' && row.isActive,
+        onClick: (row) => this.openProtocol(row),
+      });
+    }
+    if (this.canWrite()) {
+      actions.push(
+        {
+          icon: 'pi pi-check-circle',
+          label: this.translate.instant('common.activate'),
+          visible: (row) => !row.isActive,
+          onClick: (row) => this.toggleActive(row),
+        },
+        {
+          icon: 'pi pi-ban',
+          label: this.translate.instant('common.deactivate'),
+          visible: (row) => row.isActive,
+          onClick: (row) => this.toggleActive(row),
+        },
+      );
+    }
+    return actions;
   });
 
   protected onSubjectChange(medication: MedicationConceptLookup | null): void {
