@@ -16,6 +16,9 @@ public sealed class ListBankAccountsQueryHandler(IApplicationDbContext dbContext
         if (!request.IncludeInactive)
             query = query.Where(a => a.IsActive);
 
+        if (request.CompanyId is { } companyId)
+            query = query.Where(a => a.CompanyId == companyId);
+
         var bankAccounts = await query.OrderBy(a => a.Code).ToListAsync(cancellationToken);
 
         var glAccountIds = bankAccounts.Select(a => a.GlAccountId).Distinct().ToList();

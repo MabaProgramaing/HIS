@@ -4,6 +4,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -18,6 +19,7 @@ import { CostCenterService } from './cost-center.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -42,10 +44,11 @@ import { CostCenterService } from './cost-center.service';
             <h1>{{ 'costCenters.title' | translate }}</h1>
             <p class="cc-page__subtitle">{{ 'costCenters.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'costCenters.new' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="cc-page__grid">
-          <p-card [header]="'costCenters.new' | translate">
+          <p-dialog [header]="'costCenters.new' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="cc-page__form">
               <label class="cc-page__field">
                 {{ 'common.code' | translate }} <span class="cc-page__required" aria-hidden="true">*</span>
@@ -63,7 +66,7 @@ import { CostCenterService } from './cost-center.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'costCenters.add' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -120,6 +123,7 @@ export class CostCenterListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly costCenters = signal<CostCenter[]>([]);
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
@@ -162,6 +166,7 @@ export class CostCenterListPage {
 
     this.costCenterService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success(this.translate.instant('costCenters.toast.created'));
         this.form.reset({ parentCostCenterId: null });
         this.creating.set(false);

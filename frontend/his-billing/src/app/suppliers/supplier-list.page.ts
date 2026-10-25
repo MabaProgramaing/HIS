@@ -48,10 +48,11 @@ import { SupplierService } from './supplier.service';
             <h1>{{ 'suppliers.title' | translate }}</h1>
             <p class="supp-page__subtitle">{{ 'suppliers.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'suppliers.newSupplier' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="supp-page__grid">
-          <p-card [header]="'suppliers.newSupplier' | translate">
+          <p-dialog [header]="'suppliers.newSupplier' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="supp-page__form">
               <label class="supp-page__field">
                 {{ 'common.code' | translate }} <span class="supp-page__required" aria-hidden="true">*</span>
@@ -73,7 +74,7 @@ import { SupplierService } from './supplier.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'suppliers.addSupplier' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -225,6 +226,7 @@ export class SupplierListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly suppliers = signal<Supplier[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly baseCurrencyCode = computed(() => this.currencies().find((c) => c.isBaseCurrency)?.code ?? '');
@@ -276,6 +278,7 @@ export class SupplierListPage {
 
     this.supplierService.create({ ...value, email: value.email || null }, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success(this.translate.instant('suppliers.toast.created'));
         this.form.reset({ paymentTermsDays: 30 });
         this.creating.set(false);

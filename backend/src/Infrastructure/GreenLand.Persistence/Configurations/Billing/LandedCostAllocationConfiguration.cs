@@ -94,6 +94,10 @@ public sealed class LandedCostChargeConfiguration : IEntityTypeConfiguration<Lan
         builder.Property(c => c.Payee).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(c => c.Reference).HasMaxLength(64);
         builder.Property(c => c.Amount).HasPrecision(18, 4).IsRequired();
+        builder.Property(c => c.CurrencyCode).HasMaxLength(3);
+        builder.Property(c => c.DocumentAmount).HasPrecision(18, 4).IsRequired();
+        builder.Property(c => c.ExchangeRate).HasPrecision(18, 8).IsRequired().HasDefaultValue(1m);
+        builder.Property(c => c.ExchangeRateSource).HasConversion<string>().HasMaxLength(32);
         builder.Property(c => c.TaxRate).HasPrecision(9, 4).IsRequired();
         builder.Property(c => c.TaxAmount).HasPrecision(18, 4).IsRequired();
         builder.Property(c => c.IsTaxRecoverable).IsRequired();

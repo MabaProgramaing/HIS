@@ -220,9 +220,13 @@ public sealed class GenerateDueRecurringSalesInvoicesCommandHandler(RecurringSal
 
 // ---- Query ---------------------------------------------------------------------------------------
 
-public sealed record ListRecurringSalesInvoicesQuery : IQuery<Result<IReadOnlyList<RecurringSalesInvoiceDto>>>, IRequirePermission
+/// <summary>CompanyId is forced to the caller's own assigned data scope where a restriction applies (spec §60),
+/// regardless of what is asked for here.</summary>
+public sealed record ListRecurringSalesInvoicesQuery : IQuery<Result<IReadOnlyList<RecurringSalesInvoiceDto>>>, IRequirePermission, ICompanyScopedQuery
 {
     public string PermissionCode => "billing:recurring-invoices:read";
+
+    public Guid? CompanyId { get; set; }
 }
 
 public sealed class ListRecurringSalesInvoicesQueryHandler(IApplicationDbContext dbContext)
@@ -232,7 +236,12 @@ public sealed class ListRecurringSalesInvoicesQueryHandler(IApplicationDbContext
 
     public async Task<Result<IReadOnlyList<RecurringSalesInvoiceDto>>> Handle(ListRecurringSalesInvoicesQuery request, CancellationToken cancellationToken)
     {
-        var recurring = await dbContext.RecurringSalesInvoices.AsNoTracking().Include(r => r.Lines).OrderBy(r => r.Code).ToListAsync(cancellationToken);
+        var query = dbContext.RecurringSalesInvoices.AsNoTracking().Include(r => r.Lines).AsQueryable();
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(r => r.CompanyId == companyId);
+
+        var recurring = await query.OrderBy(r => r.Code).ToListAsync(cancellationToken);
 
         var customerIds = recurring.Select(r => r.CustomerId).Distinct().ToList();
         var customers = await dbContext.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);

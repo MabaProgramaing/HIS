@@ -37,8 +37,23 @@ public sealed class LandedCostCharge : AuditableEntity
     /// <summary>The number on the freight bill, customs declaration or policy, as printed.</summary>
     public string? Reference { get; private set; }
 
-    /// <summary>The charge before tax.</summary>
+    /// <summary>The charge before tax, in the base currency -- what the allocation spreads and what posts to the ledger.</summary>
     public decimal Amount { get; private set; }
+
+    /// <summary>The currency the charge was billed in (spec §44). Null only on charges from before multi-currency, which
+    /// are in the base currency; a charge with no currency of its own is base-currency too.</summary>
+    public string? CurrencyCode { get; private set; }
+
+    /// <summary>The charge before tax in <see cref="CurrencyCode"/>, as billed. Equal to <see cref="Amount"/> for a base-currency charge.</summary>
+    public decimal DocumentAmount { get; private set; }
+
+    /// <summary>Base-currency units per unit of <see cref="CurrencyCode"/>, fixed when the charge was recorded.</summary>
+    public decimal ExchangeRate { get; private set; } = 1m;
+
+    public DateOnly? ExchangeRateDate { get; private set; }
+
+    /// <summary>Where <see cref="ExchangeRate"/> came from; null for a base-currency charge, where nothing was looked up.</summary>
+    public ExchangeRateSource? ExchangeRateSource { get; private set; }
 
     public Guid? TaxCodeId { get; private set; }
 
@@ -74,6 +89,10 @@ public sealed class LandedCostCharge : AuditableEntity
 
     internal void UnlinkInvoice() => PurchaseInvoiceId = null;
 
+    /// <param name="amount">The charge before tax, in the base currency.</param>
+    /// <param name="currency">The currency and rate the charge was billed at; null for a base-currency charge.</param>
+    /// <param name="documentAmount">The charge before tax in <paramref name="currency"/>; defaults to <paramref name="amount"/>
+    /// when the charge is in the base currency.</param>
     internal static LandedCostCharge Create(
         Guid allocationId,
         int lineNumber,
@@ -87,13 +106,22 @@ public sealed class LandedCostCharge : AuditableEntity
         Guid? taxCodeId = null,
         decimal taxRate = 0m,
         bool isTaxRecoverable = true,
-        Guid? expenseAccountId = null)
+        Guid? expenseAccountId = null,
+        DocumentCurrency? currency = null,
+        decimal? documentAmount = null,
+        RoundingRule? taxRounding = null)
     {
         if (!Enum.IsDefined(chargeType) || !Enum.IsDefined(treatment) || !Enum.IsDefined(allocationBasis) || !Enum.IsDefined(payee))
             throw new ArgumentException("Charge type, treatment, allocation basis and payee must be recognized values.", nameof(chargeType));
 
         if (amount <= 0)
             throw new ArgumentOutOfRangeException(nameof(amount), "A charge amount must be greater than zero.");
+
+        if (documentAmount is { } docAmount && docAmount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(documentAmount), "A charge amount must be greater than zero.");
+
+        if (currency is { Rate: <= 0 })
+            throw new ArgumentOutOfRangeException(nameof(currency), "An exchange rate must be greater than zero.");
 
         if (new[] { supplierId, taxCodeId, expenseAccountId }.Contains(Guid.Empty))
             throw new ArgumentException("A referenced supplier, tax code or account cannot be an empty id.", nameof(supplierId));
@@ -121,9 +149,14 @@ public sealed class LandedCostCharge : AuditableEntity
             SupplierId = supplierId,
             Reference = string.IsNullOrWhiteSpace(reference) ? null : reference.Trim(),
             Amount = amount,
+            CurrencyCode = currency?.Code,
+            DocumentAmount = documentAmount ?? amount,
+            ExchangeRate = currency?.Rate ?? 1m,
+            ExchangeRateDate = currency?.RateDate,
+            ExchangeRateSource = currency?.Source,
             TaxCodeId = taxCodeId,
             TaxRate = taxRate,
-            TaxAmount = Math.Round(amount * taxRate / 100m, 4),
+            TaxAmount = taxRounding is null ? Math.Round(amount * taxRate / 100m, 4) : taxRounding.Round(amount * taxRate / 100m),
             IsTaxRecoverable = taxCodeId is null || isTaxRecoverable,
             ExpenseAccountId = expenseAccountId,
         };

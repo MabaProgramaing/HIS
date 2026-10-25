@@ -3880,11 +3880,32 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("text");
 
+                    b.Property<string>("CurrencyCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("DeletedBy")
                         .HasColumnType("text");
+
+                    b.Property<decimal>("DocumentAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("ExchangeRate")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 8)
+                        .HasColumnType("numeric(18,8)")
+                        .HasDefaultValue(1m);
+
+                    b.Property<DateOnly?>("ExchangeRateDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ExchangeRateSource")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<Guid?>("ExpenseAccountId")
                         .HasColumnType("uuid");
@@ -4130,7 +4151,7 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
-                    b.Property<Guid>("BillableServiceId")
+                    b.Property<Guid?>("BillableServiceId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Category")
@@ -4168,6 +4189,17 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<string>("CreatedBy")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("CreditDueQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<Guid?>("CreditNoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("CreditedQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -4189,8 +4221,23 @@ namespace GreenLand.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<Guid?>("InventoryItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("InvoiceLineNumber")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
+                    b.Property<bool>("IsPriced")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<decimal>("OriginalQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
 
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid");
@@ -4201,6 +4248,9 @@ namespace GreenLand.Persistence.Migrations
                     b.Property<decimal>("Quantity")
                         .HasPrecision(18, 3)
                         .HasColumnType("numeric(18,3)");
+
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -4251,7 +4301,11 @@ namespace GreenLand.Persistence.Migrations
 
                     b.HasIndex("ClinicalOrderId");
 
+                    b.HasIndex("CreditNoteId");
+
                     b.HasIndex("EncounterId");
+
+                    b.HasIndex("InventoryItemId");
 
                     b.HasIndex("IsDeleted")
                         .HasFilter("\"IsDeleted\" = false");
@@ -4271,6 +4325,53 @@ namespace GreenLand.Persistence.Migrations
                     b.HasIndex("PatientId", "Status");
 
                     b.ToTable("PatientCharges", "billing");
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PatientChargePolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("DefaultPriceListId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DefaultTaxCodeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DefaultPriceListId");
+
+                    b.HasIndex("DefaultTaxCodeId");
+
+                    b.ToTable("PatientChargePolicies", "billing");
                 });
 
             modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PatientInsurance", b =>
@@ -50443,8 +50544,7 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Billing.BillableService", null)
                         .WithMany()
                         .HasForeignKey("BillableServiceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Billing.InsuranceClaimBatch", null)
                         .WithMany()
@@ -50461,6 +50561,11 @@ namespace GreenLand.Persistence.Migrations
                         .HasForeignKey("ClinicalOrderId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("GreenLand.Domain.Entities.Billing.CustomerCreditNote", null)
+                        .WithMany()
+                        .HasForeignKey("CreditNoteId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GreenLand.Domain.Entities.Emr.Encounter", null)
                         .WithMany()
                         .HasForeignKey("EncounterId")
@@ -50469,6 +50574,11 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Billing.InsurancePayer", null)
                         .WithMany()
                         .HasForeignKey("InsurancePayerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Inventory.Item", null)
+                        .WithMany()
+                        .HasForeignKey("InventoryItemId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("GreenLand.Domain.Entities.Emr.Patient", null)
@@ -50490,6 +50600,19 @@ namespace GreenLand.Persistence.Migrations
                     b.HasOne("GreenLand.Domain.Entities.Emr.ClinicalCatalogItem", null)
                         .WithMany()
                         .HasForeignKey("VoidReasonItemId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("GreenLand.Domain.Entities.Billing.PatientChargePolicy", b =>
+                {
+                    b.HasOne("GreenLand.Domain.Entities.Billing.PriceList", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultPriceListId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GreenLand.Domain.Entities.Billing.TaxCode", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultTaxCodeId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 

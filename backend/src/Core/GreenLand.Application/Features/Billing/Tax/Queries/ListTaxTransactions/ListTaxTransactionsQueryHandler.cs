@@ -16,6 +16,9 @@ public sealed class ListTaxTransactionsQueryHandler(IApplicationDbContext dbCont
         if (request.FiscalPeriodId is { } fiscalPeriodId)
             query = query.Where(t => t.FiscalPeriodId == fiscalPeriodId);
 
+        if (request.CompanyId is { } companyId)
+            query = query.Where(t => t.CompanyId == companyId);
+
         var transactions = await query.OrderByDescending(t => t.TransactionDate).ToListAsync(cancellationToken);
 
         var taxCodeIds = transactions.Select(t => t.TaxCodeId).Distinct().ToList();

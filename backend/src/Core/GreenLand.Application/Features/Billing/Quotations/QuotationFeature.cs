@@ -6,6 +6,7 @@ using GreenLand.Application.Features.Billing.Discounts;
 using GreenLand.Application.Features.Billing.Numbering;
 using GreenLand.Application.Features.Billing.SalesInvoices.Commands.CreateSalesInvoice;
 using GreenLand.Application.Features.Billing.SalesOrders;
+using GreenLand.Application.Features.Billing.Rounding;
 using GreenLand.Domain.Entities.Billing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -190,8 +191,9 @@ public sealed class ReviseQuotationCommandHandler(IUnitOfWork unitOfWork, IAppli
         if (current is null)
             return Result.Failure<Guid>(Error.NotFound("Quotation.NotFound", $"Quotation '{request.Id}' was not found."));
 
+        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
         var lines = request.Lines
-            ?? current.Lines.OrderBy(l => l.LineNumber).Select(l => SalesDocuments.CarryOver(l, l.RevenueAccountId, l.Quantity)).ToList();
+            ?? current.Lines.OrderBy(l => l.LineNumber).Select(l => SalesDocuments.CarryOver(l, l.RevenueAccountId, l.Quantity, rounding.Line)).ToList();
 
         var header = request.Lines is null
             ? new SalesDocumentHeader(current.CustomerId, request.QuotationDate, current.ContractId, current.SalespersonId,
@@ -286,10 +288,14 @@ public sealed class ChangeQuotationStatusCommandHandler(IUnitOfWork unitOfWork, 
 
 // ---- Queries -------------------------------------------------------------------------------------
 
+/// <summary>CompanyId is forced to the caller's own assigned data scope where a restriction applies (spec §60),
+/// regardless of what is asked for here.</summary>
 public sealed record ListQuotationsQuery(Guid? CustomerId = null, QuotationStatus? Status = null)
-    : IQuery<Result<IReadOnlyList<QuotationDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<QuotationDto>>>, IRequirePermission, ICompanyScopedQuery
 {
     public string PermissionCode => "billing:quotations:read";
+
+    public Guid? CompanyId { get; set; }
 }
 
 public sealed class ListQuotationsQueryHandler(IApplicationDbContext dbContext)
@@ -301,6 +307,9 @@ public sealed class ListQuotationsQueryHandler(IApplicationDbContext dbContext)
 
         if (request.CustomerId is { } customerId)
             query = query.Where(q => q.CustomerId == customerId);
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(q => q.CompanyId == companyId);
 
         if (request.Status is { } status)
             query = query.Where(q => q.Status == status);

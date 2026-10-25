@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateK
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
@@ -39,6 +40,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -76,7 +78,10 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
         </p-card>
 
         @if (selectedBankAccountId() !== null) {
-          <p-card [header]="'bankReconciliations.newReconciliation' | translate">
+          <div class="billing-actions-row">
+            <p-button [label]="'bankReconciliations.newReconciliation' | translate" icon="pi pi-plus" (onClick)="createReconciliationDialogOpen.set(true)" />
+          </div>
+          <p-dialog [header]="'bankReconciliations.newReconciliation' | translate" [modal]="true" [(visible)]="createReconciliationDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="createForm" (ngSubmit)="createReconciliation()" class="brec-page__form">
               <div class="brec-page__row">
                 <label class="brec-page__field">
@@ -93,7 +98,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
                 <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'bankReconciliations.start' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'bankReconciliations.sessions' | translate">
             @if (reconciliations().length === 0) {
@@ -152,7 +157,10 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
           </p-card>
 
           @if (reconciliation()!.status === 'InProgress') {
-            <p-card [header]="'bankReconciliations.addStatementLine' | translate">
+            <div class="billing-actions-row">
+              <p-button [label]="'bankReconciliations.addStatementLine' | translate" icon="pi pi-plus" (onClick)="addLineDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'bankReconciliations.addStatementLine' | translate" [modal]="true" [(visible)]="addLineDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="brec-page__subtitle">{{ 'bankReconciliations.addStatementLineHint' | translate }}</p>
               <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="brec-page__form">
                 <div class="brec-page__row">
@@ -174,7 +182,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
                   <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" [label]="'bankReconciliations.addLine' | translate" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           @if (reconciliation()!.status === 'InProgress') {
@@ -291,6 +299,8 @@ export class BankReconciliationPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly createReconciliationDialogOpen = signal(false);
+  protected readonly addLineDialogOpen = signal(false);
   protected readonly bankAccounts = signal<BankAccount[]>([]);
   protected readonly selectedBankAccountId = signal<string | null>(null);
   protected readonly reconciliations = signal<BankReconciliationSummary[]>([]);
@@ -362,6 +372,7 @@ export class BankReconciliationPage {
       .create({ bankAccountId, statementDate: value.statementDate, statementEndingBalance: value.statementEndingBalance }, crypto.randomUUID())
       .subscribe({
         next: (created) => {
+          this.createReconciliationDialogOpen.set(false);
           this.toastService.success(this.translate.instant('bankReconciliations.toast.started'));
           this.createForm.reset({ statementDate: today(), statementEndingBalance: null });
           this.creating.set(false);
@@ -394,6 +405,7 @@ export class BankReconciliationPage {
       .addStatementLine(reconciliation.id, { transactionDate: value.transactionDate, description: value.description || null, amount: value.amount, referenceNumber: null }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.addLineDialogOpen.set(false);
           this.toastService.success(this.translate.instant('bankReconciliations.toast.lineAdded'));
           this.lineForm.reset({ transactionDate: today(), amount: null, description: '' });
           this.addingLine.set(false);

@@ -2,6 +2,8 @@ using FluentValidation;
 using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
+using GreenLand.Application.Features.Billing.Currencies;
+using GreenLand.Application.Features.Billing.Rounding;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Inventory;
 using MediatR;
@@ -56,7 +58,10 @@ public sealed record LandedCostChargeDto(
     bool IsTaxRecoverable,
     decimal CostAmount,
     Guid? ExpenseAccountId,
-    Guid? PurchaseInvoiceId = null);
+    Guid? PurchaseInvoiceId = null,
+    string? CurrencyCode = null,
+    decimal DocumentAmount = 0m,
+    decimal ExchangeRate = 1m);
 
 public sealed record LandedCostAllocationDto(
     Guid Id,
@@ -132,7 +137,11 @@ public sealed record LandedCostChargeInput(
     string? Reference = null,
     Guid? TaxCodeId = null,
     bool IsTaxRecoverable = true,
-    Guid? ExpenseAccountId = null);
+    Guid? ExpenseAccountId = null,
+    /// <summary>The currency the charge was billed in; null for the base currency.</summary>
+    string? CurrencyCode = null,
+    /// <summary>A rate typed in by hand; null looks up the latest recorded rate on the allocation date.</summary>
+    decimal? ExchangeRate = null);
 
 public interface ILandedCostDraft
 {
@@ -173,6 +182,8 @@ public sealed class LandedCostDraftValidator : AbstractValidator<ILandedCostDraf
             charge.RuleFor(c => c.AllocationBasis).IsInEnum();
             charge.RuleFor(c => c.Payee).IsInEnum();
             charge.RuleFor(c => c.Amount).GreaterThan(0m);
+            charge.RuleFor(c => c.CurrencyCode).MaximumLength(3);
+            charge.RuleFor(c => c.ExchangeRate).GreaterThan(0m).When(c => c.ExchangeRate is not null);
             charge.RuleFor(c => c.Reference).MaximumLength(64);
             charge.RuleFor(c => c.SupplierId).NotNull().When(c => c.Payee == LandedCostPayee.ThirdParty)
                 .WithMessage("A charge billed by a third party must name that supplier.");
@@ -259,6 +270,39 @@ internal static class LandedCostDrafting
             return Result.Failure<LandedCostAllocation>(Error.Validation("LandedCost.InvalidCompany", "The specified company does not exist or is deactivated."));
         }
 
+        // Each charge is billed in its own currency and converted to the base currency here (spec §44-45), the same way
+        // a purchase invoice is: the rate is the one typed in, else the latest recorded selling rate on the allocation
+        // date. Before any base currency is configured a charge with no currency asked for stays unconverted.
+        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
+        var baseCurrencyConfigured = await dbContext.Currencies.AsNoTracking().AnyAsync(c => c.IsBaseCurrency, cancellationToken);
+        var conversions = new Dictionary<(string?, decimal?), DocumentCurrencyContext>();
+        var chargeCurrencies = new List<(DocumentCurrency? Currency, decimal BaseAmount)>();
+
+        foreach (var charge in request.Charges)
+        {
+            if (!baseCurrencyConfigured && charge.CurrencyCode is null && charge.ExchangeRate is null)
+            {
+                chargeCurrencies.Add((null, charge.Amount));
+                continue;
+            }
+
+            var key = (charge.CurrencyCode?.Trim().ToUpperInvariant(), charge.ExchangeRate);
+
+            if (!conversions.TryGetValue(key, out var context))
+            {
+                var resolved = await DocumentCurrencies.ResolveAsync(
+                    dbContext, charge.CurrencyCode, charge.ExchangeRate, request.AllocationDate, cancellationToken, ExchangeRateType.Selling);
+
+                if (resolved.IsFailure)
+                    return Result.Failure<LandedCostAllocation>(resolved.FirstError);
+
+                context = resolved.Value;
+                conversions[key] = context;
+            }
+
+            chargeCurrencies.Add((context.Currency, context.ToBase(charge.Amount)));
+        }
+
         try
         {
             var allocation = LandedCostAllocation.Create(numberFactory, request.AllocationDate, request.Description);
@@ -273,17 +317,20 @@ internal static class LandedCostDrafting
                     line.UnitCost!.Value, input.WeightKg, input.VolumeCubicMetres, input.CustomFactor);
             }
 
-            foreach (var charge in request.Charges)
+            for (var i = 0; i < request.Charges.Count; i++)
             {
+                var charge = request.Charges[i];
+                var (currency, baseAmount) = chargeCurrencies[i];
+
                 allocation.AddCharge(
-                    charge.ChargeType, charge.Treatment, charge.AllocationBasis, charge.Payee, charge.Amount, charge.SupplierId,
+                    charge.ChargeType, charge.Treatment, charge.AllocationBasis, charge.Payee, baseAmount, charge.SupplierId,
                     charge.Reference, charge.TaxCodeId, charge.TaxCodeId is { } id ? taxCodes[id].Rate : 0m, charge.IsTaxRecoverable,
-                    charge.ExpenseAccountId);
+                    charge.ExpenseAccountId, currency, charge.Amount, rounding.Tax);
             }
 
             // Refuse now rather than at posting: a draft whose charges cannot be allocated is not a draft
             // anyone can do anything with.
-            allocation.ComputeShares();
+            allocation.ComputeShares(rounding.Line);
 
             return Result.Success(allocation);
         }
@@ -303,7 +350,8 @@ internal static class LandedCostMapping
     public static async Task<LandedCostAllocationDto> ToDtoAsync(
         IApplicationDbContext dbContext, LandedCostAllocation allocation, CancellationToken cancellationToken)
     {
-        var shares = allocation.ComputeShares();
+        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
+        var shares = allocation.ComputeShares(rounding.Line);
         var charges = allocation.Charges.OrderBy(c => c.LineNumber).ToList();
         var lineNumbers = charges.ToDictionary(c => c.Id, c => c.LineNumber);
 
@@ -357,7 +405,7 @@ internal static class LandedCostMapping
                 c.Id, c.LineNumber, c.ChargeType, c.Treatment, c.AllocationBasis, c.Payee, c.SupplierId,
                 c.SupplierId is { } s ? suppliers.GetValueOrDefault(s) : null, c.Reference, c.Amount, c.TaxCodeId,
                 c.TaxCodeId is { } t ? taxCodes.GetValueOrDefault(t) : null, c.TaxRate, c.TaxAmount, c.IsTaxRecoverable,
-                c.CostAmount, c.ExpenseAccountId, c.PurchaseInvoiceId)).ToList(),
+                c.CostAmount, c.ExpenseAccountId, c.PurchaseInvoiceId, c.CurrencyCode, c.DocumentAmount, c.ExchangeRate)).ToList(),
             lines, allocation.CompanyId, allocation.ReversalJournalEntryId, allocation.ReversedAt);
     }
 }
@@ -489,10 +537,14 @@ public sealed class GetLandedCostAllocationQueryHandler(IApplicationDbContext db
     }
 }
 
+/// <summary>CompanyId is forced to the caller's own assigned data scope where a restriction applies (spec §60),
+/// regardless of what is asked for here.</summary>
 public sealed record ListLandedCostAllocationsQuery(LandedCostAllocationStatus? Status = null, Guid? GoodsReceiptId = null)
-    : IQuery<Result<IReadOnlyList<LandedCostAllocationSummaryDto>>>, IRequirePermission
+    : IQuery<Result<IReadOnlyList<LandedCostAllocationSummaryDto>>>, IRequirePermission, ICompanyScopedQuery
 {
     public string PermissionCode => "billing:landed-costs:read";
+
+    public Guid? CompanyId { get; set; }
 }
 
 public sealed class ListLandedCostAllocationsQueryHandler(IApplicationDbContext dbContext)
@@ -511,6 +563,9 @@ public sealed class ListLandedCostAllocationsQueryHandler(IApplicationDbContext 
 
         if (request.GoodsReceiptId is { } receiptId)
             query = query.Where(a => a.ReceiptLines.Any(l => l.GoodsReceiptId == receiptId));
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(a => a.CompanyId == companyId);
 
         var allocations = await query
             .OrderByDescending(a => a.AllocationDate).ThenByDescending(a => a.Number)

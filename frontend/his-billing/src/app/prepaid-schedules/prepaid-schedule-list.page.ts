@@ -5,6 +5,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ToastService, type AppError, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -25,7 +26,7 @@ function today(): string {
 @Component({
   selector: 'his-billing-prepaid-schedule-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, InputTextModule, SelectModule, TableModule, TagModule, TranslatePipe],
+  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, DialogModule, InputTextModule, SelectModule, TableModule, TagModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -38,9 +39,10 @@ function today(): string {
             <h1>{{ 'prepaidSchedules.title' | translate }}</h1>
             <p class="ppd-page__subtitle">{{ 'prepaidSchedules.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'prepaidSchedules.newSchedule' | translate" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'prepaidSchedules.newSchedule' | translate">
+        <p-dialog [header]="'prepaidSchedules.newSchedule' | translate" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="create()" class="ppd-page__form">
             <div class="ppd-page__row">
               <label class="ppd-page__field">
@@ -105,7 +107,7 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'prepaidSchedules.createSchedule' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card [header]="'prepaidSchedules.schedules' | translate">
           @if (schedules().length === 0) {
@@ -174,6 +176,7 @@ export class PrepaidScheduleListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly scheduleService = inject(PrepaidScheduleService);
   private readonly companyService = inject(CompanyService);
+  protected readonly createDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly toastService = inject(ToastService);
@@ -276,6 +279,7 @@ export class PrepaidScheduleListPage {
       )
       .subscribe({
         next: () => {
+          this.createDialogOpen.set(false);
           this.toastService.success(this.translate.instant('prepaidSchedules.created'));
           this.createForm.reset({ type: 'PrepaidExpense', prepaidAccountId: null, recognitionAccountId: null, description: '' });
           this.lines.clear();

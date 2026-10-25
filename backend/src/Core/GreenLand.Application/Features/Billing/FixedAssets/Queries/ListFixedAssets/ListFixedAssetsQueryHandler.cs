@@ -17,7 +17,12 @@ public sealed class ListFixedAssetsQueryHandler(IApplicationDbContext dbContext)
 {
     public async Task<Result<IReadOnlyList<FixedAssetDto>>> Handle(ListFixedAssetsQuery request, CancellationToken cancellationToken)
     {
-        var assets = await dbContext.FixedAssets.AsNoTracking().OrderBy(a => a.Code).ToListAsync(cancellationToken);
+        var query = dbContext.FixedAssets.AsNoTracking().AsQueryable();
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(a => a.CompanyId == companyId);
+
+        var assets = await query.OrderBy(a => a.Code).ToListAsync(cancellationToken);
 
         var accountIds = assets.SelectMany(a => new[] { a.AssetAccountId, a.AccumulatedDepreciationAccountId, a.DepreciationExpenseAccountId }).Distinct().ToList();
         var accountsById = await dbContext.Accounts.AsNoTracking()

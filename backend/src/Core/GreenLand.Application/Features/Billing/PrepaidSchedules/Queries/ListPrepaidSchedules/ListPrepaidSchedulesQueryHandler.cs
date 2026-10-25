@@ -11,10 +11,12 @@ public sealed class ListPrepaidSchedulesQueryHandler(IApplicationDbContext dbCon
 {
     public async Task<Result<IReadOnlyList<PrepaidScheduleSummaryDto>>> Handle(ListPrepaidSchedulesQuery request, CancellationToken cancellationToken)
     {
-        var schedules = await dbContext.PrepaidSchedules.AsNoTracking()
-            .Include(s => s.Lines)
-            .OrderByDescending(s => s.Number)
-            .ToListAsync(cancellationToken);
+        var query = dbContext.PrepaidSchedules.AsNoTracking().Include(s => s.Lines).AsQueryable();
+
+        if (request.CompanyId is { } companyId)
+            query = query.Where(s => s.CompanyId == companyId);
+
+        var schedules = await query.OrderByDescending(s => s.Number).ToListAsync(cancellationToken);
 
         var dtos = schedules.Select(s => new PrepaidScheduleSummaryDto(
             s.Id, s.Number, s.Type.ToString(), s.Description, s.TotalAmount, s.Lines.Count, s.Lines.Count(l => l.Recognized), s.CompanyId))

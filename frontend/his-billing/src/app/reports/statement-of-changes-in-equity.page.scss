@@ -58,6 +58,14 @@
   }
 }
 
+.soe-page__account-row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--gl-color-surface);
+  }
+}
+
 .soe-page__amount {
   text-align: right;
   font-variant-numeric: tabular-nums;

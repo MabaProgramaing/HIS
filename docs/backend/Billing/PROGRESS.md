@@ -6569,3 +6569,75 @@ cost / GRNI reversal.
   currency-translation/minority-interest (blocked on infrastructure -- item-level intercompany stock linkage, a
   second base currency -- that doesn't exist, spec §50 itself frames them as forward-looking), the data-scope
   rollout to more lists, View Selling Price/Salaries permissions, and reporting-table caching (no measured need).
+
+### 2026-10-11 (profitability by dimension, spec §76; data-scope rollout continued, spec §60)
+
+- **Profitability by dimension (§76)**: `GET /api/v1/billing/profitability?dimension=&from=&to=` cuts posted
+  activity by Branch, Department, Project, Cost Center, Profit Center, Business Unit or Sales Channel. Revenue, cost
+  of sales (the Inventory posting map's consumption accounts), other expenses, gross profit, margin % and net profit
+  per dimension value, with untagged postings pooled as their own row. Definitions match the dashboard's. Cost,
+  margin and net profit are withheld without their §61 grants; the new permission `billing:profitability:read` is
+  seeded. **Not built, deliberately:** Customer, Product, Item Category, Supplier and Salesperson cuts -- none of them
+  is on the journal line, so each needs cost attributed back to its source document first (a design decision on how
+  delivered stock is costed per customer/product), not just a query. No frontend page yet.
+- **Data-scope rollout (§60)**: accruals, tax transactions, bank accounts, petty cash funds, currency revaluation
+  history, fixed assets, sales orders, quotations, landed-cost allocations and recurring sales invoices now honour
+  `BillingDataScope`'s company restriction (commits `abbc83ba`, `35d66276`). Still open: the remaining list queries
+  and the report queries, which need a decision on whether statements filter by company.
+- Verified: `dotnet build` clean; Application Billing tests 871/871 (after the rollout) and 13/13 profitability and
+  dashboard tests; API tests 116/116. The profitability tests cover the per-dimension cut, the untagged pool, grant
+  masking, date range exclusion and inverted-range rejection.
+- **Landed cost in foreign currency (spec §44-45)**: a landed-cost charge can be billed in a currency. `Amount` stays the
+  base-currency figure the allocation spreads and posts; `CurrencyCode`, `DocumentAmount`, `ExchangeRate`,
+  `ExchangeRateDate` and `ExchangeRateSource` record what was billed and at what rate. Conversion uses the same
+  `DocumentCurrencies` resolution as purchase invoices (typed rate, else latest selling rate on the allocation date).
+  Migration `AddLandedCostChargeCurrency` adds the columns and backfills `DocumentAmount` for existing charges.
+  A third-party invoice links to a charge only when both are in the same currency **and** at the same rate: the accrual
+  is credited at the charge's rate, so an invoice at another rate would leave a residual with no booked home. That is a
+  deliberate refusal, not a gap in the match -- the fix for a real rate difference is a decision on FX on accrual
+  clearance, which is not made here. **Not done:** the landed-cost page has no currency/rate inputs yet (API only).
+- **Open issue found while generating the migration:** the EF model has changes to `SalesReturns` /
+  `SalesReturnLines` (renamed/dropped columns, indexes, foreign keys) that have no migration in the committed
+  history. This migration was therefore written by hand, containing only the landed-cost columns, rather than from
+  `migrations add`. Those SalesReturn changes still need their own reviewed migration before the next deploy.
+- Verified: build clean; Application Billing 878/878 (incl. 2 new landed-cost tests and 5 profitability tests);
+  API 116/116. Migration SQL checked with `dotnet ef migrations script` between the last migration and this one --
+  it contains only the five `LandedCostCharges` changes and the backfill.
+- **Drill-down on Balance Sheet, Cash Flow and Changes in Equity (spec §75)**: every account row now links to
+  `/account-activity`, the same drill-down Trial Balance and Income Statement already had. Balance Sheet and Changes in
+  Equity balances are since inception, so their links run from the earliest fiscal year's start; Cash Flow lines are
+  period activity, so their links run from the selected fiscal year's start, matching the Income Statement. Verified by
+  building `his-billing` (only pre-existing warning: `delivery-note-list.page.ts`); not browser-tested.
+- **Profitability page (spec §76)**: `/profitability` in the Financial Statements group. Pick a dimension (Branch,
+  Department, Project, Cost Center, Profit Center, Business Unit, Sales Channel) and a date range; the page shows each
+  value's revenue, cost of sales, gross profit, margin %, other expenses and net profit, with totals. Restricted figures
+  show as "Restricted" and are withheld from the totals too. Guarded by `billing:profitability:read`. Verified by
+  building `his-billing`; not browser-tested.
+- **Rounding carry-over and landed-cost shares (spec §94)**: a part-quantity carried onto a later document (a part
+  invoice from a sales order, a part delivery, a revised quotation) now rounds its share of a fixed line discount by
+  the Line rule, and its share of a fixed header discount by the Invoice rule, instead of always 4 dp half-even. Landed
+  cost shares round by the Line rule and third-party tax by the Tax rule. With the default rounding policy every figure
+  is unchanged. Posting re-reads the policy, so a shares rounding change between draft and post moves a line by at most
+  one rounding step and the charge still adds back exactly. Verified: domain 50/50 (2 new), Application Billing 878/878.
+- **Data-scope rollout, final company-owned lists (spec §60)**: recurring journal templates and prepaid schedules now
+  honour the caller's company restriction. A prepaid schedule carries its own company; a recurring journal template
+  has no company of its own (it is set per line), so it is listed when any of its lines belongs to the caller's company.
+  Budget lines are not company-owned (they are scoped by department/branch/project), so they are not restricted here.
+  Verified: Application Billing 878/878.
+- **Credit "Warn" kept on file (spec §13, §124-125)**: a document that goes through under a Warn policy now leaves a
+  `CreditLimitApproval` record with the new status `Warned`, carrying the exposure and limit at the time, the same as an
+  override does -- previously the breach existed only in the preview. A record is written each time the document passes
+  a credit check over the limit (submission, confirmation, delivery), since each is a separate event. The status is
+  stored as text, so no migration. Verified: credit/sales order/quotation tests 96/96, full Application Billing 878/878.
+
+### 2026-10-12 (money precision check, spec §92-93)
+
+- Checked rather than presumed: no `float` or `double` type, cast or `Math.Pow`/`Math.Sqrt` in the Billing domain or
+  application code (the only matches are the words "float" and "double-entry" in comments). Of the 563 `decimal`
+  properties in the EF model, 560 have an explicit column precision; the three unbounded `numeric` columns are
+  pharmacy/EMR dose fields (`DoseValue`, `DoseConversionFactor`, `PrecipitationFactorPerUnit`), not billing money.
+  Every billing money column holds at least 4 decimals (`numeric(18,4)`, rates `numeric(18,8)`, tax rates
+  `numeric(9,4)`); the only billing columns below 4 decimals are commission percentages (`numeric(5,2)`) and an FTE
+  figure, which are not money. Not checked: every division in domain arithmetic is rounded (that needs a code review,
+  not a scan), and the Angular pages add amounts as JavaScript numbers, so totals computed in the browser are binary
+  floating point (the profitability page's totals row is one) -- display only, the ledger figures come from the API.

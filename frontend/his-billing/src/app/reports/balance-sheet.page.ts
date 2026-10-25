@@ -4,6 +4,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
+import { RouterLink } from '@angular/router';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -17,7 +18,7 @@ import { BalanceSheetService } from './balance-sheet.service';
 @Component({
   selector: 'his-billing-balance-sheet-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TableModule, TagModule, TranslatePipe],
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TableModule, TagModule, TranslatePipe, RouterLink],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -68,7 +69,7 @@ import { BalanceSheetService } from './balance-sheet.service';
               <table class="bs-page__table">
                 <tbody>
                   @for (line of balanceSheet()!.assets; track line.accountId) {
-                    <tr>
+                    <tr class="bs-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                       <td class="bs-page__code">{{ line.accountCode }}</td>
                       <td>{{ line.accountName }}</td>
                       <td class="bs-page__amount">{{ line.balance | number: '1.2-2' }}</td>
@@ -87,7 +88,7 @@ import { BalanceSheetService } from './balance-sheet.service';
               <table class="bs-page__table">
                 <tbody>
                   @for (line of balanceSheet()!.liabilities; track line.accountId) {
-                    <tr>
+                    <tr class="bs-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                       <td class="bs-page__code">{{ line.accountCode }}</td>
                       <td>{{ line.accountName }}</td>
                       <td class="bs-page__amount">{{ line.balance | number: '1.2-2' }}</td>
@@ -106,7 +107,7 @@ import { BalanceSheetService } from './balance-sheet.service';
               <table class="bs-page__table">
                 <tbody>
                   @for (line of balanceSheet()!.equity; track line.accountId) {
-                    <tr>
+                    <tr class="bs-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(line.accountId)">
                       <td class="bs-page__code">{{ line.accountCode }}</td>
                       <td>{{ line.accountName }}</td>
                       <td class="bs-page__amount">{{ line.balance | number: '1.2-2' }}</td>
@@ -145,6 +146,20 @@ export class BalanceSheetPage {
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
   protected readonly companyId = signal<string | null>(null);
+
+  /** Balances are since inception (spec §6), so the account-activity drill-down runs from the earliest fiscal year's
+   * own start through the selected period's own end (spec §75). */
+  protected activityParams(accountId: string): Record<string, string> {
+    const from = this.fiscalYears().reduce((earliest, y) => (earliest === '' || y.startDate < earliest ? y.startDate : earliest), '');
+    const to = this.fiscalPeriods().find((p) => p.id === this.selectedFiscalPeriodId())?.endDate ?? '';
+    const params: Record<string, string> = { accountId, from, to };
+
+    if (this.companyId()) {
+      params['companyId'] = this.companyId()!;
+    }
+
+    return params;
+  }
   protected readonly companies = signal<Company[]>([]);
   protected readonly balanceSheet = signal<BalanceSheet | null>(null);
   protected readonly loading = signal(false);

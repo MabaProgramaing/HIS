@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AppShellLayoutComponent } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
@@ -16,7 +17,7 @@ import { StatementOfChangesInEquityService } from './statement-of-changes-in-equ
 @Component({
   selector: 'his-billing-statement-of-changes-in-equity-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TagModule, TranslatePipe],
+  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, FormsModule, CardModule, SelectModule, TagModule, TranslatePipe, RouterLink],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -73,7 +74,7 @@ import { StatementOfChangesInEquityService } from './statement-of-changes-in-equ
               </thead>
               <tbody>
                 @for (account of statement()!.equityAccounts; track account.accountId) {
-                  <tr>
+                  <tr class="soe-page__account-row" routerLink="/account-activity" [queryParams]="activityParams(account.accountId)">
                     <td>{{ account.accountCode }} -- {{ account.accountName }}</td>
                     <td class="soe-page__amount">{{ account.beginningBalance | number: '1.2-2' }}</td>
                     <td class="soe-page__amount">{{ account.periodActivity | number: '1.2-2' }}</td>
@@ -121,6 +122,20 @@ export class StatementOfChangesInEquityPage {
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly selectedFiscalPeriodId = signal<string | null>(null);
   protected readonly companyId = signal<string | null>(null);
+
+  /** Equity balances are since inception, so the account-activity drill-down runs from the earliest fiscal year's own
+   * start through the selected period's own end (spec §75) -- the same scope the balance sheet uses. */
+  protected activityParams(accountId: string): Record<string, string> {
+    const from = this.fiscalYears().reduce((earliest, y) => (earliest === '' || y.startDate < earliest ? y.startDate : earliest), '');
+    const to = this.fiscalPeriods().find((p) => p.id === this.selectedFiscalPeriodId())?.endDate ?? '';
+    const params: Record<string, string> = { accountId, from, to };
+
+    if (this.companyId()) {
+      params['companyId'] = this.companyId()!;
+    }
+
+    return params;
+  }
   protected readonly companies = signal<Company[]>([]);
   protected readonly statement = signal<StatementOfChangesInEquity | null>(null);
   protected readonly loading = signal(false);

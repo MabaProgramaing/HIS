@@ -59,9 +59,11 @@ function today(): string {
             <h1>{{ 'fixedAssets.title' | translate }}</h1>
             <p class="fa-page__subtitle" [innerHTML]="'fixedAssets.subtitle' | translate"></p>
           </div>
+          <p-button [label]="'fixedAssets.newFixedAsset' | translate" icon="pi pi-plus" (onClick)="createAssetDialogOpen.set(true)" />
+          <p-button [label]="'fixedAssets.mergeAssets' | translate" icon="pi pi-plus" (onClick)="mergeAssetsDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'fixedAssets.newFixedAsset' | translate">
+        <p-dialog [header]="'fixedAssets.newFixedAsset' | translate" [modal]="true" [(visible)]="createAssetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createAsset()" class="fa-page__form">
             <div class="fa-page__row">
               <label class="fa-page__field">
@@ -142,7 +144,7 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'fixedAssets.createAsset' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card [header]="'fixedAssets.title' | translate">
           <div class="fa-page__toolbar">
@@ -256,7 +258,7 @@ function today(): string {
           }
         </p-card>
 
-        <p-card [header]="'fixedAssets.mergeAssets' | translate">
+        <p-dialog [header]="'fixedAssets.mergeAssets' | translate" [modal]="true" [(visible)]="mergeAssetsDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="fa-page__subtitle">{{ 'fixedAssets.mergeHint' | translate }}</p>
           <form [formGroup]="mergeForm" (ngSubmit)="mergeAssets()" class="fa-page__form">
             <div class="fa-page__row">
@@ -306,7 +308,7 @@ function today(): string {
               <p-button type="submit" [loading]="merging()" [disabled]="mergeForm.invalid" [label]="'fixedAssets.mergeAssets' | translate" severity="warn" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         @if (selectedAsset() !== null) {
           <p-card [header]="'fixedAssets.depreciationLedgerHeader' | translate: { code: selectedAsset()!.code }">
@@ -333,7 +335,10 @@ function today(): string {
           </p-card>
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'fixedAssets.sellAssetHeader' | translate: { code: selectedAsset()!.code }">
+            <div class="billing-actions-row">
+              <p-button [label]="'fixedAssets.sellAssetHeader' | translate: { code: selectedAsset()!.code }" icon="pi pi-plus" (onClick)="sellDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'fixedAssets.sellAssetHeader' | translate: { code: selectedAsset()!.code }" [modal]="true" [(visible)]="sellDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">{{ 'fixedAssets.sellHint' | translate: { nbv: (selectedAsset()!.netBookValue | number: '1.2-2') } }}</p>
               <form [formGroup]="sellForm" (ngSubmit)="sell()" class="fa-page__form">
                 <div class="fa-page__row">
@@ -351,7 +356,7 @@ function today(): string {
                   <p-button type="submit" [loading]="selling()" [disabled]="sellForm.invalid" [label]="'fixedAssets.sellAsset' | translate" severity="warn" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           <p-card [header]="'fixedAssets.impairmentLedgerHeader' | translate: { code: selectedAsset()!.code }">
@@ -378,7 +383,10 @@ function today(): string {
           </p-card>
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'fixedAssets.recordImpairmentHeader' | translate: { code: selectedAsset()!.code }">
+            <div class="billing-actions-row">
+              <p-button [label]="'fixedAssets.recordImpairmentHeader' | translate: { code: selectedAsset()!.code }" icon="pi pi-plus" (onClick)="recordImpairmentDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'fixedAssets.recordImpairmentHeader' | translate: { code: selectedAsset()!.code }" [modal]="true" [(visible)]="recordImpairmentDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">{{ 'fixedAssets.impairmentHint' | translate: { nbv: (selectedAsset()!.netBookValue | number: '1.2-2') } }}</p>
               <form [formGroup]="impairmentForm" (ngSubmit)="recordImpairment()" class="fa-page__form">
                 <div class="fa-page__row">
@@ -396,7 +404,7 @@ function today(): string {
                   <p-button type="submit" [loading]="impairing()" [disabled]="impairmentForm.invalid" [label]="'fixedAssets.recordImpairment' | translate" severity="warn" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           <p-card [header]="'fixedAssets.transferHeader' | translate: { code: selectedAsset()!.code }">
@@ -433,7 +441,10 @@ function today(): string {
           </p-card>
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'fixedAssets.revalueAssetHeader' | translate: { code: selectedAsset()!.code }">
+            <div class="billing-actions-row">
+              <p-button [label]="'fixedAssets.revalueAssetHeader' | translate: { code: selectedAsset()!.code }" icon="pi pi-plus" (onClick)="revalueAssetDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'fixedAssets.revalueAssetHeader' | translate: { code: selectedAsset()!.code }" [modal]="true" [(visible)]="revalueAssetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">{{ 'fixedAssets.revalueHint' | translate: { cost: (selectedAsset()!.acquisitionCost | number: '1.2-2') } }}</p>
               <form [formGroup]="revalueForm" (ngSubmit)="revalueAsset()" class="fa-page__form">
                 <div class="fa-page__row">
@@ -451,11 +462,14 @@ function today(): string {
                   <p-button type="submit" [loading]="revaluing()" [disabled]="revalueForm.invalid" [label]="'fixedAssets.revalueAsset' | translate" severity="warn" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           @if (selectedAsset()!.status === 'Active') {
-            <p-card [header]="'fixedAssets.splitAssetHeader' | translate: { code: selectedAsset()!.code }">
+            <div class="billing-actions-row">
+              <p-button [label]="'fixedAssets.splitAssetHeader' | translate: { code: selectedAsset()!.code }" icon="pi pi-plus" (onClick)="splitAssetDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'fixedAssets.splitAssetHeader' | translate: { code: selectedAsset()!.code }" [modal]="true" [(visible)]="splitAssetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">{{ 'fixedAssets.splitHint' | translate: { cost: (selectedAsset()!.acquisitionCost | number: '1.2-2') } }}</p>
               <form [formGroup]="splitForm" (ngSubmit)="splitAsset()" class="fa-page__form">
                 <div class="fa-page__row">
@@ -515,7 +529,7 @@ function today(): string {
                   <p-button type="submit" [loading]="splitting()" [disabled]="splitForm.invalid" [label]="'fixedAssets.splitAsset' | translate" severity="warn" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
         }
       </div>
@@ -544,6 +558,12 @@ function today(): string {
 export class FixedAssetListPage {
   private readonly fixedAssetService = inject(FixedAssetService);
   private readonly companyService = inject(CompanyService);
+  protected readonly createAssetDialogOpen = signal(false);
+  protected readonly mergeAssetsDialogOpen = signal(false);
+  protected readonly sellDialogOpen = signal(false);
+  protected readonly recordImpairmentDialogOpen = signal(false);
+  protected readonly revalueAssetDialogOpen = signal(false);
+  protected readonly splitAssetDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly accountService = inject(AccountService);
@@ -745,6 +765,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.createAssetDialogOpen.set(false);
           this.toastService.success(this.translate.instant('fixedAssets.created'));
           this.createForm.reset({
             code: '',
@@ -895,6 +916,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.sellDialogOpen.set(false);
           this.toastService.success(this.translate.instant('fixedAssets.sold'));
           this.sellForm.reset({ saleProceeds: null, description: '' });
           this.selling.set(false);
@@ -944,6 +966,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.recordImpairmentDialogOpen.set(false);
           this.toastService.success(this.translate.instant('fixedAssets.impairmentRecorded'));
           this.impairmentForm.reset({ impairmentAmount: null, description: '' });
           this.impairing.set(false);
@@ -994,6 +1017,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.revalueAssetDialogOpen.set(false);
           this.toastService.success(this.translate.instant('fixedAssets.revalued'));
           this.revalueForm.reset({ adjustmentAmount: null, description: '' });
           this.revaluing.set(false);
@@ -1057,6 +1081,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.splitAssetDialogOpen.set(false);
           this.toastService.success(this.translate.instant('fixedAssets.splitDone'));
           this.splitForm.reset({
             codeA: '',
@@ -1116,6 +1141,7 @@ export class FixedAssetListPage {
       )
       .subscribe({
         next: () => {
+          this.mergeAssetsDialogOpen.set(false);
           this.toastService.success(this.translate.instant('fixedAssets.merged'));
           this.mergeForm.reset({
             sourceAId: null,

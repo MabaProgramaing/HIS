@@ -5,6 +5,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, type AppError, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -25,7 +26,7 @@ function today(): string {
 @Component({
   selector: 'his-billing-accrual-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, InputTextModule, SelectModule, TableModule, TagModule, TranslatePipe],
+  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule, CardModule, DialogModule, InputTextModule, SelectModule, TableModule, TagModule, TranslatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -38,9 +39,10 @@ function today(): string {
             <h1>{{ 'accruals.title' | translate }}</h1>
             <p class="accrual-page__subtitle">{{ 'accruals.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'accruals.recordAccrual' | translate" icon="pi pi-plus" (onClick)="createDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'accruals.recordAccrual' | translate">
+        <p-dialog [header]="'accruals.recordAccrual' | translate" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="create()" class="accrual-page__form">
             <div class="accrual-page__row">
               <label class="accrual-page__field">
@@ -99,7 +101,7 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'accruals.recordAccrual' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card [header]="'accruals.title' | translate">
           @if (accruals().length === 0) {
@@ -151,6 +153,7 @@ export class AccrualListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly accrualService = inject(AccrualService);
   private readonly companyService = inject(CompanyService);
+  protected readonly createDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly toastService = inject(ToastService);
@@ -231,6 +234,7 @@ export class AccrualListPage {
       )
       .subscribe({
         next: () => {
+          this.createDialogOpen.set(false);
           this.toastService.success(this.translate.instant('accruals.recorded'));
           this.createForm.reset({ type: 'ExpenseAccrual', accrualAccountId: null, recognitionAccountId: null, amount: null, fiscalPeriodId: null, entryDate: today(), description: '' });
           this.creating.set(false);

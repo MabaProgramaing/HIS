@@ -4,6 +4,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -25,6 +26,7 @@ function today(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -48,10 +50,11 @@ function today(): string {
             <h1>{{ 'fiscalYears.title' | translate }}</h1>
             <p class="fiscal-page__subtitle">{{ 'fiscalYears.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'fiscalYears.newFiscalYear' | translate" icon="pi pi-plus" (onClick)="saveYearDialogOpen.set(true)" />
         </header>
 
         <div class="fiscal-page__grid">
-          <p-card [header]="'fiscalYears.newFiscalYear' | translate">
+          <p-dialog [header]="'fiscalYears.newFiscalYear' | translate" [modal]="true" [(visible)]="saveYearDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="yearForm" (ngSubmit)="saveYear()" class="fiscal-page__form">
               <label class="fiscal-page__field">
                 {{ 'common.code' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
@@ -73,7 +76,7 @@ function today(): string {
                 <p-button type="submit" [loading]="creatingYear()" [disabled]="yearForm.invalid" [label]="'fiscalYears.addFiscalYear' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -133,7 +136,10 @@ function today(): string {
 
         @if (selectedYear(); as year) {
           <div class="fiscal-page__grid">
-            <p-card [header]="'fiscalYears.newFiscalPeriod' | translate">
+            <div class="billing-actions-row">
+              <p-button [label]="'fiscalYears.newFiscalPeriod' | translate" icon="pi pi-plus" (onClick)="savePeriodDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'fiscalYears.newFiscalPeriod' | translate" [modal]="true" [(visible)]="savePeriodDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fiscal-page__hint">{{ 'fiscalYears.periodsWithin' | translate: { name: year.name } }}</p>
               <form [formGroup]="periodForm" (ngSubmit)="savePeriod(year.id)" class="fiscal-page__form">
                 <label class="fiscal-page__field">
@@ -152,7 +158,7 @@ function today(): string {
                   <p-button type="submit" [loading]="creatingPeriod()" [disabled]="periodForm.invalid" [label]="'fiscalYears.addPeriod' | translate" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
 
             <p-card>
               <ng-template #header>
@@ -209,6 +215,8 @@ export class FiscalYearListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly saveYearDialogOpen = signal(false);
+  protected readonly savePeriodDialogOpen = signal(false);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly periods = signal<FiscalPeriod[]>([]);
   protected readonly selectedYear = signal<FiscalYear | null>(null);
@@ -272,6 +280,7 @@ export class FiscalYearListPage {
       .create({ code: value.code, name: value.name, startDate: value.startDate, endDate: value.endDate }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.saveYearDialogOpen.set(false);
           this.toastService.success(this.translate.instant('fiscalYears.yearCreated'));
           this.yearForm.reset();
           this.creatingYear.set(false);
@@ -296,6 +305,7 @@ export class FiscalYearListPage {
       .createPeriod(fiscalYearId, { name: value.name, startDate: value.startDate, endDate: value.endDate }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.savePeriodDialogOpen.set(false);
           this.toastService.success(this.translate.instant('fiscalYears.periodCreated'));
           this.periodForm.reset();
           this.creatingPeriod.set(false);

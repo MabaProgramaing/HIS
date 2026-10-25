@@ -1,8 +1,11 @@
-export type ServiceCategory = 'Consultation' | 'Procedure' | 'Laboratory' | 'Imaging' | 'Nursing' | 'Room' | 'Other';
+export type ServiceCategory = 'Consultation' | 'Procedure' | 'Laboratory' | 'Imaging' | 'Nursing' | 'Room' | 'Other' | 'Pharmacy';
 export type OrderableKind = 'LabTest' | 'ImagingStudy' | 'Procedure';
 export type ChargeStatus = 'Pending' | 'Invoiced' | 'Voided';
 
 export const SERVICE_CATEGORIES: ServiceCategory[] = ['Consultation', 'Procedure', 'Laboratory', 'Imaging', 'Nursing', 'Room', 'Other'];
+
+/** What a plan can cover: every service category, plus medication dispensed by the pharmacy (never a priced service). */
+export const COVERAGE_CATEGORIES: ServiceCategory[] = [...SERVICE_CATEGORIES, 'Pharmacy'];
 
 export interface BillableService {
   id: string;
@@ -22,7 +25,13 @@ export interface BillableService {
 
 export interface PatientCharge {
   id: string;
-  billableServiceId: string;
+  /** Null for medication dispensed by the pharmacy, which is charged from the dispensed item. */
+  billableServiceId: string | null;
+  inventoryItemId: string | null;
+  /** False while dispensed medication waits for the patient price list to price it. */
+  isPriced: boolean;
+  creditDueQuantity: number;
+  creditedQuantity: number;
   serviceCode: string;
   description: string;
   descriptionAr: string | null;

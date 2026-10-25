@@ -153,14 +153,23 @@ public class CreditManagementTests : IDisposable
     }
 
     [Fact]
-    public async Task Warn_LetsTheDocumentThrough()
+    public async Task Warn_LetsTheDocumentThrough_AndKeepsTheBreachOnFile()
     {
         await SetActionAsync(null, CreditLimitAction.Warn);
         await PostedInvoiceAsync(900m, Day);
         var orderId = await DraftOrderAsync(200m);
 
         Assert.True((await SubmitAsync(orderId)).IsSuccess);
+
+        // The breach is kept on file, not just shown once in the preview: one Warned record per time it went through.
+        var warned = Assert.Single(await _fixture.DbContext.CreditLimitApprovals.AsNoTracking().ToListAsync());
+        Assert.Equal(CreditLimitApprovalStatus.Warned, warned.Status);
+        Assert.Equal(orderId, warned.DocumentId);
+        Assert.Equal(900m, warned.ExposureAtRequest);
+
+        _fixture.DbContext.ChangeTracker.Clear();
         Assert.True((await ConfirmAsync(orderId)).IsSuccess);
+        Assert.Equal(2, await _fixture.DbContext.CreditLimitApprovals.CountAsync());
     }
 
     [Fact]

@@ -4,6 +4,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -17,6 +18,7 @@ import { ProfitCenterService } from './profit-center.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -40,10 +42,11 @@ import { ProfitCenterService } from './profit-center.service';
             <h1>{{ 'profitCenters.title' | translate }}</h1>
             <p class="pc-page__subtitle">{{ 'profitCenters.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'profitCenters.new' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="pc-page__grid">
-          <p-card [header]="'profitCenters.new' | translate">
+          <p-dialog [header]="'profitCenters.new' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="form" (ngSubmit)="save()" class="pc-page__form">
               <label class="pc-page__field">
                 {{ 'common.code' | translate }} <span class="pc-page__required" aria-hidden="true">*</span>
@@ -57,7 +60,7 @@ import { ProfitCenterService } from './profit-center.service';
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'profitCenters.add' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -112,6 +115,7 @@ export class ProfitCenterListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly profitCenters = signal<ProfitCenter[]>([]);
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
@@ -140,6 +144,7 @@ export class ProfitCenterListPage {
 
     this.profitCenterService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveDialogOpen.set(false);
         this.toastService.success(this.translate.instant('profitCenters.toast.created'));
         this.form.reset();
         this.creating.set(false);

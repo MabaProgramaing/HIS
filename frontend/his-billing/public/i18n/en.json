@@ -189,7 +189,9 @@
     "profitCenters": "Profit Centers",
     "dataScopes": "Data Scopes",
     "integrations": "Integrations",
-    "webhooks": "Webhooks"
+    "webhooks": "Webhooks",
+    "profitability": "Profitability",
+    "patientCharges": "Patient Charges"
   },
   "bankAccounts": {
     "title": "Bank & Cash Accounts",
@@ -213,7 +215,7 @@
     },
     "empty": {
       "title": "No bank accounts yet",
-      "subtitle": "Create one using the form above."
+      "subtitle": "Create one using the button above."
     },
     "columns": {
       "bank": "Bank",
@@ -272,7 +274,7 @@
     "sessions": "Reconciliation Sessions",
     "emptySessions": {
       "title": "No reconciliation sessions yet",
-      "subtitle": "Start one using the form above."
+      "subtitle": "Start one using the button above."
     },
     "endingBalance": "Ending Balance",
     "status": {
@@ -294,7 +296,7 @@
     "statementLines": "Statement Lines",
     "emptyLines": {
       "title": "No statement lines yet",
-      "subtitle": "Add one using the form above."
+      "subtitle": "Add one using the button above."
     },
     "matchedTransaction": "Matched Transaction",
     "selectToMatch": "Select transaction(s) to match...",
@@ -346,7 +348,7 @@
     "listTitle": "Petty Cash Funds",
     "empty": {
       "title": "No petty cash funds yet",
-      "subtitle": "Create one using the form above."
+      "subtitle": "Create one using the button above."
     },
     "columns": {
       "imprest": "Imprest",
@@ -424,7 +426,7 @@
     "recordCheque": "Record Cheque",
     "empty": {
       "title": "No cheques yet",
-      "subtitle": "Issue or record one using the forms above."
+      "subtitle": "Issue or record one using the buttons above."
     },
     "columns": {
       "chequeNo": "Cheque #",
@@ -606,7 +608,7 @@
     "entries": "Entries",
     "empty": {
       "title": "No journal entries yet",
-      "subtitle": "Create one using the form above."
+      "subtitle": "Create one using the button above."
     },
     "columns": {
       "number": "Number"
@@ -742,7 +744,7 @@
     "company": "Company",
     "noCompany": "(no company)",
     "emptyTitle": "No accruals yet",
-    "emptySubtitle": "Record one using the form above.",
+    "emptySubtitle": "Record one using the button above.",
     "number": "Number",
     "accrualAccount": "Accrual Account",
     "recognitionAccount": "Recognition Account",
@@ -783,7 +785,7 @@
     "createSchedule": "Create Schedule",
     "schedules": "Schedules",
     "emptyTitle": "No prepaid schedules yet",
-    "emptySubtitle": "Create one using the form above.",
+    "emptySubtitle": "Create one using the button above.",
     "number": "Number",
     "recognized": "Recognized",
     "linesHeader": "{{number}} -- Lines",
@@ -850,7 +852,7 @@
     "wholeAccount": "(the account as a whole)",
     "history": "Revaluation History",
     "emptyTitle": "No revaluations yet",
-    "emptySubtitle": "Run one using the form on the left, once a period-end exchange rate is on file.",
+    "emptySubtitle": "Run one using the button above, once a period-end exchange rate is on file.",
     "periodEnd": "Period End",
     "foreignBalance": "Foreign Balance",
     "rateUsed": "Rate Used",
@@ -873,7 +875,7 @@
     "retainedEarningsAccount": "Retained Earnings Account (used when closing a fiscal year)",
     "selectAccount": "Select account...",
     "noYearsTitle": "No fiscal years yet",
-    "noYearsSubtitle": "Add one using the form on the left.",
+    "noYearsSubtitle": "Add one using the button above.",
     "start": "Start",
     "end": "End",
     "reopen": "Reopen",
@@ -884,7 +886,7 @@
     "addPeriod": "Add Period",
     "periodsIn": "Periods in {{name}}",
     "noPeriodsTitle": "No periods yet",
-    "noPeriodsSubtitle": "Add one using the form on the left -- typically one per month.",
+    "noPeriodsSubtitle": "Add one using the button above -- typically one per month.",
     "yearCreated": "Fiscal year created.",
     "yearCreateFailed": "Failed to create fiscal year.",
     "periodCreated": "Fiscal period created.",
@@ -926,7 +928,7 @@
     "selectYear": "Select year...",
     "createBudget": "Create Budget",
     "emptyTitle": "No budgets yet",
-    "emptySubtitle": "Create one using the form above.",
+    "emptySubtitle": "Create one using the button above.",
     "version": "Version",
     "controlsSpending": "Controls spending",
     "replacedByRevision": "replaced by a revision",
@@ -1001,7 +1003,7 @@
     "impairmentLossAccount": "Impairment Loss Account (used when recording an impairment below)",
     "revaluationAccount": "Revaluation Account (used when revaluing an asset below)",
     "emptyTitle": "No fixed assets yet",
-    "emptySubtitle": "Register one using the form above.",
+    "emptySubtitle": "Register one using the button above.",
     "costCenter": "Cost Center",
     "company": "Company",
     "cost": "Cost",
@@ -1112,7 +1114,7 @@
     "commissionPercent": "Commission %",
     "createSalesperson": "Create Salesperson",
     "emptyTitle": "No salespeople yet",
-    "emptyHint": "Create one using the form above.",
+    "emptyHint": "Create one using the button above.",
     "territory": "Territory",
     "team": "Team",
     "performanceFor": "Performance -- {{code}}",
@@ -1134,7 +1136,7 @@
     "targetAmount": "Target Amount",
     "setTarget": "Set Target",
     "salesTargetsFor": "Sales Targets -- {{code}}",
-    "noTargets": "No targets set yet -- use the form above.",
+    "noTargets": "No targets set yet -- use the button above.",
     "period": "Period",
     "target": "Target",
     "targetAchievementFor": "Target Achievement -- {{code}}",
@@ -1166,7 +1168,7 @@
     "salespeople": "Salespeople",
     "invoices": "Invoices",
     "revenue": "Revenue",
-    "emptyHint": "Add one using the form on the left.",
+    "emptyHint": "Add one using the button above.",
     "performanceFor": "Performance -- {{code}}",
     "title": "Sales Teams",
     "subtitle": "A second, independent reporting dimension for salespeople (spec §19), alongside Sales Territory. Assign a salesperson to a team from the Salespeople page, then roll up their combined revenue here.",
@@ -1192,7 +1194,7 @@
     "salespeople": "Salespeople",
     "invoices": "Invoices",
     "revenue": "Revenue",
-    "emptyHint": "Add one using the form on the left.",
+    "emptyHint": "Add one using the button above.",
     "performanceFor": "Performance -- {{code}}",
     "title": "Sales Territories",
     "subtitle": "A reporting dimension for salespeople (spec §19). Assign a salesperson to a territory from the Salespeople page, then roll up their combined revenue here.",
@@ -1228,7 +1230,7 @@
     "accounts": "Accounts",
     "searchPlaceholder": "Search accounts...",
     "emptyTitle": "No accounts yet",
-    "emptyHint": "Add the first account using the form on the left -- typically a top-level header like \"Assets\".",
+    "emptyHint": "Add the first account using the button above -- typically a top-level header like \"Assets\".",
     "normalBalance": "Normal Balance",
     "kind": "Kind",
     "parent": "Parent",
@@ -1386,7 +1388,7 @@
     "baseCurrency": "Base currency",
     "addCurrency": "Add Currency",
     "emptyTitle": "No currencies yet",
-    "emptyHint": "Add the first currency using the form on the left -- typically your base currency.",
+    "emptyHint": "Add the first currency using the button above -- typically your base currency.",
     "decimals": "Decimals",
     "base": "Base",
     "confirmDeactivate": {
@@ -1407,7 +1409,7 @@
     "new": "New Cost Center",
     "add": "Add Cost Center",
     "emptyTitle": "No cost centers yet",
-    "emptyHint": "Add one using the form on the left.",
+    "emptyHint": "Add one using the button above.",
     "confirmDeactivate": {
       "title": "Deactivate cost center",
       "message": "Deactivate \"{{name}}\"? It will no longer appear in pickers."
@@ -1461,7 +1463,7 @@
     "new": "New Profit Center",
     "add": "Add Profit Center",
     "emptyTitle": "No profit centers yet",
-    "emptyHint": "Add one using the form on the left.",
+    "emptyHint": "Add one using the button above.",
     "confirmDeactivate": {
       "title": "Deactivate profit center",
       "message": "Deactivate \"{{name}}\"? It will no longer appear in pickers."
@@ -1502,7 +1504,7 @@
     "addRate": "Add Rate",
     "rates": "Rates",
     "emptyTitle": "No exchange rates yet",
-    "emptyHint": "Add one using the form on the left -- required before a non-base-currency journal entry line can be posted.",
+    "emptyHint": "Add one using the button above -- required before a non-base-currency journal entry line can be posted.",
     "rate": "Rate",
     "source": "Source",
     "sources": {
@@ -1891,7 +1893,7 @@
     "addTaxGroup": "Add Tax Group",
     "addMember": "Add Member",
     "noTaxCodes": "No tax codes yet",
-    "createOneAbove": "Create one using the form above.",
+    "createOneAbove": "Create one using the button above.",
     "selectTaxCode": "Select tax code...",
     "selectDirection": "Select direction...",
     "selectPeriod": "Select period...",
@@ -2131,7 +2133,7 @@
       "validUntil": "Valid Until",
       "createDraft": "Create Draft Quotation",
       "emptyTitle": "No quotations yet",
-      "emptySubtitle": "Create one using the form above.",
+      "emptySubtitle": "Create one using the button above.",
       "ordersShipFrom": "Orders ship from",
       "warehouseForOrders": "Warehouse for converted orders...",
       "rev": "rev {{revision}}",
@@ -2249,7 +2251,7 @@
     "customerCurrency": "({{code}} -- customer's currency)",
     "invoices": "Invoices",
     "emptyTitle": "No sales invoices yet",
-    "emptySubtitle": "Create one using the form above.",
+    "emptySubtitle": "Create one using the button above.",
     "lines": "Lines",
     "number": "Number",
     "net": "Net",
@@ -2308,7 +2310,9 @@
     "creditNoteStatus": {
       "Posted": "Posted",
       "Cancelled": "Cancelled"
-    }
+    },
+    "contextTitle": "Customer and fiscal period",
+    "contextHint": "Choose these first -- new invoices, and the credit notes below, are raised for this customer in this period."
   },
   "customers": {
     "title": "Customers",
@@ -2319,7 +2323,7 @@
     "paymentTermsDays": "Payment Terms (days)",
     "addCustomer": "Add Customer",
     "emptyTitle": "No customers yet",
-    "emptySubtitle": "Add one using the form on the left.",
+    "emptySubtitle": "Add one using the button above.",
     "terms": "Terms",
     "group": "Group",
     "daysShort": "{{days}}d",
@@ -2514,7 +2518,7 @@
     },
     "payments": "Payments",
     "emptyTitle": "No payments recorded yet",
-    "emptySubtitle": "Record one using the form above.",
+    "emptySubtitle": "Record one using the button above.",
     "number": "Number",
     "invoices": "Invoices",
     "onAccount": "On account",
@@ -2533,7 +2537,9 @@
     "status": {
       "Posted": "Posted",
       "Cancelled": "Cancelled"
-    }
+    },
+    "contextTitle": "Customer, fiscal period and cash account",
+    "contextHint": "Choose these first -- every payment, advance, credit application and refund below is recorded for this customer in this period against this account."
   },
   "recurringInvoices": {
     "title": "Recurring Invoices",
@@ -2628,7 +2634,7 @@
     "debitableInvoiceLabel": "{{number}} (balance {{balance}} {{currency}})",
     "invoices": "Invoices",
     "empty": "No purchase invoices yet",
-    "emptyHint": "Create one using the form above.",
+    "emptyHint": "Create one using the button above.",
     "col": {
       "number": "Number",
       "ofWhichTax": "Of which tax",
@@ -2715,7 +2721,9 @@
       "debitNoteIssued": "Debit note issued.",
       "selectPeriodFirst": "Select a fiscal period above first.",
       "debitNoteCancelled": "Debit note cancelled."
-    }
+    },
+    "contextTitle": "Supplier and fiscal period",
+    "contextHint": "Choose these first -- new invoices, and the debit notes below, are raised for this supplier in this period."
   },
   "landedCosts": {
     "title": "Landed Costs",
@@ -2875,7 +2883,7 @@
     "refundCreditHint": "Pay this supplier's remaining \"on account\" credit back out as cash instead of ever applying it to an invoice. Posts its own Journal Entry (Dr the cash account below, Cr the advance's account) -- the advance's own original entry is untouched.",
     "payments": "Payments",
     "empty": "No payments recorded yet",
-    "emptyHint": "Record one using the form above.",
+    "emptyHint": "Record one using the button above.",
     "number": "Number",
     "invoices": "Invoices",
     "onAccount": "On account",
@@ -2904,7 +2912,9 @@
       "creditApplyFailed": "Failed to apply credit.",
       "creditRefunded": "Credit refunded.",
       "creditRefundFailed": "Failed to refund credit."
-    }
+    },
+    "contextTitle": "Supplier, fiscal period and cash account",
+    "contextHint": "Choose these first -- every payment, advance, credit application and refund below is recorded for this supplier in this period against this account."
   },
   "suppliers": {
     "title": "Suppliers",
@@ -2914,7 +2924,7 @@
     "paymentTermsDays": "Payment Terms (days)",
     "addSupplier": "Add Supplier",
     "empty": "No suppliers yet",
-    "emptyHint": "Add one using the form on the left.",
+    "emptyHint": "Add one using the button above.",
     "col": {
       "terms": "Terms",
       "procurement": "Procurement",
@@ -3113,7 +3123,7 @@
       "create": "Create Price List"
     },
     "empty": "No price lists yet",
-    "emptyHint": "Create one using the form above.",
+    "emptyHint": "Create one using the button above.",
     "addTierFor": "Add Pricing Tier -- {{code}}",
     "item": "Item",
     "searchItem": "Search item...",
@@ -3190,5 +3200,93 @@
     "placeholder": "Search the menu…",
     "noResults": "Nothing in the menu matches.",
     "clear": "Clear search"
+  },
+  "profitability": {
+    "title": "Profitability",
+    "subtitle": "Revenue, cost of sales, gross and net profit of posted activity, cut by one ledger dimension (spec §76). Figures come from the posted journal, so they agree with the financial statements. Customer, product, supplier and salesperson cuts are not available here yet.",
+    "dimension": "Dimension",
+    "from": "From",
+    "to": "To",
+    "fromDate": "From date",
+    "toDate": "To date",
+    "loading": "Loading...",
+    "emptyTitle": "No posted activity in this range",
+    "emptySubtitle": "Nothing was posted against this dimension between these dates.",
+    "revenue": "Revenue",
+    "costOfSales": "Cost of Sales",
+    "grossProfit": "Gross Profit",
+    "marginPercent": "Margin %",
+    "otherExpenses": "Other Expenses",
+    "netProfit": "Net Profit",
+    "unassigned": "Unassigned",
+    "restricted": "Restricted",
+    "loadFailed": "Could not load profitability for this range. Check that the From date is on or before the To date.",
+    "dimensions": {
+      "Branch": "Branch",
+      "Department": "Department",
+      "Project": "Project",
+      "CostCenter": "Cost Center",
+      "ProfitCenter": "Profit Center",
+      "BusinessUnit": "Business Unit",
+      "SalesChannel": "Sales Channel"
+    }
+  },
+  "patientCharges": {
+    "title": "Patient Charges",
+    "subtitle": "What patients were charged across the hospital — medication dispensed by the pharmacy, priced from the patient price list — and the returns waiting for a credit note. Charges are invoiced from the patient's chart.",
+    "policy": {
+      "title": "Medication pricing",
+      "priceList": "Patient price list for dispensed medication",
+      "noPriceList": "None — medication waits for a price",
+      "taxCode": "Tax code on medication lines",
+      "noTaxCode": "None — medication is untaxed",
+      "save": "Save"
+    },
+    "list": {
+      "title": "Charges",
+      "status": "Status",
+      "anyStatus": "Any status",
+      "category": "Category",
+      "anyCategory": "Any category",
+      "creditDueOnly": "Only returns waiting for a credit",
+      "loading": "Loading…",
+      "emptyTitle": "No charges match",
+      "emptyHint": "Medication appears here as soon as the pharmacy dispenses it.",
+      "awaitingPrice": "Awaiting price",
+      "ofOriginal": "of {{quantity}} dispensed",
+      "creditDue": "{{quantity}} returned — credit due",
+      "credited": "{{quantity}} credited",
+      "credit": "Credit returns"
+    },
+    "col": {
+      "chargedAt": "Charged",
+      "patient": "Patient",
+      "charge": "Charge",
+      "quantity": "Quantity",
+      "unitPrice": "Unit price",
+      "amount": "Amount",
+      "status": "Status",
+      "invoice": "Invoice",
+      "returns": "Returns"
+    },
+    "status": {
+      "Pending": "Pending",
+      "Invoiced": "Invoiced",
+      "Voided": "Voided"
+    },
+    "category": {
+      "Pharmacy": "Pharmacy",
+      "Consultation": "Consultation",
+      "Procedure": "Procedure",
+      "Laboratory": "Laboratory",
+      "Imaging": "Imaging",
+      "Nursing": "Nursing",
+      "Room": "Room",
+      "Other": "Other"
+    },
+    "toast": {
+      "policySaved": "Medication pricing saved.",
+      "credited": "Credit note issued for the returned medication."
+    }
   }
 }

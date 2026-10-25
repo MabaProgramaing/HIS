@@ -5,6 +5,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateK
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -28,6 +29,7 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -51,9 +53,10 @@ function today(): string {
             <h1>{{ 'pettyCash.title' | translate }}</h1>
             <p class="pcf-page__subtitle" [innerHTML]="'pettyCash.subtitle' | translate"></p>
           </div>
+          <p-button [label]="'pettyCash.newFund' | translate" icon="pi pi-plus" (onClick)="createFundDialogOpen.set(true)" />
         </header>
 
-        <p-card [header]="'pettyCash.newFund' | translate">
+        <p-dialog [header]="'pettyCash.newFund' | translate" [modal]="true" [(visible)]="createFundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createFund()" class="pcf-page__form">
             <div class="pcf-page__row">
               <label class="pcf-page__field">
@@ -87,7 +90,7 @@ function today(): string {
               <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'pettyCash.form.create' | translate" />
             </div>
           </form>
-        </p-card>
+        </p-dialog>
 
         <p-card [header]="'pettyCash.listTitle' | translate">
           @if (funds().length === 0) {
@@ -151,7 +154,10 @@ function today(): string {
           </p-card>
 
           @if (selectedFund()!.isActive) {
-            <p-card [header]="'pettyCash.fundTopUp' | translate">
+            <div class="billing-actions-row">
+              <p-button [label]="'pettyCash.fundTopUp' | translate" icon="pi pi-plus" (onClick)="fundDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'pettyCash.fundTopUp' | translate" [modal]="true" [(visible)]="fundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <form [formGroup]="fundForm" (ngSubmit)="fund()" class="pcf-page__form">
                 <div class="pcf-page__row">
                   <label class="pcf-page__field">
@@ -179,9 +185,12 @@ function today(): string {
                   <p-button type="submit" [loading]="funding()" [disabled]="fundForm.invalid" [label]="'pettyCash.fund' | translate" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
 
-            <p-card [header]="'pettyCash.recordExpenseVoucher' | translate">
+            <div class="billing-actions-row">
+              <p-button [label]="'pettyCash.recordExpenseVoucher' | translate" icon="pi pi-plus" (onClick)="recordExpenseDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'pettyCash.recordExpenseVoucher' | translate" [modal]="true" [(visible)]="recordExpenseDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="pcf-page__subtitle">{{ 'pettyCash.expenseHint' | translate }}</p>
               <form [formGroup]="expenseForm" (ngSubmit)="recordExpense()" class="pcf-page__form">
                 <div class="pcf-page__row">
@@ -210,9 +219,12 @@ function today(): string {
                   <p-button type="submit" [loading]="recordingExpense()" [disabled]="expenseForm.invalid" [label]="'pettyCash.recordExpense' | translate" severity="secondary" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
 
-            <p-card [header]="'pettyCash.replenish' | translate">
+            <div class="billing-actions-row">
+              <p-button [label]="'pettyCash.replenish' | translate" icon="pi pi-plus" (onClick)="replenishDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'pettyCash.replenish' | translate" [modal]="true" [(visible)]="replenishDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="pcf-page__subtitle">{{ 'pettyCash.replenishHint' | translate }}</p>
               <form [formGroup]="replenishForm" (ngSubmit)="replenish()" class="pcf-page__form">
                 <div class="pcf-page__row">
@@ -237,9 +249,12 @@ function today(): string {
                   <p-button type="submit" [loading]="replenishing()" [disabled]="replenishForm.invalid" [label]="'pettyCash.replenish' | translate" severity="secondary" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
 
-            <p-card [header]="'pettyCash.settleTitle' | translate">
+            <div class="billing-actions-row">
+              <p-button [label]="'pettyCash.settleTitle' | translate" icon="pi pi-plus" (onClick)="settleDialogOpen.set(true)" />
+            </div>
+            <p-dialog [header]="'pettyCash.settleTitle' | translate" [modal]="true" [(visible)]="settleDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="pcf-page__subtitle">{{ 'pettyCash.settleHint' | translate }}</p>
               <form [formGroup]="settleForm" (ngSubmit)="settle()" class="pcf-page__form">
                 <div class="pcf-page__row">
@@ -264,7 +279,7 @@ function today(): string {
                   <p-button type="submit" [loading]="settling()" [disabled]="settleForm.invalid" [label]="'pettyCash.settleFund' | translate" severity="danger" />
                 </div>
               </form>
-            </p-card>
+            </p-dialog>
           }
 
           <p-card [header]="'pettyCash.transactionHistory' | translate: { code: selectedFund()!.code }">
@@ -317,6 +332,11 @@ function today(): string {
 export class PettyCashPage {
   private readonly pettyCashService = inject(PettyCashService);
   private readonly companyService = inject(CompanyService);
+  protected readonly createFundDialogOpen = signal(false);
+  protected readonly fundDialogOpen = signal(false);
+  protected readonly recordExpenseDialogOpen = signal(false);
+  protected readonly replenishDialogOpen = signal(false);
+  protected readonly settleDialogOpen = signal(false);
   protected readonly companies = signal<Company[]>([]);
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly accountService = inject(AccountService);
@@ -438,6 +458,7 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
+          this.createFundDialogOpen.set(false);
           this.toastService.success(this.translate.instant('pettyCash.toast.created'));
           this.createForm.reset({ code: '', name: '', custodianName: '', fundAccountId: null, imprestAmount: null });
           this.creating.set(false);
@@ -472,6 +493,7 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
+          this.fundDialogOpen.set(false);
           this.toastService.success(this.translate.instant('pettyCash.toast.funded'));
           this.fundForm.patchValue({ amount: null });
           this.funding.set(false);
@@ -506,6 +528,7 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
+          this.recordExpenseDialogOpen.set(false);
           this.toastService.success(this.translate.instant('pettyCash.toast.expenseRecorded'));
           this.expenseForm.patchValue({ amount: null, description: '' });
           this.recordingExpense.set(false);
@@ -537,6 +560,7 @@ export class PettyCashPage {
       .replenish({ fundId: fund.id, fiscalPeriodId: value.fiscalPeriodId, transactionDate: value.transactionDate, sourceAccountId: value.sourceAccountId, description: null }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.replenishDialogOpen.set(false);
           this.toastService.success(this.translate.instant('pettyCash.toast.replenished'));
           this.replenishing.set(false);
           this.refresh(fund.id);
@@ -581,6 +605,7 @@ export class PettyCashPage {
       )
       .subscribe({
         next: () => {
+          this.settleDialogOpen.set(false);
           this.toastService.success(this.translate.instant('pettyCash.toast.settled'));
           this.settling.set(false);
           this.loadFunds();

@@ -61,6 +61,7 @@ export class BillingNavComponent {
       routerLink: '/sales-invoices',
       tabs: [
         { label: t('nav.salesInvoices'), icon: 'pi-file', routerLink: '/sales-invoices' },
+        { label: t('nav.patientCharges'), icon: 'pi-receipt', routerLink: '/patient-charges' },
         { label: t('nav.customers'), icon: 'pi-users', routerLink: '/customers' },
         { label: t('nav.customerPayments'), icon: 'pi-wallet', routerLink: '/customer-payments' },
         { label: t('nav.quotations'), icon: 'pi-file-edit', routerLink: '/quotations' },
@@ -113,6 +114,7 @@ export class BillingNavComponent {
         { label: t('nav.incomeStatement'), icon: 'pi-chart-line', routerLink: '/income-statement' },
         { label: t('nav.cashFlowStatement'), icon: 'pi-wallet', routerLink: '/cash-flow-statement' },
         { label: t('nav.changesInEquity'), icon: 'pi-chart-line', routerLink: '/statement-of-changes-in-equity' },
+        { label: t('nav.profitability'), icon: 'pi-percentage', routerLink: '/profitability' },
       ],
     },
     {

@@ -272,16 +272,17 @@ public sealed class GetClaimBatchQueryHandler(IApplicationDbContext dbContext, I
             .Where(c => c.ClaimBatchId == request.Id)
             .Join(dbContext.Patients.AsNoTracking(), c => c.PatientId, p => p.Id,
                 (c, p) => new { Charge = c, p.Mrn, p.Name.FirstName, p.Name.LastName })
-            .Join(dbContext.BillableServices.AsNoTracking(), x => x.Charge.BillableServiceId, s => s.Id,
-                (x, s) => new { x.Charge, x.Mrn, x.FirstName, x.LastName, s.Code, s.NameAr })
             .GroupJoin(dbContext.PatientInsurances.AsNoTracking(), x => x.Charge.PatientInsuranceId, p => p.Id, (x, p) => new { x, p })
             .SelectMany(x => x.p.DefaultIfEmpty(), (x, p) => new { x.x, MemberNumber = p == null ? null : p.MemberNumber })
             .ToListAsync(cancellationToken);
 
+        var codes = await PatientChargeCodes.LoadAsync(dbContext, [.. rows.Select(r => r.x.Charge)], cancellationToken);
+
         var lines = rows
             .Select(r => new ClaimLineDto(
                 r.x.Charge.Id, r.x.Charge.PatientId, r.x.Mrn, $"{r.x.FirstName} {r.x.LastName}".Trim(), r.MemberNumber,
-                ClinicClock.LocalDate(r.x.Charge.ChargedAt), r.x.Code, r.x.Charge.Description, r.x.NameAr, r.x.Charge.Category.ToString(),
+                ClinicClock.LocalDate(r.x.Charge.ChargedAt), codes.GetValueOrDefault(r.x.Charge.Id)?.Code ?? string.Empty, r.x.Charge.Description,
+                codes.GetValueOrDefault(r.x.Charge.Id)?.NameAr, r.x.Charge.Category.ToString(),
                 r.x.Charge.Amount, r.x.Charge.InsurerShare, r.x.Charge.ApprovalNumber, r.x.Charge.ClaimRejectedAmount, r.x.Charge.ClaimRejectionReason))
             .OrderBy(l => l.ServiceDate).ThenBy(l => l.Mrn)
             .ToList();
@@ -427,9 +428,9 @@ public sealed class SubmitClaimBatchCommandHandler(IUnitOfWork unitOfWork, IAppl
             var lines = await dbContext.PatientCharges.AsNoTracking()
                 .Where(c => c.ClaimBatchId == batch.Id)
                 .Join(dbContext.Patients.AsNoTracking(), c => c.PatientId, p => p.Id, (c, p) => new { Charge = c, p.Mrn })
-                .Join(dbContext.BillableServices.AsNoTracking(), x => x.Charge.BillableServiceId, s => s.Id,
-                    (x, s) => new { x.Charge, x.Mrn, s.RevenueAccountId })
                 .ToListAsync(ct);
+
+            var codes = await PatientChargeCodes.LoadAsync(dbContext, [.. lines.Select(l => l.Charge)], ct);
 
             if (lines.Count == 0)
                 return Result.Failure<Guid>(Error.Validation("InsuranceClaim.Empty", "The claim has no lines."));
@@ -442,7 +443,7 @@ public sealed class SubmitClaimBatchCommandHandler(IUnitOfWork unitOfWork, IAppl
                     var text = $"{ClinicClock.LocalDate(l.Charge.ChargedAt):yyyy-MM-dd} | MRN {l.Mrn} | {l.Charge.Description}{approval}";
                     return new SalesInvoiceLineInput(
                         null, text.Length > MaxLineDescription ? text[..MaxLineDescription] : text, 1, l.Charge.InsurerShare, null, 0m,
-                        l.RevenueAccountId, null, null);
+                        codes.GetValueOrDefault(l.Charge.Id)?.RevenueAccountId, null, null);
                 })
                 .ToList();
 

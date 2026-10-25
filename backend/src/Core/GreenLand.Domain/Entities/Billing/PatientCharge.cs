@@ -35,7 +35,11 @@ public sealed class PatientCharge : AuditableEntity
     /// <summary>The lab, imaging or procedure order this charge was captured from.</summary>
     public Guid? ClinicalOrderId { get; private set; }
 
-    public Guid BillableServiceId { get; private set; }
+    /// <summary>The priced service charged; null for a medication dispensed by the pharmacy (see <see cref="InventoryItemId"/>).</summary>
+    public Guid? BillableServiceId { get; private set; }
+
+    /// <summary>The medication handed over, for a charge captured from a pharmacy dispense line.</summary>
+    public Guid? InventoryItemId { get; private set; }
 
     public BillableServiceCategory Category { get; private set; }
 
@@ -44,6 +48,29 @@ public sealed class PatientCharge : AuditableEntity
     public decimal Quantity { get; private set; }
 
     public decimal UnitPrice { get; private set; }
+
+    /// <summary>
+    /// False while a dispensed medication waits for a price: Pharmacy prices nothing, and the default patient
+    /// price list may not price the item yet. An unpriced charge cannot be invoiced.
+    /// </summary>
+    public bool IsPriced { get; private set; } = true;
+
+    /// <summary>The quantity first charged, before any return to the pharmacy.</summary>
+    public decimal OriginalQuantity { get; private set; }
+
+    /// <summary>Returned after invoicing and not yet credited.</summary>
+    public decimal CreditDueQuantity { get; private set; }
+
+    /// <summary>Returned after invoicing and credited on <see cref="CreditNoteId"/>.</summary>
+    public decimal CreditedQuantity { get; private set; }
+
+    /// <summary>The last customer credit note that took back a returned quantity.</summary>
+    public Guid? CreditNoteId { get; private set; }
+
+    /// <summary>The line of <see cref="SalesInvoiceId"/> that bills this charge, so a credit takes back what that line billed.</summary>
+    public int? InvoiceLineNumber { get; private set; }
+
+    public DateTimeOffset? ReturnedAt { get; private set; }
 
     public decimal Amount => decimal.Round(Quantity * UnitPrice, 2);
 
@@ -131,11 +158,133 @@ public sealed class PatientCharge : AuditableEntity
             Category = service.Category,
             Description = service.NameEn.Length > MaxDescriptionLength ? service.NameEn[..MaxDescriptionLength] : service.NameEn,
             Quantity = quantity,
+            OriginalQuantity = quantity,
             UnitPrice = service.Price,
             Status = PatientChargeStatus.Pending,
             SourceKey = string.IsNullOrWhiteSpace(sourceKey) ? null : sourceKey.Trim(),
             ChargedAt = chargedAt,
         };
+    }
+
+    public static string PharmacyDispenseLineKey(Guid dispenseLineId) => $"pharmacy-dispense-line:{dispenseLineId}";
+
+    /// <summary>
+    /// A medication dispensed to the patient, captured from the pharmacy charge event and keyed by the dispense
+    /// line so a redelivered event cannot charge twice. <paramref name="unitPrice"/> is the patient price list's
+    /// price when it has one; null leaves the charge waiting for a price.
+    /// </summary>
+    public static PatientCharge CaptureDispensed(
+        Guid patientId,
+        Guid? encounterId,
+        Guid inventoryItemId,
+        string description,
+        decimal quantity,
+        decimal? unitPrice,
+        DateTimeOffset chargedAt,
+        Guid dispenseLineId)
+    {
+        if (patientId == Guid.Empty)
+            throw new ArgumentException("A patient is required.", nameof(patientId));
+
+        if (inventoryItemId == Guid.Empty)
+            throw new ArgumentException("The dispensed item is required.", nameof(inventoryItemId));
+
+        if (quantity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "The quantity must be positive.");
+
+        if (unitPrice < 0)
+            throw new ArgumentOutOfRangeException(nameof(unitPrice), "A price cannot be negative.");
+
+        var text = string.IsNullOrWhiteSpace(description) ? "Medication" : description.Trim();
+
+        return new PatientCharge
+        {
+            PatientId = patientId,
+            EncounterId = encounterId,
+            InventoryItemId = inventoryItemId,
+            Category = BillableServiceCategory.Pharmacy,
+            Description = text.Length > MaxDescriptionLength ? text[..MaxDescriptionLength] : text,
+            Quantity = quantity,
+            OriginalQuantity = quantity,
+            UnitPrice = unitPrice ?? 0,
+            IsPriced = unitPrice is not null,
+            Status = PatientChargeStatus.Pending,
+            SourceKey = PharmacyDispenseLineKey(dispenseLineId),
+            ChargedAt = chargedAt,
+        };
+    }
+
+    /// <summary>Prices a pending charge that was captured without one (a medication the price list did not price yet).</summary>
+    public void SetPrice(decimal unitPrice)
+    {
+        if (Status != PatientChargeStatus.Pending)
+            throw new InvalidOperationException($"Only a pending charge can be priced; this one is {Status}.");
+
+        if (unitPrice < 0)
+            throw new ArgumentOutOfRangeException(nameof(unitPrice), "A price cannot be negative.");
+
+        UnitPrice = unitPrice;
+        IsPriced = true;
+    }
+
+    /// <summary>
+    /// Medication came back to the pharmacy. Before invoicing the charge simply shrinks (and is voided when all of
+    /// it came back); after invoicing the returned quantity becomes due for a credit note. Never more than is left.
+    /// </summary>
+    public void ApplyReturn(decimal quantity, DateTimeOffset at)
+    {
+        if (quantity <= 0)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "The returned quantity must be positive.");
+
+        switch (Status)
+        {
+            case PatientChargeStatus.Pending:
+                Quantity -= Math.Min(quantity, Quantity);
+                ReturnedAt = at;
+
+                if (Quantity == 0)
+                {
+                    Status = PatientChargeStatus.Voided;
+                    VoidReason = ReturnedReason;
+                    VoidedAt = at;
+                }
+
+                break;
+
+            case PatientChargeStatus.Invoiced:
+                CreditDueQuantity += Math.Min(quantity, Quantity - CreditDueQuantity - CreditedQuantity);
+                ReturnedAt = at;
+                break;
+        }
+    }
+
+    public const string ReturnedReason = "Returned to the pharmacy";
+
+    /// <summary>The returned <paramref name="quantity"/> is being credited (undone by <see cref="UndoCredit"/> if the note is refused).</summary>
+    public void ApplyCredit(decimal quantity)
+    {
+        if (quantity <= 0 || quantity > CreditDueQuantity)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Only a quantity returned and not yet credited can be credited.");
+
+        CreditDueQuantity -= quantity;
+        CreditedQuantity += quantity;
+    }
+
+    public void UndoCredit(decimal quantity)
+    {
+        if (quantity <= 0 || quantity > CreditedQuantity)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Only a credited quantity can be put back.");
+
+        CreditedQuantity -= quantity;
+        CreditDueQuantity += quantity;
+    }
+
+    public void RecordCreditNote(Guid creditNoteId)
+    {
+        if (creditNoteId == Guid.Empty)
+            throw new ArgumentException("The credit note is required.", nameof(creditNoteId));
+
+        CreditNoteId = creditNoteId;
     }
 
     /// <summary>The visit came from an appointment: the charge carries both.</summary>
@@ -151,10 +300,13 @@ public sealed class PatientCharge : AuditableEntity
     /// Billed: the patient share went onto <paramref name="salesInvoiceId"/> (null when the payer covers it
     /// all) and the insurer share, if any, waits to be claimed.
     /// </summary>
-    public void MarkInvoiced(Guid? salesInvoiceId, InsuranceSplit? split = null)
+    public void MarkInvoiced(Guid? salesInvoiceId, InsuranceSplit? split = null, int? invoiceLineNumber = null)
     {
         if (Status != PatientChargeStatus.Pending)
             throw new InvalidOperationException($"Only a pending charge can be invoiced; this one is {Status}.");
+
+        if (!IsPriced)
+            throw new InvalidOperationException($"'{Description}' has no price yet.");
 
         if (split is not null)
         {
@@ -172,6 +324,7 @@ public sealed class PatientCharge : AuditableEntity
 
         Status = PatientChargeStatus.Invoiced;
         SalesInvoiceId = salesInvoiceId;
+        InvoiceLineNumber = salesInvoiceId is null ? null : invoiceLineNumber;
     }
 
     /// <summary>The invoice it was on was cancelled or voided: the charge is owed again, and is split afresh when re-invoiced.</summary>
@@ -183,8 +336,24 @@ public sealed class PatientCharge : AuditableEntity
         if (ClaimBatchId is not null)
             throw new InvalidOperationException($"'{Description}' is already claimed from the insurer; take it out of the claim first.");
 
+        if (CreditedQuantity > 0)
+            throw new InvalidOperationException($"'{Description}' was partly credited; its invoice cannot hand it back.");
+
         Status = PatientChargeStatus.Pending;
         SalesInvoiceId = null;
+        InvoiceLineNumber = null;
+
+        // What came back while it was invoiced is no longer owed at all.
+        Quantity -= CreditDueQuantity;
+        CreditDueQuantity = 0;
+
+        if (Quantity == 0)
+        {
+            Status = PatientChargeStatus.Voided;
+            VoidReason = ReturnedReason;
+            VoidedAt = ReturnedAt;
+        }
+
         PatientInsuranceId = null;
         InsurancePayerId = null;
         InsurerShare = 0;

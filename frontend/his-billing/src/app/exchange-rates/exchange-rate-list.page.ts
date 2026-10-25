@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -24,6 +25,7 @@ function today(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
@@ -45,10 +47,11 @@ function today(): string {
             <h1>{{ 'exchangeRates.title' | translate }}</h1>
             <p class="rate-page__subtitle">{{ 'exchangeRates.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'exchangeRates.newRate' | translate" icon="pi pi-plus" (onClick)="saveDialogOpen.set(true)" />
         </header>
 
         <div class="rate-page__grid">
-          <p-card [header]="'exchangeRates.newRate' | translate">
+          <p-dialog [header]="'exchangeRates.newRate' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="rate-page__hint">{{ 'exchangeRates.hint' | translate }}</p>
             <form [formGroup]="form" (ngSubmit)="save()" class="rate-page__form">
               <label class="rate-page__field">
@@ -67,7 +70,7 @@ function today(): string {
                 <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'exchangeRates.addRate' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card [header]="'exchangeRates.rates' | translate">
             @if (rates().length === 0) {
@@ -110,6 +113,7 @@ export class ExchangeRateListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly saveDialogOpen = signal(false);
   protected readonly rates = signal<ExchangeRate[]>([]);
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly creating = signal(false);
@@ -144,6 +148,7 @@ export class ExchangeRateListPage {
       .create({ currencyCode: value.currencyCode, rate: value.rate, effectiveDate: value.effectiveDate, source: 'Manual' }, crypto.randomUUID())
       .subscribe({
         next: () => {
+          this.saveDialogOpen.set(false);
           this.toastService.success(this.translate.instant('exchangeRates.toast.recorded'));
           this.form.reset({ rate: 0, effectiveDate: today() });
           this.creating.set(false);

@@ -238,6 +238,12 @@ public sealed class LinkPurchaseInvoiceToLandedCostCommandHandler(IApplicationDb
 
         LandedCostAllocation? allocation;
 
+        // A charge matches an invoice in the currency it was billed in, so the invoice's own pre-tax total is the figure
+        // to compare against -- a base-currency invoice and a charge recorded without a currency both read as the base currency.
+        var baseCurrencyCode = await dbContext.Currencies.AsNoTracking()
+            .Where(c => c.IsBaseCurrency).Select(c => c.Code).FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
+        var invoiceCurrency = invoice.CurrencyCode ?? baseCurrencyCode;
+
         if (request.LandedCostAllocationId is { } allocationId)
         {
             allocation = await dbContext.LandedCostAllocations.Include(a => a.Charges).FirstOrDefaultAsync(a => a.Id == allocationId, cancellationToken);
@@ -251,7 +257,9 @@ public sealed class LinkPurchaseInvoiceToLandedCostCommandHandler(IApplicationDb
                     .Where(a => a.Status == LandedCostAllocationStatus.Posted
                         && a.Charges.Any(c => c.Payee == LandedCostPayee.ThirdParty && c.SupplierId == invoice.SupplierId && c.PurchaseInvoiceId == null))
                     .ToListAsync(cancellationToken))
-                .Where(a => Math.Abs(a.OpenThirdPartyCharges(invoice.SupplierId).Sum(c => c.Amount) - invoice.NetTotal) <= MatchTolerance)
+                .Where(a => Math.Abs(a.OpenThirdPartyCharges(invoice.SupplierId)
+                    .Where(c => (c.CurrencyCode ?? baseCurrencyCode) == invoiceCurrency && c.ExchangeRate == invoice.ExchangeRate)
+                    .Sum(c => c.DocumentAmount) - invoice.NetTotal) <= MatchTolerance)
                 .ToList();
 
             if (candidates.Count != 1)
@@ -277,7 +285,7 @@ public sealed class LinkPurchaseInvoiceToLandedCostCommandHandler(IApplicationDb
 
         try
         {
-            allocation.LinkThirdPartyInvoice(invoice.SupplierId, invoice.Id);
+            allocation.LinkThirdPartyInvoice(invoice.SupplierId, invoice.Id, invoiceCurrency, baseCurrencyCode, invoice.ExchangeRate);
             invoice.LinkToLandedCost(allocation.Id, accrualAccountId.Value);
         }
         catch (InvalidOperationException ex)

@@ -3,6 +3,7 @@ using GreenLand.Application.Common.Interfaces;
 using GreenLand.Application.Common.Messaging;
 using GreenLand.Application.Common.Models;
 using GreenLand.Application.Features.Billing.PostingRules;
+using GreenLand.Application.Features.Billing.Rounding;
 using GreenLand.Application.Features.Inventory.Common;
 using GreenLand.Domain.Entities.Billing;
 using GreenLand.Domain.Entities.Inventory;
@@ -58,11 +59,12 @@ public sealed class PostLandedCostAllocationCommandHandler(
         if (allocation.Status != LandedCostAllocationStatus.Draft)
             return Result.Failure(Error.Conflict("LandedCost.InvalidTransition", $"Only a draft landed cost can be posted; this one is {allocation.Status}."));
 
+        var rounding = await RoundingRulesLoader.LoadAsync(dbContext, cancellationToken);
         IReadOnlyDictionary<Guid, decimal> allocatedByLine;
 
         try
         {
-            allocatedByLine = allocation.AllocatedByLine();
+            allocatedByLine = allocation.AllocatedByLine(rounding.Line);
         }
         catch (InvalidOperationException ex)
         {
@@ -250,7 +252,7 @@ public sealed class PostLandedCostAllocationCommandHandler(
             journalEntry.Approve();
             journalEntry.Post(dateTimeProvider.UtcNow);
 
-            allocation.Post(journalEntry.Id, dateTimeProvider.UtcNow, capitalizedByLine);
+            allocation.Post(journalEntry.Id, dateTimeProvider.UtcNow, capitalizedByLine, rounding.Line);
         }
         catch (InvalidOperationException ex)
         {

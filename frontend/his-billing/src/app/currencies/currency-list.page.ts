@@ -4,6 +4,7 @@ import { AppShellLayoutComponent, ConfirmDialogService, ToastService } from '@gr
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -17,6 +18,7 @@ import { CurrencyService } from './currency.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DialogModule,
     FormsModule,
     ReactiveFormsModule,
     BillingNavComponent,
@@ -40,10 +42,11 @@ import { CurrencyService } from './currency.service';
             <h1>{{ 'currencies.title' | translate }}</h1>
             <p class="currency-page__subtitle">{{ 'currencies.subtitle' | translate }}</p>
           </div>
+          <p-button [label]="'currencies.newCurrency' | translate" icon="pi pi-plus" (onClick)="saveCurrencyDialogOpen.set(true)" />
         </header>
 
         <div class="currency-page__grid">
-          <p-card [header]="'currencies.newCurrency' | translate">
+          <p-dialog [header]="'currencies.newCurrency' | translate" [modal]="true" [(visible)]="saveCurrencyDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <form [formGroup]="currencyForm" (ngSubmit)="saveCurrency()" class="currency-page__form">
               <label class="currency-page__field">
                 {{ 'currencies.codeIso' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
@@ -69,7 +72,7 @@ import { CurrencyService } from './currency.service';
                 <p-button type="submit" [loading]="creatingCurrency()" [disabled]="currencyForm.invalid" [label]="'currencies.addCurrency' | translate" />
               </div>
             </form>
-          </p-card>
+          </p-dialog>
 
           <p-card>
             <ng-template #header>
@@ -145,6 +148,7 @@ export class CurrencyListPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
+  protected readonly saveCurrencyDialogOpen = signal(false);
   protected readonly currencies = signal<Currency[]>([]);
   protected readonly creatingCurrency = signal(false);
   protected readonly showInactive = signal(false);
@@ -176,6 +180,7 @@ export class CurrencyListPage {
 
     this.currencyService.create(value, crypto.randomUUID()).subscribe({
       next: () => {
+        this.saveCurrencyDialogOpen.set(false);
         this.toastService.success(this.translate.instant('currencies.toast.created'));
         this.currencyForm.reset({ decimalPlaces: 2, isBaseCurrency: false });
         this.creatingCurrency.set(false);
