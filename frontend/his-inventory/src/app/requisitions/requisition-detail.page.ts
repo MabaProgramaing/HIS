@@ -3,13 +3,15 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
-import {ConfirmDialogService, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService, DataTableCellDirective, DataTableComponent, PermissionService, ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
@@ -48,10 +50,13 @@ import { RequisitionService } from './requisition.service';
     DatePipe,
     DecimalPipe,
     ButtonModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     TranslatePipe,
   ],
+  // DatePipe is also injected directly for the lines table's `lineColumns()` cell callback.
+  providers: [DatePipe],
   template: `
     <his-inventory-page bare>
       @if (requisition(); as r) {
@@ -104,40 +109,20 @@ import { RequisitionService } from './requisition.service';
             }
           </ng-container>
 
-          <p-table [value]="r.lines" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'common.item' | translate }}</th>
-                <th class="inventory-numeric">{{ 'requisitions.quantity' | translate }}</th>
-                <th>{{ 'requisitions.urgency' | translate }}</th>
-                <th>{{ 'requisitions.requiredBy' | translate }}</th>
-                <th>{{ 'requisitions.justification' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table [items]="r.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'">
+            <ng-template glCell="item" let-line>
+              <div class="inventory-identity">
+                <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                <span class="inventory-identity__secondary">{{ line.itemName }}</span>
+              </div>
             </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>
-                  <div class="inventory-identity">
-                    <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                    <span class="inventory-identity__secondary">{{ line.itemName }}</span>
-                  </div>
-                </td>
-                <td class="inventory-numeric">{{ line.quantity }}</td>
-                <td>{{ 'requisitionUrgency.' + line.urgency | translate }}</td>
-                <td>{{ line.requiredByDate ? (line.requiredByDate | date: 'yyyy-MM-dd') : '&mdash;' }}</td>
-                <td>{{ line.justification || '&mdash;' }}</td>
-                <td>{{ 'requisitionLineStatus.' + line.lineStatus | translate }}</td>
-                <td class="inventory-numeric">
-                  <his-inventory-row-actions
-                    [items]="lineActions(line)"
-                    [label]="'requisitions.lineActions' | translate: { item: line.itemCode }"
-                  />
-                </td>
-              </tr>
+            <ng-template glCell="lineActions" let-line>
+              <his-inventory-row-actions
+                [items]="lineActions(line)"
+                [label]="'requisitions.lineActions' | translate: { item: line.itemCode }"
+              />
             </ng-template>
-          </p-table>
+          </gl-data-table>
         </his-inventory-detail-page>
       } @else if (loadError(); as error) {
         <div class="inventory-empty">
@@ -250,6 +235,7 @@ export class RequisitionDetailPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly warehouseService = inject(WarehouseService);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly requisition = signal<PurchaseRequisition | null>(null);
@@ -325,6 +311,23 @@ export class RequisitionDetailPage {
     }
 
     return { primary: null, overflow: [] };
+  });
+
+  protected readonly lineColumns = computed<DataTableColumn<PurchaseRequisitionLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'quantity', header: this.translate.instant('requisitions.quantity'), cell: (row) => String(row.quantity) },
+      { key: 'urgency', header: this.translate.instant('requisitions.urgency'), cell: (row) => this.translate.instant('requisitionUrgency.' + row.urgency) },
+      {
+        key: 'requiredBy',
+        header: this.translate.instant('requisitions.requiredBy'),
+        cell: (row) => (row.requiredByDate ? (this.datePipe.transform(row.requiredByDate, 'yyyy-MM-dd') ?? '') : '—'),
+      },
+      { key: 'justification', header: this.translate.instant('requisitions.justification'), cell: (row) => row.justification || '—' },
+      { key: 'lineStatus', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant('requisitionLineStatus.' + row.lineStatus) },
+      { key: 'lineActions', header: '', exportable: false },
+    ];
   });
 
   protected submit(): void {
