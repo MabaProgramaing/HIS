@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { CostCenter } from '../cost-centers/cost-center.models';
 import { CostCenterService } from '../cost-centers/cost-center.service';
@@ -16,7 +17,7 @@ import { ExpenseClaimService } from './expense-claims.service';
 @Component({
   selector: 'his-hr-expense-claims-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, DataTableComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -69,31 +70,15 @@ import { ExpenseClaimService } from './expense-claims.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'expenseClaims.list.listSectionTitle' | translate }}</h2>
-
-            <p-table [value]="claims()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'expenseClaims.list.claimNumber' | translate }}</th>
-                  <th>{{ 'expenseClaims.list.employee' | translate }}</th>
-                  <th>{{ 'expenseClaims.list.total' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'expenseClaims.list.reimbursement' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-c>
-                <tr (click)="open(c)" class="master-data-page__row">
-                  <td class="master-data-page__code">{{ c.claimNumber }}</td>
-                  <td>{{ c.employeeName }}</td>
-                  <td>{{ c.totalAmount }} {{ c.currency }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(c.status)">{{ statusLabels()[c.status] ?? c.status }}</span></td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(c.reimbursementStatus)">{{ reimbursementStatusLabels()[c.reimbursementStatus] ?? c.reimbursementStatus }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">{{ 'expenseClaims.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table
+              [items]="claims()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'expenseClaims.list.listSectionTitle' | translate"
+              (rowClick)="open($event)"
+            />
           </section>
         </div>
       </div>
@@ -133,6 +118,17 @@ export class ExpenseClaimsPage {
     claimNumber: [`CLAIM-${Date.now()}`, Validators.required],
     currency: ['USD', [Validators.required, Validators.minLength(3), Validators.maxLength(3)]],
     costCenterId: [null as string | null],
+  });
+
+  protected readonly columns = computed<DataTableColumn<ExpenseClaim>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'claimNumber', header: this.translate.instant('expenseClaims.list.claimNumber'), alwaysVisible: true, cell: (row) => row.claimNumber },
+      { key: 'employee', header: this.translate.instant('expenseClaims.list.employee'), cell: (row) => row.employeeName },
+      { key: 'total', header: this.translate.instant('expenseClaims.list.total'), cell: (row) => `${row.totalAmount} ${row.currency}` },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabels()[row.status] ?? row.status },
+      { key: 'reimbursement', header: this.translate.instant('expenseClaims.list.reimbursement'), cell: (row) => this.reimbursementStatusLabels()[row.reimbursementStatus] ?? row.reimbursementStatus },
+    ];
   });
 
   constructor() {

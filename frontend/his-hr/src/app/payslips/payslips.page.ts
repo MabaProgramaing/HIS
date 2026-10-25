@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, DataTableComponent, DataTableFiltersDirective, statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -16,7 +17,7 @@ import { PayslipService } from './payslips.service';
 @Component({
   selector: 'his-hr-payslips-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, FormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, FormsModule, SelectModule, DataTableComponent, DataTableFiltersDirective, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -24,10 +25,19 @@ import { PayslipService } from './payslips.service';
       </div>
 
       <div class="master-data-page">
-        <h1>{{ 'payslips.list.title' | translate }}</h1>
-
-        <section class="master-data-page__card">
-          <div class="eval-page__row">
+        <gl-data-table
+          [items]="payslips()"
+          [columns]="columns()"
+          [lazy]="false"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'payslips.list.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFilters()"
+          (rowClick)="open($event)"
+        >
+          <ng-template glFilters>
             <label class="master-data-page__field" for="payslip-filter-run">
               {{ 'payslips.list.payrollRun' | translate }}
               <p-select
@@ -59,34 +69,8 @@ import { PayslipService } from './payslips.service';
                 fluid
               />
             </label>
-          </div>
-
-          <p-table [value]="payslips()" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'payslips.list.employee' | translate }}</th>
-                <th>{{ 'common.currency' | translate }}</th>
-                <th>{{ 'payslips.list.grossEarnings' | translate }}</th>
-                <th>{{ 'payslips.list.deductions' | translate }}</th>
-                <th>{{ 'payslips.list.netPay' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-p>
-              <tr (click)="open(p)" class="master-data-page__row">
-                <td>{{ p.employeeName }}</td>
-                <td>{{ p.currency ?? '—' }}</td>
-                <td>{{ p.grossEarnings }}</td>
-                <td>{{ p.totalDeductions }}</td>
-                <td>{{ p.netPay }}</td>
-                <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(p.status)">{{ statusLabels()[p.status] ?? p.status }}</span></td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr><td colspan="6" class="master-data-page__empty">{{ 'payslips.list.noResults' | translate }}</td></tr>
-            </ng-template>
-          </p-table>
-        </section>
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -111,8 +95,35 @@ export class PayslipsPage {
     return Object.fromEntries(PAYSLIP_STATUSES.map((s) => [s.name, this.translate.instant(`payslips.statuses.${s.translationKey}`)])) as Partial<Record<string, string>>;
   });
 
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    const run = this.runs().find((r) => r.id === this.filterPayrollRunId);
+    const employee = this.employees().find((e) => e.id === this.filterEmployeeId);
+    if (run) summary.push(run.payrollRunNumber);
+    if (employee) summary.push(employee.fullName);
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<Payslip>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('payslips.list.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'currency', header: this.translate.instant('common.currency'), cell: (row) => row.currency ?? '—' },
+      { key: 'grossEarnings', header: this.translate.instant('payslips.list.grossEarnings'), cell: (row) => String(row.grossEarnings) },
+      { key: 'deductions', header: this.translate.instant('payslips.list.deductions'), cell: (row) => String(row.totalDeductions) },
+      { key: 'netPay', header: this.translate.instant('payslips.list.netPay'), cell: (row) => String(row.netPay) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabels()[row.status] ?? row.status },
+    ];
+  });
+
   protected filterPayrollRunId: string | null = null;
   protected filterEmployeeId: string | null = null;
+
+  protected clearFilters(): void {
+    this.filterPayrollRunId = null;
+    this.filterEmployeeId = null;
+    this.load();
+  }
 
   constructor() {
     this.payrollRunService.list(null, null).subscribe((runs) => this.runs.set([...runs]));

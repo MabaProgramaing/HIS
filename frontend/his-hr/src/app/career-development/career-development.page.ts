@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { TableModule } from 'primeng/table';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -16,7 +17,7 @@ import { CareerDevelopmentService } from './career-development.service';
 @Component({
   selector: 'his-hr-career-development-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, TableModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, DataTableComponent, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -71,27 +72,15 @@ import { CareerDevelopmentService } from './career-development.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'careerDevelopment.list.plansTitle' | translate }}</h2>
-
-            <p-table [value]="plans()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'careerDevelopment.list.employee' | translate }}</th>
-                  <th>{{ 'careerDevelopment.list.careerGoal' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-p>
-                <tr (click)="open(p)" class="master-data-page__row">
-                  <td>{{ p.employeeName }}</td>
-                  <td>{{ p.careerGoal }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(p.status)">{{ statusLabel(p.status) }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="3" class="master-data-page__empty">{{ 'careerDevelopment.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table
+              [items]="plans()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'careerDevelopment.list.plansTitle' | translate"
+              (rowClick)="open($event)"
+            />
           </section>
         </div>
       </div>
@@ -121,6 +110,15 @@ export class CareerDevelopmentPage {
     careerGoal: ['', Validators.required],
     targetPositionId: [null as string | null],
     notes: [''],
+  });
+
+  protected readonly columns = computed<DataTableColumn<CareerDevelopmentPlan>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('careerDevelopment.list.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'careerGoal', header: this.translate.instant('careerDevelopment.list.careerGoal'), cell: (row) => row.careerGoal },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabel(row.status) },
+    ];
   });
 
   constructor() {

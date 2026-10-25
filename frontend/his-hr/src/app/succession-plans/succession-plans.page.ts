@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -17,7 +18,7 @@ import { SuccessionPlanService } from './succession-plans.service';
 @Component({
   selector: 'his-hr-succession-plans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, TagModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, DataTableCellDirective, DataTableComponent, TagModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -82,29 +83,19 @@ import { SuccessionPlanService } from './succession-plans.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'successionPlans.list.plansTitle' | translate }}</h2>
-
-            <p-table [value]="plans()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'successionPlans.fields.position' | translate }}</th>
-                  <th>{{ 'successionPlans.fields.currentHolder' | translate }}</th>
-                  <th>{{ 'successionPlans.fields.risk' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="plans()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'successionPlans.list.plansTitle' | translate"
+              (rowClick)="open($event)"
+            >
+              <ng-template glCell="status" let-p>
+                <p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" />
               </ng-template>
-              <ng-template #body let-p>
-                <tr (click)="open(p)" class="master-data-page__row">
-                  <td>{{ p.positionCode }}</td>
-                  <td>{{ p.currentHolderName ?? ('successionPlans.list.vacant' | translate) }}</td>
-                  <td>{{ riskLevelLabel(p.riskOfVacancy) }}</td>
-                  <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">{{ 'successionPlans.list.empty' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -136,6 +127,16 @@ export class SuccessionPlansPage {
     currentHolderEmployeeId: [null as string | null],
     riskOfVacancy: [1],
     notes: [''],
+  });
+
+  protected readonly columns = computed<DataTableColumn<SuccessionPlan>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'position', header: this.translate.instant('successionPlans.fields.position'), alwaysVisible: true, cell: (row) => row.positionCode },
+      { key: 'currentHolder', header: this.translate.instant('successionPlans.fields.currentHolder'), cell: (row) => row.currentHolderName ?? this.translate.instant('successionPlans.list.vacant') },
+      { key: 'risk', header: this.translate.instant('successionPlans.fields.risk'), cell: (row) => this.riskLevelLabel(row.riskOfVacancy) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
   });
 
   constructor() {
