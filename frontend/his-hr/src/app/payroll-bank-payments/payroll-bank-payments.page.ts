@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PayrollRun } from '../payroll-runs/payroll-runs.models';
 import { PayrollRunService } from '../payroll-runs/payroll-runs.service';
@@ -14,7 +16,10 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
 @Component({
   selector: 'his-hr-payroll-bank-payments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -50,29 +55,19 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'payrollBankPayments.list.batches' | translate }}</h2>
-
-            <p-table [value]="batches()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'payrollBankPayments.list.batchNumber' | translate }}</th>
-                  <th>{{ 'payrollBankPayments.list.payrollRun' | translate }}</th>
-                  <th>{{ 'payrollBankPayments.list.bank' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="batches()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'payrollBankPayments.list.batches' | translate"
+              (rowClick)="open($event)"
+            >
+              <ng-template glCell="status" let-b>
+                <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(b.status)">{{ batchStatusLabels()[b.status] ?? b.status }}</span>
               </ng-template>
-              <ng-template #body let-b>
-                <tr (click)="open(b)" class="master-data-page__row">
-                  <td class="master-data-page__code">{{ b.batchNumber }}</td>
-                  <td>{{ b.payrollRunNumber }}</td>
-                  <td>{{ b.bankName ?? '—' }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(b.status)">{{ batchStatusLabels()[b.status] ?? b.status }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">{{ 'payrollBankPayments.list.noBatches' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -92,6 +87,16 @@ export class PayrollBankPaymentsPage {
   protected readonly lockedRuns = signal<PayrollRun[]>([]);
   protected readonly batches = signal<PayrollBankBatch[]>([]);
   protected readonly generating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<PayrollBankBatch>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'batchNumber', header: this.translate.instant('payrollBankPayments.list.batchNumber'), alwaysVisible: true, cell: (row) => row.batchNumber },
+      { key: 'payrollRun', header: this.translate.instant('payrollBankPayments.list.payrollRun'), cell: (row) => row.payrollRunNumber },
+      { key: 'bank', header: this.translate.instant('payrollBankPayments.list.bank'), cell: (row) => row.bankName ?? '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly batchStatusLabels = computed(() => {
     this.translate.currentLang();

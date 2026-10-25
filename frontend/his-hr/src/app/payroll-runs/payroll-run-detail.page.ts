@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SkeletonComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EssService } from '../ess/ess.service';
 import { Payslip } from '../payslips/payslips.models';
@@ -25,7 +27,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 @Component({
   selector: 'his-hr-payroll-run-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, DataTableComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -212,30 +214,15 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
 
           @if (activeTab() === 'payslips') {
             <section class="contract-form__card">
-              <div class="contract-form__section-title">{{ 'payrollRuns.detail.payslipsTitle' | translate }}</div>
-              <p-table [value]="payslips()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'payrollRuns.detail.columnEmployee' | translate }}</th>
-                    <th>{{ 'payrollRuns.detail.columnGrossEarnings' | translate }}</th>
-                    <th>{{ 'payrollRuns.detail.columnDeductions' | translate }}</th>
-                    <th>{{ 'payrollRuns.detail.columnNetPay' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-p>
-                  <tr (click)="openPayslip(p)" class="master-data-page__row">
-                    <td>{{ p.employeeName }}</td>
-                    <td>{{ p.grossEarnings }}</td>
-                    <td>{{ p.totalDeductions }}</td>
-                    <td>{{ p.netPay }}</td>
-                    <td>{{ p.status }}</td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="5" class="privilege-detail__empty">{{ 'payrollRuns.detail.noPayslips' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table
+                [items]="payslips()"
+                [columns]="payslipColumns()"
+                [lazy]="false"
+                [clickableRows]="true"
+                [rowKey]="'id'"
+                [title]="'payrollRuns.detail.payslipsTitle' | translate"
+                (rowClick)="openPayslip($event)"
+              />
             </section>
           }
         </div>
@@ -277,6 +264,17 @@ export class PayrollRunDetailPage {
   protected readonly reverseLoading = signal(false);
 
   protected readonly badgeTone = statusBadgeTone;
+
+  protected readonly payslipColumns = computed<DataTableColumn<Payslip>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('payrollRuns.detail.columnEmployee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'grossEarnings', header: this.translate.instant('payrollRuns.detail.columnGrossEarnings'), cell: (row) => String(row.grossEarnings) },
+      { key: 'deductions', header: this.translate.instant('payrollRuns.detail.columnDeductions'), cell: (row) => String(row.totalDeductions) },
+      { key: 'netPay', header: this.translate.instant('payrollRuns.detail.columnNetPay'), cell: (row) => String(row.netPay) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => row.status },
+    ];
+  });
 
   protected commentsInput = '';
   protected cancelReasonInput = '';

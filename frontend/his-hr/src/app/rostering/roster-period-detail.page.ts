@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SkeletonComponent,
+  statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -28,7 +30,10 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
 @Component({
   selector: 'his-hr-roster-period-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, CheckboxModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, CheckboxModule, SelectModule,
+    DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -69,34 +74,14 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
           </div>
 
           <section class="contract-form__card">
-            <div class="contract-form__section-title">{{ 'rostering.periodDetail.entriesSectionTitle' | translate }}</div>
-
-            <p-table [value]="entries()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'rostering.periodDetail.columns.date' | translate }}</th>
-                  <th>{{ 'rostering.periodDetail.columns.shift' | translate }}</th>
-                  <th>{{ 'rostering.periodDetail.columns.employee' | translate }}</th>
-                  <th>{{ 'rostering.periodDetail.columns.notes' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-e>
-                <tr>
-                  <td>{{ e.entryDate }}</td>
-                  <td>{{ e.shiftCode }} — {{ e.shiftName }}</td>
-                  <td>{{ e.employeeName ?? ('rostering.periodDetail.openPlaceholder' | translate) }}</td>
-                  <td>{{ e.notes ?? '—' }}</td>
-                  <td class="master-data-page__actions-col">
-                    <gl-button variant="ghost" (pressed)="startReassign(e)">{{ 'rostering.periodDetail.reassign' | translate }}</gl-button>
-                    <gl-button variant="ghost" (pressed)="removeEntry(e)">{{ 'rostering.periodDetail.remove' | translate }}</gl-button>
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="privilege-detail__empty">{{ 'rostering.periodDetail.noEntries' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table
+              [items]="entries()"
+              [columns]="entryColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'rostering.periodDetail.entriesSectionTitle' | translate"
+              [rowActions]="entryRowActions()"
+            />
 
             @if (reassigningEntryId()) {
               <div class="eval-page__row">
@@ -229,6 +214,28 @@ export class RosterPeriodDetailPage {
 
   protected readonly period = signal<RosterPeriod | null>(null);
   protected readonly entries = signal<RosterEntry[]>([]);
+
+  protected readonly entryColumns = computed<DataTableColumn<RosterEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'date', header: this.translate.instant('rostering.periodDetail.columns.date'), alwaysVisible: true, cell: (row) => row.entryDate },
+      { key: 'shift', header: this.translate.instant('rostering.periodDetail.columns.shift'), cell: (row) => `${row.shiftCode} — ${row.shiftName}` },
+      {
+        key: 'employee',
+        header: this.translate.instant('rostering.periodDetail.columns.employee'),
+        cell: (row) => row.employeeName ?? this.translate.instant('rostering.periodDetail.openPlaceholder'),
+      },
+      { key: 'notes', header: this.translate.instant('rostering.periodDetail.columns.notes'), cell: (row) => row.notes ?? '—' },
+    ];
+  });
+
+  protected readonly entryRowActions = computed<DataTableRowAction<RosterEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-user-edit', label: this.translate.instant('rostering.periodDetail.reassign'), onClick: (row) => this.startReassign(row) },
+      { icon: 'pi pi-trash', label: this.translate.instant('rostering.periodDetail.remove'), severity: 'danger', onClick: (row) => this.removeEntry(row) },
+    ];
+  });
   protected readonly conflicts = signal<RosterConflict[]>([]);
   protected readonly employees = signal<Employee[]>([]);
   protected readonly shifts = signal<Shift[]>([]);

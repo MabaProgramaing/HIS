@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TabsModule } from 'primeng/tabs';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -26,7 +28,9 @@ type OnboardingTab = 'templates' | 'instances';
     FormsModule,
     RouterLink,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TagModule,
     TabsModule,
     CheckboxModule,
@@ -51,9 +55,21 @@ type OnboardingTab = 'templates' | 'instances';
 
         @if (activeTab() === 'templates') {
           <section class="master-data-page__card">
-            <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">{{ 'onboarding.list.templatesTitle' | translate }}</h2>
-              <div class="onboarding-page__header-actions">
+            <gl-data-table
+              [items]="templates()"
+              [columns]="templateColumns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'onboarding.list.templatesTitle' | translate"
+              [showFiltersButton]="true"
+              [activeFilterSummary]="templateFilterSummary()"
+              (clearFilters)="showInactiveTemplates.set(false); loadTemplates()"
+              [rowActions]="templateRowActions()"
+              (rowClick)="editTemplate($event)"
+            >
+              <gl-button toolbar-actions routerLink="/onboarding/templates/new">{{ 'onboarding.list.newTemplate' | translate }}</gl-button>
+              <ng-template glFilters>
                 <label class="master-data-page__toggle" for="onboarding-show-inactive">
                   <p-checkbox
                     inputId="onboarding-show-inactive"
@@ -63,43 +79,14 @@ type OnboardingTab = 'templates' | 'instances';
                   />
                   {{ 'common.showInactive' | translate }}
                 </label>
-                <gl-button routerLink="/onboarding/templates/new">{{ 'onboarding.list.newTemplate' | translate }}</gl-button>
-              </div>
-            </div>
-
-            @if (templates().length === 0) {
-              <p class="master-data-page__empty">{{ 'onboarding.list.noTemplates' | translate }}</p>
-            } @else {
-              <p-table [value]="templates()">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'onboarding.list.scope' | translate }}</th>
-                    <th>{{ 'onboarding.list.tasksColumn' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-template>
-                  <tr (click)="editTemplate(template)" class="master-data-page__row">
-                    <td class="master-data-page__code">{{ template.name }}</td>
-                    <td>{{ scopeSummary(template) }}</td>
-                    <td>{{ template.taskCount }}</td>
-                    <td>
-                      <p-tag
-                        [severity]="template.isActive ? 'success' : 'secondary'"
-                        [value]="(template.isActive ? 'common.active' : 'common.inactive') | translate"
-                      />
-                    </td>
-                    <td class="master-data-page__actions-col" (click)="$event.stopPropagation()">
-                      <gl-button variant="ghost" (pressed)="toggleTemplateActive(template)">
-                        {{ (template.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                      </gl-button>
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
+              </ng-template>
+              <ng-template glCell="status" let-template>
+                <p-tag
+                  [severity]="template.isActive ? 'success' : 'secondary'"
+                  [value]="(template.isActive ? 'common.active' : 'common.inactive') | translate"
+                />
+              </ng-template>
+            </gl-data-table>
           </section>
         }
 
@@ -145,30 +132,15 @@ type OnboardingTab = 'templates' | 'instances';
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'onboarding.list.employeeChecklists' | translate }}</h2>
-
-              @if (instances().length === 0) {
-                <p class="master-data-page__empty">{{ 'onboarding.list.noInstances' | translate }}</p>
-              } @else {
-                <p-table [value]="instances()">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'onboarding.list.employee' | translate }}</th>
-                      <th>{{ 'onboarding.list.template' | translate }}</th>
-                      <th>{{ 'onboarding.list.progress' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-instance>
-                    <tr (click)="openInstance(instance)" class="master-data-page__row">
-                      <td class="master-data-page__code">{{ instance.employeeName }} ({{ instance.employeeNumber }})</td>
-                      <td>{{ instance.templateName }}</td>
-                      <td>{{ instance.completedTaskCount }} / {{ instance.totalTaskCount }}</td>
-                      <td>{{ ('onboarding.instanceStatuses.' + statusKey(instance.status)) | translate }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              }
+              <gl-data-table
+                [items]="instances()"
+                [columns]="instanceColumns()"
+                [lazy]="false"
+                [clickableRows]="true"
+                [rowKey]="'id'"
+                [title]="'onboarding.list.employeeChecklists' | translate"
+                (rowClick)="openInstance($event)"
+              />
             </section>
           </div>
         }
@@ -192,6 +164,38 @@ export class OnboardingPage {
       this.activeTab.set(value as OnboardingTab);
     }
   }
+  protected readonly templateColumns = computed<DataTableColumn<OnboardingTemplateSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'name', header: this.translate.instant('common.name'), alwaysVisible: true, cell: (row) => row.name },
+      { key: 'scope', header: this.translate.instant('onboarding.list.scope'), cell: (row) => this.scopeSummary(row) },
+      { key: 'tasks', header: this.translate.instant('onboarding.list.tasksColumn'), cell: (row) => String(row.taskCount) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly templateFilterSummary = computed(() =>
+    this.showInactiveTemplates() ? [this.translate.instant('common.showInactive')] : [],
+  );
+
+  protected readonly templateRowActions = computed<DataTableRowAction<OnboardingTemplateSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-eye-slash', label: this.translate.instant('common.deactivate'), visible: (row) => row.isActive, onClick: (row) => this.toggleTemplateActive(row) },
+      { icon: 'pi pi-eye', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleTemplateActive(row) },
+    ];
+  });
+
+  protected readonly instanceColumns = computed<DataTableColumn<OnboardingInstanceSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('onboarding.list.employee'), alwaysVisible: true, cell: (row) => `${row.employeeName} (${row.employeeNumber})` },
+      { key: 'template', header: this.translate.instant('onboarding.list.template'), cell: (row) => row.templateName },
+      { key: 'progress', header: this.translate.instant('onboarding.list.progress'), cell: (row) => `${row.completedTaskCount} / ${row.totalTaskCount}` },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant('onboarding.instanceStatuses.' + this.statusKey(row.status)) },
+    ];
+  });
+
   protected readonly templates = signal<OnboardingTemplateSummary[]>([]);
   protected readonly instances = signal<OnboardingInstanceSummary[]>([]);
   protected readonly employees = signal<Employee[]>([]);
@@ -277,7 +281,7 @@ export class OnboardingPage {
     });
   }
 
-  private loadTemplates(): void {
+  protected loadTemplates(): void {
     this.onboardingService.listTemplates(this.showInactiveTemplates(), 1, 200).subscribe((page) => this.templates.set([...page.items]));
   }
 

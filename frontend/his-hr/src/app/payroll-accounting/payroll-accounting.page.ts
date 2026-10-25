@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -30,7 +32,9 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TabsModule,
     TagModule,
     HrNavComponent,
@@ -109,44 +113,32 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
             </section>
 
             <section class="master-data-page__card">
-              <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">{{ 'payrollAccounting.mappings.listTitle' | translate }}</h2>
-                <label class="master-data-page__toggle" for="mappings-show-inactive">
-                  <p-checkbox
-                    inputId="mappings-show-inactive"
-                    [binary]="true"
-                    [ngModel]="showInactiveMappings()"
-                    (onChange)="toggleShowInactiveMappings()"
-                  />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-
-              <p-table [value]="mappings()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'payrollAccounting.mappings.columnAppliesTo' | translate }}</th>
-                    <th>{{ 'payrollAccounting.mappings.columnCostCenter' | translate }}</th>
-                    <th>{{ 'payrollAccounting.mappings.columnAccount' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table
+                [items]="mappings()"
+                [columns]="mappingColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'payrollAccounting.mappings.listTitle' | translate"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="mappingFilterSummary()"
+                (clearFilters)="showInactiveMappings.set(false); loadMappings()"
+                [rowActions]="mappingRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="master-data-page__toggle" for="mappings-show-inactive">
+                    <p-checkbox
+                      inputId="mappings-show-inactive"
+                      [binary]="true"
+                      [ngModel]="showInactiveMappings()"
+                      (onChange)="toggleShowInactiveMappings()"
+                    />
+                    {{ 'common.showInactive' | translate }}
+                  </label>
                 </ng-template>
-                <ng-template #body let-m>
-                  <tr>
-                    <td>{{ appliesToLabel(m) }}</td>
-                    <td>{{ m.costCenterName ?? ('payrollAccounting.mappings.allCostCenters' | translate) }}</td>
-                    <td>{{ m.accountCode }} — {{ m.accountName }}</td>
-                    <td><p-tag [severity]="m.isActive ? 'success' : 'secondary'" [value]="(m.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleMappingActive(m)">{{ (m.isActive ? 'common.deactivate' : 'common.activate') | translate }}</gl-button>
-                    </td>
-                  </tr>
+                <ng-template glCell="status" let-m>
+                  <p-tag [severity]="m.isActive ? 'success' : 'secondary'" [value]="(m.isActive ? 'common.active' : 'common.inactive') | translate" />
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">{{ 'payrollAccounting.mappings.empty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           </div>
         }
@@ -176,67 +168,32 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'payrollAccounting.journalEntries.listTitle' | translate }}</h2>
-              <p-table [value]="journalEntries()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'payrollAccounting.journalEntries.columnPayrollRun' | translate }}</th>
-                    <th>{{ 'payrollAccounting.journalEntries.columnBatchNumber' | translate }}</th>
-                    <th>{{ 'payrollAccounting.journalEntries.columnStatus' | translate }}</th>
-                    <th>{{ 'payrollAccounting.journalEntries.columnPostedAt' | translate }}</th>
-                    <th>{{ 'payrollAccounting.journalEntries.columnExportedAt' | translate }}</th>
-                    <th>{{ 'payrollAccounting.journalEntries.columnTotalDebits' | translate }}</th>
-                    <th>{{ 'payrollAccounting.journalEntries.columnTotalCredits' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table
+                [items]="journalEntries()"
+                [columns]="journalEntryColumns()"
+                [lazy]="false"
+                [clickableRows]="true"
+                [rowKey]="'id'"
+                [title]="'payrollAccounting.journalEntries.listTitle' | translate"
+                [rowActions]="journalEntryRowActions()"
+                (rowClick)="selectEntry($event)"
+              >
+                <ng-template glCell="status" let-e>
+                  <p-tag [severity]="e.status === 'Exported' ? 'success' : 'secondary'" [value]="entryStatusLabel(e.status)" />
                 </ng-template>
-                <ng-template #body let-e>
-                  <tr (click)="selectEntry(e)" class="master-data-page__row">
-                    <td>{{ e.payrollRunNumber }}</td>
-                    <td>{{ e.batchNumber }}</td>
-                    <td><p-tag [severity]="e.status === 'Exported' ? 'success' : 'secondary'" [value]="entryStatusLabel(e.status)" /></td>
-                    <td>{{ e.postedAt.substring(0, 16) }}</td>
-                    <td>{{ e.exportedAt ? e.exportedAt.substring(0, 16) : '—' }}</td>
-                    <td>{{ e.totalDebits }}</td>
-                    <td>{{ e.totalCredits }}</td>
-                    <td class="master-data-page__actions-col">
-                      @if (e.status !== 'Exported') {
-                        <gl-button variant="ghost" [loading]="markingExportedId() === e.id" (click)="$event.stopPropagation()" (pressed)="markExported(e)">
-                          {{ 'payrollAccounting.journalEntries.markExported' | translate }}
-                        </gl-button>
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="8" class="master-data-page__empty">{{ 'payrollAccounting.journalEntries.empty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
 
               @if (selectedEntryId()) {
                 @if (selectedEntryChecksum(); as checksum) {
                   <p>{{ 'payrollAccounting.journalEntries.checksumLabel' | translate }} <code>{{ checksum }}</code></p>
                 }
-                <h3 class="master-data-page__card-title">{{ 'payrollAccounting.journalEntries.linesTitle' | translate }}</h3>
-                <p-table [value]="journalLines()" [rowHover]="true">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'payrollAccounting.journalEntries.columnAccount' | translate }}</th>
-                      <th>{{ 'payrollAccounting.journalEntries.columnDebit' | translate }}</th>
-                      <th>{{ 'payrollAccounting.journalEntries.columnCredit' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-l>
-                    <tr>
-                      <td>{{ l.accountCode }} — {{ l.accountName }}</td>
-                      <td>{{ l.debitAmount }}</td>
-                      <td>{{ l.creditAmount }}</td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr><td colspan="3" class="master-data-page__empty">{{ 'payrollAccounting.journalEntries.noLines' | translate }}</td></tr>
-                  </ng-template>
-                </p-table>
+                <gl-data-table
+                  [items]="journalLines()"
+                  [columns]="journalLineColumns()"
+                  [lazy]="false"
+                  [rowKey]="'id'"
+                  [title]="'payrollAccounting.journalEntries.linesTitle' | translate"
+                />
               }
             </section>
           </div>
@@ -261,6 +218,32 @@ export class PayrollAccountingPage {
     return PAYROLL_COMPONENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`payrollComponents.types.${t.translationKey}`) }));
   });
 
+  protected readonly mappingColumns = computed<DataTableColumn<PayrollAccountMapping>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'appliesTo', header: this.translate.instant('payrollAccounting.mappings.columnAppliesTo'), alwaysVisible: true, cell: (row) => this.appliesToLabel(row) },
+      {
+        key: 'costCenter',
+        header: this.translate.instant('payrollAccounting.mappings.columnCostCenter'),
+        cell: (row) => row.costCenterName ?? this.translate.instant('payrollAccounting.mappings.allCostCenters'),
+      },
+      { key: 'account', header: this.translate.instant('payrollAccounting.mappings.columnAccount'), cell: (row) => `${row.accountCode} — ${row.accountName}` },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly mappingFilterSummary = computed(() =>
+    this.showInactiveMappings() ? [this.translate.instant('common.showInactive')] : [],
+  );
+
+  protected readonly mappingRowActions = computed<DataTableRowAction<PayrollAccountMapping>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-eye-slash', label: this.translate.instant('common.deactivate'), visible: (row) => row.isActive, onClick: (row) => this.toggleMappingActive(row) },
+      { icon: 'pi pi-eye', label: this.translate.instant('common.activate'), visible: (row) => !row.isActive, onClick: (row) => this.toggleMappingActive(row) },
+    ];
+  });
+
   protected readonly mappings = signal<PayrollAccountMapping[]>([]);
   protected readonly components = signal<PayrollComponent[]>([]);
   protected readonly componentOptions = computed(() => this.components().map((c) => ({ label: `${c.code} — ${c.name}`, value: c.id })));
@@ -271,6 +254,41 @@ export class PayrollAccountingPage {
   protected readonly runs = signal<PayrollRun[]>([]);
   protected readonly journalEntries = signal<PayrollJournalEntry[]>([]);
   protected readonly journalLines = signal<PayrollJournalLine[]>([]);
+
+  protected readonly journalEntryColumns = computed<DataTableColumn<PayrollJournalEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'payrollRun', header: this.translate.instant('payrollAccounting.journalEntries.columnPayrollRun'), alwaysVisible: true, cell: (row) => row.payrollRunNumber },
+      { key: 'batchNumber', header: this.translate.instant('payrollAccounting.journalEntries.columnBatchNumber'), cell: (row) => row.batchNumber },
+      { key: 'status', header: this.translate.instant('payrollAccounting.journalEntries.columnStatus'), exportable: false },
+      { key: 'postedAt', header: this.translate.instant('payrollAccounting.journalEntries.columnPostedAt'), cell: (row) => row.postedAt.substring(0, 16) },
+      { key: 'exportedAt', header: this.translate.instant('payrollAccounting.journalEntries.columnExportedAt'), cell: (row) => (row.exportedAt ? row.exportedAt.substring(0, 16) : '—') },
+      { key: 'totalDebits', header: this.translate.instant('payrollAccounting.journalEntries.columnTotalDebits'), cell: (row) => String(row.totalDebits) },
+      { key: 'totalCredits', header: this.translate.instant('payrollAccounting.journalEntries.columnTotalCredits'), cell: (row) => String(row.totalCredits) },
+    ];
+  });
+
+  protected readonly journalEntryRowActions = computed<DataTableRowAction<PayrollJournalEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-upload',
+        label: this.translate.instant('payrollAccounting.journalEntries.markExported'),
+        visible: (row) => row.status !== 'Exported',
+        disabled: (row) => this.markingExportedId() === row.id,
+        onClick: (row) => this.markExported(row),
+      },
+    ];
+  });
+
+  protected readonly journalLineColumns = computed<DataTableColumn<PayrollJournalLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'account', header: this.translate.instant('payrollAccounting.journalEntries.columnAccount'), alwaysVisible: true, cell: (row) => `${row.accountCode} — ${row.accountName}` },
+      { key: 'debit', header: this.translate.instant('payrollAccounting.journalEntries.columnDebit'), cell: (row) => String(row.debitAmount) },
+      { key: 'credit', header: this.translate.instant('payrollAccounting.journalEntries.columnCredit'), cell: (row) => String(row.creditAmount) },
+    ];
+  });
   protected readonly selectedEntryId = signal<string | null>(null);
   protected readonly selectedEntryChecksum = computed(() => this.journalEntries().find((e) => e.id === this.selectedEntryId())?.checksum ?? null);
   protected readonly generatingEntry = signal(false);
@@ -352,7 +370,7 @@ export class PayrollAccountingPage {
     this.loadMappings();
   }
 
-  private loadMappings(): void {
+  protected loadMappings(): void {
     this.accountingService.listMappings(this.showInactiveMappings()).subscribe((mappings) => this.mappings.set([...mappings]));
   }
 

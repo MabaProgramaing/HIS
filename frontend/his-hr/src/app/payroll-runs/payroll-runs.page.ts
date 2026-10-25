@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -14,7 +16,10 @@ import { PayrollRunService } from './payroll-runs.service';
 @Component({
   selector: 'his-hr-payroll-runs-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -100,31 +105,19 @@ import { PayrollRunService } from './payroll-runs.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'payrollRuns.list.runsSectionTitle' | translate }}</h2>
-
-            <p-table [value]="runs()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'payrollRuns.list.columnRunNumber' | translate }}</th>
-                  <th>{{ 'common.facility' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'payrollRuns.list.columnPeriod' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="runs()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'payrollRuns.list.runsSectionTitle' | translate"
+              (rowClick)="open($event)"
+            >
+              <ng-template glCell="status" let-r>
+                <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span>
               </ng-template>
-              <ng-template #body let-r>
-                <tr (click)="open(r)" class="master-data-page__row">
-                  <td class="master-data-page__code">{{ r.payrollRunNumber }}</td>
-                  <td>{{ r.facilityName ?? ('payrollRuns.allFacilities' | translate) }}</td>
-                  <td>{{ runTypeLabel(r.runType) }}</td>
-                  <td>{{ r.payPeriodStart }} – {{ r.payPeriodEnd }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">{{ 'payrollRuns.list.empty' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -148,6 +141,17 @@ export class PayrollRunsPage {
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly runs = signal<PayrollRun[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<PayrollRun>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'payrollRunNumber', header: this.translate.instant('payrollRuns.list.columnRunNumber'), alwaysVisible: true, cell: (row) => row.payrollRunNumber },
+      { key: 'facility', header: this.translate.instant('common.facility'), cell: (row) => row.facilityName ?? this.translate.instant('payrollRuns.allFacilities') },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.runTypeLabel(row.runType) },
+      { key: 'period', header: this.translate.instant('payrollRuns.list.columnPeriod'), cell: (row) => `${row.payPeriodStart} – ${row.payPeriodEnd}` },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     payrollRunNumber: ['', Validators.required],
