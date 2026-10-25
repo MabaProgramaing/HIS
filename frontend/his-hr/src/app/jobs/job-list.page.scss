@@ -5,35 +5,6 @@
   @include layout.page;
 }
 
-.job-list__header {
-  @include layout.page-header;
-}
-
-.job-list__filters {
-  @include layout.filters-row;
-}
-
 .job-list__field {
   @include forms.field-label;
-}
-
-.job-list__row {
-  @include layout.clickable-row;
-}
-
-.job-list__code {
-  @include layout.code-cell;
-}
-
-.job-list__loading {
-  @include layout.loading-cell;
-}
-
-.job-list__pager {
-  @include layout.pager;
-}
-
-.job-list__pager-label {
-  color: var(--gl-color-text-muted);
-  font-size: var(--gl-font-size-sm);
 }

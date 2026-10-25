@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee, EmployeeCredentialCompliance } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -16,7 +18,10 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-credential-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, RouterLink, SelectModule,
+    DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -24,39 +29,6 @@ const PAGE_SIZE = 20;
       </div>
 
       <div class="contract-list">
-        <header class="contract-list__header">
-          <h1>{{ 'credentials.list.title' | translate }}</h1>
-          <gl-button routerLink="/credentials/new">{{ 'credentials.list.new' | translate }}</gl-button>
-        </header>
-
-        <div class="contract-list__filters">
-          <label class="contract-list__field" for="credential-status-filter">
-            {{ 'common.status' | translate }}
-            <p-select
-              inputId="credential-status-filter"
-              [options]="statusOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="status()"
-              (ngModelChange)="onStatusChange($event)"
-              [placeholder]="'credentials.list.allStatuses' | translate"
-              [showClear]="true"
-              fluid
-            />
-          </label>
-
-          <gl-input
-            [label]="'credentials.list.expiringWithinDays' | translate"
-            type="number"
-            [(ngModel)]="expiringWithinDaysInput"
-            [ngModelOptions]="{ standalone: true }"
-          />
-          <gl-button variant="secondary" [disabled]="!expiringWithinDaysInput" (pressed)="loadExpiring()">{{ 'credentials.list.showExpiring' | translate }}</gl-button>
-          @if (showingExpiring()) {
-            <gl-button variant="secondary" (pressed)="clearExpiring()">{{ 'credentials.list.clear' | translate }}</gl-button>
-          }
-        </div>
-
         <section style="display: flex; flex-direction: column; align-items: stretch; gap: var(--gl-space-3);">
           <h2 style="margin: 0; font-size: var(--gl-font-size-lg); font-weight: 700;">{{ 'credentials.list.complianceTitle' | translate }}</h2>
           <p style="margin: 0; color: var(--gl-color-text-muted); font-size: var(--gl-font-size-sm);">
@@ -110,43 +82,54 @@ const PAGE_SIZE = 20;
           }
         </section>
 
-        <p-table [value]="credentials()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'credentials.list.employee' | translate }}</th>
-              <th>{{ 'credentials.list.category' | translate }}</th>
-              <th>{{ 'credentials.list.number' | translate }}</th>
-              <th>{{ 'credentials.list.issuer' | translate }}</th>
-              <th>{{ 'credentials.list.expiry' | translate }}</th>
-              <th>{{ 'credentials.list.version' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="credentials()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'credentials.list.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="filterSummary()"
+          (clearFilters)="status.set(null); clearExpiring()"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="edit($event)"
+        >
+          <gl-button toolbar-actions routerLink="/credentials/new">{{ 'credentials.list.new' | translate }}</gl-button>
+          <ng-template glFilters>
+            <label class="contract-list__field" for="credential-status-filter">
+              {{ 'common.status' | translate }}
+              <p-select
+                inputId="credential-status-filter"
+                [options]="statusOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="status()"
+                (ngModelChange)="onStatusChange($event)"
+                [placeholder]="'credentials.list.allStatuses' | translate"
+                [showClear]="true"
+                fluid
+              />
+            </label>
+            <gl-input
+              [label]="'credentials.list.expiringWithinDays' | translate"
+              type="number"
+              [(ngModel)]="expiringWithinDaysInput"
+              [ngModelOptions]="{ standalone: true }"
+            />
+            <gl-button variant="secondary" [disabled]="!expiringWithinDaysInput" (pressed)="loadExpiring()">{{ 'credentials.list.showExpiring' | translate }}</gl-button>
+            @if (showingExpiring()) {
+              <gl-button variant="secondary" (pressed)="clearExpiring()">{{ 'credentials.list.clear' | translate }}</gl-button>
+            }
           </ng-template>
-          <ng-template #body let-cred>
-            <tr (click)="edit(cred)" class="contract-list__row">
-              <td>{{ cred.employeeName }} ({{ cred.employeeNumber }})</td>
-              <td>{{ categoryLabel(cred.category) }}</td>
-              <td class="contract-list__code">{{ cred.credentialNumber }}</td>
-              <td>{{ cred.issuingAuthority }}</td>
-              <td>{{ cred.expiryDate ?? '—' }}</td>
-              <td>{{ translate.instant('credentials.list.versionLabel', { version: cred.version }) }}</td>
-              <td>
-                <span class="contract-list__badge" [class]="'contract-list__badge--' + badgeTone(cred.status)">{{ statusLabel(cred.status) }}</span>
-              </td>
-            </tr>
+          <ng-template glCell="employee" let-cred>{{ cred.employeeName }} ({{ cred.employeeNumber }})</ng-template>
+          <ng-template glCell="status" let-cred>
+            <span class="contract-list__badge" [class]="'contract-list__badge--' + badgeTone(cred.status)">{{ statusLabel(cred.status) }}</span>
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="7" class="contract-list__loading">{{ 'credentials.list.noResults' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
-
-        @if (totalCount() > 0) {
-          <div class="contract-list__pager">
-            <gl-button variant="secondary" [disabled]="pageNumber() === 1" (pressed)="previousPage()">{{ 'common.previous' | translate }}</gl-button>
-            <span class="contract-list__pager-label">{{ translate.instant('common.pageOf', { page: pageNumber(), total: totalPages() }) }}</span>
-            <gl-button variant="secondary" [disabled]="pageNumber() >= totalPages()" (pressed)="nextPage()">{{ 'common.next' | translate }}</gl-button>
-          </div>
-        }
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -169,9 +152,30 @@ export class CredentialListPage {
   protected readonly loading = signal(false);
   protected readonly pageNumber = signal(1);
   protected readonly totalCount = signal(0);
-  protected readonly totalPages = signal(1);
   protected readonly showingExpiring = signal(false);
   protected expiringWithinDaysInput = 90;
+  protected readonly pageSize = PAGE_SIZE;
+
+  protected readonly filterSummary = computed(() => {
+    const summary: string[] = [];
+    const statusValue = this.status();
+    if (statusValue) summary.push(this.statusLabel(statusValue));
+    if (this.showingExpiring()) summary.push(this.translate.instant('credentials.list.showExpiring') + ` (${this.expiringWithinDaysInput}d)`);
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<Credential>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('credentials.list.employee'), alwaysVisible: true },
+      { key: 'category', header: this.translate.instant('credentials.list.category'), cell: (row) => this.categoryLabel(row.category) },
+      { key: 'number', header: this.translate.instant('credentials.list.number'), cell: (row) => row.credentialNumber },
+      { key: 'issuer', header: this.translate.instant('credentials.list.issuer'), cell: (row) => row.issuingAuthority },
+      { key: 'expiry', header: this.translate.instant('credentials.list.expiry'), cell: (row) => row.expiryDate ?? '—' },
+      { key: 'version', header: this.translate.instant('credentials.list.version'), cell: (row) => this.translate.instant('credentials.list.versionLabel', { version: row.version }) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly complianceEmployeeId = signal<string | null>(null);
@@ -250,7 +254,6 @@ export class CredentialListPage {
       next: (page) => {
         this.credentials.set([...page.items]);
         this.totalCount.set(page.totalCount);
-        this.totalPages.set(Math.max(page.totalPages, 1));
         this.loading.set(false);
       },
       error: () => {
@@ -266,27 +269,13 @@ export class CredentialListPage {
     this.load();
   }
 
-  protected previousPage(): void {
-    if (this.pageNumber() > 1) {
-      this.pageNumber.update((page) => page - 1);
+  protected onPageChange(pageIndex: number): void {
+    this.pageNumber.set(pageIndex + 1);
 
-      if (this.showingExpiring()) {
-        this.loadExpiring();
-      } else {
-        this.load();
-      }
-    }
-  }
-
-  protected nextPage(): void {
-    if (this.pageNumber() < this.totalPages()) {
-      this.pageNumber.update((page) => page + 1);
-
-      if (this.showingExpiring()) {
-        this.loadExpiring();
-      } else {
-        this.load();
-      }
+    if (this.showingExpiring()) {
+      this.loadExpiring();
+    } else {
+      this.load();
     }
   }
 
@@ -294,14 +283,13 @@ export class CredentialListPage {
     this.router.navigate(['/credentials', cred.id]);
   }
 
-  private load(): void {
+  protected load(): void {
     this.loading.set(true);
 
     this.credentialService.list(null, null, this.status(), true, this.pageNumber(), PAGE_SIZE).subscribe({
       next: (page) => {
         this.credentials.set([...page.items]);
         this.totalCount.set(page.totalCount);
-        this.totalPages.set(Math.max(page.totalPages, 1));
         this.loading.set(false);
       },
       error: () => {

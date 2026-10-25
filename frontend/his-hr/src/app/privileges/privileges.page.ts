@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -54,7 +56,9 @@ const CREDENTIAL_CATEGORY_TRANSLATION_KEYS: Record<string, string> = {
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TabsModule,
     TagModule,
     HrNavComponent,
@@ -108,46 +112,32 @@ const CREDENTIAL_CATEGORY_TRANSLATION_KEYS: Record<string, string> = {
             </section>
 
             <section class="master-data-page__card">
-              <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">{{ 'privileges.list.catalogTitle' | translate }}</h2>
-                <label class="master-data-page__toggle" for="privilege-catalog-show-inactive">
-                  <p-checkbox
-                    inputId="privilege-catalog-show-inactive"
-                    [binary]="true"
-                    [ngModel]="showInactiveCatalog()"
-                    (onChange)="toggleShowInactiveCatalog()"
-                  />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-
-              <p-table [value]="catalog()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'privileges.list.specialty' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table
+                [items]="catalog()"
+                [columns]="catalogColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'privileges.list.catalogTitle' | translate"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="catalogFilterSummary()"
+                (clearFilters)="showInactiveCatalog.set(false); loadCatalog()"
+                [rowActions]="catalogRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="master-data-page__toggle" for="privilege-catalog-show-inactive">
+                    <p-checkbox
+                      inputId="privilege-catalog-show-inactive"
+                      [binary]="true"
+                      [ngModel]="showInactiveCatalog()"
+                      (onChange)="toggleShowInactiveCatalog()"
+                    />
+                    {{ 'common.showInactive' | translate }}
+                  </label>
                 </ng-template>
-                <ng-template #body let-p>
-                  <tr>
-                    <td class="master-data-page__code">{{ p.code }}</td>
-                    <td>{{ p.name }}</td>
-                    <td>{{ p.specialty ?? '—' }}</td>
-                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleCatalogActive(p)">
-                        {{ (p.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                      </gl-button>
-                    </td>
-                  </tr>
+                <ng-template glCell="status" let-p>
+                  <p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" />
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">{{ 'privileges.list.catalogEmpty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           </div>
         }
@@ -206,31 +196,19 @@ const CREDENTIAL_CATEGORY_TRANSLATION_KEYS: Record<string, string> = {
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'privileges.list.requestsTitle' | translate }}</h2>
-
-              <p-table [value]="requests()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'privileges.list.employee' | translate }}</th>
-                    <th>{{ 'privileges.list.privilege' | translate }}</th>
-                    <th>{{ 'common.type' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th>{{ 'privileges.list.stage' | translate }}</th>
-                  </tr>
+              <gl-data-table
+                [items]="requests()"
+                [columns]="requestColumns()"
+                [lazy]="false"
+                [clickableRows]="true"
+                [rowKey]="'id'"
+                [title]="'privileges.list.requestsTitle' | translate"
+                (rowClick)="openRequest($event)"
+              >
+                <ng-template glCell="status" let-r>
+                  <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ requestStatusLabel(r.status) }}</span>
                 </ng-template>
-                <ng-template #body let-r>
-                  <tr (click)="openRequest(r)" class="master-data-page__row">
-                    <td>{{ r.employeeName }}</td>
-                    <td>{{ r.clinicalPrivilegeName }}</td>
-                    <td>{{ privilegeTypeLabel(r.privilegeType) }}</td>
-                    <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ requestStatusLabel(r.status) }}</span></td>
-                    <td>{{ approvalStageLabel(r.currentApprovalStage) }}</td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="5" class="master-data-page__empty">{{ 'privileges.list.requestsEmpty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           </div>
         }
@@ -398,7 +376,7 @@ export class PrivilegesPage {
     return stage ? this.translate.instant(`privileges.approvalStages.${stage.translationKey}`) : name;
   }
 
-  private loadCatalog(): void {
+  protected loadCatalog(): void {
     this.privilegeService.listCatalog(this.showInactiveCatalog()).subscribe({
       next: (catalog) => this.catalog.set([...catalog]),
       error: () => this.toastService.error(this.translate.instant('privileges.toast.loadFailed')),
@@ -411,4 +389,47 @@ export class PrivilegesPage {
       error: () => this.toastService.error(this.translate.instant('privileges.toast.loadFailed')),
     });
   }
+
+  protected readonly catalogFilterSummary = computed(() => (this.showInactiveCatalog() ? [this.translate.instant('common.showInactive')] : []));
+
+  protected readonly catalogColumns = computed<DataTableColumn<ClinicalPrivilege>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'specialty', header: this.translate.instant('privileges.list.specialty'), cell: (row) => row.specialty ?? '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly catalogRowActions = computed<DataTableRowAction<ClinicalPrivilege>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('common.activate'),
+        severity: 'success',
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleCatalogActive(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger',
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleCatalogActive(row),
+      },
+    ];
+  });
+
+  protected readonly requestColumns = computed<DataTableColumn<PrivilegeRequest>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('privileges.list.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
+      { key: 'privilege', header: this.translate.instant('privileges.list.privilege'), cell: (row) => row.clinicalPrivilegeName },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.privilegeTypeLabel(row.privilegeType) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'stage', header: this.translate.instant('privileges.list.stage'), cell: (row) => this.approvalStageLabel(row.currentApprovalStage) },
+    ];
+  });
 }

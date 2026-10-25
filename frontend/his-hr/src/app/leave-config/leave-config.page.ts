@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -27,7 +29,9 @@ type LeaveConfigTab = 'types' | 'policies';
     FormsModule,
     CheckboxModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TabsModule,
     TagModule,
     HrNavComponent,
@@ -75,57 +79,39 @@ type LeaveConfigTab = 'types' | 'policies';
             </section>
 
             <section class="master-data-page__card">
-              <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">{{ 'leaveConfig.types.listTitle' | translate }}</h2>
-                <label class="master-data-page__toggle" for="leave-types-show-inactive">
-                  <p-checkbox
-                    inputId="leave-types-show-inactive"
-                    [binary]="true"
-                    [ngModel]="showInactiveTypes()"
-                    (onChange)="toggleShowInactiveTypes()"
-                  />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-
-              <p-table [value]="leaveTypes()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'leaveConfig.types.columnPaid' | translate }}</th>
-                    <th>{{ 'leaveConfig.types.columnLateArrivalDeduction' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table
+                [items]="leaveTypes()"
+                [columns]="typeColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'leaveConfig.types.listTitle' | translate"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="typeFilterSummary()"
+                (clearFilters)="showInactiveTypes.set(false); loadTypes()"
+                [rowActions]="typeRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="master-data-page__toggle" for="leave-types-show-inactive">
+                    <p-checkbox
+                      inputId="leave-types-show-inactive"
+                      [binary]="true"
+                      [ngModel]="showInactiveTypes()"
+                      (onChange)="toggleShowInactiveTypes()"
+                    />
+                    {{ 'common.showInactive' | translate }}
+                  </label>
                 </ng-template>
-                <ng-template #body let-t>
-                  <tr>
-                    <td class="master-data-page__code">{{ t.code }}</td>
-                    <td>{{ t.name }}</td>
-                    <td>{{ (t.isPaid ? 'leaveConfig.types.paid' : 'leaveConfig.types.unpaid') | translate }}</td>
-                    <td>
-                      @if (t.isUsedForLateArrivalDeduction) {
-                        <p-tag severity="info" [value]="'common.yes' | translate" />
-                      } @else {
-                        {{ 'common.no' | translate }}
-                      }
-                    </td>
-                    <td><p-tag [severity]="t.isActive ? 'success' : 'secondary'" [value]="(t.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="toggleTypeLateArrivalDeduction(t)">
-                        {{ (t.isUsedForLateArrivalDeduction ? 'leaveConfig.types.unsetLateArrivalDeduction' : 'leaveConfig.types.setLateArrivalDeduction') | translate }}
-                      </gl-button>
-                      <gl-button variant="ghost" (pressed)="toggleTypeActive(t)">
-                        {{ (t.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                      </gl-button>
-                    </td>
-                  </tr>
+                <ng-template glCell="lateArrivalDeduction" let-t>
+                  @if (t.isUsedForLateArrivalDeduction) {
+                    <p-tag severity="info" [value]="'common.yes' | translate" />
+                  } @else {
+                    {{ 'common.no' | translate }}
+                  }
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="6" class="master-data-page__empty">{{ 'leaveConfig.types.empty' | translate }}</td></tr>
+                <ng-template glCell="status" let-t>
+                  <p-tag [severity]="t.isActive ? 'success' : 'secondary'" [value]="(t.isActive ? 'common.active' : 'common.inactive') | translate" />
                 </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           </div>
         }
@@ -306,59 +292,32 @@ type LeaveConfigTab = 'types' | 'policies';
             </section>
 
             <section class="master-data-page__card">
-              <div class="master-data-page__card-header">
-                <h2 class="master-data-page__card-title">{{ 'leaveConfig.policies.listTitle' | translate }}</h2>
-                <label class="master-data-page__toggle" for="leave-policies-show-inactive">
-                  <p-checkbox
-                    inputId="leave-policies-show-inactive"
-                    [binary]="true"
-                    [ngModel]="showInactivePolicies()"
-                    (onChange)="toggleShowInactivePolicies()"
-                  />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
-
-              <p-table [value]="leavePolicies()" [rowHover]="true">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'leaveConfig.policies.leaveTypeLabel' | translate }}</th>
-                    <th>{{ 'leaveConfig.policies.effectiveFrom' | translate }}</th>
-                    <th>{{ 'leaveConfig.policies.columnScope' | translate }}</th>
-                    <th>{{ 'leaveConfig.policies.columnEntitlement' | translate }}</th>
-                    <th>{{ 'leaveConfig.policies.columnAccrual' | translate }}</th>
-                    <th>{{ 'leaveConfig.policies.columnApproval' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table
+                [items]="leavePolicies()"
+                [columns]="policyColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [title]="'leaveConfig.policies.listTitle' | translate"
+                [showFiltersButton]="true"
+                [activeFilterSummary]="policyFilterSummary()"
+                (clearFilters)="showInactivePolicies.set(false); loadPolicies()"
+                [rowActions]="policyRowActions()"
+              >
+                <ng-template glFilters>
+                  <label class="master-data-page__toggle" for="leave-policies-show-inactive">
+                    <p-checkbox
+                      inputId="leave-policies-show-inactive"
+                      [binary]="true"
+                      [ngModel]="showInactivePolicies()"
+                      (onChange)="toggleShowInactivePolicies()"
+                    />
+                    {{ 'common.showInactive' | translate }}
+                  </label>
                 </ng-template>
-                <ng-template #body let-p>
-                  <tr>
-                    <td>{{ p.leaveTypeName }}</td>
-                    <td>{{ p.effectiveFrom }}</td>
-                    <td>
-                      {{ p.facilityName ?? ('leaveConfig.policies.allFacilities' | translate) }}
-                      @if (p.employeeType) { / {{ employeeTypeLabel(p.employeeType) }} }
-                      @if (p.gender) { / {{ genderLabel(p.gender) }} }
-                    </td>
-                    <td>{{ p.annualEntitlementDays }} {{ 'leaveConfig.policies.days' | translate }}</td>
-                    <td>
-                      {{ accrualFrequencyLabel(p.accrualFrequency) }}
-                      @if (p.accrualFrequency === 'Monthly') { ({{ p.accrualAmountPerPeriod }}{{ 'leaveConfig.policies.perMonthSuffix' | translate }}) }
-                    </td>
-                    <td>{{ (p.requiresHrApproval ? 'leaveConfig.policies.approvalManagerHr' : 'leaveConfig.policies.approvalManagerOnly') | translate }}</td>
-                    <td><p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="master-data-page__actions-col">
-                      <gl-button variant="ghost" (pressed)="togglePolicyActive(p)">
-                        {{ (p.isActive ? 'common.deactivate' : 'common.activate') | translate }}
-                      </gl-button>
-                    </td>
-                  </tr>
+                <ng-template glCell="status" let-p>
+                  <p-tag [severity]="p.isActive ? 'success' : 'secondary'" [value]="(p.isActive ? 'common.active' : 'common.inactive') | translate" />
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr><td colspan="8" class="master-data-page__empty">{{ 'leaveConfig.policies.empty' | translate }}</td></tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           </div>
         }
@@ -463,6 +422,116 @@ export class LeaveConfigPage {
   private toCamelKey(name: string): string {
     return name.charAt(0).toLowerCase() + name.slice(1);
   }
+
+  protected readonly typeFilterSummary = computed(() => (this.showInactiveTypes() ? [this.translate.instant('common.showInactive')] : []));
+
+  protected readonly typeColumns = computed<DataTableColumn<LeaveType>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      {
+        key: 'paid',
+        header: this.translate.instant('leaveConfig.types.columnPaid'),
+        cell: (row) => this.translate.instant(row.isPaid ? 'leaveConfig.types.paid' : 'leaveConfig.types.unpaid'),
+      },
+      { key: 'lateArrivalDeduction', header: this.translate.instant('leaveConfig.types.columnLateArrivalDeduction'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly typeRowActions = computed<DataTableRowAction<LeaveType>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-bolt',
+        label: this.translate.instant('leaveConfig.types.setLateArrivalDeduction'),
+        visible: (row) => !row.isUsedForLateArrivalDeduction,
+        onClick: (row) => this.toggleTypeLateArrivalDeduction(row),
+      },
+      {
+        icon: 'pi pi-bolt-slash',
+        label: this.translate.instant('leaveConfig.types.unsetLateArrivalDeduction'),
+        visible: (row) => row.isUsedForLateArrivalDeduction,
+        onClick: (row) => this.toggleTypeLateArrivalDeduction(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('common.activate'),
+        severity: 'success',
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleTypeActive(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger',
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleTypeActive(row),
+      },
+    ];
+  });
+
+  protected readonly policyFilterSummary = computed(() => (this.showInactivePolicies() ? [this.translate.instant('common.showInactive')] : []));
+
+  protected readonly policyColumns = computed<DataTableColumn<LeavePolicy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'leaveType', header: this.translate.instant('leaveConfig.policies.leaveTypeLabel'), alwaysVisible: true, cell: (row) => row.leaveTypeName },
+      { key: 'effectiveFrom', header: this.translate.instant('leaveConfig.policies.effectiveFrom'), cell: (row) => row.effectiveFrom },
+      {
+        key: 'scope',
+        header: this.translate.instant('leaveConfig.policies.columnScope'),
+        cell: (row) => {
+          const parts = [row.facilityName ?? this.translate.instant('leaveConfig.policies.allFacilities')];
+          if (row.employeeType) parts.push(this.employeeTypeLabel(row.employeeType));
+          if (row.gender) parts.push(this.genderLabel(row.gender));
+          return parts.join(' / ');
+        },
+      },
+      {
+        key: 'entitlement',
+        header: this.translate.instant('leaveConfig.policies.columnEntitlement'),
+        cell: (row) => `${row.annualEntitlementDays} ${this.translate.instant('leaveConfig.policies.days')}`,
+      },
+      {
+        key: 'accrual',
+        header: this.translate.instant('leaveConfig.policies.columnAccrual'),
+        cell: (row) => {
+          const label = this.accrualFrequencyLabel(row.accrualFrequency);
+          return row.accrualFrequency === 'Monthly'
+            ? `${label} (${row.accrualAmountPerPeriod}${this.translate.instant('leaveConfig.policies.perMonthSuffix')})`
+            : label;
+        },
+      },
+      {
+        key: 'approval',
+        header: this.translate.instant('leaveConfig.policies.columnApproval'),
+        cell: (row) => this.translate.instant(row.requiresHrApproval ? 'leaveConfig.policies.approvalManagerHr' : 'leaveConfig.policies.approvalManagerOnly'),
+      },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly policyRowActions = computed<DataTableRowAction<LeavePolicy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('common.activate'),
+        severity: 'success',
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.togglePolicyActive(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger',
+        visible: (row) => row.isActive,
+        onClick: (row) => this.togglePolicyActive(row),
+      },
+    ];
+  });
 
   protected createType(): void {
     if (this.typeForm.invalid) {
@@ -572,11 +641,11 @@ export class LeaveConfigPage {
     this.loadPolicies();
   }
 
-  private loadTypes(): void {
+  protected loadTypes(): void {
     this.leaveTypeService.list(this.showInactiveTypes()).subscribe((types) => this.leaveTypes.set([...types]));
   }
 
-  private loadPolicies(): void {
+  protected loadPolicies(): void {
     this.leavePolicyService.list(null, this.showInactivePolicies()).subscribe((policies) => this.leavePolicies.set([...policies]));
   }
 }
