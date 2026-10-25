@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -20,7 +19,7 @@ import { CalibrationSessionService } from './calibration-sessions.service';
 @Component({
   selector: 'his-hr-calibration-sessions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, DataTableComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -28,8 +27,6 @@ import { CalibrationSessionService } from './calibration-sessions.service';
       </div>
 
       <div class="master-data-page">
-        <h1>{{ 'calibrationSessions.list.title' | translate }}</h1>
-
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'calibrationSessions.list.newSessionCardTitle' | translate }}</h2>
@@ -101,29 +98,15 @@ import { CalibrationSessionService } from './calibration-sessions.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'calibrationSessions.list.sessionsCardTitle' | translate }}</h2>
-
-            <p-table [value]="sessions()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'calibrationSessions.list.columnCycle' | translate }}</th>
-                  <th>{{ 'calibrationSessions.list.calibrator' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-s>
-                <tr (click)="open(s)" class="master-data-page__row">
-                  <td>{{ s.name }}</td>
-                  <td>{{ s.cycleName }}</td>
-                  <td>{{ s.calibratorName }}</td>
-                  <td>{{ statusKey(s.status) | translate }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="4" class="master-data-page__empty">{{ 'calibrationSessions.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table
+              [items]="sessions()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'calibrationSessions.list.sessionsCardTitle' | translate"
+              (rowClick)="open($event)"
+            />
           </section>
         </div>
       </div>
@@ -148,6 +131,16 @@ export class CalibrationSessionsPage {
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly sessions = signal<CalibrationSession[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<CalibrationSession>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'name', header: this.translate.instant('common.name'), alwaysVisible: true, cell: (s) => s.name },
+      { key: 'cycle', header: this.translate.instant('calibrationSessions.list.columnCycle'), cell: (s) => s.cycleName },
+      { key: 'calibrator', header: this.translate.instant('calibrationSessions.list.calibrator'), cell: (s) => s.calibratorName },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (s) => this.translate.instant(this.statusKey(s.status)) },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     cycleId: [null as string | null, Validators.required],

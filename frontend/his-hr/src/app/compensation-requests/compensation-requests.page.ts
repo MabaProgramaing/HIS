@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,7 +16,10 @@ import { CompensationRequestService } from './compensation-requests.service';
 @Component({
   selector: 'his-hr-compensation-requests-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -22,8 +27,6 @@ import { CompensationRequestService } from './compensation-requests.service';
       </div>
 
       <div class="master-data-page">
-        <h1>{{ 'compensationRequests.list.title' | translate }}</h1>
-
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'compensationRequests.list.newTitle' | translate }}</h2>
@@ -93,33 +96,19 @@ import { CompensationRequestService } from './compensation-requests.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'compensationRequests.list.requestsTitle' | translate }}</h2>
-
-            <p-table [value]="requests()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'compensationRequests.list.employee' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'compensationRequests.list.columnCurrent' | translate }}</th>
-                  <th>{{ 'compensationRequests.list.columnProposed' | translate }}</th>
-                  <th>{{ 'compensationRequests.list.columnEffective' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="requests()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'compensationRequests.list.requestsTitle' | translate"
+              (rowClick)="open($event)"
+            >
+              <ng-template glCell="status" let-r>
+                <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span>
               </ng-template>
-              <ng-template #body let-r>
-                <tr (click)="open(r)" class="master-data-page__row">
-                  <td>{{ r.employeeName }}</td>
-                  <td>{{ changeTypeLabel(r.changeType) }}</td>
-                  <td>{{ r.currentSalary }}</td>
-                  <td>{{ r.proposedSalary }}</td>
-                  <td>{{ r.effectiveDate }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.status)">{{ statusLabel(r.status) }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="6" class="master-data-page__empty">{{ 'compensationRequests.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -144,6 +133,18 @@ export class CompensationRequestsPage {
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly requests = signal<CompensationChangeRequest[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<CompensationChangeRequest>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('compensationRequests.list.employee'), alwaysVisible: true, cell: (r) => r.employeeName },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (r) => this.changeTypeLabel(r.changeType) },
+      { key: 'current', header: this.translate.instant('compensationRequests.list.columnCurrent'), cell: (r) => String(r.currentSalary) },
+      { key: 'proposed', header: this.translate.instant('compensationRequests.list.columnProposed'), cell: (r) => String(r.proposedSalary) },
+      { key: 'effective', header: this.translate.instant('compensationRequests.list.columnEffective'), cell: (r) => r.effectiveDate },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     employeeId: [null as string | null, Validators.required],

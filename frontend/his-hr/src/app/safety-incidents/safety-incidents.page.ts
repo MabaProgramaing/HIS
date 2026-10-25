@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -16,7 +18,10 @@ import { SafetyIncidentService } from './safety-incidents.service';
 @Component({
   selector: 'his-hr-safety-incidents-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
+  ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -24,8 +29,6 @@ import { SafetyIncidentService } from './safety-incidents.service';
       </div>
 
       <div class="master-data-page">
-        <h1>{{ 'safetyIncidents.list.title' | translate }}</h1>
-
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'safetyIncidents.form.title' | translate }}</h2>
@@ -123,31 +126,19 @@ import { SafetyIncidentService } from './safety-incidents.service';
           </section>
 
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'safetyIncidents.list.sectionTitle' | translate }}</h2>
-
-            <p-table [value]="incidents()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.facility' | translate }}</th>
-                  <th>{{ 'common.type' | translate }}</th>
-                  <th>{{ 'safetyIncidents.list.columnSeverity' | translate }}</th>
-                  <th>{{ 'safetyIncidents.list.columnDateTime' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="incidents()"
+              [columns]="columns()"
+              [lazy]="false"
+              [clickableRows]="true"
+              [rowKey]="'id'"
+              [title]="'safetyIncidents.list.sectionTitle' | translate"
+              (rowClick)="open($event)"
+            >
+              <ng-template glCell="status" let-i>
+                <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(i.status)">{{ statusLabel(i.status) }}</span>
               </ng-template>
-              <ng-template #body let-i>
-                <tr (click)="open(i)" class="master-data-page__row">
-                  <td>{{ i.facilityName }}</td>
-                  <td>{{ incidentTypeLabel(i.incidentType) }}</td>
-                  <td>{{ severityLabel(i.severity) }}</td>
-                  <td>{{ i.incidentDateTime }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(i.status)">{{ statusLabel(i.status) }}</span></td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="5" class="master-data-page__empty">{{ 'safetyIncidents.list.noResults' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -177,6 +168,17 @@ export class SafetyIncidentsPage {
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly incidents = signal<SafetyIncident[]>([]);
   protected readonly creating = signal(false);
+
+  protected readonly columns = computed<DataTableColumn<SafetyIncident>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'facility', header: this.translate.instant('common.facility'), alwaysVisible: true, cell: (i) => i.facilityName },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (i) => this.incidentTypeLabel(i.incidentType) },
+      { key: 'severity', header: this.translate.instant('safetyIncidents.list.columnSeverity'), cell: (i) => this.severityLabel(i.severity) },
+      { key: 'dateTime', header: this.translate.instant('safetyIncidents.list.columnDateTime'), cell: (i) => i.incidentDateTime },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
 
   protected readonly form = this.formBuilder.nonNullable.group({
     facilityId: [null as string | null, Validators.required],

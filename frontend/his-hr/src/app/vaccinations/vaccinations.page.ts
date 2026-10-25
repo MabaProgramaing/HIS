@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -23,7 +25,9 @@ type VaccinationsTab = 'all' | 'expiring';
     ReactiveFormsModule,
     FormsModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     TabsModule,
     HrNavComponent,
     TranslatePipe,
@@ -35,8 +39,6 @@ type VaccinationsTab = 'all' | 'expiring';
       </div>
 
       <div class="master-data-page">
-        <h1>{{ 'vaccinations.title' | translate }}</h1>
-
         <div class="master-data-page__grid">
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'vaccinations.form.title' | translate }}</h2>
@@ -93,98 +95,80 @@ type VaccinationsTab = 'all' | 'expiring';
           </section>
 
           <section class="master-data-page__card">
-            <div class="master-data-page__card-header">
-              <h2 class="master-data-page__card-title">{{ 'vaccinations.list.title' | translate }}</h2>
-              <label class="master-data-page__field" for="vaccination-employee-filter-id">
-                {{ 'vaccinations.list.filterByEmployee' | translate }}
-                <p-select
-                  inputId="vaccination-employee-filter-id"
-                  [(ngModel)]="employeeFilterId"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="loadRecords()"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'vaccinations.list.allEmployees' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-            </div>
+            <gl-data-table
+              [items]="records()"
+              [columns]="columns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'vaccinations.list.title' | translate"
+              [showFiltersButton]="true"
+              [activeFilterSummary]="activeFilterSummary()"
+              (clearFilters)="clearFilters()"
+            >
+              <ng-template glFilters>
+                <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
+                  <p-tablist>
+                    <p-tab value="all">{{ 'vaccinations.list.tabAll' | translate }}</p-tab>
+                    <p-tab value="expiring">{{ 'vaccinations.list.tabExpiring' | translate }}</p-tab>
+                  </p-tablist>
+                </p-tabs>
 
-            <p-tabs [value]="activeTab()" (valueChange)="onTabChange($event)" class="master-data-page__tabs">
-              <p-tablist>
-                <p-tab value="all">{{ 'vaccinations.list.tabAll' | translate }}</p-tab>
-                <p-tab value="expiring">{{ 'vaccinations.list.tabExpiring' | translate }}</p-tab>
-              </p-tablist>
-            </p-tabs>
+                <label class="master-data-page__field" for="vaccination-employee-filter-id">
+                  {{ 'vaccinations.list.filterByEmployee' | translate }}
+                  <p-select
+                    inputId="vaccination-employee-filter-id"
+                    [ngModel]="employeeFilterId()"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="employeeFilterId.set($event); loadRecords()"
+                    [options]="employees()"
+                    optionLabel="fullName"
+                    optionValue="id"
+                    [placeholder]="'vaccinations.list.allEmployees' | translate"
+                    [showClear]="true"
+                    [filter]="true"
+                    fluid
+                  />
+                </label>
 
-            @if (activeTab() === 'expiring') {
-              <div class="eval-page__row">
-                <gl-input
-                  [label]="'vaccinations.list.daysAhead' | translate"
-                  type="number"
-                  [(ngModel)]="daysAheadInput"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="loadRecords()"
-                />
-              </div>
-            }
-
-            <p-table [value]="records()" [rowHover]="true">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'vaccinations.list.columnEmployee' | translate }}</th>
-                  <th>{{ 'vaccinations.list.columnVaccine' | translate }}</th>
-                  <th>{{ 'vaccinations.list.columnDose' | translate }}</th>
-                  <th>{{ 'vaccinations.list.columnAdministered' | translate }}</th>
-                  <th>{{ 'vaccinations.list.columnTiterResult' | translate }}</th>
-                  <th>{{ 'vaccinations.list.columnImmunity' | translate }}</th>
-                  <th>{{ 'vaccinations.list.columnBoosterDue' | translate }}</th>
-                  <th class="master-data-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+                @if (activeTab() === 'expiring') {
+                  <gl-input
+                    [label]="'vaccinations.list.daysAhead' | translate"
+                    type="number"
+                    [(ngModel)]="daysAheadInput"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="loadRecords()"
+                  />
+                }
               </ng-template>
-              <ng-template #body let-r>
-                <tr>
-                  <td>{{ r.employeeName }}</td>
-                  <td>{{ r.vaccineName }}</td>
-                  <td>{{ r.doseNumber }}</td>
-                  <td>{{ r.dateAdministered }}</td>
-                  <td>{{ r.titerResult ?? '—' }}</td>
-                  <td><span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.immunityStatus)">{{ immunityStatusLabel(r.immunityStatus) }}</span></td>
-                  <td>{{ r.boosterDueDate ?? '—' }}</td>
-                  <td class="master-data-page__actions-col">
-                    @if (editingId() === r.id) {
-                      <div class="contract-form__row">
-                        <gl-input [label]="'vaccinations.list.titerResult' | translate" [(ngModel)]="titerResultInput" [ngModelOptions]="{ standalone: true }" />
-                        <label class="master-data-page__field" for="vaccination-immunity-status-input">
-                          {{ 'vaccinations.list.immunityStatus' | translate }}
-                          <p-select
-                            inputId="vaccination-immunity-status-input"
-                            [(ngModel)]="immunityStatusInput"
-                            [ngModelOptions]="{ standalone: true }"
-                            [options]="immunityStatuses()"
-                            optionLabel="label"
-                            optionValue="value"
-                            fluid
-                          />
-                        </label>
-                        <gl-button [loading]="savingTiterResult()" [disabled]="!titerResultInput" (pressed)="saveTiterResult(r)">
-                          {{ 'common.save' | translate }}
-                        </gl-button>
-                        <gl-button variant="secondary" (pressed)="cancelEdit()">{{ 'common.cancel' | translate }}</gl-button>
-                      </div>
-                    } @else {
-                      <gl-button variant="ghost" (pressed)="startEdit(r)">{{ 'vaccinations.list.recordTiterResult' | translate }}</gl-button>
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="immunity" let-r>
+                <span class="master-data-page__badge" [class]="'master-data-page__badge--' + badgeTone(r.immunityStatus)">{{ immunityStatusLabel(r.immunityStatus) }}</span>
               </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="8" class="master-data-page__empty">{{ 'vaccinations.list.noResults' | translate }}</td></tr>
+              <ng-template glCell="actions" let-r>
+                @if (editingId() === r.id) {
+                  <div class="contract-form__row">
+                    <gl-input [label]="'vaccinations.list.titerResult' | translate" [(ngModel)]="titerResultInput" [ngModelOptions]="{ standalone: true }" />
+                    <label class="master-data-page__field" for="vaccination-immunity-status-input">
+                      {{ 'vaccinations.list.immunityStatus' | translate }}
+                      <p-select
+                        inputId="vaccination-immunity-status-input"
+                        [(ngModel)]="immunityStatusInput"
+                        [ngModelOptions]="{ standalone: true }"
+                        [options]="immunityStatuses()"
+                        optionLabel="label"
+                        optionValue="value"
+                        fluid
+                      />
+                    </label>
+                    <gl-button [loading]="savingTiterResult()" [disabled]="!titerResultInput" (pressed)="saveTiterResult(r)">
+                      {{ 'common.save' | translate }}
+                    </gl-button>
+                    <gl-button variant="secondary" (pressed)="cancelEdit()">{{ 'common.cancel' | translate }}</gl-button>
+                  </div>
+                } @else {
+                  <gl-button variant="ghost" (pressed)="startEdit(r)">{{ 'vaccinations.list.recordTiterResult' | translate }}</gl-button>
+                }
               </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         </div>
       </div>
@@ -212,7 +196,30 @@ export class VaccinationsPage {
   protected readonly editingId = signal<string | null>(null);
   protected readonly savingTiterResult = signal(false);
 
-  protected employeeFilterId: string | null = null;
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    if (this.activeTab() === 'expiring') summary.push(this.translate.instant('vaccinations.list.tabExpiring'));
+    const id = this.employeeFilterId();
+    const match = id ? this.employees().find((e) => e.id === id) : null;
+    if (match) summary.push(match.fullName);
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<VaccinationRecord>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'employee', header: this.translate.instant('vaccinations.list.columnEmployee'), alwaysVisible: true, cell: (r) => r.employeeName },
+      { key: 'vaccine', header: this.translate.instant('vaccinations.list.columnVaccine'), cell: (r) => r.vaccineName },
+      { key: 'dose', header: this.translate.instant('vaccinations.list.columnDose'), cell: (r) => String(r.doseNumber) },
+      { key: 'administered', header: this.translate.instant('vaccinations.list.columnAdministered'), cell: (r) => r.dateAdministered },
+      { key: 'titerResult', header: this.translate.instant('vaccinations.list.columnTiterResult'), cell: (r) => r.titerResult ?? '—' },
+      { key: 'immunity', header: this.translate.instant('vaccinations.list.columnImmunity'), exportable: false },
+      { key: 'boosterDue', header: this.translate.instant('vaccinations.list.columnBoosterDue'), cell: (r) => r.boosterDueDate ?? '—' },
+      { key: 'actions', header: this.translate.instant('common.actions'), exportable: false },
+    ];
+  });
+
+  protected readonly employeeFilterId = signal<string | null>(null);
   protected daysAheadInput = 90;
   protected titerResultInput = '';
   protected immunityStatusInput = 1;
@@ -241,6 +248,12 @@ export class VaccinationsPage {
 
   protected setTab(tab: VaccinationsTab): void {
     this.activeTab.set(tab);
+    this.loadRecords();
+  }
+
+  protected clearFilters(): void {
+    this.activeTab.set('all');
+    this.employeeFilterId.set(null);
     this.loadRecords();
   }
 
@@ -329,7 +342,7 @@ export class VaccinationsPage {
     if (this.activeTab() === 'expiring') {
       this.vaccinationService.listExpiring(this.daysAheadInput || 90, 1, 50).subscribe((page) => this.records.set([...page.items]));
     } else {
-      this.vaccinationService.list(this.employeeFilterId, 1, 50).subscribe((page) => this.records.set([...page.items]));
+      this.vaccinationService.list(this.employeeFilterId(), 1, 50).subscribe((page) => this.records.set([...page.items]));
     }
   }
 }
