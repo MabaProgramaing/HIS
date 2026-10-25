@@ -2,14 +2,22 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, AuthService, ConfirmDialogService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  AuthService,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { CREDIT_LIMIT_ACTION_OPTIONS, CreditExposure, CreditLimitAction } from '../credit/credit.models';
@@ -24,6 +32,8 @@ import { CustomerService } from './customer.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -34,7 +44,6 @@ import { CustomerService } from './customer.service';
     CheckboxModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -82,80 +91,48 @@ import { CustomerService } from './customer.service';
             </form>
           </p-dialog>
 
-          <p-card>
-            <ng-template #header>
-              <div class="cust-page__card-header">
-                <span class="cust-page__card-title">{{ 'customers.title' | translate }}</span>
-                <label class="cust-page__toggle" for="cust-show-inactive">
-                  <p-checkbox inputId="cust-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
-                  {{ 'common.showInactive' | translate }}
-                </label>
-              </div>
+          <gl-data-table
+            [items]="customers()"
+            [columns]="customerColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [rowActions]="customerRowActions()"
+            [title]="'customers.title' | translate"
+          >
+            <label toolbar-actions class="cust-page__toggle" for="cust-show-inactive">
+              <p-checkbox inputId="cust-show-inactive" [ngModel]="showInactive()" (ngModelChange)="toggleShowInactive()" [binary]="true" [ngModelOptions]="{ standalone: true }" />
+              {{ 'common.showInactive' | translate }}
+            </label>
+            <ng-template glCell="customerGroupId" let-customer>
+              <p-select
+                [options]="activeGroups()"
+                optionLabel="code"
+                optionValue="id"
+                [placeholder]="'common.none' | translate"
+                [showClear]="true"
+                [ngModel]="customer.customerGroupId"
+                (ngModelChange)="assignGroup(customer, $event)"
+                [ngModelOptions]="{ standalone: true }"
+                [ariaLabel]="'customers.groupOf' | translate: { name: customer.name }"
+              />
             </ng-template>
-
-            @if (customers().length === 0) {
-              <div class="cust-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-users" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'customers.emptyTitle' | translate }}</p>
-                <p class="billing-empty__subtitle">{{ 'customers.emptySubtitle' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="customers()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'customers.email' | translate }}</th>
-                    <th>{{ 'customers.creditLimit' | translate }}</th>
-                    <th>{{ 'customers.terms' | translate }}</th>
-                    <th>{{ 'customers.group' | translate }}</th>
-                    <th>{{ 'common.currency' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="cust-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-customer>
-                  <tr>
-                    <td class="cust-page__code">{{ customer.code }}</td>
-                    <td>{{ customer.name }}</td>
-                    <td>{{ customer.email }}</td>
-                    <td>{{ customer.creditLimit }}</td>
-                    <td>{{ 'customers.daysShort' | translate: { days: customer.paymentTermsDays } }}</td>
-                    <td>
-                      <p-select
-                        [options]="activeGroups()"
-                        optionLabel="code"
-                        optionValue="id"
-                        [placeholder]="'common.none' | translate"
-                        [showClear]="true"
-                        [ngModel]="customer.customerGroupId"
-                        (ngModelChange)="assignGroup(customer, $event)"
-                        [ngModelOptions]="{ standalone: true }"
-                        [ariaLabel]="'customers.groupOf' | translate: { name: customer.name }"
-                      />
-                    </td>
-                    <td>
-                      <p-select
-                        [options]="currencies()"
-                        optionLabel="code"
-                        optionValue="code"
-                        [placeholder]="'customers.baseCurrency' | translate: { code: baseCurrencyCode() }"
-                        [showClear]="true"
-                        [ngModel]="customer.currencyCode"
-                        (ngModelChange)="setCurrency(customer, $event)"
-                        [ngModelOptions]="{ standalone: true }"
-                        [ariaLabel]="'customers.currencyOf' | translate: { name: customer.name }"
-                      />
-                    </td>
-                    <td><p-tag [severity]="customer.isActive ? 'success' : 'secondary'" [value]="(customer.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="cust-page__actions-col">
-                      <p-button severity="secondary" [text]="true" [label]="(customer.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleActive(customer)" />
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+            <ng-template glCell="currencyCode" let-customer>
+              <p-select
+                [options]="currencies()"
+                optionLabel="code"
+                optionValue="code"
+                [placeholder]="'customers.baseCurrency' | translate: { code: baseCurrencyCode() }"
+                [showClear]="true"
+                [ngModel]="customer.currencyCode"
+                (ngModelChange)="setCurrency(customer, $event)"
+                [ngModelOptions]="{ standalone: true }"
+                [ariaLabel]="'customers.currencyOf' | translate: { name: customer.name }"
+              />
+            </ng-template>
+            <ng-template glCell="isActive" let-customer>
+              <p-tag [severity]="customer.isActive ? 'success' : 'secondary'" [value]="(customer.isActive ? 'common.active' : 'common.inactive') | translate" />
+            </ng-template>
+          </gl-data-table>
         </div>
 
         @if (canReadCredit()) {
@@ -184,78 +161,60 @@ import { CustomerService } from './customer.service';
                 <p class="billing-empty__subtitle">{{ 'customers.credit.empty' | translate }}</p>
               </div>
             } @else {
-              <p-table [value]="exposures()" dataKey="customerId" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.customer' | translate }}</th>
-                    <th class="cust-page__num">{{ 'customers.creditLimit' | translate }}</th>
-                    <th class="cust-page__num">{{ 'customers.credit.outstanding' | translate }}</th>
-                    <th class="cust-page__num">{{ 'customers.credit.overdue' | translate }}</th>
-                    <th class="cust-page__num">{{ 'customers.credit.openOrders' | translate }}</th>
-                    <th class="cust-page__num">{{ 'customers.credit.exposure' | translate }}</th>
-                    <th class="cust-page__num">{{ 'customers.credit.available' | translate }}</th>
-                    <th>{{ 'customers.credit.onBreach' | translate }}</th>
-                    @if (canManageCredit()) {
-                      <th class="cust-page__actions-col">{{ 'common.actions' | translate }}</th>
-                    }
-                  </tr>
+              <gl-data-table [items]="exposures()" [columns]="creditColumns()" [lazy]="false" [rowKey]="'customerId'" [rowActions]="creditRowActions()">
+                <ng-template glCell="customer" let-row>
+                  <span class="cust-page__code">{{ row.customerCode }}</span> {{ row.customerName }}
                 </ng-template>
-                <ng-template #body let-row>
-                  <tr>
-                    <td><span class="cust-page__code">{{ row.customerCode }}</span> {{ row.customerName }}</td>
-                    <td class="cust-page__num">
-                      @if (canManageCredit()) {
-                        <input
-                          pInputText
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          class="cust-page__limit-input"
-                          [ngModel]="draftLimit(row)"
-                          (ngModelChange)="setDraftLimit(row, $event)"
-                          [ngModelOptions]="{ standalone: true }"
-                          [attr.aria-label]="'customers.credit.limitOf' | translate: { name: row.customerName }"
-                        />
-                      } @else {
-                        {{ row.hasLimit ? (row.creditLimit | number: '1.2-2') : ('common.none' | translate) }}
-                      }
-                    </td>
-                    <td class="cust-page__num">{{ row.outstandingInvoices | number: '1.2-2' }}</td>
-                    <td class="cust-page__num">{{ row.overdueAmount | number: '1.2-2' }}</td>
-                    <td class="cust-page__num">{{ row.openOrders | number: '1.2-2' }}</td>
-                    <td class="cust-page__num">{{ row.exposure | number: '1.2-2' }}</td>
-                    <td class="cust-page__num">
-                      @if (row.availableCredit === null) {
-                        <span>{{ 'customers.credit.unlimited' | translate }}</span>
-                      } @else {
-                        <p-tag [severity]="row.isOverLimit ? 'danger' : 'success'" [value]="(row.availableCredit | number: '1.2-2') ?? ''" />
-                      }
-                    </td>
-                    <td>
-                      @if (canManageCredit()) {
-                        <p-select
-                          [options]="actionOptions()"
-                          optionLabel="label"
-                          optionValue="value"
-                          [placeholder]="'customers.credit.policyDefault' | translate"
-                          [showClear]="true"
-                          [ngModel]="draftAction(row)"
-                          (ngModelChange)="setDraftAction(row, $event)"
-                          [ngModelOptions]="{ standalone: true }"
-                          [ariaLabel]="'customers.credit.actionOf' | translate: { name: row.customerName }"
-                        />
-                      } @else {
-                        {{ actionLabel(row.effectiveAction) }}{{ row.customerAction ? '' : ' ' + ('customers.credit.policySuffix' | translate) }}
-                      }
-                    </td>
+                <ng-template glCell="creditLimit" let-row>
+                  <span class="cust-page__num">
                     @if (canManageCredit()) {
-                      <td class="cust-page__actions-col">
-                        <p-button severity="secondary" [text]="true" [label]="'common.save' | translate" [disabled]="!isDirty(row)" (onClick)="saveTerms(row)" />
-                      </td>
+                      <input
+                        pInputText
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        class="cust-page__limit-input"
+                        [ngModel]="draftLimit(row)"
+                        (ngModelChange)="setDraftLimit(row, $event)"
+                        [ngModelOptions]="{ standalone: true }"
+                        [attr.aria-label]="'customers.credit.limitOf' | translate: { name: row.customerName }"
+                      />
+                    } @else {
+                      {{ row.hasLimit ? (row.creditLimit | number: '1.2-2') : ('common.none' | translate) }}
                     }
-                  </tr>
+                  </span>
                 </ng-template>
-              </p-table>
+                <ng-template glCell="outstandingInvoices" let-row><span class="cust-page__num">{{ row.outstandingInvoices | number: '1.2-2' }}</span></ng-template>
+                <ng-template glCell="overdueAmount" let-row><span class="cust-page__num">{{ row.overdueAmount | number: '1.2-2' }}</span></ng-template>
+                <ng-template glCell="openOrders" let-row><span class="cust-page__num">{{ row.openOrders | number: '1.2-2' }}</span></ng-template>
+                <ng-template glCell="exposure" let-row><span class="cust-page__num">{{ row.exposure | number: '1.2-2' }}</span></ng-template>
+                <ng-template glCell="availableCredit" let-row>
+                  <span class="cust-page__num">
+                  @if (row.availableCredit === null) {
+                    <span>{{ 'customers.credit.unlimited' | translate }}</span>
+                  } @else {
+                    <p-tag [severity]="row.isOverLimit ? 'danger' : 'success'" [value]="(row.availableCredit | number: '1.2-2') ?? ''" />
+                  }
+                  </span>
+                </ng-template>
+                <ng-template glCell="onBreach" let-row>
+                  @if (canManageCredit()) {
+                    <p-select
+                      [options]="actionOptions()"
+                      optionLabel="label"
+                      optionValue="value"
+                      [placeholder]="'customers.credit.policyDefault' | translate"
+                      [showClear]="true"
+                      [ngModel]="draftAction(row)"
+                      (ngModelChange)="setDraftAction(row, $event)"
+                      [ngModelOptions]="{ standalone: true }"
+                      [ariaLabel]="'customers.credit.actionOf' | translate: { name: row.customerName }"
+                    />
+                  } @else {
+                    {{ actionLabel(row.effectiveAction) }}{{ row.customerAction ? '' : ' ' + ('customers.credit.policySuffix' | translate) }}
+                  }
+                </ng-template>
+              </gl-data-table>
             }
           </p-card>
         }
@@ -285,38 +244,21 @@ import { CustomerService } from './customer.service';
             </form>
           </p-dialog>
 
-          <p-card [header]="'customers.groups.title' | translate">
-            @if (groups().length === 0) {
-              <div class="cust-page__empty">
-                <p class="billing-empty__subtitle">{{ 'customers.groups.empty' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="groups()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'customers.groups.arabicName' | translate }}</th>
-                    <th>{{ 'customers.title' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="cust-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-group>
-                  <tr>
-                    <td class="cust-page__code">{{ group.code }}</td>
-                    <td>{{ group.nameEn }}</td>
-                    <td dir="rtl" lang="ar">{{ group.nameAr }}</td>
-                    <td>{{ group.customerCount }}</td>
-                    <td><p-tag [severity]="group.isActive ? 'success' : 'secondary'" [value]="(group.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                    <td class="cust-page__actions-col">
-                      <p-button severity="secondary" [text]="true" [label]="(group.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleGroupActive(group)" />
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="groups()"
+            [columns]="groupColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [rowActions]="groupRowActions()"
+            [title]="'customers.groups.title' | translate"
+          >
+            <ng-template glCell="nameAr" let-group>
+              <span dir="rtl" lang="ar">{{ group.nameAr }}</span>
+            </ng-template>
+            <ng-template glCell="isActive" let-group>
+              <p-tag [severity]="group.isActive ? 'success' : 'secondary'" [value]="(group.isActive ? 'common.active' : 'common.inactive') | translate" />
+            </ng-template>
+          </gl-data-table>
         </div>
       </div>
     </gl-app-shell-layout>
@@ -353,6 +295,70 @@ export class CustomerListPage {
   protected readonly groups = signal<CustomerGroup[]>([]);
   protected readonly creatingGroup = signal(false);
   protected readonly activeGroups = computed(() => this.groups().filter((g) => g.isActive));
+
+  protected readonly customerColumns = computed<DataTableColumn<Customer>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code') },
+      { key: 'name', header: this.translate.instant('common.name') },
+      { key: 'email', header: this.translate.instant('customers.email'), cell: (row) => row.email ?? '' },
+      { key: 'creditLimit', header: this.translate.instant('customers.creditLimit'), cell: (row) => String(row.creditLimit) },
+      { key: 'paymentTermsDays', header: this.translate.instant('customers.terms'), cell: (row) => this.translate.instant('customers.daysShort', { days: row.paymentTermsDays }) },
+      { key: 'customerGroupId', header: this.translate.instant('customers.group') },
+      { key: 'currencyCode', header: this.translate.instant('common.currency') },
+      { key: 'isActive', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly customerRowActions = computed<DataTableRowAction<Customer>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-check-circle', label: this.translate.instant('common.activate'), visible: (c) => !c.isActive, onClick: (c) => this.toggleActive(c) },
+      { icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), severity: 'danger', visible: (c) => c.isActive, onClick: (c) => this.toggleActive(c) },
+    ];
+  });
+
+  protected readonly creditColumns = computed<DataTableColumn<CreditExposure>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'customer', header: this.translate.instant('common.customer') },
+      { key: 'creditLimit', header: this.translate.instant('customers.creditLimit') },
+      { key: 'outstandingInvoices', header: this.translate.instant('customers.credit.outstanding') },
+      { key: 'overdueAmount', header: this.translate.instant('customers.credit.overdue') },
+      { key: 'openOrders', header: this.translate.instant('customers.credit.openOrders') },
+      { key: 'exposure', header: this.translate.instant('customers.credit.exposure') },
+      { key: 'availableCredit', header: this.translate.instant('customers.credit.available') },
+      { key: 'onBreach', header: this.translate.instant('customers.credit.onBreach') },
+    ];
+  });
+
+  protected readonly creditRowActions = computed<DataTableRowAction<CreditExposure>[]>(() => {
+    if (!this.canManageCredit()) {
+      return [];
+    }
+
+    this.translate.currentLang();
+    return [{ icon: 'pi pi-save', label: this.translate.instant('common.save'), disabled: (row) => !this.isDirty(row), onClick: (row) => this.saveTerms(row) }];
+  });
+
+  protected readonly groupColumns = computed<DataTableColumn<CustomerGroup>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code') },
+      { key: 'nameEn', header: this.translate.instant('common.name') },
+      { key: 'nameAr', header: this.translate.instant('customers.groups.arabicName') },
+      { key: 'customerCount', header: this.translate.instant('customers.title'), cell: (row) => String(row.customerCount) },
+      { key: 'isActive', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly groupRowActions = computed<DataTableRowAction<CustomerGroup>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-check-circle', label: this.translate.instant('common.activate'), visible: (g) => !g.isActive, onClick: (g) => this.toggleGroupActive(g) },
+      { icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), severity: 'danger', visible: (g) => g.isActive, onClick: (g) => this.toggleGroupActive(g) },
+    ];
+  });
 
   protected readonly groupForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],

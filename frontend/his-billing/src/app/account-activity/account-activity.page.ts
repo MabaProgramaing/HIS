@@ -1,16 +1,15 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent } from '@greenland/his-shared';
+import { AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, DataTableExpansionDirective, type DataTableColumn } from '@greenland/his-shared';
 import { CardModule } from 'primeng/card';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { JournalEntryDetail } from '../journal-entries/journal-entry.models';
 import { JournalEntryService } from '../journal-entries/journal-entry.service';
-import { AccountActivity } from './account-activity.models';
+import { AccountActivity, AccountActivityLine } from './account-activity.models';
 import { AccountActivityService } from './account-activity.service';
 
 /** A human label (a translation key) and, where the app has a screen for it, a route for a Journal Entry's own SourceType
@@ -52,7 +51,19 @@ const SOURCE_LABELS: Record<string, { label: string; route: string }> = {
 @Component({
   selector: 'his-billing-account-activity-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, BillingNavComponent, DecimalPipe, RouterLink, CardModule, TableModule, TagModule, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent,
+    BillingNavComponent,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableExpansionDirective,
+    DecimalPipe,
+    RouterLink,
+    CardModule,
+    TagModule,
+    TranslatePipe,
+  ],
+  providers: [DecimalPipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -74,80 +85,59 @@ const SOURCE_LABELS: Record<string, { label: string; route: string }> = {
         @if (loading()) {
           <p-card><p class="aa-page__subtitle">{{ 'common.loading' | translate }}</p></p-card>
         } @else if (activity(); as a) {
-          <p-card>
-            <p-table [value]="a.lines" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'accountActivity.journalEntry' | translate }}</th>
-                  <th>{{ 'common.description' | translate }}</th>
-                  <th>{{ 'accountActivity.source' | translate }}</th>
-                  <th class="aa-page__num">{{ 'common.debit' | translate }}</th>
-                  <th class="aa-page__num">{{ 'common.credit' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.entryDate }}</td>
-                  <td>
-                    <button type="button" class="aa-page__entry-link" (click)="toggle(line.journalEntryId)">{{ line.journalEntryNumber }}</button>
-                    <p-tag [severity]="line.status === 'Reversed' ? 'warn' : 'success'" [value]="('accountActivity.status.' + line.status) | translate" />
-                  </td>
-                  <td>{{ line.description }}</td>
-                  <td>
-                    @if (sourceLabel(line.sourceType); as source) {
-                      @if (source.route) {
-                        <a [routerLink]="source.route">{{ source.label | translate }}</a>
-                      } @else {
-                        {{ source.label | translate }}
-                      }
-                    } @else {
-                      <span class="aa-page__hand-keyed">{{ 'accountActivity.handKeyed' | translate }}</span>
-                    }
-                  </td>
-                  <td class="aa-page__num">{{ line.debit | number: '1.2-2' }}</td>
-                  <td class="aa-page__num">{{ line.credit | number: '1.2-2' }}</td>
-                </tr>
-                @if (expanded().has(line.journalEntryId)) {
-                  <tr class="aa-page__detail-row">
-                    <td colspan="6">
-                      @if (details().get(line.journalEntryId); as detail) {
-                        <table class="aa-page__lines">
-                          <thead>
-                            <tr>
-                              <th>{{ 'common.account' | translate }}</th>
-                              <th>{{ 'common.description' | translate }}</th>
-                              <th class="aa-page__num">{{ 'common.debit' | translate }}</th>
-                              <th class="aa-page__num">{{ 'common.credit' | translate }}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            @for (l of detail.lines; track l.id) {
-                              <tr>
-                                <td>{{ l.accountCode }} — {{ l.accountName }}</td>
-                                <td>{{ l.description }}</td>
-                                <td class="aa-page__num">{{ l.debitAmount | number: '1.2-2' }}</td>
-                                <td class="aa-page__num">{{ l.creditAmount | number: '1.2-2' }}</td>
-                              </tr>
-                            }
-                          </tbody>
-                        </table>
-                      } @else {
-                        <p class="aa-page__subtitle">{{ 'accountActivity.loadingEntry' | translate }}</p>
-                      }
-                    </td>
-                  </tr>
+          <gl-data-table
+            [items]="a.lines"
+            [columns]="columns()"
+            [lazy]="false"
+            [rowKey]="'journalEntryId'"
+            [expandable]="true"
+            [totals]="totals(a)"
+            (rowExpand)="onRowExpand($event)"
+          >
+            <ng-template glCell="journalEntry" let-line>
+              {{ line.journalEntryNumber }}
+              <p-tag [severity]="line.status === 'Reversed' ? 'warn' : 'success'" [value]="('accountActivity.status.' + line.status) | translate" />
+            </ng-template>
+            <ng-template glCell="source" let-line>
+              @if (sourceLabel(line.sourceType); as source) {
+                @if (source.route) {
+                  <a [routerLink]="source.route">{{ source.label | translate }}</a>
+                } @else {
+                  {{ source.label | translate }}
                 }
-              </ng-template>
-              <ng-template #footer>
-                <tr class="aa-page__totals-row">
-                  <td colspan="4">{{ 'common.total' | translate }}</td>
-                  <td class="aa-page__num">{{ a.totalDebit | number: '1.2-2' }}</td>
-                  <td class="aa-page__num">{{ a.totalCredit | number: '1.2-2' }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
-          </p-card>
+              } @else {
+                <span class="aa-page__hand-keyed">{{ 'accountActivity.handKeyed' | translate }}</span>
+              }
+            </ng-template>
+            <ng-template glCell="debit" let-line>{{ line.debit | number: '1.2-2' }}</ng-template>
+            <ng-template glCell="credit" let-line>{{ line.credit | number: '1.2-2' }}</ng-template>
+            <ng-template glExpansion let-line>
+              @if (details().get(line.journalEntryId); as detail) {
+                <table class="aa-page__lines">
+                  <thead>
+                    <tr>
+                      <th>{{ 'common.account' | translate }}</th>
+                      <th>{{ 'common.description' | translate }}</th>
+                      <th class="aa-page__num">{{ 'common.debit' | translate }}</th>
+                      <th class="aa-page__num">{{ 'common.credit' | translate }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (l of detail.lines; track l.id) {
+                      <tr>
+                        <td>{{ l.accountCode }} — {{ l.accountName }}</td>
+                        <td>{{ l.description }}</td>
+                        <td class="aa-page__num">{{ l.debitAmount | number: '1.2-2' }}</td>
+                        <td class="aa-page__num">{{ l.creditAmount | number: '1.2-2' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              } @else {
+                <p class="aa-page__subtitle">{{ 'accountActivity.loadingEntry' | translate }}</p>
+              }
+            </ng-template>
+          </gl-data-table>
         } @else {
           <p-card><p class="aa-page__subtitle">{{ 'accountActivity.empty' | translate }}</p></p-card>
         }
@@ -160,11 +150,24 @@ export class AccountActivityPage {
   private readonly route = inject(ActivatedRoute);
   private readonly accountActivityService = inject(AccountActivityService);
   private readonly journalEntryService = inject(JournalEntryService);
+  private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly loading = signal(true);
   protected readonly activity = signal<AccountActivity | null>(null);
-  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly details = signal<ReadonlyMap<string, JournalEntryDetail>>(new Map());
+
+  protected readonly columns = computed<DataTableColumn<AccountActivityLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'entryDate', header: this.translate.instant('common.date') },
+      { key: 'journalEntry', header: this.translate.instant('accountActivity.journalEntry') },
+      { key: 'description', header: this.translate.instant('common.description'), cell: (row) => row.description ?? '' },
+      { key: 'source', header: this.translate.instant('accountActivity.source') },
+      { key: 'debit', header: this.translate.instant('common.debit') },
+      { key: 'credit', header: this.translate.instant('common.credit') },
+    ];
+  });
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -192,6 +195,13 @@ export class AccountActivityPage {
     });
   }
 
+  protected totals(a: AccountActivity): Record<string, string> {
+    return {
+      debit: this.decimalPipe.transform(a.totalDebit, '1.2-2') ?? '',
+      credit: this.decimalPipe.transform(a.totalCredit, '1.2-2') ?? '',
+    };
+  }
+
   protected sourceLabel(sourceType: string | null): { label: string; route: string | null } | null {
     if (!sourceType) {
       return null;
@@ -200,24 +210,15 @@ export class AccountActivityPage {
     return SOURCE_LABELS[sourceType] ?? { label: sourceType, route: null };
   }
 
-  protected toggle(journalEntryId: string): void {
-    const next = new Set(this.expanded());
-
-    if (next.has(journalEntryId)) {
-      next.delete(journalEntryId);
-      this.expanded.set(next);
+  protected onRowExpand(line: AccountActivityLine): void {
+    if (this.details().has(line.journalEntryId)) {
       return;
     }
 
-    next.add(journalEntryId);
-    this.expanded.set(next);
-
-    if (!this.details().has(journalEntryId)) {
-      this.journalEntryService.getById(journalEntryId).subscribe((detail) => {
-        const map = new Map(this.details());
-        map.set(journalEntryId, detail);
-        this.details.set(map);
-      });
-    }
+    this.journalEntryService.getById(line.journalEntryId).subscribe((detail) => {
+      const map = new Map(this.details());
+      map.set(line.journalEntryId, detail);
+      this.details.set(map);
+    });
   }
 }
