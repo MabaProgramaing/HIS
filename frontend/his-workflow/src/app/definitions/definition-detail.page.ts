@@ -1,17 +1,17 @@
-import { ChangeDetectionStrategy, Component, ViewChild, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewChild, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AppShellLayoutComponent, ButtonComponent, PermissionService, ToastService,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, PermissionService,
+  ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
 import { WorkflowApiService } from '../shared/workflow-api.service';
-import { WorkflowDefinitionDetail } from '../shared/workflow.models';
+import { WorkflowDefinitionDetail, WorkflowDefinitionVersion } from '../shared/workflow.models';
 import { StepsBuilderComponent } from './steps-builder.component';
 
 /**
@@ -22,9 +22,11 @@ import { StepsBuilderComponent } from './steps-builder.component';
   selector: 'his-workflow-definition-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    TableModule, TagModule, TextareaModule, WorkflowNavComponent, StepsBuilderComponent, TranslatePipe,
+    AppShellLayoutComponent, ButtonComponent, FormsModule,
+    DataTableCellDirective, DataTableComponent, TagModule, TextareaModule, WorkflowNavComponent, StepsBuilderComponent, TranslatePipe,
   ],
+  // DatePipe is used from a `versionColumns()` cell callback now (not the template).
+  providers: [DatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -88,34 +90,22 @@ import { StepsBuilderComponent } from './steps-builder.component';
           }
 
           <section class="definition-detail__versions">
-            <h2 class="definition-detail__section-title">{{ 'definitions.detail.versions' | translate }}</h2>
-            <p-table [value]="definition.versions">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'definitions.detail.version' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'definitions.detail.changeReason' | translate }}</th>
-                  <th>{{ 'definitions.detail.publishedAt' | translate }}</th>
-                  <th>{{ 'definitions.detail.createdAt' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="definition.versions"
+              [columns]="versionColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'definitions.detail.versions' | translate"
+            >
+              <ng-template glCell="status" let-version>
+                <p-tag
+                  [severity]="version.status === 'Published' ? 'success'
+                    : version.status === 'Draft' ? 'info'
+                    : version.status === 'Invalid' ? 'danger' : 'secondary'"
+                  [value]="versionStatusLabel(version.status)"
+                />
               </ng-template>
-              <ng-template #body let-version>
-                <tr>
-                  <td>{{ 'definitions.versionLabel' | translate: { version: version.versionNumber } }}</td>
-                  <td>
-                    <p-tag
-                      [severity]="version.status === 'Published' ? 'success'
-                        : version.status === 'Draft' ? 'info'
-                        : version.status === 'Invalid' ? 'danger' : 'secondary'"
-                      [value]="versionStatusLabel(version.status)"
-                    />
-                  </td>
-                  <td>{{ version.changeReason ?? ('common.none' | translate) }}</td>
-                  <td>{{ version.publishedAt ? (version.publishedAt | date: 'MMM d, y HH:mm') : ('common.none' | translate) }}</td>
-                  <td>{{ version.createdAt | date: 'MMM d, y HH:mm' }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           </section>
         }
       </div>
@@ -128,6 +118,7 @@ export class DefinitionDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly permissionService = inject(PermissionService);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
 
   @ViewChild(StepsBuilderComponent) private stepsBuilder?: StepsBuilderComponent;
 
@@ -137,6 +128,30 @@ export class DefinitionDetailPage {
   protected readonly advancedMode = signal(false);
   protected readonly validationErrors = signal<string[] | null>(null);
   protected readonly working = signal(false);
+
+  protected readonly versionColumns = computed<DataTableColumn<WorkflowDefinitionVersion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'version',
+        header: this.translate.instant('definitions.detail.version'),
+        alwaysVisible: true,
+        cell: (row) => this.translate.instant('definitions.versionLabel', { version: row.versionNumber }),
+      },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'changeReason', header: this.translate.instant('definitions.detail.changeReason'), cell: (row) => row.changeReason ?? this.translate.instant('common.none') },
+      {
+        key: 'publishedAt',
+        header: this.translate.instant('definitions.detail.publishedAt'),
+        cell: (row) => (row.publishedAt ? (this.datePipe.transform(row.publishedAt, 'MMM d, y HH:mm') ?? '') : this.translate.instant('common.none')),
+      },
+      {
+        key: 'createdAt',
+        header: this.translate.instant('definitions.detail.createdAt'),
+        cell: (row) => this.datePipe.transform(row.createdAt, 'MMM d, y HH:mm') ?? '',
+      },
+    ];
+  });
 
   protected toggleAdvanced(): void {
     if (this.advancedMode()) {

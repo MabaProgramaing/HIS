@@ -3,14 +3,18 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TagModule } from 'primeng/tag';
 import { SelectModule } from 'primeng/select';
 import { CheckboxModule } from 'primeng/checkbox';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
 import { WorkflowApiService } from '../shared/workflow-api.service';
 import { WorkflowTask, WorkflowTaskStatus, WorkflowTaskType } from '../shared/workflow.models';
+
+const PAGE_SIZE = 25;
 
 /**
  * The unified cross-module inbox (spec §28): every task and approval assigned to the current
@@ -20,8 +24,8 @@ import { WorkflowTask, WorkflowTaskStatus, WorkflowTaskType } from '../shared/wo
   selector: 'his-workflow-task-inbox-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    TableModule, TagModule, SelectModule, CheckboxModule, WorkflowNavComponent, TranslatePipe,
+    AppShellLayoutComponent, DatePipe, FormsModule,
+    DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, TagModule, SelectModule, CheckboxModule, WorkflowNavComponent, TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -30,94 +34,74 @@ import { WorkflowTask, WorkflowTaskStatus, WorkflowTaskType } from '../shared/wo
       </div>
 
       <div class="task-inbox">
-        <header class="task-inbox__header">
-          <h1>{{ 'inbox.title' | translate }}</h1>
-        </header>
-
-        <div class="task-inbox__filters">
-          <label class="task-inbox__filter" for="statusFilter">
-            <span class="task-inbox__filter-label">{{ 'common.status' | translate }}</span>
-            <p-select
-              inputId="statusFilter"
-              [options]="statusOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="status()"
-              (ngModelChange)="status.set($event); reload(1)"
-              [showClear]="true"
-              [placeholder]="'common.allStatuses' | translate"
-            />
-          </label>
-          <label class="task-inbox__filter" for="typeFilter">
-            <span class="task-inbox__filter-label">{{ 'common.type' | translate }}</span>
-            <p-select
-              inputId="typeFilter"
-              [options]="typeOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="taskType()"
-              (ngModelChange)="taskType.set($event); reload(1)"
-              [showClear]="true"
-              [placeholder]="'common.allTypes' | translate"
-            />
-          </label>
-          <label class="task-inbox__checkbox" for="overdueFilter">
-            <p-checkbox
-              inputId="overdueFilter"
-              [binary]="true"
-              [ngModel]="overdueOnly()"
-              (ngModelChange)="overdueOnly.set($event); reload(1)"
-            />
-            <span>{{ 'inbox.overdueOnly' | translate }}</span>
-          </label>
-        </div>
-
-        <p-table [value]="tasks()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'inbox.columns.task' | translate }}</th>
-              <th>{{ 'inbox.columns.workflow' | translate }}</th>
-              <th>{{ 'inbox.columns.module' | translate }}</th>
-              <th>{{ 'common.type' | translate }}</th>
-              <th>{{ 'inbox.columns.priority' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'inbox.columns.due' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="tasks()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'inbox.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="clearFilters()"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="openTask($event)"
+        >
+          <ng-template glFilters>
+            <label class="task-inbox__filter" for="statusFilter">
+              <span class="task-inbox__filter-label">{{ 'common.status' | translate }}</span>
+              <p-select
+                inputId="statusFilter"
+                [options]="statusOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="status()"
+                (ngModelChange)="status.set($event); reload(1)"
+                [showClear]="true"
+                [placeholder]="'common.allStatuses' | translate"
+              />
+            </label>
+            <label class="task-inbox__filter" for="typeFilter">
+              <span class="task-inbox__filter-label">{{ 'common.type' | translate }}</span>
+              <p-select
+                inputId="typeFilter"
+                [options]="typeOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="taskType()"
+                (ngModelChange)="taskType.set($event); reload(1)"
+                [showClear]="true"
+                [placeholder]="'common.allTypes' | translate"
+              />
+            </label>
+            <label class="task-inbox__checkbox" for="overdueFilter">
+              <p-checkbox
+                inputId="overdueFilter"
+                [binary]="true"
+                [ngModel]="overdueOnly()"
+                (ngModelChange)="overdueOnly.set($event); reload(1)"
+              />
+              <span>{{ 'inbox.overdueOnly' | translate }}</span>
+            </label>
           </ng-template>
-          <ng-template #body let-task>
-            <tr (click)="openTask(task)" class="task-inbox__row">
-              <td>{{ task.title }}</td>
-              <td>{{ task.definitionName }}</td>
-              <td class="task-inbox__module">{{ 'enums.module.' + task.sourceModule | translate }}</td>
-              <td>{{ 'enums.taskType.' + task.taskType | translate }}</td>
-              <td>
-                <p-tag
-                  [severity]="task.priority === 'Critical' ? 'danger' : task.priority === 'High' ? 'warn' : 'info'"
-                  [value]="'enums.priority.' + task.priority | translate"
-                />
-              </td>
-              <td>
-                <p-tag [severity]="statusSeverity(task)" [value]="'enums.taskStatus.' + task.status | translate" />
-              </td>
-              <td [class.task-inbox__overdue]="isOverdue(task)">
-                {{ task.dueAt ? (task.dueAt | date: 'MMM d, HH:mm') : ('common.none' | translate) }}
-              </td>
-            </tr>
+          <ng-template glCell="priority" let-task>
+            <p-tag
+              [severity]="task.priority === 'Critical' ? 'danger' : task.priority === 'High' ? 'warn' : 'info'"
+              [value]="'enums.priority.' + task.priority | translate"
+            />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="7" class="task-inbox__empty">{{ 'inbox.empty' | translate }}</td></tr>
+          <ng-template glCell="status" let-task>
+            <p-tag [severity]="statusSeverity(task)" [value]="'enums.taskStatus.' + task.status | translate" />
           </ng-template>
-        </p-table>
-
-        <footer class="task-inbox__pager">
-          <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reload(pageNumber() - 1)">
-            {{ 'common.previous' | translate }}
-          </gl-button>
-          <span>{{ 'common.page' | translate: { page: pageNumber(), total: totalPages() } }}</span>
-          <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reload(pageNumber() + 1)">
-            {{ 'common.next' | translate }}
-          </gl-button>
-        </footer>
+          <ng-template glCell="due" let-task>
+            <span [class.task-inbox__overdue]="isOverdue(task)">
+              {{ task.dueAt ? (task.dueAt | date: 'MMM d, HH:mm') : ('common.none' | translate) }}
+            </span>
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -131,7 +115,8 @@ export class TaskInboxPage {
   protected readonly tasks = signal<WorkflowTask[]>([]);
   protected readonly loading = signal(true);
   protected readonly pageNumber = signal(1);
-  protected readonly totalPages = signal(1);
+  protected readonly totalCount = signal(0);
+  protected readonly pageSize = PAGE_SIZE;
 
   protected readonly status = signal<WorkflowTaskStatus | null>('Assigned');
   protected readonly taskType = signal<WorkflowTaskType | null>(null);
@@ -150,6 +135,29 @@ export class TaskInboxPage {
     return this.typeValues.map((value) => ({ label: this.translate.instant('enums.taskType.' + value), value }));
   });
 
+  protected readonly activeFilterSummary = computed(() => {
+    const summary: string[] = [];
+    const status = this.status();
+    const taskType = this.taskType();
+    if (status) summary.push(this.translate.instant('enums.taskStatus.' + status));
+    if (taskType) summary.push(this.translate.instant('enums.taskType.' + taskType));
+    if (this.overdueOnly()) summary.push(this.translate.instant('inbox.overdueOnly'));
+    return summary;
+  });
+
+  protected readonly columns = computed<DataTableColumn<WorkflowTask>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'task', header: this.translate.instant('inbox.columns.task'), alwaysVisible: true, cell: (row) => row.title },
+      { key: 'workflow', header: this.translate.instant('inbox.columns.workflow'), cell: (row) => row.definitionName },
+      { key: 'module', header: this.translate.instant('inbox.columns.module'), cell: (row) => this.translate.instant('enums.module.' + row.sourceModule) },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.translate.instant('enums.taskType.' + row.taskType) },
+      { key: 'priority', header: this.translate.instant('inbox.columns.priority'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'due', header: this.translate.instant('inbox.columns.due'), exportable: false },
+    ];
+  });
+
   constructor() {
     this.reload(1);
   }
@@ -162,12 +170,13 @@ export class TaskInboxPage {
         taskType: this.taskType() ?? undefined,
         overdueOnly: this.overdueOnly(),
         pageNumber: page,
+        pageSize: this.pageSize,
       })
       .subscribe({
         next: (result) => {
           this.tasks.set([...result.items]);
           this.pageNumber.set(result.pageNumber);
-          this.totalPages.set(Math.max(result.totalPages, 1));
+          this.totalCount.set(result.totalCount);
           this.loading.set(false);
         },
         error: () => {
@@ -175,6 +184,17 @@ export class TaskInboxPage {
           this.loading.set(false);
         },
       });
+  }
+
+  protected onPageChange(pageIndex: number): void {
+    this.reload(pageIndex + 1);
+  }
+
+  protected clearFilters(): void {
+    this.status.set(null);
+    this.taskType.set(null);
+    this.overdueOnly.set(false);
+    this.reload(1);
   }
 
   protected openTask(task: WorkflowTask): void {

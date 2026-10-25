@@ -3,22 +3,29 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
+import {
+  AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
+  ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TagModule } from 'primeng/tag';
 import { SelectModule } from 'primeng/select';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
 import { WorkflowApiService } from '../shared/workflow-api.service';
 import { WorkflowInstanceStatus, WorkflowInstanceSummary } from '../shared/workflow.models';
 
+const PAGE_SIZE = 25;
+
 /** Cross-module list of workflow instances; a row opens the instance's steps, tasks and timeline. */
 @Component({
   selector: 'his-workflow-instance-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    TableModule, TagModule, SelectModule, TranslatePipe, WorkflowNavComponent,
+    AppShellLayoutComponent, FormsModule,
+    DataTableCellDirective, DataTableComponent, DataTableFiltersDirective, TagModule, SelectModule, TranslatePipe, WorkflowNavComponent,
   ],
+  // DatePipe is used from a `columns()` cell callback now (not the template), so it needs its own
+  // provider rather than riding along as a standalone-component template import.
+  providers: [DatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -26,65 +33,44 @@ import { WorkflowInstanceStatus, WorkflowInstanceSummary } from '../shared/workf
       </div>
 
       <div class="instance-list">
-        <header class="instance-list__header">
-          <h1>{{ 'instances.title' | translate }}</h1>
-        </header>
-
-        <div class="instance-list__filters">
-          <label class="instance-list__filter" for="instanceStatusFilter">
-            <span class="instance-list__filter-label">{{ 'common.status' | translate }}</span>
-            <p-select
-              inputId="instanceStatusFilter"
-              [options]="statusOptions()"
-              optionLabel="label"
-              optionValue="value"
-              [ngModel]="status()"
-              (ngModelChange)="status.set($event); reload(1)"
-              [showClear]="true"
-              [placeholder]="'common.allStatuses' | translate"
-            />
-          </label>
-        </div>
-
-        <p-table [value]="instances()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'instances.columns.workflow' | translate }}</th>
-              <th>{{ 'instances.columns.source' | translate }}</th>
-              <th>{{ 'instances.columns.requester' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'instances.columns.currentStep' | translate }}</th>
-              <th>{{ 'instances.columns.started' | translate }}</th>
-              <th>{{ 'instances.columns.finished' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="instances()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [totalCount]="totalCount()"
+          [pageSize]="pageSize"
+          [pageIndex]="pageNumber() - 1"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'instances.title' | translate"
+          [showFiltersButton]="true"
+          [activeFilterSummary]="activeFilterSummary()"
+          (clearFilters)="status.set(null); reload(1)"
+          (pageChange)="onPageChange($event)"
+          (rowClick)="openInstance($event)"
+        >
+          <ng-template glFilters>
+            <label class="instance-list__filter" for="instanceStatusFilter">
+              <span class="instance-list__filter-label">{{ 'common.status' | translate }}</span>
+              <p-select
+                inputId="instanceStatusFilter"
+                [options]="statusOptions()"
+                optionLabel="label"
+                optionValue="value"
+                [ngModel]="status()"
+                (ngModelChange)="status.set($event); reload(1)"
+                [showClear]="true"
+                [placeholder]="'common.allStatuses' | translate"
+              />
+            </label>
           </ng-template>
-          <ng-template #body let-instance>
-            <tr (click)="openInstance(instance)" class="instance-list__row">
-              <td>{{ instance.definitionName }}</td>
-              <td class="instance-list__module">
-                {{ 'enums.module.' + instance.sourceModule | translate }}/{{ instance.sourceEntityType }}/{{ instance.sourceEntityId }}
-              </td>
-              <td>{{ instance.initiatorUsername }}</td>
-              <td><p-tag [severity]="statusSeverity(instance.status)" [value]="'enums.instanceStatus.' + instance.status | translate" /></td>
-              <td>{{ instance.currentStepKey ?? ('common.none' | translate) }}</td>
-              <td>{{ instance.startedAt | date: 'MMM d, HH:mm' }}</td>
-              <td>{{ instance.completedAt ? (instance.completedAt | date: 'MMM d, HH:mm') : ('common.none' | translate) }}</td>
-            </tr>
+          <ng-template glCell="source" let-instance>
+            {{ 'enums.module.' + instance.sourceModule | translate }}/{{ instance.sourceEntityType }}/{{ instance.sourceEntityId }}
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="7" class="instance-list__empty">{{ 'instances.empty' | translate }}</td></tr>
+          <ng-template glCell="status" let-instance>
+            <p-tag [severity]="statusSeverity(instance.status)" [value]="'enums.instanceStatus.' + instance.status | translate" />
           </ng-template>
-        </p-table>
-
-        <footer class="instance-list__pager">
-          <gl-button variant="ghost" [disabled]="pageNumber() <= 1" (click)="reload(pageNumber() - 1)">
-            {{ 'common.previous' | translate }}
-          </gl-button>
-          <span>{{ 'common.page' | translate: { page: pageNumber(), total: totalPages() } }}</span>
-          <gl-button variant="ghost" [disabled]="pageNumber() >= totalPages()" (click)="reload(pageNumber() + 1)">
-            {{ 'common.next' | translate }}
-          </gl-button>
-        </footer>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -94,12 +80,14 @@ export class InstanceListPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
 
   protected readonly instances = signal<WorkflowInstanceSummary[]>([]);
   protected readonly loading = signal(true);
   protected readonly pageNumber = signal(1);
-  protected readonly totalPages = signal(1);
+  protected readonly totalCount = signal(0);
   protected readonly status = signal<WorkflowInstanceStatus | null>(null);
+  protected readonly pageSize = PAGE_SIZE;
 
   private readonly statuses: WorkflowInstanceStatus[] =
     ['Running', 'Waiting', 'Completed', 'Rejected', 'Cancelled', 'Failed'];
@@ -110,6 +98,32 @@ export class InstanceListPage {
     return this.statuses.map((value) => ({ value, label: this.translate.instant(`enums.instanceStatus.${value}`) }));
   });
 
+  protected readonly activeFilterSummary = computed(() => {
+    const status = this.status();
+    return status ? [this.translate.instant('enums.instanceStatus.' + status)] : [];
+  });
+
+  protected readonly columns = computed<DataTableColumn<WorkflowInstanceSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'workflow', header: this.translate.instant('instances.columns.workflow'), alwaysVisible: true, cell: (row) => row.definitionName },
+      { key: 'source', header: this.translate.instant('instances.columns.source') },
+      { key: 'requester', header: this.translate.instant('instances.columns.requester'), cell: (row) => row.initiatorUsername },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'currentStep', header: this.translate.instant('instances.columns.currentStep'), cell: (row) => row.currentStepKey ?? this.translate.instant('common.none') },
+      {
+        key: 'started',
+        header: this.translate.instant('instances.columns.started'),
+        cell: (row) => this.datePipe.transform(row.startedAt, 'MMM d, HH:mm') ?? '',
+      },
+      {
+        key: 'finished',
+        header: this.translate.instant('instances.columns.finished'),
+        cell: (row) => (row.completedAt ? (this.datePipe.transform(row.completedAt, 'MMM d, HH:mm') ?? '') : this.translate.instant('common.none')),
+      },
+    ];
+  });
+
   constructor() {
     this.reload(1);
   }
@@ -117,12 +131,12 @@ export class InstanceListPage {
   protected reload(page: number): void {
     this.loading.set(true);
     this.workflowApi
-      .listInstances({ status: this.status() ?? undefined, pageNumber: page })
+      .listInstances({ status: this.status() ?? undefined, pageNumber: page, pageSize: this.pageSize })
       .subscribe({
         next: (result) => {
           this.instances.set([...result.items]);
           this.pageNumber.set(result.pageNumber);
-          this.totalPages.set(Math.max(result.totalPages, 1));
+          this.totalCount.set(result.totalCount);
           this.loading.set(false);
         },
         error: () => {
@@ -130,6 +144,10 @@ export class InstanceListPage {
           this.loading.set(false);
         },
       });
+  }
+
+  protected onPageChange(pageIndex: number): void {
+    this.reload(pageIndex + 1);
   }
 
   protected openInstance(instance: WorkflowInstanceSummary): void {

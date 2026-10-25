@@ -2,10 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, ConfirmDialogService, InputComponent, ToastService,
+  AppShellLayoutComponent, ButtonComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent,
+  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { SelectModule } from 'primeng/select';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -21,9 +21,11 @@ import { WorkflowDelegation } from '../shared/workflow.models';
   selector: 'his-workflow-delegations-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, DatePipe, FormsModule,
-    TableModule, TagModule, SelectModule, DatePickerModule, TranslatePipe, WorkflowNavComponent,
+    AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule,
+    DataTableCellDirective, DataTableComponent, TagModule, SelectModule, DatePickerModule, TranslatePipe, WorkflowNavComponent,
   ],
+  // DatePipe is used from a `columns()` cell callback now (not the template).
+  providers: [DatePipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -31,13 +33,6 @@ import { WorkflowDelegation } from '../shared/workflow.models';
       </div>
 
       <div class="delegations">
-        <header class="delegations__header">
-          <h1>{{ 'delegations.title' | translate }}</h1>
-          <gl-button variant="secondary" (click)="creating.set(!creating())">
-            {{ (creating() ? 'delegations.close' : 'delegations.new') | translate }}
-          </gl-button>
-        </header>
-
         @if (creating()) {
           <section class="delegations__create">
             <div class="delegations__create-grid">
@@ -81,45 +76,26 @@ import { WorkflowDelegation } from '../shared/workflow.models';
           </section>
         }
 
-        <p-table [value]="delegations()" [loading]="loading()">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'delegations.columns.from' | translate }}</th>
-              <th>{{ 'delegations.columns.to' | translate }}</th>
-              <th>{{ 'delegations.columns.window' | translate }}</th>
-              <th>{{ 'delegations.columns.scope' | translate }}</th>
-              <th>{{ 'common.reason' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th></th>
-            </tr>
+        <gl-data-table
+          [items]="delegations()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'delegations.title' | translate"
+          [rowActions]="rowActions()"
+        >
+          <gl-button toolbar-actions variant="secondary" (click)="creating.set(!creating())">
+            {{ (creating() ? 'delegations.close' : 'delegations.new') | translate }}
+          </gl-button>
+          <ng-template glCell="status" let-delegation>
+            <p-tag
+              [severity]="delegation.status === 'Active' ? 'success'
+                : delegation.status === 'Scheduled' ? 'info' : 'secondary'"
+              [value]="'delegations.status.' + delegation.status | translate"
+            />
           </ng-template>
-          <ng-template #body let-delegation>
-            <tr>
-              <td>{{ delegation.delegatorUsername }}</td>
-              <td>{{ delegation.delegateUsername }}</td>
-              <td>
-                {{ delegation.startsAt | date: 'MMM d, y HH:mm' }} → {{ delegation.endsAt | date: 'MMM d, y HH:mm' }}
-              </td>
-              <td>{{ (delegation.sourceModule ? 'enums.module.' + delegation.sourceModule : 'delegations.allModules') | translate }}</td>
-              <td>{{ delegation.reason ?? ('common.none' | translate) }}</td>
-              <td>
-                <p-tag
-                  [severity]="delegation.status === 'Active' ? 'success'
-                    : delegation.status === 'Scheduled' ? 'info' : 'secondary'"
-                  [value]="'delegations.status.' + delegation.status | translate"
-                />
-              </td>
-              <td class="delegations__actions">
-                @if (delegation.status === 'Active' || delegation.status === 'Scheduled') {
-                  <gl-button variant="danger" (click)="revoke(delegation)">{{ 'delegations.revoke' | translate }}</gl-button>
-                }
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="7" class="delegations__empty">{{ 'delegations.empty' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -129,6 +105,7 @@ export class DelegationsPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
 
   protected readonly delegations = signal<WorkflowDelegation[]>([]);
   protected readonly loading = signal(true);
@@ -150,6 +127,40 @@ export class DelegationsPage {
     return this.modules.map((module) => ({ label: this.translate.instant('enums.module.' + module), value: module }));
   });
   protected reason = '';
+
+  protected readonly columns = computed<DataTableColumn<WorkflowDelegation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'from', header: this.translate.instant('delegations.columns.from'), alwaysVisible: true, cell: (row) => row.delegatorUsername },
+      { key: 'to', header: this.translate.instant('delegations.columns.to'), cell: (row) => row.delegateUsername },
+      {
+        key: 'window',
+        header: this.translate.instant('delegations.columns.window'),
+        cell: (row) =>
+          `${this.datePipe.transform(row.startsAt, 'MMM d, y HH:mm')} → ${this.datePipe.transform(row.endsAt, 'MMM d, y HH:mm')}`,
+      },
+      {
+        key: 'scope',
+        header: this.translate.instant('delegations.columns.scope'),
+        cell: (row) => this.translate.instant(row.sourceModule ? 'enums.module.' + row.sourceModule : 'delegations.allModules'),
+      },
+      { key: 'reason', header: this.translate.instant('common.reason'), cell: (row) => row.reason ?? this.translate.instant('common.none') },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<WorkflowDelegation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('delegations.revoke'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Active' || row.status === 'Scheduled',
+        onClick: (row) => this.revoke(row),
+      },
+    ];
+  });
 
   constructor() {
     this.reload();

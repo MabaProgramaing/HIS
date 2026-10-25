@@ -3,9 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AppShellLayoutComponent, ButtonComponent, InputComponent, PermissionService, ToastService,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  PermissionService, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
@@ -32,7 +32,7 @@ interface EntityTypeOption {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule,
-    TableModule, TagModule, SelectModule, TextareaModule, WorkflowNavComponent, StepsBuilderComponent,
+    DataTableCellDirective, DataTableComponent, TagModule, SelectModule, TextareaModule, WorkflowNavComponent, StepsBuilderComponent,
     TranslatePipe,
   ],
   template: `
@@ -42,15 +42,6 @@ interface EntityTypeOption {
       </div>
 
       <div class="definition-list">
-        <header class="definition-list__header">
-          <h1>{{ 'definitions.list.title' | translate }}</h1>
-          @if (canManage) {
-            <gl-button variant="secondary" (click)="creating.set(!creating())">
-              {{ (creating() ? 'definitions.list.close' : 'definitions.list.newDefinition') | translate }}
-            </gl-button>
-          }
-        </header>
-
         @if (creating()) {
           <section class="definition-list__create">
             <div class="definition-list__create-grid">
@@ -153,37 +144,29 @@ interface EntityTypeOption {
           }
         }
 
-        <p-table [value]="definitions()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'definitions.list.code' | translate }}</th>
-              <th>{{ 'definitions.list.name' | translate }}</th>
-              <th>{{ 'definitions.list.module' | translate }}</th>
-              <th>{{ 'definitions.list.entity' | translate }}</th>
-              <th>{{ 'definitions.list.published' | translate }}</th>
-              <th>{{ 'definitions.list.latest' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="definitions()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'definitions.list.title' | translate"
+          (rowClick)="openDefinition($event)"
+        >
+          @if (canManage) {
+            <gl-button toolbar-actions variant="secondary" (click)="creating.set(!creating())">
+              {{ (creating() ? 'definitions.list.close' : 'definitions.list.newDefinition') | translate }}
+            </gl-button>
+          }
+          <ng-template glCell="published" let-definition>
+            @if (definition.publishedVersionNumber !== null) {
+              <p-tag severity="success" [value]="'definitions.versionLabel' | translate: { version: definition.publishedVersionNumber }" />
+            } @else {
+              <p-tag severity="secondary" [value]="'definitions.list.notPublished' | translate" />
+            }
           </ng-template>
-          <ng-template #body let-definition>
-            <tr (click)="openDefinition(definition)" class="definition-list__row">
-              <td class="definition-list__code">{{ definition.code }}</td>
-              <td>{{ definition.name }}</td>
-              <td>{{ moduleLabel(definition.sourceModule) }}</td>
-              <td>{{ entityDisplayName(definition) }}</td>
-              <td>
-                @if (definition.publishedVersionNumber !== null) {
-                  <p-tag severity="success" [value]="'definitions.versionLabel' | translate: { version: definition.publishedVersionNumber }" />
-                } @else {
-                  <p-tag severity="secondary" [value]="'definitions.list.notPublished' | translate" />
-                }
-              </td>
-              <td>{{ 'definitions.versionLabel' | translate: { version: definition.latestVersionNumber } }} — {{ versionStatusLabel(definition.latestVersionStatus) }}</td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="6" class="definition-list__empty">{{ 'definitions.list.empty' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -233,6 +216,25 @@ export class DefinitionListPage {
     this.entityTypes()
       .filter((t) => t.sourceModule === this.sourceModule())
       .map((t) => ({ label: t.displayName, value: t.code })));
+
+  // A plain field would freeze the header text in whatever language was active at construction --
+  // reading currentLang() here re-derives it on every language switch, same as the other option lists.
+  protected readonly columns = computed<DataTableColumn<WorkflowDefinitionSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('definitions.list.code'), alwaysVisible: true },
+      { key: 'name', header: this.translate.instant('definitions.list.name') },
+      { key: 'module', header: this.translate.instant('definitions.list.module'), cell: (row) => this.moduleLabel(row.sourceModule) },
+      { key: 'entity', header: this.translate.instant('definitions.list.entity'), cell: (row) => this.entityDisplayName(row) },
+      { key: 'published', header: this.translate.instant('definitions.list.published'), exportable: false },
+      {
+        key: 'latest',
+        header: this.translate.instant('definitions.list.latest'),
+        cell: (row) =>
+          `${this.translate.instant('definitions.versionLabel', { version: row.latestVersionNumber })} — ${this.versionStatusLabel(row.latestVersionStatus)}`,
+      },
+    ];
+  });
 
   protected get canManage(): boolean {
     return this.permissionService.hasPermission('workflow:definitions:manage');

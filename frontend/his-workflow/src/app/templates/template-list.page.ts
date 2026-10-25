@@ -3,9 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
-  AppShellLayoutComponent, ButtonComponent, InputComponent, PermissionService, ToastService,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  PermissionService, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
@@ -24,7 +24,7 @@ import { TEMPLATE_CHANNELS, TEMPLATE_LOCALES, templateStatusSeverity } from './t
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule,
-    TableModule, TagModule, SelectModule, TextareaModule, WorkflowNavComponent, TranslatePipe,
+    DataTableCellDirective, DataTableComponent, TagModule, SelectModule, TextareaModule, WorkflowNavComponent, TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -33,16 +33,6 @@ import { TEMPLATE_CHANNELS, TEMPLATE_LOCALES, templateStatusSeverity } from './t
       </div>
 
       <div class="template-list">
-        <header class="template-list__header">
-          <h1>{{ 'templates.list.title' | translate }}</h1>
-          @if (canManage) {
-            <gl-button variant="secondary" (click)="creating.set(!creating())">
-              {{ (creating() ? 'templates.list.close' : 'templates.list.newTemplate') | translate }}
-            </gl-button>
-          }
-        </header>
-        <p class="template-list__hint">{{ 'templates.list.hint' | translate }}</p>
-
         @if (creating()) {
           <section class="template-list__create">
             <div class="template-list__create-grid">
@@ -74,41 +64,35 @@ import { TEMPLATE_CHANNELS, TEMPLATE_LOCALES, templateStatusSeverity } from './t
           </section>
         }
 
-        <p-table [value]="templates()" [loading]="loading()" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'templates.fields.code' | translate }}</th>
-              <th>{{ 'templates.fields.channel' | translate }}</th>
-              <th>{{ 'templates.fields.locale' | translate }}</th>
-              <th>{{ 'templates.fields.description' | translate }}</th>
-              <th>{{ 'templates.list.published' | translate }}</th>
-              <th>{{ 'templates.list.latest' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="templates()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'templates.list.title' | translate"
+          [description]="'templates.list.hint' | translate"
+          (rowClick)="open($event)"
+        >
+          @if (canManage) {
+            <gl-button toolbar-actions variant="secondary" (click)="creating.set(!creating())">
+              {{ (creating() ? 'templates.list.close' : 'templates.list.newTemplate') | translate }}
+            </gl-button>
+          }
+          <ng-template glCell="published" let-template>
+            @if (template.publishedVersionNumber !== null) {
+              <p-tag severity="success" [value]="'templates.versionLabel' | translate: { version: template.publishedVersionNumber }" />
+            } @else {
+              <p-tag severity="secondary" [value]="'templates.list.notPublished' | translate" />
+            }
           </ng-template>
-          <ng-template #body let-template>
-            <tr (click)="open(template)" class="template-list__row">
-              <td class="template-list__code">{{ template.code }}</td>
-              <td>{{ 'templates.channel.' + template.channel | translate }}</td>
-              <td>{{ 'templates.locale.' + template.locale | translate }}</td>
-              <td>{{ template.description ?? ('common.none' | translate) }}</td>
-              <td>
-                @if (template.publishedVersionNumber !== null) {
-                  <p-tag severity="success" [value]="'templates.versionLabel' | translate: { version: template.publishedVersionNumber }" />
-                } @else {
-                  <p-tag severity="secondary" [value]="'templates.list.notPublished' | translate" />
-                }
-              </td>
-              <td>
-                {{ 'templates.versionLabel' | translate: { version: template.latestVersionNumber } }}
-                <p-tag [severity]="statusSeverity(template.latestVersionStatus)"
-                  [value]="'templates.status.' + template.latestVersionStatus | translate" />
-              </td>
-            </tr>
+          <ng-template glCell="latest" let-template>
+            {{ 'templates.versionLabel' | translate: { version: template.latestVersionNumber } }}
+            <p-tag [severity]="statusSeverity(template.latestVersionStatus)"
+              [value]="'templates.status.' + template.latestVersionStatus | translate" />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr><td colspan="6" class="template-list__empty">{{ 'templates.list.empty' | translate }}</td></tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -146,6 +130,18 @@ export class TemplateListPage {
   protected readonly localeOptions = computed(() => {
     this.translate.currentLang();
     return TEMPLATE_LOCALES.map((value) => ({ label: this.translate.instant('templates.locale.' + value), value }));
+  });
+
+  protected readonly columns = computed<DataTableColumn<WorkflowTemplateSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('templates.fields.code'), alwaysVisible: true },
+      { key: 'channel', header: this.translate.instant('templates.fields.channel'), cell: (row) => this.translate.instant('templates.channel.' + row.channel) },
+      { key: 'locale', header: this.translate.instant('templates.fields.locale'), cell: (row) => this.translate.instant('templates.locale.' + row.locale) },
+      { key: 'description', header: this.translate.instant('templates.fields.description'), cell: (row) => row.description ?? this.translate.instant('common.none') },
+      { key: 'published', header: this.translate.instant('templates.list.published'), exportable: false },
+      { key: 'latest', header: this.translate.instant('templates.list.latest'), exportable: false },
+    ];
   });
 
   protected get canManage(): boolean {

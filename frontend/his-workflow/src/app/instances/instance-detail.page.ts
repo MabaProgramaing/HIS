@@ -1,16 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
-import { TableModule } from 'primeng/table';
+import {
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, PermissionService, ToastService, type DataTableColumn,
+} from '@greenland/his-shared';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { WorkflowNavComponent } from '../shared/workflow-nav.component';
 import { WorkflowSourceComponent } from '../shared/workflow-source.component';
 import { WorkflowApiService } from '../shared/workflow-api.service';
-import { WorkflowInstanceDetail, WorkflowTimelineEntry } from '../shared/workflow.models';
+import { WorkflowInstanceDetail, WorkflowInstanceTask, WorkflowTimelineEntry } from '../shared/workflow.models';
 
 /** Audit event types (WorkflowAuditEventTypes on the server) that have a label under instanceDetail.events. */
 const LABELLED_EVENT_TYPES = new Set<string>([
@@ -27,9 +28,11 @@ const LABELLED_EVENT_TYPES = new Set<string>([
 @Component({
   selector: 'his-workflow-instance-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // DatePipe is also injected directly for the tasks table's `columns()` cell callback.
+  providers: [DatePipe],
   imports: [
-    AppShellLayoutComponent, ButtonComponent, DatePipe, FormsModule,
-    TableModule, TagModule, TextareaModule, TranslatePipe, WorkflowNavComponent, WorkflowSourceComponent,
+    AppShellLayoutComponent, ButtonComponent, DataTableComponent, DatePipe, FormsModule,
+    TagModule, TextareaModule, TranslatePipe, WorkflowNavComponent, WorkflowSourceComponent,
   ],
   template: `
     <gl-app-shell-layout>
@@ -67,34 +70,13 @@ const LABELLED_EVENT_TYPES = new Set<string>([
           </section>
 
           <section class="instance-detail__section">
-            <h2 class="instance-detail__section-title">{{ 'instanceDetail.tasks.title' | translate }}</h2>
-            <div class="instance-detail__table-scroll">
-            <p-table [value]="instance.tasks">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'instanceDetail.tasks.columns.step' | translate }}</th>
-                  <th>{{ 'instanceDetail.tasks.columns.task' | translate }}</th>
-                  <th>{{ 'instanceDetail.tasks.columns.assignee' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'instanceDetail.tasks.columns.decision' | translate }}</th>
-                  <th>{{ 'instanceDetail.tasks.columns.completed' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-task>
-                <tr>
-                  <td>{{ task.stepKey }}</td>
-                  <td>{{ task.title }}</td>
-                  <td>{{ task.assigneeUsername }}</td>
-                  <td>{{ 'enums.taskStatus.' + task.status | translate }}</td>
-                  <td>{{ task.decision ? ('enums.decision.' + task.decision | translate) : ('common.none' | translate) }}</td>
-                  <td>{{ task.completedAt ? (task.completedAt | date: 'MMM d, HH:mm') : ('common.none' | translate) }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr><td colspan="6" class="instance-detail__empty">{{ 'instanceDetail.tasks.empty' | translate }}</td></tr>
-              </ng-template>
-            </p-table>
-            </div>
+            <gl-data-table
+              [items]="instance.tasks"
+              [columns]="taskColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [title]="'instanceDetail.tasks.title' | translate"
+            />
           </section>
 
           <section class="instance-detail__section">
@@ -141,11 +123,32 @@ export class InstanceDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly permissionService = inject(PermissionService);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
 
   protected readonly instance = signal<WorkflowInstanceDetail | null>(null);
   protected readonly timeline = signal<WorkflowTimelineEntry[]>([]);
   protected readonly cancelReason = signal('');
   protected readonly cancelling = signal(false);
+
+  protected readonly taskColumns = computed<DataTableColumn<WorkflowInstanceTask>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'step', header: this.translate.instant('instanceDetail.tasks.columns.step'), alwaysVisible: true, cell: (row) => row.stepKey },
+      { key: 'task', header: this.translate.instant('instanceDetail.tasks.columns.task'), cell: (row) => row.title },
+      { key: 'assignee', header: this.translate.instant('instanceDetail.tasks.columns.assignee'), cell: (row) => row.assigneeUsername },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant('enums.taskStatus.' + row.status) },
+      {
+        key: 'decision',
+        header: this.translate.instant('instanceDetail.tasks.columns.decision'),
+        cell: (row) => (row.decision ? this.translate.instant('enums.decision.' + row.decision) : this.translate.instant('common.none')),
+      },
+      {
+        key: 'completed',
+        header: this.translate.instant('instanceDetail.tasks.columns.completed'),
+        cell: (row) => (row.completedAt ? (this.datePipe.transform(row.completedAt, 'MMM d, HH:mm') ?? '') : this.translate.instant('common.none')),
+      },
+    ];
+  });
 
   protected get canCancel(): boolean {
     return this.permissionService.hasPermission('workflow:instances:cancel');

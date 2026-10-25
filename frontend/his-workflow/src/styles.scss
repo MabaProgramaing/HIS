@@ -175,10 +175,6 @@ p-table {
   gap: 0.5rem;
 }
 
-.delegations__actions {
-  @include layout.actions-col;
-}
-
 // Detail pages.
 .task-detail,
 .instance-detail,
