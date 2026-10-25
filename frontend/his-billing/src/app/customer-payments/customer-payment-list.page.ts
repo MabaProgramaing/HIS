@@ -2,14 +2,22 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -49,6 +57,8 @@ interface AllocationRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -59,7 +69,6 @@ interface AllocationRow {
     CheckboxModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -285,56 +294,31 @@ interface AllocationRow {
           </p-dialog>
         }
 
-        <p-card [header]="'customerPayments.payments' | translate">
-          @if (payments().length === 0) {
-            <div class="cpay-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'customerPayments.emptyTitle' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'customerPayments.emptySubtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="payments()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'customerPayments.number' | translate }}</th>
-                  <th>{{ 'common.reference' | translate }}</th>
-                  <th>{{ 'common.customer' | translate }}</th>
-                  <th>{{ 'customerPayments.company' | translate }}</th>
-                  <th>{{ 'customerPayments.invoices' | translate }}</th>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'common.amount' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-payment>
-                <tr>
-                  <td class="cpay-page__number">{{ payment.number }}</td>
-                  <td>{{ payment.paymentReference ?? '—' }}</td>
-                  <td>{{ payment.customerCode }} -- {{ payment.customerName }}</td>
-                  <td>{{ companyCode(payment.companyId) }}</td>
-                  <td>{{ invoiceListLabel(payment) || (payment.unappliedAmount > 0 ? ('customerPayments.onAccount' | translate) : '') }}</td>
-                  <td>{{ payment.paymentDate }}</td>
-                  <td>
-                    {{ payment.amount | number: '1.2-2' }} {{ payment.currencyCode ?? baseCurrencyCode() }}
-                    @if (payment.realizedExchangeDifference !== 0) {
-                      <span class="cpay-page__on-account">{{ (payment.realizedExchangeDifference > 0 ? 'customerPayments.fxGain' : 'customerPayments.fxLoss') | translate: { amount: ((payment.realizedExchangeDifference < 0 ? -payment.realizedExchangeDifference : payment.realizedExchangeDifference) | number: '1.2-2'), currency: baseCurrencyCode() } }}</span>
-                    }
-                    @if (payment.unappliedAmount > 0) {
-                      <span class="cpay-page__on-account">{{ 'customerPayments.onAccountAmount' | translate: { amount: (payment.unappliedAmount | number: '1.2-2') } }}</span>
-                    }
-                  </td>
-                  <td><p-tag [severity]="statusSeverity(payment.status)" [value]="('customerPayments.status.' + payment.status) | translate" /></td>
-                  <td>
-                    @if (payment.status === 'Posted') {
-                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel(payment)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="payments()"
+          [columns]="paymentColumns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'customerPayments.payments' | translate"
+          [rowActions]="paymentRowActions()"
+        >
+          <ng-template glCell="customer" let-payment>{{ payment.customerCode }} -- {{ payment.customerName }}</ng-template>
+          <ng-template glCell="invoices" let-payment>
+            {{ invoiceListLabel(payment) || (payment.unappliedAmount > 0 ? ('customerPayments.onAccount' | translate) : '') }}
+          </ng-template>
+          <ng-template glCell="amount" let-payment>
+            {{ payment.amount | number: '1.2-2' }} {{ payment.currencyCode ?? baseCurrencyCode() }}
+            @if (payment.realizedExchangeDifference !== 0) {
+              <span class="cpay-page__on-account">{{ (payment.realizedExchangeDifference > 0 ? 'customerPayments.fxGain' : 'customerPayments.fxLoss') | translate: { amount: ((payment.realizedExchangeDifference < 0 ? -payment.realizedExchangeDifference : payment.realizedExchangeDifference) | number: '1.2-2'), currency: baseCurrencyCode() } }}</span>
+            }
+            @if (payment.unappliedAmount > 0) {
+              <span class="cpay-page__on-account">{{ 'customerPayments.onAccountAmount' | translate: { amount: (payment.unappliedAmount | number: '1.2-2') } }}</span>
+            }
+          </ng-template>
+          <ng-template glCell="status" let-payment>
+            <p-tag [severity]="statusSeverity(payment.status)" [value]="('customerPayments.status.' + payment.status) | translate" />
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -440,6 +424,33 @@ export class CustomerPaymentListPage {
   protected readonly foreignCurrency = computed(() =>
     this.allocationRows().find((r) => r.selected && r.invoice.exchangeRateSource !== null)?.invoice.currencyCode ?? null,
   );
+
+  protected readonly paymentColumns = computed<DataTableColumn<CustomerPayment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('customerPayments.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'reference', header: this.translate.instant('common.reference'), cell: (row) => row.paymentReference ?? '—' },
+      { key: 'customer', header: this.translate.instant('common.customer'), exportable: false },
+      { key: 'company', header: this.translate.instant('customerPayments.company'), cell: (row) => this.companyCode(row.companyId) },
+      { key: 'invoices', header: this.translate.instant('customerPayments.invoices'), exportable: false },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.paymentDate },
+      { key: 'amount', header: this.translate.instant('common.amount'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly paymentRowActions = computed<DataTableRowAction<CustomerPayment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('common.cancel'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Posted',
+        onClick: (row) => this.cancel(row),
+      },
+    ];
+  });
 
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';

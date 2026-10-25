@@ -18,10 +18,6 @@
   @include page.page-subtitle;
 }
 
-.cpay-page__empty {
-  @include page.empty-state;
-}
-
 .cpay-page__form {
   @include layout.form-stack;
 }
@@ -71,12 +67,6 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--gl-color-text);
-}
-
-.cpay-page__number {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--gl-color-text-muted);
 }
 
 .cpay-page__on-account {

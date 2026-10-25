@@ -18,10 +18,6 @@
   @include page.page-subtitle;
 }
 
-.spay-page__empty {
-  @include page.empty-state;
-}
-
 .spay-page__form {
   @include layout.form-stack;
 }
@@ -71,12 +67,6 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--gl-color-text);
-}
-
-.spay-page__number {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--gl-color-text-muted);
 }
 
 .spay-page__on-account {

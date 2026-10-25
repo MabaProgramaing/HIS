@@ -1,14 +1,21 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Currency } from '../currencies/currency.models';
 import { CurrencyService } from '../currencies/currency.service';
@@ -24,8 +31,12 @@ function today(): string {
 @Component({
   selector: 'his-billing-price-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // DecimalPipe is also injected directly for the tiers table's `tierColumns()` cell callback.
+  providers: [DecimalPipe],
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -35,7 +46,6 @@ function today(): string {
     CardModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -46,14 +56,6 @@ function today(): string {
       </div>
 
       <div class="pl-page">
-        <header class="pl-page__header">
-          <div>
-            <h1>{{ 'priceLists.title' | translate }}</h1>
-            <p class="pl-page__subtitle">{{ 'priceLists.subtitle' | translate }}</p>
-          </div>
-          <p-button [label]="'priceLists.newPriceList' | translate" icon="pi pi-plus" (onClick)="createPriceListDialogOpen.set(true)" />
-        </header>
-
         <p-dialog [header]="'priceLists.newPriceList' | translate" [modal]="true" [(visible)]="createPriceListDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <form [formGroup]="createForm" (ngSubmit)="createPriceList()" class="pl-page__form">
             <div class="pl-page__row">
@@ -77,40 +79,22 @@ function today(): string {
           </form>
         </p-dialog>
 
-        <p-card [header]="'priceLists.title' | translate">
-          @if (priceLists().length === 0) {
-            <div class="pl-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-tags" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'priceLists.empty' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'priceLists.emptyHint' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="priceLists()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedPriceList" (onRowSelect)="onSelectPriceList($event.data)">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'common.currency' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-priceList>
-                <tr [pSelectableRow]="priceList">
-                  <td class="pl-page__code">{{ priceList.code }}</td>
-                  <td>{{ priceList.name }}</td>
-                  <td>{{ priceList.currencyCode }}</td>
-                  <td><p-tag [severity]="priceList.isActive ? 'success' : 'danger'" [value]="(priceList.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td>
-                    @if (priceList.isActive) {
-                      <p-button severity="secondary" [text]="true" [label]="'common.deactivate' | translate" (onClick)="toggleActive(priceList)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="priceLists()"
+          [columns]="priceListColumns()"
+          [lazy]="false"
+          [clickableRows]="true"
+          [rowKey]="'id'"
+          [title]="'priceLists.title' | translate"
+          [description]="'priceLists.subtitle' | translate"
+          [rowActions]="priceListRowActions()"
+          (rowClick)="onSelectPriceList($event)"
+        >
+          <p-button toolbar-actions [label]="'priceLists.newPriceList' | translate" icon="pi pi-plus" (onClick)="createPriceListDialogOpen.set(true)" />
+          <ng-template glCell="status" let-priceList>
+            <p-tag [severity]="priceList.isActive ? 'success' : 'danger'" [value]="(priceList.isActive ? 'common.active' : 'common.inactive') | translate" />
+          </ng-template>
+        </gl-data-table>
 
         @if (selectedPriceList() !== null) {
           @if (selectedPriceList()!.isActive) {
@@ -154,35 +138,13 @@ function today(): string {
             </p-dialog>
           }
 
-          <p-card [header]="'priceLists.tiersFor' | translate: { code: selectedPriceList()!.code }">
-            @if (lines().length === 0) {
-              <div class="pl-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-list" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'priceLists.noTiers' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="lines()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'priceLists.item' | translate }}</th>
-                    <th class="pl-page__amount-col">{{ 'priceLists.price' | translate }}</th>
-                    <th class="pl-page__amount-col">{{ 'priceLists.minQty' | translate }}</th>
-                    <th>{{ 'priceLists.effectiveFrom' | translate }}</th>
-                    <th>{{ 'priceLists.effectiveTo' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-line>
-                  <tr>
-                    <td class="pl-page__code">{{ line.itemCode }} -- {{ line.itemName }}</td>
-                    <td class="pl-page__amount-col">{{ line.price | number: '1.2-2' }}</td>
-                    <td class="pl-page__amount-col">{{ line.minimumQuantity | number: '1.0-2' }}</td>
-                    <td>{{ line.effectiveFrom }}</td>
-                    <td>{{ line.effectiveTo || '—' }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="lines()"
+            [columns]="tierColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'priceLists.tiersFor' | translate: { code: selectedPriceList()!.code }"
+          />
 
           <p-card [header]="'priceLists.resolveFor' | translate: { code: selectedPriceList()!.code }">
             <form [formGroup]="resolveForm" (ngSubmit)="resolvePrice()" class="pl-page__form">
@@ -226,6 +188,7 @@ export class PriceListPage {
   private readonly toastService = inject(ToastService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly createPriceListDialogOpen = signal(false);
   protected readonly addLineDialogOpen = signal(false);
@@ -259,6 +222,40 @@ export class PriceListPage {
     asOfDate: [today(), Validators.required],
   });
 
+  protected readonly priceListColumns = computed<DataTableColumn<PriceList>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true },
+      { key: 'name', header: this.translate.instant('common.name') },
+      { key: 'currency', header: this.translate.instant('common.currency'), cell: (row) => row.currencyCode },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly priceListRowActions = computed<DataTableRowAction<PriceList>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'secondary',
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
+  });
+
+  protected readonly tierColumns = computed<DataTableColumn<PriceListLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('priceLists.item'), alwaysVisible: true, cell: (row) => `${row.itemCode} -- ${row.itemName}` },
+      { key: 'price', header: this.translate.instant('priceLists.price'), cell: (row) => this.decimalPipe.transform(row.price, '1.2-2') ?? '' },
+      { key: 'minQty', header: this.translate.instant('priceLists.minQty'), cell: (row) => this.decimalPipe.transform(row.minimumQuantity, '1.0-2') ?? '' },
+      { key: 'effectiveFrom', header: this.translate.instant('priceLists.effectiveFrom'), cell: (row) => row.effectiveFrom },
+      { key: 'effectiveTo', header: this.translate.instant('priceLists.effectiveTo'), cell: (row) => row.effectiveTo || '—' },
+    ];
+  });
+
   constructor() {
     this.loadPriceLists();
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
@@ -269,11 +266,7 @@ export class PriceListPage {
     return item ? `${item.code} -- ${item.name}` : '';
   }
 
-  protected onSelectPriceList(priceList: PriceList | PriceList[] | undefined): void {
-    if (!priceList || Array.isArray(priceList)) {
-      return;
-    }
-
+  protected onSelectPriceList(priceList: PriceList): void {
     this.selectedPriceList.set(priceList);
     this.resolvedPrice.set(null);
     this.loadLines(priceList.id);
