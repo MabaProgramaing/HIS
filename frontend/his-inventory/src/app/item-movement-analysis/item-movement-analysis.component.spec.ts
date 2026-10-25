@@ -1,10 +1,19 @@
 import { TestBed } from '@angular/core/testing';
-import { ToastService } from '@greenland/his-shared';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { GREENLAND_APP_CONFIG, ToastService, type GreenLandAppConfig } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { ItemMovementAnalysis } from '../ledger/ledger.models';
 import { LedgerService } from '../ledger/ledger.service';
 import { ItemMovementAnalysisComponent } from './item-movement-analysis.component';
+
+const testConfig: GreenLandAppConfig = {
+  apiBaseUrl: 'http://localhost:5080/api/v1',
+  shellUrl: 'http://localhost:4200',
+  moduleCode: 'test',
+  production: false,
+};
 
 function analysisFor(itemId: string, monthsAnalyzed = 12): ItemMovementAnalysis {
   return {
@@ -53,9 +62,12 @@ describe('ItemMovementAnalysisComponent', () => {
   function create(itemId = 'item-1') {
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: LedgerService, useValue: ledgerService },
         { provide: ToastService, useValue: toast },
+        { provide: GREENLAND_APP_CONFIG, useValue: testConfig },
       ],
     });
 
@@ -116,9 +128,12 @@ describe('ItemMovementAnalysisComponent', () => {
   it('hands the figures to its host, so a page above it does not fetch them again', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: LedgerService, useValue: ledgerService },
         { provide: ToastService, useValue: toast },
+        { provide: GREENLAND_APP_CONFIG, useValue: testConfig },
       ],
     });
 
