@@ -1,9 +1,24 @@
-import { ChangeDetectionStrategy, Component, type ComponentRef, DestroyRef, type Type, ViewContainerRef, effect, inject, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type ComponentRef, DestroyRef, type Type, ViewContainerRef, effect, inject, input, reflectComponentType, viewChild } from '@angular/core';
 import type { ControlValueAccessor, FormControl } from '@angular/forms';
 import type { Subscription } from 'rxjs';
 import type { FieldDefinition } from '../../../contracts/configuration';
 import type { FieldRegistryEntry } from '../../../contracts/registry';
 import { resolveFieldErrorMessage } from '../../validation/error-mapping';
+
+const errorMessageSupportCache = new WeakMap<Type<unknown>, boolean>();
+
+/** `errorMessage` is this library's OWN field-core convention (`BaseFieldComponent`), not part of `ControlValueAccessor` -- a third-party registered field is never required to have it (architecture: registry extension needs no engine changes, and must not need every field-core convention either). */
+function supportsErrorMessageInput(componentType: Type<unknown>): boolean {
+  const cached = errorMessageSupportCache.get(componentType);
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const supported = !!reflectComponentType(componentType)?.inputs.some((metadata) => metadata.propName === 'errorMessage');
+  errorMessageSupportCache.set(componentType, supported);
+  return supported;
+}
 
 /**
  * Creates ONE field's resolved component imperatively (`ViewContainerRef.createComponent`)
@@ -86,7 +101,9 @@ export class DynamicFieldHostComponent {
   }
 
   private syncErrorMessage(componentRef: ComponentRef<ControlValueAccessor>, control: FormControl, definition: FieldDefinition): void {
-    componentRef.setInput('errorMessage', resolveFieldErrorMessage(control, definition));
+    if (supportsErrorMessageInput(componentRef.componentType)) {
+      componentRef.setInput('errorMessage', resolveFieldErrorMessage(control, definition));
+    }
   }
 
   private unsubscribeAll(): void {
