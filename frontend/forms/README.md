@@ -204,6 +204,64 @@ Phase 6 (verification/packaging):
   collection + a real submission) composing every phase's own piece together, not just in
   isolation.
 
+## Field catalog (post-Phase-6, added while converting the first real screens)
+
+Phase 1-6 shipped with only 2 fields (`text`, `autocomplete`) -- enough to prove the engine, not
+enough to convert a real page. `multi-select` was added while converting the first real consuming
+screen (`/admin/users`'s "create user" form). Before converting more of the system, a system-wide
+survey of every form-control shape actually in use (every `his-*` app + `his-shared`'s own
+wrappers) was run to build out the rest of the catalog data-driven rather than speculatively:
+
+| Type key | Component | PrimeNG control | Survey prevalence |
+|---|---|---|---|
+| `text` | `TextFieldComponent` | `pInputText` (text/email/password) | pervasive |
+| `select` | `SelectFieldComponent` | `p-select` | 237 usages / 85 files -- the single biggest gap closed |
+| `number` | `NumberFieldComponent` | `p-inputnumber` | 150 / 53 -- every numeric field in the system, always this, never a bare `<input type=number>` |
+| `textarea` | `TextareaFieldComponent` | `pTextarea` | 74 / 44 |
+| `checkbox` | `CheckboxFieldComponent` | `p-checkbox` (binary) | real create/edit-form need smaller than raw count suggests (most `p-checkbox` hits are table inline-edit cells, not form fields) |
+| `date` | `DateFieldComponent` | `p-datepicker`, `dataType="string"` | folded into `gl-input`'s date branch, ~35 pages |
+| `multi-select` | `MultiSelectFieldComponent` | `p-multiselect` | 65 / 35 |
+| `autocomplete` | `AutocompleteFieldComponent` | `p-autocomplete` | n/a (searched, not eager) |
+
+**Deliberately NOT built** (survey-driven, not a guess -- see the fork research this was based on):
+- Date **range** (`selectionMode="range"`) -- 1 usage system-wide. A structurally different
+  two-value shape; not worth building for one call site.
+- Radio buttons -- 1 usage. Rating/colorpicker/slider/inputmask/inputotp/editor/chips/knob/
+  treeselect/cascadeselect/selectbutton/listbox -- **zero** usages anywhere in the codebase. Don't
+  build a field type speculatively just because PrimeNG offers the control.
+- A file/attachment field -- `gl-attachments` is a whole sub-resource panel (host-owned HTTP,
+  versioning, a list, 4 outputs), not a single value a `FieldContract` can hold.
+- `gl-autocomplete`'s 21 existing call sites are NOT a drop-in swap for `autocomplete-field`:
+  `gl-autocomplete`'s control value is the whole selected OBJECT, this library's is the selected
+  option's `id` (architecture §7.1, already the more decoupled design) -- migrating those call
+  sites is a per-page adaptation, done during each page's own conversion, not a new field type.
+- A barcode/RFID scan capability (`glScanInput`) is an input-level behavior to possibly bolt onto
+  `text-field` later if a real scanning form shows up, not a field type of its own.
+
+**Real bug found and fixed while wiring the first real screen (`/admin/users`)**:
+`isFormSubmittable`'s `form.markAllAsTouched()` on a submit attempt emits neither `valueChanges`
+nor `statusChanges` -- only a `TouchedChangeEvent` on Angular's own `control.events`. Without
+listening to it, `DynamicFieldHostComponent` never found out a field had been touched, so a field
+that was never individually blurred showed NO error on the very first "Create" click against an
+empty form. Fixed by also subscribing to `control.events` in `wireControlValueAccessor()`. A
+dedicated regression test backs this (`dynamic-field-host.component.spec.ts`).
+
+**A real naming trap, twice now (write it down so a THIRD field doesn't hit it)**: a concrete
+field's own template handler must never be named `onChange` -- `BaseFieldComponent` already owns
+an instance property of that exact name (the CVA callback `registerOnChange` installs), and a
+same-named method on the subclass SILENTLY SHADOWS it. `(onChange)="onChange($event)"` then calls
+the CVA callback directly with the raw PrimeNG event object instead of the intended handler --
+caught by `multi-select-field`'s own test the first time; every field built since
+(`select-field`, `checkbox-field`) uses a distinctly-named handler (`onSelectionChange`,
+`onCheckboxChange`, ...) specifically because of this.
+
+**A recurring test gotcha**: several PrimeNG controls (`AutoComplete`, `MultiSelect`, `Select`,
+`InputNumber`, `Checkbox`, `DatePicker`) sync an externally-bound `[ngModel]` into their own
+internal `modelValue` signal on a MICROTASK, not synchronously within the triggering
+`detectChanges()` call. Any test asserting on `<component>().modelValue()` right after a
+programmatic `FormControl.setValue()` needs `await fixture.whenStable()` first, or it reads
+stale/default data. Caught (again) in `select-field`/`number-field`/`checkbox-field`'s own specs.
+
 ## Running unit tests
 
 Run `nx test forms` to execute the unit tests.
