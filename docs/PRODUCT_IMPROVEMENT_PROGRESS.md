@@ -6,49 +6,13 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
-## 2026-10-26 — Outcome measures: MMSE and Modified Ashworth Scale (DONE)
+## 2026-10-26 — Physiotherapy assessment and MMSE / Modified Ashworth reverted (on request)
 
-* **Added** to the fixed outcome instruments, from the therapists' images.
-  * **MMSE:** 11 items, each with the form's instructions as the therapist's explanation and scored 0 to the
-    item's points, out of 30 in total.
-    * Bands: ≤9 severe, 10–17 moderate, 18–23 mild, 24–30 normal cognition.
-    * It is marked licensed (PAR copyright), like FIM, so it starts switched off. An admin turns it on in
-      Outcome instruments.
-  * **Modified Ashworth Scale:** one grade 0, 1, 1+, 2, 3, 4 with the image's descriptions. "1+" is stored as
-    1.5 and shown as "1+". The grade's description is the interpretation, and the muscle tested goes in the
-    notes.
-* **Barthel** was already entered exactly as the image: same items, scores and the five dependency bands.
-  Nothing changed.
-
-## 2026-10-26 — New Visit step 3 becomes the physiotherapy assessment (VERIFIED)
-
-* **What changed:** New Visit's Examination step now holds the 13-section physiotherapy assessment from the
-  hospital's form, in its order.
-  * 1 Subjective Examination: the old "وصف الإصابة" heading is gone, and Chief Complaint moved in unchanged.
-    It has 1.1 Present History and 1.2 Pain Assessment, with the SOCRATE tool and "Not applicable".
-  * 2–7: past, family, personal, medical, social and functional history.
-  * 8: Objective Examination, 8.1–8.17.
-  * 9–13: Summary, ICF, Goals, Treatment plan, Home programme.
-* **Replaced:** the old injury fields (body-map region, injury type, pain level, swelling, ROM, description).
-  Findings already saved stay on the chart's body map.
-* **Pain sites:** circles on the document's anterior, posterior and lateral body diagram. They are resizable,
-  draggable and multiple, and each opens a "Pain n" group (all properties except Radiation and Associated
-  symptoms).
-* **Storage:** `emr.PhysiotherapyAssessments`, one per visit, a validated `jsonb` document
-  (`POST /emr/physiotherapy-assessments`, `GET .../encounter/{id}`). It is recorded under the
-  `emr:anatomical-findings:*` grants of the step it replaces.
-* **From the source document:**
-  * The body diagram is split into its anterior, posterior and lateral views
-    (`his-emr/public/physio/body-*.png`).
-  * The VAS/NPRS image is shown under Severity.
-  * NPRS → VAS level comes from the document's VAS line: seven labels on seven evenly spaced marks from 0 to 10.
-    A number takes the label of the nearest mark (0 NIL, 1–2 VERY MILD, 3–4 MILD, 5 MODERATE, 6–7 SEVERE,
-    8–9 VERY SEVERE, 10 INTOLERABLE).
-* **Verified** against the local stack (Postgres, API, EMR dev server, headless Chromium):
-  * the three views load, and circles place, resize and drag, opening "Pain 1 / Pain 2";
-  * a morning NPRS of 6 reads SEVERE;
-  * the API saves and reads back, returns 400 on an out-of-range circle, and 409 on a second assessment for the
-    same visit.
+* **Reverted on request:** #201 (New Visit step 3 as the physiotherapy assessment) and #203 (its source images,
+  MMSE and Modified Ashworth). New Visit's injury step is back as it was, and the outcome instruments are back to
+  FIM, Berg, Barthel and TUG.
+* **Database:** `PhysiotherapyAssessments` had already been applied, so it stays and
+  `RemovePhysiotherapyAssessments` drops the table. Its Down recreates the table.
 
 ## 2026-10-25 — Billing patient charge bridge (#144) ported onto main
 

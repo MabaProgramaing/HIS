@@ -110,50 +110,6 @@ public class OutcomeInstrumentTests
     }
 
     [Fact]
-    public void Mmse_ItemsAddUpTo30_AndItIsLicensed()
-    {
-        var mmse = OutcomeInstruments.MmseInstrument;
-        var max = OutcomeInstruments.Score(mmse, All(mmse, i => i.Options.Max(o => o.Value)), null);
-
-        Assert.Equal(11, mmse.Items().Count());
-        Assert.Equal(30, max.Total);
-        Assert.Equal("NORMAL-COGNITION", max.Band?.Code);
-        Assert.Equal([0m, 1, 2, 3], mmse.Items().Single(i => i.Code == "REGISTRATION").Options.Select(o => o.Value));
-        Assert.False(mmse.DefaultActive);
-    }
-
-    [Theory]
-    [InlineData(0, "SEVERE-COGNITIVE")]
-    [InlineData(9, "SEVERE-COGNITIVE")]
-    [InlineData(10, "MODERATE-COGNITIVE")]
-    [InlineData(17, "MODERATE-COGNITIVE")]
-    [InlineData(18, "MILD-COGNITIVE")]
-    [InlineData(23, "MILD-COGNITIVE")]
-    [InlineData(24, "NORMAL-COGNITION")]
-    [InlineData(30, "NORMAL-COGNITION")]
-    public void Mmse_Bands(int total, string band)
-    {
-        Assert.Equal(band, OutcomeInstruments.MmseInstrument.BandFor(total)?.Code);
-    }
-
-    [Theory]
-    [InlineData("0", "MAS-0", "0")]
-    [InlineData("1", "MAS-1", "1")]
-    [InlineData("1.5", "MAS-1PLUS", "1+")]
-    [InlineData("2", "MAS-2", "2")]
-    [InlineData("3", "MAS-3", "3")]
-    [InlineData("4", "MAS-4", "4")]
-    public void ModifiedAshworth_TheGradeIsTheResult_AndItsDescriptionTheInterpretation(string grade, string band, string label)
-    {
-        var mas = OutcomeInstruments.ModifiedAshworthInstrument;
-        var result = OutcomeInstruments.Score(mas, All(mas, _ => decimal.Parse(grade, System.Globalization.CultureInfo.InvariantCulture)), null);
-
-        Assert.Equal(band, result.Band?.Code);
-        Assert.Equal(label, result.Band?.RangeLabel);
-        Assert.Throws<ArgumentException>(() => OutcomeInstruments.Score(mas, All(mas, _ => 2.5m), null));
-    }
-
-    [Fact]
     public void Tug_IsTheMeanOfTheTrials_WithTheWalkingAid_AndTwelveSecondsIsTheFallRiskCutOff()
     {
         var tug = OutcomeInstruments.TugInstrument;
