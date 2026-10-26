@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -24,7 +26,7 @@ import { SalaryStructuresService } from './salary-structures.service';
     ButtonComponent,
     DataTableComponent,
     InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     SelectModule,
     HrNavComponent,
@@ -63,25 +65,10 @@ import { SalaryStructuresService } from './salary-structures.service';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'salaryStructures.newBand' | translate }}</h2>
 
-              <form [formGroup]="bandForm" (ngSubmit)="createBand()" class="master-data-page__form">
-                <label class="master-data-page__field" for="band-facility">
-                  {{ 'salaryStructures.facilityBlankAllFacilities' | translate }}
-                  <p-select
-                    inputId="band-facility"
-                    formControlName="facilityId"
-                    [options]="facilities()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'salaryStructures.allFacilities' | translate"
-                    [showClear]="true"
-                    fluid
-                  />
-                </label>
-                <gl-input [label]="'salaryStructures.minSalary' | translate" type="number" formControlName="minSalary" [required]="true" />
-                <gl-input [label]="'salaryStructures.midSalary' | translate" type="number" formControlName="midSalary" [required]="true" />
-                <gl-input [label]="'salaryStructures.maxSalary' | translate" type="number" formControlName="maxSalary" [required]="true" />
+              <form (ngSubmit)="createBand()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="bandDefinition()" [form]="bandForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingBand()" [disabled]="bandForm.invalid" (pressed)="createBand()">{{ 'salaryStructures.addBand' | translate }}</gl-button>
+                  <gl-button [loading]="creatingBand()" [disabled]="!bandFormState.valid()" (pressed)="createBand()">{{ 'salaryStructures.addBand' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -106,11 +93,10 @@ import { SalaryStructuresService } from './salary-structures.service';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'salaryStructures.newStep' | translate }}</h2>
 
-              <form [formGroup]="stepForm" (ngSubmit)="createStep()" class="master-data-page__form">
-                <gl-input [label]="'salaryStructures.stepNumber' | translate" type="number" formControlName="stepNumber" [required]="true" />
-                <gl-input [label]="'salaryStructures.amount' | translate" type="number" formControlName="amount" [required]="true" />
+              <form (ngSubmit)="createStep()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="stepDefinition()" [form]="stepForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingStep()" [disabled]="stepForm.invalid" (pressed)="createStep()">{{ 'salaryStructures.addStep' | translate }}</gl-button>
+                  <gl-button [loading]="creatingStep()" [disabled]="!stepFormState.valid()" (pressed)="createStep()">{{ 'salaryStructures.addStep' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -179,12 +165,12 @@ export class SalaryStructuresPage {
   private readonly facilityService = inject(FacilityService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly jobGrades = signal<JobGrade[]>([]);
   protected readonly jobGradeOptions = computed(() => this.jobGrades().map((g) => ({ label: `${g.code} — ${g.name}`, value: g.id })));
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly bands = signal<SalaryBand[]>([]);
@@ -235,19 +221,49 @@ export class SalaryStructuresPage {
   protected selectedEmployeeIdInput: string | null = null;
   protected newContractNumberInput = '';
 
-  protected readonly bandForm = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null],
-    minSalary: [0, Validators.required],
-    midSalary: [0, Validators.required],
-    maxSalary: [0, Validators.required],
+  private static readonly BAND_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'minSalary', fieldType: 'number', required: true },
+    { key: 'midSalary', fieldType: 'number', required: true },
+    { key: 'maxSalary', fieldType: 'number', required: true },
+  ];
+  private static readonly STEP_FIELDS: readonly FieldDefinition[] = [
+    { key: 'stepNumber', fieldType: 'number', required: true },
+    { key: 'amount', fieldType: 'number', required: true },
+  ];
+
+  protected readonly bandForm = buildFormGroup({ id: 'salary-band', fields: SalaryStructuresPage.BAND_FIELDS }, { minSalary: 0, midSalary: 0, maxSalary: 0 });
+  protected readonly bandFormState = trackFormInstanceState(this.bandForm);
+
+  protected readonly bandDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'salary-band',
+      fields: [
+        { ...SalaryStructuresPage.BAND_FIELDS[0], label: this.translate.instant('salaryStructures.facilityBlankAllFacilities'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('salaryStructures.allFacilities') } },
+        { ...SalaryStructuresPage.BAND_FIELDS[1], label: this.translate.instant('salaryStructures.minSalary') },
+        { ...SalaryStructuresPage.BAND_FIELDS[2], label: this.translate.instant('salaryStructures.midSalary') },
+        { ...SalaryStructuresPage.BAND_FIELDS[3], label: this.translate.instant('salaryStructures.maxSalary') },
+      ],
+    };
   });
 
-  protected readonly stepForm = this.formBuilder.nonNullable.group({
-    stepNumber: [1, Validators.required],
-    amount: [0, Validators.required],
+  protected readonly stepForm = buildFormGroup({ id: 'salary-step', fields: SalaryStructuresPage.STEP_FIELDS }, { stepNumber: 1, amount: 0 });
+  protected readonly stepFormState = trackFormInstanceState(this.stepForm);
+
+  protected readonly stepDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'salary-step',
+      fields: [
+        { ...SalaryStructuresPage.STEP_FIELDS[0], label: this.translate.instant('salaryStructures.stepNumber') },
+        { ...SalaryStructuresPage.STEP_FIELDS[1], label: this.translate.instant('salaryStructures.amount') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.jobMasterDataService.listJobGrades(false).subscribe((grades) => this.jobGrades.set([...grades]));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
