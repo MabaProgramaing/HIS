@@ -1,7 +1,16 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -9,12 +18,11 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BankAccount } from '../bank-accounts/bank-account.models';
 import { BankAccountService } from '../bank-accounts/bank-account.service';
 import { BillingNavComponent } from '../shared/billing-nav.component';
-import { BankReconciliation, BankReconciliationSummary } from './bank-reconciliation.models';
+import { BankReconciliation, BankReconciliationSummary, BankStatementLine, UnmatchedBankTransaction } from './bank-reconciliation.models';
 import { BankReconciliationService } from './bank-reconciliation.service';
 
 function today(): string {
@@ -37,8 +45,11 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 @Component({
   selector: 'his-billing-bank-reconciliation-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DecimalPipe],
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -49,7 +60,6 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
     InputTextModule,
     MultiSelectModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -100,32 +110,19 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
             </form>
           </p-dialog>
 
-          <p-card [header]="'bankReconciliations.sessions' | translate">
-            @if (reconciliations().length === 0) {
-              <div class="brec-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'bankReconciliations.emptySessions.title' | translate }}</p>
-                <p class="billing-empty__subtitle">{{ 'bankReconciliations.emptySessions.subtitle' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="reconciliations()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedSummary" (onRowSelect)="onSelectReconciliation($event.data)">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'bankReconciliations.statementDate' | translate }}</th>
-                    <th>{{ 'bankReconciliations.endingBalance' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-row>
-                  <tr [pSelectableRow]="row">
-                    <td>{{ row.statementDate }}</td>
-                    <td>{{ row.statementEndingBalance | number: '1.2-2' }}</td>
-                    <td><p-tag [severity]="row.status === 'Completed' ? 'success' : 'info'" [value]="('bankReconciliations.status.' + row.status) | translate" /></td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="reconciliations()"
+            [columns]="sessionColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'bankReconciliations.sessions' | translate"
+            [clickableRows]="true"
+            (rowClick)="onSelectReconciliation($event)"
+          >
+            <ng-template glCell="status" let-row>
+              <p-tag [severity]="row.status === 'Completed' ? 'success' : 'info'" [value]="('bankReconciliations.status.' + row.status) | translate" />
+            </ng-template>
+          </gl-data-table>
         }
 
         @if (reconciliation() !== null) {
@@ -195,96 +192,52 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
             </p-card>
           }
 
-          <p-card [header]="'bankReconciliations.statementLines' | translate">
-            @if (reconciliation()!.statementLines.length === 0) {
-              <div class="brec-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'bankReconciliations.emptyLines.title' | translate }}</p>
-                <p class="billing-empty__subtitle">{{ 'bankReconciliations.emptyLines.subtitle' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="reconciliation()!.statementLines" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.date' | translate }}</th>
-                    <th>{{ 'common.description' | translate }}</th>
-                    <th class="brec-page__amount-col">{{ 'common.amount' | translate }}</th>
-                    <th>{{ 'bankReconciliations.matchedTransaction' | translate }}</th>
-                    <th></th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-line>
-                  <tr>
-                    <td>{{ line.transactionDate }}</td>
-                    <td>{{ line.description || '—' }}</td>
-                    <td class="brec-page__amount-col">{{ line.amount | number: '1.2-2' }}</td>
-                    <td>
-                      @if (line.matches.length > 0) {
-                        <div class="brec-page__matches">
-                          @for (m of line.matches; track m.bankTransactionId) {
-                            <p-tag severity="success" [value]="m.number + ' (' + (('bankAccounts.txType.' + m.type) | translate) + ')'" />
-                          }
-                        </div>
-                      } @else if (reconciliation()!.status === 'InProgress') {
-                        <div class="brec-page__match-picker">
-                          <p-multiselect
-                            [options]="reconciliation()!.unmatchedTransactions"
-                            optionLabel="number"
-                            optionValue="id"
-                            display="chip"
-                            [filter]="true"
-                            [placeholder]="'bankReconciliations.selectToMatch' | translate"
-                            [ngModel]="selectedForLine(line.id)"
-                            (ngModelChange)="setSelectionForLine(line.id, $event)"
-                            [ngModelOptions]="{ standalone: true }"
-                          >
-                            <ng-template #item let-option>{{ option.number }} -- {{ ('bankAccounts.txType.' + option.type) | translate }} ({{ option.amount | number: '1.2-2' }})</ng-template>
-                          </p-multiselect>
-                          <p-button [text]="true" [label]="'bankReconciliations.match' | translate" [disabled]="selectedForLine(line.id).length === 0" (onClick)="match(line.id)" />
-                        </div>
-                      } @else {
-                        <span>—</span>
-                      }
-                    </td>
-                    <td>
-                      @if (line.matches.length > 0 && reconciliation()!.status === 'InProgress') {
-                        <p-button severity="secondary" [text]="true" [label]="'bankReconciliations.unmatch' | translate" (onClick)="unmatch(line.id)" />
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="reconciliation()!.statementLines"
+            [columns]="statementLineColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'bankReconciliations.statementLines' | translate"
+            [rowActions]="statementLineRowActions()"
+          >
+            <ng-template glCell="matchedTransaction" let-line>
+              @if (line.matches.length > 0) {
+                <div class="brec-page__matches">
+                  @for (m of line.matches; track m.bankTransactionId) {
+                    <p-tag severity="success" [value]="m.number + ' (' + (('bankAccounts.txType.' + m.type) | translate) + ')'" />
+                  }
+                </div>
+              } @else if (reconciliation()!.status === 'InProgress') {
+                <div class="brec-page__match-picker">
+                  <p-multiselect
+                    [options]="reconciliation()!.unmatchedTransactions"
+                    optionLabel="number"
+                    optionValue="id"
+                    display="chip"
+                    [filter]="true"
+                    [placeholder]="'bankReconciliations.selectToMatch' | translate"
+                    [ngModel]="selectedForLine(line.id)"
+                    (ngModelChange)="setSelectionForLine(line.id, $event)"
+                    [ngModelOptions]="{ standalone: true }"
+                  >
+                    <ng-template #item let-option>{{ option.number }} -- {{ ('bankAccounts.txType.' + option.type) | translate }} ({{ option.amount | number: '1.2-2' }})</ng-template>
+                  </p-multiselect>
+                  <p-button [text]="true" [label]="'bankReconciliations.match' | translate" [disabled]="selectedForLine(line.id).length === 0" (onClick)="match(line.id)" />
+                </div>
+              } @else {
+                <span>—</span>
+              }
+            </ng-template>
+          </gl-data-table>
 
-          <p-card [header]="'bankReconciliations.outstanding' | translate">
-            <p class="brec-page__subtitle">{{ 'bankReconciliations.outstandingHint' | translate }}</p>
-            @if (reconciliation()!.unmatchedTransactions.length === 0) {
-              <div class="brec-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-check" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'bankReconciliations.nothingOutstanding' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="reconciliation()!.unmatchedTransactions" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'bankReconciliations.number' | translate }}</th>
-                    <th>{{ 'common.date' | translate }}</th>
-                    <th>{{ 'common.type' | translate }}</th>
-                    <th class="brec-page__amount-col">{{ 'common.amount' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-tx>
-                  <tr>
-                    <td class="brec-page__code">{{ tx.number }}</td>
-                    <td>{{ tx.transactionDate }}</td>
-                    <td>{{ ('bankAccounts.txType.' + tx.type) | translate }}</td>
-                    <td class="brec-page__amount-col">{{ tx.amount | number: '1.2-2' }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="reconciliation()!.unmatchedTransactions"
+            [columns]="unmatchedColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [title]="'bankReconciliations.outstanding' | translate"
+            [description]="'bankReconciliations.outstandingHint' | translate"
+          />
         }
       </div>
     </gl-app-shell-layout>
@@ -298,6 +251,7 @@ export class BankReconciliationPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly createReconciliationDialogOpen = signal(false);
   protected readonly addLineDialogOpen = signal(false);
@@ -332,6 +286,48 @@ export class BankReconciliationPage {
     return bankAccount ? `${bankAccount.code} -- ${bankAccount.name}` : '';
   }
 
+  protected readonly sessionColumns = computed<DataTableColumn<BankReconciliationSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'statementDate', header: this.translate.instant('bankReconciliations.statementDate'), alwaysVisible: true, cell: (row) => row.statementDate },
+      { key: 'endingBalance', header: this.translate.instant('bankReconciliations.endingBalance'), cell: (row) => this.decimalPipe.transform(row.statementEndingBalance, '1.2-2') ?? '' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly statementLineColumns = computed<DataTableColumn<BankStatementLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'date', header: this.translate.instant('common.date'), alwaysVisible: true, cell: (row) => row.transactionDate },
+      { key: 'description', header: this.translate.instant('common.description'), cell: (row) => row.description || '—' },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => this.decimalPipe.transform(row.amount, '1.2-2') ?? '' },
+      { key: 'matchedTransaction', header: this.translate.instant('bankReconciliations.matchedTransaction'), exportable: false },
+    ];
+  });
+
+  protected readonly statementLineRowActions = computed<DataTableRowAction<BankStatementLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('bankReconciliations.unmatch'),
+        severity: 'secondary',
+        visible: (row) => row.matches.length > 0 && this.reconciliation()?.status === 'InProgress',
+        onClick: (row) => this.unmatch(row.id),
+      },
+    ];
+  });
+
+  protected readonly unmatchedColumns = computed<DataTableColumn<UnmatchedBankTransaction>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('bankReconciliations.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.transactionDate },
+      { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.translate.instant('bankAccounts.txType.' + row.type) },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => this.decimalPipe.transform(row.amount, '1.2-2') ?? '' },
+    ];
+  });
+
   protected onSelectBankAccount(bankAccountId: string | null): void {
     this.selectedBankAccountId.set(bankAccountId);
     this.selectedSummary.set(null);
@@ -344,11 +340,7 @@ export class BankReconciliationPage {
     }
   }
 
-  protected onSelectReconciliation(summary: BankReconciliationSummary | BankReconciliationSummary[] | undefined): void {
-    if (!summary || Array.isArray(summary)) {
-      return;
-    }
-
+  protected onSelectReconciliation(summary: BankReconciliationSummary): void {
     this.selectedSummary.set(summary);
     this.loadReconciliation(summary.id);
   }

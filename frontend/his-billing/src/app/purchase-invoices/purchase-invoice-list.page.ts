@@ -2,14 +2,26 @@ import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService, type AppError, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableExpansionDirective,
+  InputComponent,
+  SelectComponent,
+  ToastService,
+  type AppError,
+  type DataTableColumn,
+  type DataTableRowAction,
+  localDateKey,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -57,8 +69,12 @@ function today(): string {
 @Component({
   selector: 'his-billing-purchase-invoice-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DecimalPipe],
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableExpansionDirective,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -71,7 +87,6 @@ function today(): string {
     CardModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -209,164 +224,103 @@ function today(): string {
           </p-card>
         }
 
-        <p-card [header]="'purchaseInvoices.invoices' | translate">
-          @if (invoices().length === 0) {
-            <div class="pinv-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'purchaseInvoices.empty' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'purchaseInvoices.emptyHint' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="invoices()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
+        <gl-data-table
+          [items]="invoices()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [expandable]="true"
+          [title]="'purchaseInvoices.invoices' | translate"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glCell="status" let-invoice>
+            <p-tag [severity]="statusSeverity(invoice.status)" [value]="('purchaseInvoices.status.' + invoice.status) | translate" />
+          </ng-template>
+          <ng-template glCell="goodsReceipt" let-invoice>
+            @if (invoice.purchaseInvoiceReferenceId) {
+              <p-tag severity="info" [value]="'purchaseInvoices.linked' | translate" />
+            } @else if (invoice.landedCostAllocationId) {
+              <p-tag severity="info" [value]="'purchaseInvoices.landedCost' | translate" [title]="'purchaseInvoices.landedCostTooltip' | translate" />
+            } @else if (invoice.status === 'Draft') {
+              <div class="pinv-page__goods-receipt-link">
+                <p-select
+                  [options]="unlinkedGoodsReceipts()"
+                  optionLabel="supplierInvoiceNumber"
+                  optionValue="id"
+                  [placeholder]="'purchaseInvoices.selectGoodsReceipt' | translate"
+                  [ngModel]="selectedReferenceIdFor(invoice.id)"
+                  (ngModelChange)="setReferenceSelection(invoice.id, $event)"
+                  [ngModelOptions]="{ standalone: true }"
+                >
+                  <ng-template #item let-option>{{ referenceLabel(option) }}</ng-template>
+                </p-select>
+                <p-button
+                  [text]="true"
+                  [label]="'purchaseInvoices.link' | translate"
+                  [disabled]="!selectedReferenceIdFor(invoice.id)"
+                  (onClick)="linkGoodsReceipt(invoice)"
+                />
+                <p-button
+                  [text]="true"
+                  severity="secondary"
+                  [label]="'purchaseInvoices.linkLandedCost' | translate"
+                  [title]="'purchaseInvoices.linkLandedCostTooltip' | translate"
+                  (onClick)="linkLandedCost(invoice)"
+                />
+              </div>
+            } @else {
+              <span>—</span>
+            }
+          </ng-template>
+          <ng-template glCell="match" let-invoice>
+            @if (invoice.matchOutcome === 'NotApplicable') {
+              <span>—</span>
+            } @else {
+              <p-tag
+                [severity]="matchSeverity(invoice.matchOutcome)"
+                [value]="('purchaseInvoices.matchOutcome.' + invoice.matchOutcome) | translate"
+                [title]="matchTooltip(invoice)"
+              />
+            }
+          </ng-template>
+          <ng-template glExpansion let-invoice>
+            <table class="pinv-page__lines">
+              <thead>
                 <tr>
-                  <th class="pinv-page__toggle-col"><span class="pinv-page__sr-only">{{ 'purchaseInvoices.col.lines' | translate }}</span></th>
-                  <th>{{ 'purchaseInvoices.col.number' | translate }}</th>
-                  <th>{{ 'purchaseInvoices.col.supplierInvNo' | translate }}</th>
-                  <th>{{ 'common.supplier' | translate }}</th>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'purchaseInvoices.company' | translate }}</th>
-                  <th>{{ 'common.currency' | translate }}</th>
+                  <th>#</th>
+                  <th>{{ 'purchaseInvoices.col.itemDescription' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.col.qty' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.col.unitPrice' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.col.discount' | translate }}</th>
                   <th>{{ 'purchaseInvoices.col.net' | translate }}</th>
+                  <th>{{ 'common.account' | translate }}</th>
                   <th>{{ 'purchaseInvoices.col.tax' | translate }}</th>
-                  <th>{{ 'common.total' | translate }}</th>
-                  <th>{{ 'common.balance' | translate }}</th>
-                  <th>{{ 'purchaseInvoices.col.baseBalance' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'purchaseInvoices.col.goodsReceipt' | translate }}</th>
-                  <th>{{ 'purchaseInvoices.col.match' | translate }}</th>
-                  <th class="pinv-page__actions-col">{{ 'common.actions' | translate }}</th>
+                  <th>{{ 'purchaseInvoices.col.lineTotal' | translate }}</th>
                 </tr>
-              </ng-template>
-              <ng-template #body let-invoice let-expanded="expanded">
-                <tr>
-                  <td class="pinv-page__toggle-col">
-                    <p-button type="button" [pRowToggler]="invoice" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="(expanded ? 'purchaseInvoices.hideLinesOf' : 'purchaseInvoices.showLinesOf') | translate: { number: invoice.number }" />
-                  </td>
-                  <td class="pinv-page__number">{{ invoice.number }}</td>
-                  <td>{{ invoice.supplierInvoiceNumber ?? '—' }}</td>
-                  <td>{{ invoice.supplierCode }} -- {{ invoice.supplierName }}</td>
-                  <td>{{ invoice.invoiceDate }}</td>
-                  <td>{{ companyCode(invoice.companyId) }}</td>
-                  <td>{{ currencyLabel(invoice) }}</td>
-                  <td>{{ invoice.subtotal - invoice.discountTotal | number: '1.2-2' }}</td>
-                  <td>{{ invoice.taxTotal | number: '1.2-2' }}</td>
-                  <td>{{ invoice.amount | number: '1.2-2' }}</td>
-                  <td>{{ invoice.balance | number: '1.2-2' }}</td>
-                  <td>{{ invoice.baseBalance === null ? '--' : (invoice.baseBalance | number: '1.2-2') }}</td>
-                  <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="('purchaseInvoices.status.' + invoice.status) | translate" /></td>
-                  <td>
-                    @if (invoice.purchaseInvoiceReferenceId) {
-                      <p-tag severity="info" [value]="'purchaseInvoices.linked' | translate" />
-                    } @else if (invoice.landedCostAllocationId) {
-                      <p-tag severity="info" [value]="'purchaseInvoices.landedCost' | translate" [title]="'purchaseInvoices.landedCostTooltip' | translate" />
-                    } @else if (invoice.status === 'Draft') {
-                      <div class="pinv-page__goods-receipt-link">
-                        <p-select
-                          [options]="unlinkedGoodsReceipts()"
-                          optionLabel="supplierInvoiceNumber"
-                          optionValue="id"
-                          [placeholder]="'purchaseInvoices.selectGoodsReceipt' | translate"
-                          [ngModel]="selectedReferenceIdFor(invoice.id)"
-                          (ngModelChange)="setReferenceSelection(invoice.id, $event)"
-                          [ngModelOptions]="{ standalone: true }"
-                        >
-                          <ng-template #item let-option>{{ referenceLabel(option) }}</ng-template>
-                        </p-select>
-                        <p-button
-                          [text]="true"
-                          [label]="'purchaseInvoices.link' | translate"
-                          [disabled]="!selectedReferenceIdFor(invoice.id)"
-                          (onClick)="linkGoodsReceipt(invoice)"
-                        />
-                        <p-button
-                          [text]="true"
-                          severity="secondary"
-                          [label]="'purchaseInvoices.linkLandedCost' | translate"
-                          [title]="'purchaseInvoices.linkLandedCostTooltip' | translate"
-                          (onClick)="linkLandedCost(invoice)"
-                        />
-                      </div>
-                    } @else {
-                      <span>—</span>
-                    }
-                  </td>
-                  <td>
-                    @if (invoice.matchOutcome === 'NotApplicable') {
-                      <span>—</span>
-                    } @else {
-                      <p-tag
-                        [severity]="matchSeverity(invoice.matchOutcome)"
-                        [value]="('purchaseInvoices.matchOutcome.' + invoice.matchOutcome) | translate"
-                        [title]="matchTooltip(invoice)"
-                      />
-                    }
-                  </td>
-                  <td class="pinv-page__actions-col">
-                    @if (invoice.status === 'Draft') {
-                      @if (invoice.matchOutcome === 'Variance') {
-                        <p-button severity="warn" [text]="true" [label]="'purchaseInvoices.overrideMatch' | translate" (onClick)="openOverride(invoice)" />
+              </thead>
+              <tbody>
+                @for (line of invoice.lines; track line.id) {
+                  <tr>
+                    <td>{{ line.lineNumber }}</td>
+                    <td>{{ lineLabel(line) }}</td>
+                    <td>{{ line.quantity | number: '1.0-4' }}</td>
+                    <td>{{ line.unitPrice | number: '1.2-4' }}</td>
+                    <td>
+                      {{ line.discountAmount | number: '1.2-2' }}
+                      @if (line.discountAmount > 0) {
+                        <small class="pinv-page__discount-source">{{ discountLabel(line) }}</small>
                       }
-                      <p-button
-                        severity="secondary"
-                        [text]="true"
-                        [label]="'common.post' | translate"
-                        [disabled]="invoice.matchOutcome === 'Variance'"
-                        [title]="invoice.matchOutcome === 'Variance' ? ('purchaseInvoices.resolveVarianceFirst' | translate) : ''"
-                        (onClick)="post(invoice)"
-                      />
-                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelInvoice(invoice)" />
-                    }
-                    @if (invoice.status === 'Posted') {
-                      <p-button severity="danger" [text]="true" [label]="'common.void' | translate" (onClick)="voidInvoice(invoice)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #expandedrow let-invoice>
-                <tr>
-                  <td colspan="16">
-                    <table class="pinv-page__lines">
-                      <thead>
-                        <tr>
-                          <th>#</th>
-                          <th>{{ 'purchaseInvoices.col.itemDescription' | translate }}</th>
-                          <th>{{ 'purchaseInvoices.col.qty' | translate }}</th>
-                          <th>{{ 'purchaseInvoices.col.unitPrice' | translate }}</th>
-                          <th>{{ 'purchaseInvoices.col.discount' | translate }}</th>
-                          <th>{{ 'purchaseInvoices.col.net' | translate }}</th>
-                          <th>{{ 'common.account' | translate }}</th>
-                          <th>{{ 'purchaseInvoices.col.tax' | translate }}</th>
-                          <th>{{ 'purchaseInvoices.col.lineTotal' | translate }}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (line of invoice.lines; track line.id) {
-                          <tr>
-                            <td>{{ line.lineNumber }}</td>
-                            <td>{{ lineLabel(line) }}</td>
-                            <td>{{ line.quantity | number: '1.0-4' }}</td>
-                            <td>{{ line.unitPrice | number: '1.2-4' }}</td>
-                            <td>
-                              {{ line.discountAmount | number: '1.2-2' }}
-                              @if (line.discountAmount > 0) {
-                                <small class="pinv-page__discount-source">{{ discountLabel(line) }}</small>
-                              }
-                            </td>
-                            <td>{{ line.netAmount | number: '1.2-2' }}</td>
-                            <td>{{ accountCode(line.expenseAccountId) }}</td>
-                            <td>{{ taxLabel(line.taxCodeId, line.taxGroupId) }} {{ line.taxAmount | number: '1.2-2' }}</td>
-                            <td>{{ line.lineTotal | number: '1.2-2' }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+                    </td>
+                    <td>{{ line.netAmount | number: '1.2-2' }}</td>
+                    <td>{{ accountCode(line.expenseAccountId) }}</td>
+                    <td>{{ taxLabel(line.taxCodeId, line.taxGroupId) }} {{ line.taxAmount | number: '1.2-2' }}</td>
+                    <td>{{ line.lineTotal | number: '1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </ng-template>
+        </gl-data-table>
       </div>
 
       <p-dialog
@@ -415,6 +369,7 @@ export class PurchaseInvoiceListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly invoices = signal<PurchaseInvoice[]>([]);
   protected readonly suppliers = signal<Supplier[]>([]);
@@ -459,6 +414,53 @@ export class PurchaseInvoiceListPage {
   protected readonly debitableInvoices = computed(() =>
     this.invoices().filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid'),
   );
+
+  protected readonly columns = computed<DataTableColumn<PurchaseInvoice>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseInvoices.col.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'supplierInvNo', header: this.translate.instant('purchaseInvoices.col.supplierInvNo'), cell: (row) => row.supplierInvoiceNumber ?? '—' },
+      { key: 'supplier', header: this.translate.instant('common.supplier'), cell: (row) => `${row.supplierCode} -- ${row.supplierName}` },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.invoiceDate },
+      { key: 'company', header: this.translate.instant('purchaseInvoices.company'), cell: (row) => this.companyCode(row.companyId) },
+      { key: 'currency', header: this.translate.instant('common.currency'), cell: (row) => this.currencyLabel(row) },
+      { key: 'net', header: this.translate.instant('purchaseInvoices.col.net'), cell: (row) => this.decimalPipe.transform(row.subtotal - row.discountTotal, '1.2-2') ?? '' },
+      { key: 'tax', header: this.translate.instant('purchaseInvoices.col.tax'), cell: (row) => this.decimalPipe.transform(row.taxTotal, '1.2-2') ?? '' },
+      { key: 'total', header: this.translate.instant('common.total'), cell: (row) => this.decimalPipe.transform(row.amount, '1.2-2') ?? '' },
+      { key: 'balance', header: this.translate.instant('common.balance'), cell: (row) => this.decimalPipe.transform(row.balance, '1.2-2') ?? '' },
+      {
+        key: 'baseBalance',
+        header: this.translate.instant('purchaseInvoices.col.baseBalance'),
+        cell: (row) => (row.baseBalance === null ? '--' : this.decimalPipe.transform(row.baseBalance, '1.2-2') ?? ''),
+      },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'goodsReceipt', header: this.translate.instant('purchaseInvoices.col.goodsReceipt'), exportable: false },
+      { key: 'match', header: this.translate.instant('purchaseInvoices.col.match'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<PurchaseInvoice>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-exclamation-triangle',
+        label: this.translate.instant('purchaseInvoices.overrideMatch'),
+        severity: 'warn',
+        visible: (row) => row.status === 'Draft' && row.matchOutcome === 'Variance',
+        onClick: (row) => this.openOverride(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('common.post'),
+        severity: 'success',
+        visible: (row) => row.status === 'Draft',
+        disabled: (row) => row.matchOutcome === 'Variance',
+        onClick: (row) => this.post(row),
+      },
+      { icon: 'pi pi-times', label: this.translate.instant('common.cancel'), severity: 'danger', visible: (row) => row.status === 'Draft', onClick: (row) => this.cancelInvoice(row) },
+      { icon: 'pi pi-ban', label: this.translate.instant('common.void'), severity: 'danger', visible: (row) => row.status === 'Posted', onClick: (row) => this.voidInvoice(row) },
+    ];
+  });
 
   protected readonly issuingDebitNote = signal(false);
   protected readonly selectedInvoiceDebitNotes = signal<SupplierDebitNote[]>([]);

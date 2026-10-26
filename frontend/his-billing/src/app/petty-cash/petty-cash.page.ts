@@ -1,14 +1,22 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -26,9 +34,11 @@ function today(): string {
 @Component({
   selector: 'his-billing-petty-cash-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DecimalPipe],
   imports: [
     AppShellLayoutComponent,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     FormsModule,
     ReactiveFormsModule,
@@ -37,7 +47,6 @@ function today(): string {
     CardModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -92,58 +101,34 @@ function today(): string {
           </form>
         </p-dialog>
 
-        <p-card [header]="'pettyCash.listTitle' | translate">
-          @if (funds().length === 0) {
-            <div class="pcf-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-wallet" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'pettyCash.empty.title' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'pettyCash.empty.subtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="funds()" dataKey="id" styleClass="billing-table" selectionMode="single" [(selection)]="selectedFund" (onRowSelect)="onSelectFund($event.data)">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'pettyCash.form.custodian' | translate }}</th>
-                  <th>{{ 'pettyCash.form.glAccount' | translate }}</th>
-                  <th>{{ 'pettyCash.columns.imprest' | translate }}</th>
-                  <th>{{ 'pettyCash.columns.company' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-fund>
-                <tr [pSelectableRow]="fund">
-                  <td class="pcf-page__code">{{ fund.code }}</td>
-                  <td>{{ fund.name }}</td>
-                  <td>{{ fund.custodianName }}</td>
-                  <td>{{ fund.fundAccountCode }} -- {{ fund.fundAccountName }}</td>
-                  <td>{{ fund.imprestAmount | number: '1.2-2' }}</td>
-                  <td (click)="$event.stopPropagation()">
-                    <p-select
-                      [options]="activeCompanies()"
-                      optionLabel="code"
-                      optionValue="id"
-                      placeholder="--"
-                      [showClear]="true"
-                      [ngModel]="fund.companyId"
-                      (ngModelChange)="assignCompany(fund, $event)"
-                      [ngModelOptions]="{ standalone: true }"
-                      [ariaLabel]="'pettyCash.companyOf' | translate: { code: fund.code }"
-                    />
-                  </td>
-                  <td><p-tag [severity]="fund.isActive ? 'success' : 'danger'" [value]="(fund.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td>
-                    @if (fund.isActive) {
-                      <p-button severity="secondary" [text]="true" [label]="'common.deactivate' | translate" (onClick)="toggleActive(fund)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="funds()"
+          [columns]="fundColumns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [title]="'pettyCash.listTitle' | translate"
+          [clickableRows]="true"
+          [rowActions]="fundRowActions()"
+          (rowClick)="onSelectFund($event)"
+        >
+          <ng-template glCell="company" let-fund>
+            <p-select
+              (click)="$event.stopPropagation()"
+              [options]="activeCompanies()"
+              optionLabel="code"
+              optionValue="id"
+              placeholder="--"
+              [showClear]="true"
+              [ngModel]="fund.companyId"
+              (ngModelChange)="assignCompany(fund, $event)"
+              [ngModelOptions]="{ standalone: true }"
+              [ariaLabel]="'pettyCash.companyOf' | translate: { code: fund.code }"
+            />
+          </ng-template>
+          <ng-template glCell="status" let-fund>
+            <p-tag [severity]="fund.isActive ? 'success' : 'danger'" [value]="(fund.isActive ? 'common.active' : 'common.inactive') | translate" />
+          </ng-template>
+        </gl-data-table>
 
         @if (selectedFund() !== null) {
           <p-card [header]="'pettyCash.balanceFor' | translate: { code: selectedFund()!.code }">
@@ -282,47 +267,27 @@ function today(): string {
             </p-dialog>
           }
 
-          <p-card [header]="'pettyCash.transactionHistory' | translate: { code: selectedFund()!.code }">
-            @if (transactions().length === 0) {
-              <div class="pcf-page__empty">
-                <span class="billing-empty__icon"><i class="pi pi-history" aria-hidden="true"></i></span>
-                <p class="billing-empty__title">{{ 'pettyCash.noTransactions' | translate }}</p>
-              </div>
-            } @else {
-              <p-table [value]="transactions()" [loading]="loadingTransactions()" dataKey="id" styleClass="billing-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'pettyCash.columns.number' | translate }}</th>
-                    <th>{{ 'common.date' | translate }}</th>
-                    <th>{{ 'common.type' | translate }}</th>
-                    <th>{{ 'common.account' | translate }}</th>
-                    <th class="pcf-page__amount-col">{{ 'common.amount' | translate }}</th>
-                    <th>{{ 'common.description' | translate }}</th>
-                    <th></th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-tx>
-                  <tr>
-                    <td class="pcf-page__code">{{ tx.number }}</td>
-                    <td>{{ tx.transactionDate }}</td>
-                    <td><p-tag [severity]="txSeverity(tx.type)" [value]="('pettyCash.txType.' + tx.type) | translate" /></td>
-                    <td>{{ tx.expenseAccountCode || tx.counterpartyAccountCode }} -- {{ tx.expenseAccountName || tx.counterpartyAccountName }}</td>
-                    <td class="pcf-page__amount-col">{{ tx.amount | number: '1.2-2' }}</td>
-                    <td>{{ tx.description || '—' }}</td>
-                    <td>
-                      @if (tx.type === 'Expense') {
-                        @if (tx.isOutstanding) {
-                          <p-tag severity="warn" [value]="'pettyCash.outstanding' | translate" />
-                        } @else {
-                          <p-tag severity="success" [value]="'pettyCash.reimbursed' | translate" />
-                        }
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            }
-          </p-card>
+          <gl-data-table
+            [items]="transactions()"
+            [columns]="transactionColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [loading]="loadingTransactions()"
+            [title]="'pettyCash.transactionHistory' | translate: { code: selectedFund()!.code }"
+          >
+            <ng-template glCell="type" let-tx>
+              <p-tag [severity]="txSeverity(tx.type)" [value]="('pettyCash.txType.' + tx.type) | translate" />
+            </ng-template>
+            <ng-template glCell="reimbursementStatus" let-tx>
+              @if (tx.type === 'Expense') {
+                @if (tx.isOutstanding) {
+                  <p-tag severity="warn" [value]="'pettyCash.outstanding' | translate" />
+                } @else {
+                  <p-tag severity="success" [value]="'pettyCash.reimbursed' | translate" />
+                }
+              }
+            </ng-template>
+          </gl-data-table>
         }
       </div>
     </gl-app-shell-layout>
@@ -345,6 +310,7 @@ export class PettyCashPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly funds = signal<PettyCashFund[]>([]);
   protected readonly accounts = signal<Account[]>([]);
@@ -409,6 +375,37 @@ export class PettyCashPage {
     });
   }
 
+  protected readonly fundColumns = computed<DataTableColumn<PettyCashFund>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'custodian', header: this.translate.instant('pettyCash.form.custodian'), cell: (row) => row.custodianName },
+      { key: 'glAccount', header: this.translate.instant('pettyCash.form.glAccount'), cell: (row) => `${row.fundAccountCode} -- ${row.fundAccountName}` },
+      { key: 'imprest', header: this.translate.instant('pettyCash.columns.imprest'), cell: (row) => this.decimalPipe.transform(row.imprestAmount, '1.2-2') ?? '' },
+      { key: 'company', header: this.translate.instant('pettyCash.columns.company'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly fundRowActions = computed<DataTableRowAction<PettyCashFund>[]>(() => {
+    this.translate.currentLang();
+    return [{ icon: 'pi pi-ban', label: this.translate.instant('common.deactivate'), severity: 'danger', visible: (row) => row.isActive, onClick: (row) => this.toggleActive(row) }];
+  });
+
+  protected readonly transactionColumns = computed<DataTableColumn<PettyCashTransaction>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('pettyCash.columns.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.transactionDate },
+      { key: 'type', header: this.translate.instant('common.type'), exportable: false },
+      { key: 'account', header: this.translate.instant('common.account'), cell: (row) => `${row.expenseAccountCode || row.counterpartyAccountCode} -- ${row.expenseAccountName || row.counterpartyAccountName}` },
+      { key: 'amount', header: this.translate.instant('common.amount'), cell: (row) => this.decimalPipe.transform(row.amount, '1.2-2') ?? '' },
+      { key: 'description', header: this.translate.instant('common.description'), cell: (row) => row.description || '—' },
+      { key: 'reimbursementStatus', header: '', exportable: false },
+    ];
+  });
+
   protected accountLabel(account: Account | undefined): string {
     return account ? `${account.code} -- ${account.name}` : '';
   }
@@ -419,11 +416,7 @@ export class PettyCashPage {
     return 'secondary';
   }
 
-  protected onSelectFund(fund: PettyCashFund | PettyCashFund[] | undefined): void {
-    if (!fund || Array.isArray(fund)) {
-      return;
-    }
-
+  protected onSelectFund(fund: PettyCashFund): void {
     this.selectedFund.set(fund);
     this.refresh(fund.id);
   }
