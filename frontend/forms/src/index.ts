@@ -15,4 +15,5 @@ export * from './lib/dynamic-form/data-sources';
 export * from './lib/dynamic-form/collections';
 export * from './lib/dynamic-form/actions';
 export * from './lib/dynamic-form/submission';
+export * from './lib/dynamic-form/drafts';
 export * from './lib/public-api';

@@ -20,4 +20,6 @@ export interface FieldDefinition {
   readonly asyncValidators?: readonly AsyncValidatorFn[];
   /** Overrides the default error text for a specific validator key (e.g. `{ email: 'Enter a real email address.' }`). See `resolveFieldErrorMessage`. */
   readonly errorMessages?: Readonly<Record<string, string>>;
+  /** Excluded from anything persisted to local draft storage or synced to a server (architecture §7.7) -- a password, SSN, or similar. The value still lives on the live `FormControl`; only draft persistence skips it. */
+  readonly sensitive?: boolean;
 }
