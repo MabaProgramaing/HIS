@@ -19,6 +19,7 @@ import {
   OutcomeMeasure,
   OutcomeTimepoint,
   bandByCode,
+  bandFor,
   bilingual,
   compare,
   itemsOf,
@@ -518,7 +519,14 @@ export class OutcomeMeasuresTabComponent implements OnInit {
   }
 
   protected display(instrument: OutcomeInstrument, total: number): string {
-    return instrument.kind === 'Timed' ? `${total} s` : `${total} / ${instrument.max}`;
+    if (instrument.kind === 'Timed') {
+      return `${total} s`;
+    }
+
+    // A grade with its own name (Modified Ashworth "1+", stored as 1.5) reads as that name, not as the number.
+    const band = bandFor(instrument, total);
+    const shown = band && band.from === total && !Number.isInteger(total) ? band.rangeLabel : `${total}`;
+    return `${shown} / ${instrument.max}`;
   }
 
   protected contextLabel(instrument: OutcomeInstrument, code: string | null): string | null {
