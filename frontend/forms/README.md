@@ -8,8 +8,7 @@ Full architecture: [docs/frontend/his-shared/2026-10-26-primeng-dynamic-form-arc
 
 ## Status
 
-**Phases 1-4 done**: contracts + standalone fields, the engine + presentations, rules/validation/
-data-sources, and nested collections + the submission pipeline.
+**All 6 phases done.**
 
 Phase 1:
 - `contracts/field` -- `FieldContract<TValue>`, `AsyncFieldContract<TValue>`.
@@ -144,13 +143,66 @@ integration): nested/reordered arrays submit the correct values -- a row's data 
 identity through add/remove/reorder, never the position it happened to start at -- and a failed
 submission preserves the form's state (values, dirty, array row order) exactly, ready to retry.
 
-Not yet built (later phases, see the architecture doc's own ordering, section 10): the draft
-subsystem (local-first autosave, recovery, server sync, conflict resolution). Also still deferred
-from earlier phases: `autocomplete-field` doesn't yet consume `PagedFieldOptionSource` (Phase 3),
-and there's no `<pf-repeatable-section>` rendering component yet for an `ArrayFieldDefinition` --
-`DynamicFormComponent` builds and correctly manages its `FormArray`/`ArrayFieldState` but skips it
-when rendering (both are field/engine-level UI work for whenever a real array-typed form is
-needed, not core collection-management correctness, which IS built and tested).
+Phase 5:
+- `contracts/draft` -- `DraftIdentity` (scopes a draft to one user + form + mode + record, with an
+  optional `instanceKey` for two coexisting Create drafts of the same form), `DraftRecord`
+  (`baseVersion` for later conflict detection), `DraftStorage`, `DraftRecoveryPolicy`
+  (`'auto' | 'prompt' | 'discard'`), `DraftSyncTransport`.
+- `contracts/configuration` extended -- `FormDefinition.version` (schema-compatibility),
+  `FieldDefinition.sensitive` (draft persistence exclusion).
+- `dynamic-form/drafts/draft-identity` -- `buildDraftId()`.
+- `dynamic-form/drafts/local-persistence` -- `createInMemoryDraftStorage()` (the fully-tested
+  reference implementation) + `createIndexedDbDraftStorage()` (the real browser adapter, same
+  contract -- not unit-tested here, jsdom has no IndexedDB).
+- `dynamic-form/drafts/autosave` -- `createAutosaveController()` (debounced, with `flush()` for
+  page-unload).
+- `dynamic-form/drafts/recovery` -- `recoverDraft()`: a PURE decision (no I/O) --
+  `'restored'`/`'needs-confirmation'`/`'discarded'`.
+- `dynamic-form/drafts/policies` -- `resolveRecoveryPolicy()` (per-form overrides a global
+  default).
+- `dynamic-form/drafts/schema-compatibility` -- `isDraftSchemaCompatible()` -- an outdated draft
+  is dropped outright, never offered, even under `'auto'`.
+- `dynamic-form/drafts/sensitive-field-exclusions` -- `excludeSensitiveFields()`, recursed into
+  array rows too.
+- `dynamic-form/drafts/retention-and-expiry` -- `isDraftExpired()`/`pruneExpiredDrafts()`.
+- `dynamic-form/drafts/conflict-management` -- `hasDraftConflict()` + a deliberately unopinionated
+  default resolver (`preferServerOnConflict`, always defers to the server -- never guesses a
+  merge).
+- `dynamic-form/drafts/server-sync` -- `onConnectivityChange()`/`isOnline()` +
+  `createDraftSyncQueue()` (re-queues a failed push instead of dropping it).
+- `dynamic-form/drafts/draft-coordinator` -- `createDraftCoordinator()`: ties ALL of the above into
+  one per-form orchestrator.
+- `FormService.open()`'s new optional `draft` config wires a coordinator into the public API --
+  `FormInstanceHandle` gained `draftRecovery`/`draftSaveStatus`/`applyRecoveredDraft`/
+  `discardDraft`, inert no-ops (`null`/`'idle'`) when no `draft` config is given.
+
+Phase 5 gate met (verified by test, including through the public `FormService` API): recovery
+works after an accidental close/reload -- a draft autosaved by one form instance is restored by a
+fresh one with the same identity; sensitive data never reaches persistence; conflicts are
+reported, never silently resolved.
+
+Phase 6 (verification/packaging):
+- `testing/field-contract-tests` -- a real test (not just a comment) enforcing architecture
+  dependency rule #1: nothing under `fields/` imports from `dynamic-form/`, scanned via the
+  actual source files on disk.
+- `testing/registry-tests` -- registers and renders a brand-new field type defined entirely
+  outside this library, with `DynamicFormComponent`'s own source untouched -- the Phase 6 gate,
+  "registries can be extended without engine edits." **Found and fixed a real bug in the
+  process**: `DynamicFieldHostComponent` used to call `componentRef.setInput('errorMessage', ...)`
+  unconditionally on every resolved field -- which THROWS (`NG0303`) for any registered field that
+  doesn't declare that input. `errorMessage` is this library's own `field-core` convention
+  (`BaseFieldComponent`), not part of `ControlValueAccessor` itself, so a genuinely third-party
+  field was never required to have it. Fixed with a cached `reflectComponentType()` check, so a
+  field without the convention is now skipped rather than crashing.
+- `testing/engine-tests` -- runtime-instance isolation across mode/rules/drafts together (several
+  concurrent `FormService.open()` calls never leak state into one another -- architecture §7.8).
+- `testing/nested-form-tests` -- a 300-field form builds/updates well under a second (a generous
+  guard against an accidental O(n²)/recursive-explosion regression, not a tight perf budget), and
+  a 3-level-deep nested array (order → shipments → packages) where reordering the OUTER array
+  never disturbs any INNER array's own rows.
+- `testing/submission-tests` -- a full, realistic form (a rule-hidden field + a repeatable row
+  collection + a real submission) composing every phase's own piece together, not just in
+  isolation.
 
 ## Running unit tests
 
