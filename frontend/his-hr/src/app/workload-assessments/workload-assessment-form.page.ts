@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -17,7 +17,7 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
 @Component({
   selector: 'his-hr-workload-assessment-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -27,57 +27,19 @@ type MetricFormValue = Record<(typeof WORKLOAD_ASSESSMENT_METRIC_FIELDS)[number]
       <div class="we-form">
         <h1>{{ (isEditMode() ? 'workloadAssessments.form.editTitle' : 'workloadAssessments.form.newTitle') | translate }}</h1>
 
-        <form [formGroup]="form" (ngSubmit)="save()" class="we-form__card">
+        <form (ngSubmit)="save()" class="we-form__card">
           @if (!isEditMode()) {
-            <div class="we-form__row">
-              <label class="we-form__field" for="wa-facility">
-                {{ 'common.facility' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="wa-facility"
-                  formControlName="facilityId"
-                  [options]="facilities()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'workloadAssessments.form.selectFacility' | translate"
-                  fluid
-                />
-              </label>
-
-              <label class="we-form__field" for="wa-org-unit">
-                {{ 'workloadAssessments.form.orgUnit' | translate }} <span class="we-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="wa-org-unit"
-                  formControlName="orgUnitId"
-                  [options]="orgUnits()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'workloadAssessments.form.selectOrgUnit' | translate"
-                  fluid
-                />
-              </label>
-            </div>
-
-            <div class="we-form__row">
-              <gl-input type="date" [label]="'workloadAssessments.form.periodStart' | translate" formControlName="periodStart" [required]="true" placeholder="YYYY-MM-DD" />
-              <gl-input type="date" [label]="'workloadAssessments.form.periodEnd' | translate" formControlName="periodEnd" [required]="true" placeholder="YYYY-MM-DD" />
-            </div>
+            <pf-dynamic-form [definition]="contextDefinition()" [form]="form" />
           }
 
           <p class="we-form__hint">{{ 'workloadAssessments.form.hint' | translate }}</p>
 
-          <div class="we-form__row">
-            @for (field of metricFields(); track field.key) {
-              <gl-input [label]="field.label" [formControlName]="field.key" type="number" />
-            }
-          </div>
-
-          <div class="we-form__row">
-            <gl-input [label]="'workloadAssessments.form.notes' | translate" formControlName="notes" placeholder="optional" />
-          </div>
+          <pf-dynamic-form [definition]="metricsDefinition()" [form]="form" />
+          <pf-dynamic-form [definition]="notesDefinition()" [form]="form" />
 
           <div class="we-form__actions">
             <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
+            <gl-button [loading]="saving()" [disabled]="!formState.valid()" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -92,54 +54,73 @@ export class WorkloadAssessmentFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
-  protected readonly metricFields = computed(() => {
-    this.translate.currentLang();
-    return WORKLOAD_ASSESSMENT_METRIC_FIELDS.map((f) => ({ key: f.key, label: this.translate.instant(`workloadAssessments.metricFields.${f.translationKey}`) }));
-  });
-
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly orgUnits = signal<OrgUnit[]>([]);
+  protected readonly orgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.orgUnits().map((u) => ({ id: u.id, label: u.name })));
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
 
   private assessmentId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null, Validators.required],
-    orgUnitId: [null as string | null, Validators.required],
-    periodStart: ['', Validators.required],
-    periodEnd: ['', Validators.required],
-    patientVolume: [null as number | null],
-    bedOccupancy: [null as number | null],
-    admissions: [null as number | null],
-    erVisits: [null as number | null],
-    surgeries: [null as number | null],
-    procedures: [null as number | null],
-    labTests: [null as number | null],
-    imagingStudies: [null as number | null],
-    nursingHours: [null as number | null],
-    patientAcuityScore: [null as number | null],
-    serviceDemandIndex: [null as number | null],
-    notes: [''],
+  private static readonly CONTEXT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select', required: true },
+    { key: 'orgUnitId', fieldType: 'select', required: true },
+    { key: 'periodStart', fieldType: 'date', required: true },
+    { key: 'periodEnd', fieldType: 'date', required: true },
+  ];
+  private static readonly METRIC_FIELDS: readonly FieldDefinition[] = WORKLOAD_ASSESSMENT_METRIC_FIELDS.map((f) => ({ key: f.key, fieldType: 'number' }));
+  private static readonly NOTES_FIELD: FieldDefinition = { key: 'notes', fieldType: 'text' };
+
+  protected readonly form = buildFormGroup({
+    id: 'workload-assessment',
+    fields: [...WorkloadAssessmentFormPage.CONTEXT_FIELDS, ...WorkloadAssessmentFormPage.METRIC_FIELDS, WorkloadAssessmentFormPage.NOTES_FIELD],
+  });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly contextDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'workload-assessment-context',
+      fields: [
+        { ...WorkloadAssessmentFormPage.CONTEXT_FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), placeholder: this.translate.instant('workloadAssessments.form.selectFacility') } },
+        { ...WorkloadAssessmentFormPage.CONTEXT_FIELDS[1], label: this.translate.instant('workloadAssessments.form.orgUnit'), props: { options: this.orgUnitFieldOptions(), placeholder: this.translate.instant('workloadAssessments.form.selectOrgUnit') } },
+        { ...WorkloadAssessmentFormPage.CONTEXT_FIELDS[2], label: this.translate.instant('workloadAssessments.form.periodStart') },
+        { ...WorkloadAssessmentFormPage.CONTEXT_FIELDS[3], label: this.translate.instant('workloadAssessments.form.periodEnd') },
+      ],
+    };
+  });
+
+  protected readonly metricsDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'workload-assessment-metrics',
+      fields: WorkloadAssessmentFormPage.METRIC_FIELDS.map((field, i) => ({ ...field, label: this.translate.instant(`workloadAssessments.metricFields.${WORKLOAD_ASSESSMENT_METRIC_FIELDS[i].translationKey}`) })),
+    };
+  });
+
+  protected readonly notesDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'workload-assessment-notes', fields: [{ ...WorkloadAssessmentFormPage.NOTES_FIELD, label: this.translate.instant('workloadAssessments.form.notes'), props: { placeholder: 'optional' } }] };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
 
-    this.form.controls.facilityId.valueChanges.subscribe((facilityId) => this.onFacilityChange(facilityId));
+    this.form.controls['facilityId'].valueChanges.subscribe((facilityId) => this.onFacilityChange(facilityId as string | null));
 
     const id = this.route.snapshot.paramMap.get('id');
 
     if (id) {
       this.assessmentId = id;
       this.isEditMode.set(true);
-      this.form.controls.facilityId.disable();
-      this.form.controls.orgUnitId.disable();
-      this.form.controls.periodStart.disable();
-      this.form.controls.periodEnd.disable();
+      this.form.controls['facilityId'].disable();
+      this.form.controls['orgUnitId'].disable();
+      this.form.controls['periodStart'].disable();
+      this.form.controls['periodEnd'].disable();
 
       this.assessmentService.getById(id).subscribe((assessment) => {
         this.form.patchValue({
@@ -164,7 +145,7 @@ export class WorkloadAssessmentFormPage {
   }
 
   protected onFacilityChange(facilityId: string | null): void {
-    this.form.controls.orgUnitId.setValue(null);
+    this.form.controls['orgUnitId'].setValue(null);
     this.orgUnits.set([]);
 
     if (facilityId) {
