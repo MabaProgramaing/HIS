@@ -1,20 +1,25 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { LocationService } from '../locations/location.service';
 import { PharmacyLocation } from '../locations/location.models';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
-import { CycleFillLine, CycleFillManifest, CycleFillProposal, PharmacyStaffMember, WardSummary } from './queue.models';
+import { CycleFillLine, CycleFillManifest, CycleFillManifestLine, CycleFillProposal, PharmacyStaffMember, WardSummary } from './queue.models';
 import { QueueService } from './queue.service';
 
 /** One proposal line as the pharmacist sees it: the server's figure plus what they chose to send. */
@@ -51,7 +56,8 @@ export function toRows(proposal: CycleFillProposal): CycleFillRow[] {
     AppShellLayoutComponent,
     AutoCompleteModule,
     ButtonModule,
-    CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     DecimalPipe,
     FormsModule,
@@ -59,10 +65,11 @@ export function toRows(proposal: CycleFillProposal): CycleFillRow[] {
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
+  // DecimalPipe is also used from the columns' cell callbacks (not only the template).
+  providers: [DecimalPipe],
   styleUrl: './cycle-fill.page.scss',
   template: `
     <gl-app-shell-layout>
@@ -126,28 +133,14 @@ export function toRows(proposal: CycleFillProposal): CycleFillRow[] {
                 · <p-tag severity="success" [value]="'cycleFill.delivered' | translate" />
               }
             </p>
-            <p-table [value]="manifest.lines" dataKey="dispenseId" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'cycleFill.bed' | translate }}</th>
-                  <th>{{ 'cycleFill.patient' | translate }}</th>
-                  <th>{{ 'products.medication' | translate }}</th>
-                  <th>{{ 'cycleFill.quantity' | translate }}</th>
-                  <th>{{ 'review.lot' | translate }}</th>
-                  <th>{{ 'review.dispenseNumber' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="manifest.lines" [columns]="manifestColumns()" [lazy]="false" [rowKey]="'dispenseId'">
+              <ng-template glCell="patient" let-line>
+                {{ line.patientName }} <span class="cycle__meta">{{ line.patientMrn }}</span>
               </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.bedCode }}</td>
-                  <td>{{ line.patientName }} <span class="cycle__meta">{{ line.patientMrn }}</span></td>
-                  <td>{{ line.medicationDisplay }} <span class="cycle__meta">{{ line.productName }}</span></td>
-                  <td>{{ line.quantity | number }}</td>
-                  <td>{{ line.lotNumber ?? '—' }}</td>
-                  <td>{{ line.dispenseNumber }}</td>
-                </tr>
+              <ng-template glCell="medication" let-line>
+                {{ line.medicationDisplay }} <span class="cycle__meta">{{ line.productName }}</span>
               </ng-template>
-            </p-table>
+            </gl-data-table>
             <div class="cycle__actions">
               <p-button [text]="true" icon="pi pi-print" [label]="'labels.print' | translate" (onClick)="print()" />
               <p-button [text]="true" [label]="'cycleFill.newProposal' | translate" (onClick)="reset()" />
@@ -159,59 +152,45 @@ export function toRows(proposal: CycleFillProposal): CycleFillRow[] {
               {{ proposal.wardName }} · {{ proposal.windowStart | date: 'yyyy-MM-dd HH:mm' }} – {{ proposal.windowEnd | date: 'yyyy-MM-dd HH:mm' }}
               · {{ 'cycleFill.summary' | translate: { fillable: fillable().length, excluded: excludedCount() } }}
             </p>
-            <p-table [value]="rows()" dataKey="pharmacyOrderId" [loading]="loading()" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th></th>
-                  <th>{{ 'cycleFill.bed' | translate }}</th>
-                  <th>{{ 'cycleFill.patient' | translate }}</th>
-                  <th>{{ 'products.medication' | translate }}</th>
-                  <th>{{ 'cycleFill.dosesDue' | translate }}</th>
-                  <th>{{ 'cycleFill.onWard' | translate }}</th>
-                  <th>{{ 'cycleFill.send' | translate }}</th>
-                  <th>{{ 'review.lot' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="rows()"
+              [columns]="proposalColumns()"
+              [loading]="loading()"
+              [lazy]="false"
+              [rowKey]="'pharmacyOrderId'"
+              [rowClass]="excludedRowClass"
+              [selectable]="true"
+              [selection]="selectedRows()"
+              [selectionDisabled]="isSelectionDisabled"
+              (selectionChange)="onSelectionChange($event)"
+            >
+              <ng-template glCell="patient" let-row>
+                {{ row.patientName }} <span class="cycle__meta">{{ row.patientMrn }}</span>
               </ng-template>
-              <ng-template #body let-row>
-                <tr [class.cycle__row--excluded]="row.isExcluded">
-                  <td>
-                    <p-checkbox [binary]="true" [ngModel]="row.selected" (ngModelChange)="toggle(row, $event)" [disabled]="row.isExcluded" />
-                  </td>
-                  <td>{{ row.bedCode }}</td>
-                  <td>{{ row.patientName }} <span class="cycle__meta">{{ row.patientMrn }}</span></td>
-                  <td>
-                    {{ row.medicationDisplay }}
-                    <span class="cycle__meta">{{ row.productName }}</span>
-                    @if (row.isExcluded) {
-                      <div><p-tag severity="warn" [value]="row.exclusionReason" /></div>
-                    }
-                  </td>
-                  <td>
-                    {{ row.dosesDue }}
-                    @if (row.firstDueAt) {
-                      <span class="cycle__meta">{{ 'cycleFill.firstDue' | translate }} {{ row.firstDueAt | date: 'HH:mm' }}</span>
-                    }
-                  </td>
-                  <td>{{ row.onWard | number }}</td>
-                  <td>
-                    @if (row.isExcluded) {
-                      —
-                    } @else {
-                      <p-inputnumber [ngModel]="row.quantity" (ngModelChange)="setQuantity(row, $event)" [min]="0" [max]="row.availableQuantity ?? 9999" [showButtons]="true" />
-                      @if (row.availableQuantity !== null) {
-                        <span class="cycle__meta">{{ 'cycleFill.available' | translate }} {{ row.availableQuantity | number }}</span>
-                      }
-                    }
-                  </td>
-                  <td>{{ row.lotNumber ?? '—' }}</td>
-                </tr>
+              <ng-template glCell="medication" let-row>
+                {{ row.medicationDisplay }}
+                <span class="cycle__meta">{{ row.productName }}</span>
+                @if (row.isExcluded) {
+                  <div><p-tag severity="warn" [value]="row.exclusionReason" /></div>
+                }
               </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="8" class="cycle__empty">{{ 'cycleFill.nothingDue' | translate }}</td>
-                </tr>
+              <ng-template glCell="dosesDue" let-row>
+                {{ row.dosesDue }}
+                @if (row.firstDueAt) {
+                  <span class="cycle__meta">{{ 'cycleFill.firstDue' | translate }} {{ row.firstDueAt | date: 'HH:mm' }}</span>
+                }
               </ng-template>
-            </p-table>
+              <ng-template glCell="send" let-row>
+                @if (row.isExcluded) {
+                  —
+                } @else {
+                  <p-inputnumber [ngModel]="row.quantity" (ngModelChange)="setQuantity(row, $event)" [min]="0" [max]="row.availableQuantity ?? 9999" [showButtons]="true" />
+                  @if (row.availableQuantity !== null) {
+                    <span class="cycle__meta">{{ 'cycleFill.available' | translate }} {{ row.availableQuantity | number }}</span>
+                  }
+                }
+              </ng-template>
+            </gl-data-table>
 
             <div class="cycle__confirm">
               <label class="cycle__field" for="cycle-receiver">
@@ -249,6 +228,7 @@ export class CycleFillPage {
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly wards = signal<WardSummary[]>([]);
   protected readonly locations = signal<PharmacyLocation[]>([]);
@@ -268,6 +248,37 @@ export class CycleFillPage {
   protected readonly canFill = computed(() => this.permissionService.hasPermission('pharmacy:dispensing:dispense'));
   protected readonly fillable = computed(() => fillableRows(this.rows()));
   protected readonly excludedCount = computed(() => this.rows().filter((row) => row.isExcluded).length);
+  protected readonly selectedRows = computed(() => this.rows().filter((row) => row.selected));
+
+  /** A line the cycle already excluded (controlled, high-alert, no product) cannot be picked up here. */
+  protected readonly isSelectionDisabled = (row: CycleFillRow): boolean => row.isExcluded;
+
+  protected readonly excludedRowClass = (row: CycleFillRow): string => (row.isExcluded ? 'cycle__row--excluded' : '');
+
+  protected readonly manifestColumns = computed<DataTableColumn<CycleFillManifestLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'bedCode', header: this.translate.instant('cycleFill.bed'), alwaysVisible: true },
+      { key: 'patient', header: this.translate.instant('cycleFill.patient') },
+      { key: 'medication', header: this.translate.instant('products.medication') },
+      { key: 'quantity', header: this.translate.instant('cycleFill.quantity'), cell: (row) => this.decimalPipe.transform(row.quantity) ?? '' },
+      { key: 'lotNumber', header: this.translate.instant('review.lot'), cell: (row) => row.lotNumber ?? '—' },
+      { key: 'dispenseNumber', header: this.translate.instant('review.dispenseNumber') },
+    ];
+  });
+
+  protected readonly proposalColumns = computed<DataTableColumn<CycleFillRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'bedCode', header: this.translate.instant('cycleFill.bed'), alwaysVisible: true },
+      { key: 'patient', header: this.translate.instant('cycleFill.patient') },
+      { key: 'medication', header: this.translate.instant('products.medication') },
+      { key: 'dosesDue', header: this.translate.instant('cycleFill.dosesDue') },
+      { key: 'onWard', header: this.translate.instant('cycleFill.onWard'), cell: (row) => this.decimalPipe.transform(row.onWard) ?? '' },
+      { key: 'send', header: this.translate.instant('cycleFill.send'), exportable: false },
+      { key: 'lotNumber', header: this.translate.instant('review.lot'), cell: (row) => row.lotNumber ?? '—' },
+    ];
+  });
 
   constructor() {
     this.queueService.wards().subscribe({
@@ -309,8 +320,9 @@ export class CycleFillPage {
     });
   }
 
-  protected toggle(row: CycleFillRow, selected: boolean): void {
-    this.rows.update((rows) => rows.map((r) => (r.pharmacyOrderId === row.pharmacyOrderId ? { ...r, selected } : r)));
+  protected onSelectionChange(selection: CycleFillRow[]): void {
+    const selectedIds = new Set(selection.map((row) => row.pharmacyOrderId));
+    this.rows.update((rows) => rows.map((row) => ({ ...row, selected: selectedIds.has(row.pharmacyOrderId) })));
   }
 
   protected setQuantity(row: CycleFillRow, quantity: number | null): void {
