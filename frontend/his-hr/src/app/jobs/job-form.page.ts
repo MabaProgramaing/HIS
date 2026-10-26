@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
-import { TextareaModule } from 'primeng/textarea';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { JobFamily, JobGrade } from '../job-master-data/job-master-data.models';
@@ -15,7 +15,7 @@ import { JobService } from './job.service';
 @Component({
   selector: 'his-hr-job-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TextareaModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -25,115 +25,18 @@ import { JobService } from './job.service';
       <div class="job-form">
         <h1>{{ (isEditMode() ? 'jobs.form.editTitle' : 'jobs.form.newTitle') | translate }}</h1>
 
-        <form [formGroup]="form" (ngSubmit)="save()" class="job-form__card">
+        <form (ngSubmit)="save()" class="job-form__card">
           <div class="job-form__section-title">{{ 'jobs.form.sectionIdentification' | translate }}</div>
-
-          <div class="job-form__row">
-            @if (!isEditMode()) {
-              <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. ICU-RN" />
-            }
-            <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="ICU Registered Nurse" />
-          </div>
-
-          <div class="job-form__row">
-            <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="ممرض/ة العناية المركزة" />
-
-            <label class="job-form__field" for="job-family">
-              {{ 'jobs.form.jobFamily' | translate }} <span class="job-form__required" aria-hidden="true">*</span>
-              <p-select
-                inputId="job-family"
-                formControlName="jobFamilyId"
-                [options]="jobFamilies()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'jobs.form.selectJobFamily' | translate"
-                fluid
-              />
-            </label>
-          </div>
+          <pf-dynamic-form [definition]="identificationDefinition()" [form]="form" />
 
           <div class="job-form__section-title">{{ 'jobs.form.sectionClassification' | translate }}</div>
-
-          <div class="job-form__row">
-            <label class="job-form__field" for="job-grade">
-              {{ 'jobs.form.jobGrade' | translate }}
-              <p-select
-                inputId="job-grade"
-                formControlName="jobGradeId"
-                [options]="jobGrades()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'jobs.form.noneOption' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-
-            <label class="job-form__field" for="job-risk">
-              {{ 'jobs.form.riskClassification' | translate }}
-              <p-select
-                inputId="job-risk"
-                formControlName="riskClassification"
-                [options]="riskClassificationOptions()"
-                optionLabel="label"
-                optionValue="value"
-                fluid
-              />
-            </label>
-          </div>
-
-          <div class="job-form__row">
-            <gl-input [label]="'jobs.form.jobFunction' | translate" formControlName="jobFunction" placeholder="e.g. Clinical Care" />
-            <gl-input [label]="'jobs.form.jobCategory' | translate" formControlName="jobCategory" placeholder="e.g. Clinical" />
-          </div>
-
-          <div class="job-form__row">
-            <gl-input [label]="'jobs.form.jobLevel' | translate" formControlName="jobLevel" placeholder="e.g. L3" />
-            <gl-input [label]="'jobs.form.careerLevel' | translate" formControlName="careerLevel" placeholder="e.g. Senior" />
-          </div>
-
-          <div class="job-form__row">
-            <gl-input [label]="'jobs.form.minimumExperienceYears' | translate" formControlName="minimumExperienceYears" type="number" placeholder="2" />
-          </div>
+          <pf-dynamic-form [definition]="classificationDefinition()" [form]="form" />
 
           <div class="job-form__section-title">{{ 'jobs.form.sectionRequirements' | translate }}</div>
-
-          <label class="job-form__field job-form__field--full" for="job-requiredQualifications">
-            {{ 'jobs.form.requiredQualifications' | translate }}
-            <textarea pTextarea class="job-form__textarea" formControlName="requiredQualifications" rows="3" id="job-requiredQualifications"></textarea>
-          </label>
-
-          <label class="job-form__field job-form__field--full" for="job-requiredEducation">
-            {{ 'jobs.form.requiredEducation' | translate }}
-            <textarea pTextarea class="job-form__textarea" formControlName="requiredEducation" rows="2" id="job-requiredEducation"></textarea>
-          </label>
-
-          <label class="job-form__field job-form__field--full" for="job-requiredSkills">
-            {{ 'jobs.form.requiredSkills' | translate }}
-            <textarea pTextarea class="job-form__textarea" formControlName="requiredSkills" rows="3" id="job-requiredSkills"></textarea>
-          </label>
+          <pf-dynamic-form [definition]="requirementsDefinition()" [form]="form" />
 
           <div class="job-form__section-title">{{ 'jobs.form.sectionDescription' | translate }}</div>
-
-          <label class="job-form__field job-form__field--full" for="job-description">
-            {{ 'jobs.form.description' | translate }}
-            <textarea pTextarea class="job-form__textarea" formControlName="description" rows="3" id="job-description"></textarea>
-          </label>
-
-          <label class="job-form__field job-form__field--full" for="job-responsibilities">
-            {{ 'jobs.form.responsibilities' | translate }}
-            <textarea pTextarea class="job-form__textarea" formControlName="responsibilities" rows="4" id="job-responsibilities"></textarea>
-          </label>
-
-          <label class="job-form__field job-form__field--full" for="job-workingConditions">
-            {{ 'jobs.form.workingConditions' | translate }}
-            <textarea pTextarea class="job-form__textarea" formControlName="workingConditions" rows="2" id="job-workingConditions"></textarea>
-          </label>
-
-          <label class="job-form__field job-form__field--full" for="job-physicalRequirements">
-            {{ 'jobs.form.physicalRequirements' | translate }}
-            <textarea pTextarea class="job-form__textarea" formControlName="physicalRequirements" rows="2" id="job-physicalRequirements"></textarea>
-          </label>
+          <pf-dynamic-form [definition]="descriptionDefinition()" [form]="form" />
 
           <div class="job-form__actions">
             <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
@@ -142,7 +45,7 @@ import { JobService } from './job.service';
                 {{ (isActive() ? 'common.deactivate' : 'common.activate') | translate }}
               </gl-button>
             }
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
+            <gl-button [loading]="saving()" [disabled]="!formState.valid()" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -156,15 +59,17 @@ export class JobFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly riskClassificationOptions = computed(() => {
     this.translate.currentLang();
     return RISK_CLASSIFICATIONS.map((r) => ({ value: r.value, label: this.translate.instant(`jobs.riskClassifications.${r.translationKey}`) }));
   });
+  protected readonly riskClassificationFieldOptions = computed<readonly FieldOption[]>(() => this.riskClassificationOptions().map((r) => ({ id: String(r.value), label: r.label })));
   protected readonly jobFamilies = signal<JobFamily[]>([]);
+  protected readonly jobFamilyFieldOptions = computed<readonly FieldOption[]>(() => this.jobFamilies().map((f) => ({ id: f.id, label: f.name })));
   protected readonly jobGrades = signal<JobGrade[]>([]);
+  protected readonly jobGradeFieldOptions = computed<readonly FieldOption[]>(() => this.jobGrades().map((g) => ({ id: g.id, label: g.name })));
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
   protected readonly isActive = signal(true);
@@ -172,28 +77,108 @@ export class JobFormPage {
 
   private jobId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    arabicName: [''],
-    jobFamilyId: [null as string | null, Validators.required],
-    jobGradeId: [null as string | null],
-    jobFunction: [''],
-    jobCategory: [''],
-    jobLevel: [''],
-    careerLevel: [''],
-    minimumExperienceYears: [null as number | null],
-    requiredQualifications: [''],
-    requiredEducation: [''],
-    requiredSkills: [''],
-    description: [''],
-    responsibilities: [''],
-    workingConditions: [''],
-    physicalRequirements: [''],
-    riskClassification: [0],
+  private static readonly CODE_FIELD: FieldDefinition = { key: 'code', fieldType: 'text', required: true };
+  private static readonly IDENTIFICATION_FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'arabicName', fieldType: 'text', props: { dir: 'rtl' } },
+    { key: 'jobFamilyId', fieldType: 'select', required: true },
+  ];
+  private static readonly CLASSIFICATION_FIELDS: readonly FieldDefinition[] = [
+    { key: 'jobGradeId', fieldType: 'select' },
+    { key: 'riskClassification', fieldType: 'select' },
+    { key: 'jobFunction', fieldType: 'text' },
+    { key: 'jobCategory', fieldType: 'text' },
+    { key: 'jobLevel', fieldType: 'text' },
+    { key: 'careerLevel', fieldType: 'text' },
+    { key: 'minimumExperienceYears', fieldType: 'number' },
+  ];
+  private static readonly REQUIREMENTS_FIELDS: readonly FieldDefinition[] = [
+    { key: 'requiredQualifications', fieldType: 'textarea' },
+    { key: 'requiredEducation', fieldType: 'textarea' },
+    { key: 'requiredSkills', fieldType: 'textarea' },
+  ];
+  private static readonly DESCRIPTION_FIELDS: readonly FieldDefinition[] = [
+    { key: 'description', fieldType: 'textarea' },
+    { key: 'responsibilities', fieldType: 'textarea' },
+    { key: 'workingConditions', fieldType: 'textarea' },
+    { key: 'physicalRequirements', fieldType: 'textarea' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    {
+      id: 'job-form',
+      fields: [
+        JobFormPage.CODE_FIELD,
+        ...JobFormPage.IDENTIFICATION_FIELDS,
+        ...JobFormPage.CLASSIFICATION_FIELDS,
+        ...JobFormPage.REQUIREMENTS_FIELDS,
+        ...JobFormPage.DESCRIPTION_FIELDS,
+      ],
+    },
+    { riskClassification: '0' },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly identificationDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [];
+
+    if (!this.isEditMode()) {
+      fields.push({ ...JobFormPage.CODE_FIELD, label: this.translate.instant('common.code'), props: { placeholder: 'e.g. ICU-RN' } });
+    }
+
+    fields.push(
+      { ...JobFormPage.IDENTIFICATION_FIELDS[0], label: this.translate.instant('common.nameEnglish'), props: { placeholder: 'ICU Registered Nurse' } },
+      { ...JobFormPage.IDENTIFICATION_FIELDS[1], label: this.translate.instant('common.nameArabic'), props: { dir: 'rtl', placeholder: 'ممرض/ة العناية المركزة' } },
+      { ...JobFormPage.IDENTIFICATION_FIELDS[2], label: this.translate.instant('jobs.form.jobFamily'), props: { options: this.jobFamilyFieldOptions(), placeholder: this.translate.instant('jobs.form.selectJobFamily') } },
+    );
+
+    return { id: 'job-identification', fields };
+  });
+
+  protected readonly classificationDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'job-classification',
+      fields: [
+        { ...JobFormPage.CLASSIFICATION_FIELDS[0], label: this.translate.instant('jobs.form.jobGrade'), props: { options: this.jobGradeFieldOptions(), showClear: true, placeholder: this.translate.instant('jobs.form.noneOption') } },
+        { ...JobFormPage.CLASSIFICATION_FIELDS[1], label: this.translate.instant('jobs.form.riskClassification'), props: { options: this.riskClassificationFieldOptions() } },
+        { ...JobFormPage.CLASSIFICATION_FIELDS[2], label: this.translate.instant('jobs.form.jobFunction'), props: { placeholder: 'e.g. Clinical Care' } },
+        { ...JobFormPage.CLASSIFICATION_FIELDS[3], label: this.translate.instant('jobs.form.jobCategory'), props: { placeholder: 'e.g. Clinical' } },
+        { ...JobFormPage.CLASSIFICATION_FIELDS[4], label: this.translate.instant('jobs.form.jobLevel'), props: { placeholder: 'e.g. L3' } },
+        { ...JobFormPage.CLASSIFICATION_FIELDS[5], label: this.translate.instant('jobs.form.careerLevel'), props: { placeholder: 'e.g. Senior' } },
+        { ...JobFormPage.CLASSIFICATION_FIELDS[6], label: this.translate.instant('jobs.form.minimumExperienceYears'), props: { placeholder: '2' } },
+      ],
+    };
+  });
+
+  protected readonly requirementsDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'job-requirements',
+      fields: [
+        { ...JobFormPage.REQUIREMENTS_FIELDS[0], label: this.translate.instant('jobs.form.requiredQualifications'), props: { rows: 3 } },
+        { ...JobFormPage.REQUIREMENTS_FIELDS[1], label: this.translate.instant('jobs.form.requiredEducation'), props: { rows: 2 } },
+        { ...JobFormPage.REQUIREMENTS_FIELDS[2], label: this.translate.instant('jobs.form.requiredSkills'), props: { rows: 3 } },
+      ],
+    };
+  });
+
+  protected readonly descriptionDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'job-description',
+      fields: [
+        { ...JobFormPage.DESCRIPTION_FIELDS[0], label: this.translate.instant('jobs.form.description'), props: { rows: 3 } },
+        { ...JobFormPage.DESCRIPTION_FIELDS[1], label: this.translate.instant('jobs.form.responsibilities'), props: { rows: 4 } },
+        { ...JobFormPage.DESCRIPTION_FIELDS[2], label: this.translate.instant('jobs.form.workingConditions'), props: { rows: 2 } },
+        { ...JobFormPage.DESCRIPTION_FIELDS[3], label: this.translate.instant('jobs.form.physicalRequirements'), props: { rows: 2 } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.jobMasterDataService.listJobFamilies().subscribe((families) => this.jobFamilies.set(families));
     this.jobMasterDataService.listJobGrades().subscribe((grades) => this.jobGrades.set(grades));
 
@@ -202,7 +187,7 @@ export class JobFormPage {
     if (id) {
       this.jobId = id;
       this.isEditMode.set(true);
-      this.form.controls.code.disable();
+      this.form.controls['code'].disable();
 
       this.jobService.getById(id).subscribe((job) => {
         this.form.patchValue({
@@ -223,7 +208,7 @@ export class JobFormPage {
           responsibilities: job.responsibilities ?? '',
           workingConditions: job.workingConditions ?? '',
           physicalRequirements: job.physicalRequirements ?? '',
-          riskClassification: RISK_CLASSIFICATIONS.find((r) => r.name === job.riskClassification)?.value ?? 0,
+          riskClassification: String(RISK_CLASSIFICATIONS.find((r) => r.name === job.riskClassification)?.value ?? 0),
         });
         this.isActive.set(job.isActive);
       });
@@ -285,7 +270,7 @@ export class JobFormPage {
       requiredSkills: value.requiredSkills || null,
       workingConditions: value.workingConditions || null,
       physicalRequirements: value.physicalRequirements || null,
-      riskClassification: value.riskClassification,
+      riskClassification: Number(value.riskClassification),
     };
 
     const request$: Observable<unknown> = this.isEditMode()
