@@ -1,10 +1,12 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, ToastService,
   type AppError, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -26,7 +28,8 @@ type KeyDialog =
   providers: [DatePipe],
   imports: [
     AppShellLayoutComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
+    FormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -71,21 +74,14 @@ type KeyDialog =
 
         <div class="int-page__grid">
           <p-dialog [header]="'integrations.newApplication' | translate" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="form" (ngSubmit)="create()" class="int-page__form">
-              <label class="int-page__field">
-                {{ 'common.name' | translate }} <span class="int-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" maxlength="100" />
-              </label>
-              <label class="int-page__field">
-                {{ 'common.description' | translate }}
-                <input pInputText formControlName="description" maxlength="500" />
-              </label>
+            <form (ngSubmit)="create()" class="int-page__form">
+              <pf-dynamic-form [definition]="createDefinition()" [form]="form" />
               <div class="int-page__field">
                 <span>{{ 'integrations.scopes' | translate }} <span class="int-page__required" aria-hidden="true">*</span></span>
                 <ng-container *ngTemplateOutlet="scopePicker; context: { $implicit: newScopes }" />
               </div>
               <div class="int-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid || newScopes().size === 0" [label]="'integrations.addApplication' | translate" />
+                <p-button type="submit" [loading]="creating()" [disabled]="!formState.valid() || newScopes().size === 0" [label]="'integrations.addApplication' | translate" />
               </div>
             </form>
           </p-dialog>
@@ -305,7 +301,6 @@ export class IntegrationListPage {
   private readonly integrationService = inject(IntegrationService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly datePipe = inject(DatePipe);
 
@@ -334,12 +329,27 @@ export class IntegrationListPage {
   protected readonly editDescription = signal('');
   protected readonly editScopes = signal<ReadonlySet<string>>(new Set());
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(100)]],
-    description: [''],
+  private static readonly CREATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true, validators: [Validators.maxLength(100)] },
+    { key: 'description', fieldType: 'text', props: { maxLength: 500 } },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'integration-create', fields: IntegrationListPage.CREATE_FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'integration-create',
+      fields: [
+        { ...IntegrationListPage.CREATE_FIELDS[0], label: this.translate.instant('common.name'), props: { maxLength: 100 } },
+        { ...IntegrationListPage.CREATE_FIELDS[1], label: this.translate.instant('common.description') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.integrationService.scopes().subscribe((scopes) => this.grantableScopes.set(scopes));
     this.load();
   }

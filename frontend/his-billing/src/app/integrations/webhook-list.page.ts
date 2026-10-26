@@ -1,10 +1,12 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal, WritableSignal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, ToastService,
   type AppError, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -27,7 +29,8 @@ interface ShownSecret {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
+    FormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -83,7 +86,7 @@ interface ShownSecret {
 
         <div class="wh-page__grid">
           <p-dialog [header]="'integrations.webhooks.newWebhook' | translate" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="form" (ngSubmit)="create()" class="wh-page__form">
+            <form (ngSubmit)="create()" class="wh-page__form">
               <label class="wh-page__field">
                 {{ 'integrations.webhooks.clientApplication' | translate }} <span class="wh-page__required" aria-hidden="true">*</span>
                 <select class="wh-page__select" [value]="newApplicationId()" (change)="selectApplication($any($event.target).value)">
@@ -93,14 +96,7 @@ interface ShownSecret {
                   }
                 </select>
               </label>
-              <label class="wh-page__field">
-                {{ 'integrations.webhooks.url' | translate }} <span class="wh-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="url" placeholder="https://example.com/hooks/greenland" maxlength="2000" />
-              </label>
-              <label class="wh-page__field">
-                {{ 'common.description' | translate }}
-                <input pInputText formControlName="description" maxlength="500" />
-              </label>
+              <pf-dynamic-form [definition]="createDefinition()" [form]="form" />
               <div class="wh-page__field">
                 <span>{{ 'integrations.webhooks.events' | translate }} <span class="wh-page__required" aria-hidden="true">*</span></span>
                 @if (newApplicationId() === '') {
@@ -114,7 +110,7 @@ interface ShownSecret {
                   type="submit"
                   [label]="'integrations.webhooks.addWebhook' | translate"
                   [loading]="creating()"
-                  [disabled]="form.invalid || newApplicationId() === '' || newEvents().size === 0"
+                  [disabled]="!formState.valid() || newApplicationId() === '' || newEvents().size === 0"
                 />
               </div>
             </form>
@@ -255,7 +251,6 @@ export class WebhookListPage {
   private readonly integrationService = inject(IntegrationService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly createDialogOpen = signal(false);
@@ -280,12 +275,27 @@ export class WebhookListPage {
   protected readonly editDescription = signal('');
   protected readonly editEvents = signal<ReadonlySet<string>>(new Set());
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    url: ['', [Validators.required, Validators.maxLength(2000)]],
-    description: [''],
+  private static readonly CREATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'url', fieldType: 'text', required: true, validators: [Validators.maxLength(2000)] },
+    { key: 'description', fieldType: 'text', props: { maxLength: 500 } },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'webhook-create', fields: WebhookListPage.CREATE_FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'webhook-create',
+      fields: [
+        { ...WebhookListPage.CREATE_FIELDS[0], label: this.translate.instant('integrations.webhooks.url'), props: { placeholder: 'https://example.com/hooks/greenland', maxLength: 2000 } },
+        { ...WebhookListPage.CREATE_FIELDS[1], label: this.translate.instant('common.description') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.webhookService.eventTypes().subscribe((types) => this.eventTypes.set(types));
     this.integrationService.list().subscribe((applications) => this.allApplications.set(applications));
     this.load();
