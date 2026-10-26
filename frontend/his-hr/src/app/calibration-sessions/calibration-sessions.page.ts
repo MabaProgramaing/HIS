@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -19,7 +19,7 @@ import { CalibrationSessionService } from './calibration-sessions.service';
 @Component({
   selector: 'his-hr-calibration-sessions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, DataTableComponent, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, DataTableComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -31,66 +31,10 @@ import { CalibrationSessionService } from './calibration-sessions.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'calibrationSessions.list.newSessionCardTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="calibration-cycle-id">
-                {{ 'calibrationSessions.list.reviewCycle' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="calibration-cycle-id"
-                  formControlName="cycleId"
-                  [options]="cycles()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'calibrationSessions.list.selectCycle' | translate"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
-
-              <label class="master-data-page__field" for="calibration-calibrator-id">
-                {{ 'calibrationSessions.list.calibrator' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="calibration-calibrator-id"
-                  formControlName="calibratorId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'calibrationSessions.list.selectCalibrator' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="calibration-facility-id">
-                {{ 'calibrationSessions.list.facilityOptional' | translate }}
-                <p-select
-                  inputId="calibration-facility-id"
-                  formControlName="facilityId"
-                  [options]="facilities()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'calibrationSessions.list.allFacilities' | translate"
-                  [showClear]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="calibration-org-unit-id">
-                {{ 'calibrationSessions.list.orgUnitOptional' | translate }}
-                <p-select
-                  inputId="calibration-org-unit-id"
-                  formControlName="orgUnitId"
-                  [options]="orgUnits()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'calibrationSessions.list.allOrgUnits' | translate"
-                  [showClear]="true"
-                  fluid
-                />
-              </label>
-
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">
                   {{ 'calibrationSessions.list.createSession' | translate }}
                 </gl-button>
               </div>
@@ -122,13 +66,16 @@ export class CalibrationSessionsPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
+  protected readonly cycleFieldOptions = computed<readonly FieldOption[]>(() => this.cycles().map((c) => ({ id: c.id, label: c.name })));
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly orgUnits = signal<OrgUnit[]>([]);
+  protected readonly orgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.orgUnits().map((u) => ({ id: u.id, label: u.name })));
   protected readonly sessions = signal<CalibrationSession[]>([]);
   protected readonly creating = signal(false);
 
@@ -142,21 +89,39 @@ export class CalibrationSessionsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    cycleId: [null as string | null, Validators.required],
-    name: ['', Validators.required],
-    calibratorId: [null as string | null, Validators.required],
-    facilityId: [null as string | null],
-    orgUnitId: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'cycleId', fieldType: 'select', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'calibratorId', fieldType: 'select', required: true },
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'orgUnitId', fieldType: 'select' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'calibration-session', fields: CalibrationSessionsPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'calibration-session',
+      fields: [
+        { ...CalibrationSessionsPage.FIELDS[0], label: this.translate.instant('calibrationSessions.list.reviewCycle'), props: { options: this.cycleFieldOptions(), placeholder: this.translate.instant('calibrationSessions.list.selectCycle') } },
+        { ...CalibrationSessionsPage.FIELDS[1], label: this.translate.instant('common.name') },
+        { ...CalibrationSessionsPage.FIELDS[2], label: this.translate.instant('calibrationSessions.list.calibrator'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('calibrationSessions.list.selectCalibrator') } },
+        { ...CalibrationSessionsPage.FIELDS[3], label: this.translate.instant('calibrationSessions.list.facilityOptional'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('calibrationSessions.list.allFacilities') } },
+        { ...CalibrationSessionsPage.FIELDS[4], label: this.translate.instant('calibrationSessions.list.orgUnitOptional'), props: { options: this.orgUnitFieldOptions(), showClear: true, placeholder: this.translate.instant('calibrationSessions.list.allOrgUnits') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.cycleService.list(null, 1, 200).subscribe((page) => this.cycles.set([...page.items]));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
 
-    this.form.controls.facilityId.valueChanges.subscribe((facilityId) => {
-      this.form.controls.orgUnitId.setValue(null);
+    this.form.controls['facilityId'].valueChanges.subscribe((facilityId) => {
+      this.form.controls['orgUnitId'].setValue(null);
       this.orgUnits.set([]);
 
       if (facilityId) {
