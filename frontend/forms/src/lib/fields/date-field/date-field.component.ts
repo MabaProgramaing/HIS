@@ -17,6 +17,9 @@ import { BaseFieldComponent, FieldShellComponent, describedByErrorId, nextFieldI
   imports: [DatePickerModule, FormsModule, FieldShellComponent],
   template: `
     <pf-field-shell [controlId]="id" [label]="label()" [required]="required()" [errorMessage]="errorMessage()" [errorId]="describedBy()">
+      <!-- showOnFocus=false: a dialog's focus trap auto-focuses the first field on open, which
+           would otherwise pop the calendar panel open and cover the rest of the form; the
+           calendar icon's own onButtonClick isn't gated by showOnFocus, so click-to-open stays. -->
       <p-datepicker
         [inputId]="id"
         fluid
@@ -24,6 +27,7 @@ import { BaseFieldComponent, FieldShellComponent, describedByErrorId, nextFieldI
         dataType="string"
         [showIcon]="true"
         [readonlyInput]="true"
+        [showOnFocus]="false"
         [showButtonBar]="true"
         appendTo="body"
         [placeholder]="placeholder()"
