@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent,
   AuthService,
@@ -12,6 +12,8 @@ import {
   type DataTableColumn,
   type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -36,8 +38,8 @@ import { CustomerService } from './customer.service';
     DataTableComponent,
     DecimalPipe,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -64,29 +66,10 @@ import { CustomerService } from './customer.service';
 
         <div class="cust-page__grid">
           <p-dialog [header]="'customers.newCustomer' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="form" (ngSubmit)="save()" class="cust-page__form">
-              <label class="cust-page__field">
-                {{ 'common.code' | translate }} <span class="cust-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" />
-              </label>
-              <label class="cust-page__field">
-                {{ 'common.name' | translate }} <span class="cust-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
-              </label>
-              <label class="cust-page__field">
-                {{ 'customers.email' | translate }}
-                <input pInputText type="email" formControlName="email" />
-              </label>
-              <label class="cust-page__field">
-                {{ 'customers.creditLimit' | translate }}
-                <input pInputText type="number" min="0" step="0.01" formControlName="creditLimit" />
-              </label>
-              <label class="cust-page__field">
-                {{ 'customers.paymentTermsDays' | translate }}
-                <input pInputText type="number" min="0" formControlName="paymentTermsDays" />
-              </label>
+            <form class="cust-page__form" (ngSubmit)="save()">
+              <pf-dynamic-form [definition]="customerDefinition()" [form]="form" />
               <div class="cust-page__form-actions">
-                <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'customers.addCustomer' | translate" />
+                <p-button type="submit" [loading]="creating()" [disabled]="!formState.valid()" [label]="'customers.addCustomer' | translate" />
               </div>
             </form>
           </p-dialog>
@@ -225,21 +208,10 @@ import { CustomerService } from './customer.service';
           </div>
           <p-dialog [header]="'customers.groups.newGroup' | translate" [modal]="true" [(visible)]="createGroupDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="cust-page__subtitle">{{ 'customers.groups.subtitle' | translate }}</p>
-            <form [formGroup]="groupForm" (ngSubmit)="createGroup()" class="cust-page__form">
-              <label class="cust-page__field">
-                {{ 'common.code' | translate }} <span class="cust-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" />
-              </label>
-              <label class="cust-page__field">
-                {{ 'customers.groups.nameEn' | translate }} <span class="cust-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="nameEn" />
-              </label>
-              <label class="cust-page__field">
-                {{ 'customers.groups.nameAr' | translate }}
-                <input pInputText formControlName="nameAr" dir="rtl" lang="ar" />
-              </label>
+            <form class="cust-page__form" (ngSubmit)="createGroup()">
+              <pf-dynamic-form [definition]="groupDefinition()" [form]="groupForm" />
               <div class="cust-page__form-actions">
-                <p-button type="submit" [loading]="creatingGroup()" [disabled]="groupForm.invalid" [label]="'customers.groups.addGroup' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="creatingGroup()" [disabled]="!groupFormState.valid()" [label]="'customers.groups.addGroup' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -271,7 +243,6 @@ export class CustomerListPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly creditService = inject(CreditService);
   private readonly authService = inject(AuthService);
 
@@ -360,21 +331,55 @@ export class CustomerListPage {
     ];
   });
 
-  protected readonly groupForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    nameEn: ['', Validators.required],
-    nameAr: [''],
+  private static readonly GROUP_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'nameEn', fieldType: 'text', required: true },
+    { key: 'nameAr', fieldType: 'text', props: { dir: 'rtl' } },
+  ];
+
+  private static readonly CUSTOMER_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'email', fieldType: 'text', props: { type: 'email' } },
+    { key: 'creditLimit', fieldType: 'number', validators: [Validators.min(0)] },
+    { key: 'paymentTermsDays', fieldType: 'number', validators: [Validators.min(0)] },
+  ];
+
+  protected readonly groupForm = buildFormGroup({ id: 'customer-group', fields: CustomerListPage.GROUP_FIELDS }, { nameAr: '' });
+  protected readonly form = buildFormGroup({ id: 'customer', fields: CustomerListPage.CUSTOMER_FIELDS }, { creditLimit: 0, paymentTermsDays: 30 });
+
+  protected readonly groupFormState = trackFormInstanceState(this.groupForm);
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly groupDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'customer-group',
+      fields: [
+        { ...CustomerListPage.GROUP_FIELDS[0], label: this.translate.instant('common.code') },
+        { ...CustomerListPage.GROUP_FIELDS[1], label: this.translate.instant('customers.groups.nameEn') },
+        { ...CustomerListPage.GROUP_FIELDS[2], label: this.translate.instant('customers.groups.nameAr') },
+      ],
+    };
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    email: [''],
-    creditLimit: [0, [Validators.min(0)]],
-    paymentTermsDays: [30, [Validators.min(0)]],
+  protected readonly customerDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'customer',
+      fields: [
+        { ...CustomerListPage.CUSTOMER_FIELDS[0], label: this.translate.instant('common.code') },
+        { ...CustomerListPage.CUSTOMER_FIELDS[1], label: this.translate.instant('common.name') },
+        { ...CustomerListPage.CUSTOMER_FIELDS[2], label: this.translate.instant('customers.email') },
+        { ...CustomerListPage.CUSTOMER_FIELDS[3], label: this.translate.instant('customers.creditLimit') },
+        { ...CustomerListPage.CUSTOMER_FIELDS[4], label: this.translate.instant('customers.paymentTermsDays') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+
     this.loadCustomers();
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
     this.loadGroups();

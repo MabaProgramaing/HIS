@@ -19,6 +19,7 @@ import { BaseFieldComponent, FieldShellComponent, describedByErrorId, nextFieldI
         [value]="value()"
         [disabled]="disabled()"
         [invalid]="!!errorMessage()"
+        [dir]="dir()"
         [attr.aria-describedby]="describedBy()"
         (input)="onInput($event)"
         (blur)="onTouched()"
@@ -39,6 +40,7 @@ export class TextFieldComponent extends BaseFieldComponent<string> {
 
   readonly type = input<'text' | 'email' | 'password'>('text');
   readonly placeholder = input<string>('');
+  readonly dir = input<'ltr' | 'rtl' | 'auto'>('auto');
 
   protected readonly describedBy = computed(() => describedByErrorId(this.id, !!this.errorMessage()));
 
