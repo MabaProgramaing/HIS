@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
-import { TextareaModule } from 'primeng/textarea';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -14,17 +14,7 @@ import { ContractService } from './contract.service';
 @Component({
   selector: 'his-hr-contract-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    AppShellLayoutComponent,
-    ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
-    FormsModule,
-    SelectModule,
-    TextareaModule,
-    HrNavComponent,
-    TranslatePipe,
-  ],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -111,45 +101,9 @@ import { ContractService } from './contract.service';
               </gl-button>
 
               @if (revising()) {
-                <form [formGroup]="reviseForm" (ngSubmit)="submitRevision()" class="contract-form__revise">
-                  <div class="contract-form__row">
-                    <gl-input [label]="'contracts.form.newContractNumber' | translate" formControlName="newContractNumber" [required]="true" />
-                    <label class="contract-form__field" for="contract-revisionType-1">
-                      {{ 'contracts.form.revisionType' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                      <p-select
-                inputId="contract-revisionType-1"
-                formControlName="revisionType"
-                [options]="revisionTypes()"
-                optionLabel="label"
-                optionValue="value"
-                fluid
-              />
-            </label>
-                  </div>
-                  <div class="contract-form__row">
-                    <label class="contract-form__field" for="contract-contractType-2">
-                      {{ 'contracts.form.contractType' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                      <p-select
-                        inputId="contract-contractType-2"
-                        formControlName="contractType"
-                        [options]="contractTypes()"
-                        optionLabel="label"
-                        optionValue="value"
-                        fluid
-                      />
-                    </label>
-                    <gl-input [label]="'contracts.form.startDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-                  </div>
-                  <div class="contract-form__row">
-                    <gl-input
-                      [label]="'contracts.form.endDate' | translate"
-                      type="date"
-                      [placeholder]="'contracts.form.endDatePlaceholder' | translate"
-                      formControlName="endDate"
-                    />
-                    <gl-input [label]="'contracts.form.baseSalary' | translate" type="number" formControlName="baseSalary" />
-                  </div>
-                  <gl-button [loading]="actionLoading()" [disabled]="reviseForm.invalid" (pressed)="submitRevision()">{{ 'contracts.form.createRevisionButton' | translate }}</gl-button>
+                <form (ngSubmit)="submitRevision()" class="contract-form__revise">
+                  <pf-dynamic-form [definition]="reviseDefinition()" [form]="reviseForm" />
+                  <gl-button [loading]="actionLoading()" [disabled]="!reviseFormState.valid()" (pressed)="submitRevision()">{{ 'contracts.form.createRevisionButton' | translate }}</gl-button>
                 </form>
               }
             }
@@ -157,82 +111,22 @@ import { ContractService } from './contract.service';
         }
 
         @if (!isEditMode() || status() === 'Draft') {
-          <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
+          <form (ngSubmit)="save()" class="contract-form__card">
             <div class="contract-form__section-title">{{ 'contracts.form.sectionParties' | translate }}</div>
-
-            <div class="contract-form__row">
-              <label class="contract-form__field" for="contract-employee">
-                {{ 'contracts.form.employee' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="contract-employee"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'contracts.form.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'contracts.form.contractNumber' | translate" formControlName="contractNumber" [required]="true" />
-            </div>
+            <pf-dynamic-form [definition]="partiesDefinition()" [form]="form" />
 
             <div class="contract-form__section-title">{{ 'contracts.form.sectionTerms' | translate }}</div>
-
-            <div class="contract-form__row">
-              <label class="contract-form__field" for="contract-contractType-3">
-                {{ 'contracts.form.contractType' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="contract-contractType-3"
-                  formControlName="contractType"
-                  [options]="contractTypes()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'contracts.form.startDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-            </div>
-
-            <div class="contract-form__row">
-              <gl-input
-                [label]="'contracts.form.endDate' | translate"
-                type="date"
-                [placeholder]="'contracts.form.endDatePlaceholder' | translate"
-                formControlName="endDate"
-              />
-              <gl-input [label]="'contracts.form.probationMonths' | translate" type="number" formControlName="probationMonths" />
-            </div>
-
-            <div class="contract-form__row">
-              <gl-input [label]="'contracts.form.noticePeriodDays' | translate" type="number" formControlName="noticePeriodDays" />
-              <gl-input [label]="'contracts.form.workHoursPerWeek' | translate" type="number" formControlName="workHoursPerWeek" />
-            </div>
+            <pf-dynamic-form [definition]="termsDefinition()" [form]="form" />
 
             <div class="contract-form__section-title">{{ 'contracts.form.sectionCompensation' | translate }}</div>
-
-            <div class="contract-form__row">
-              <gl-input [label]="'contracts.form.baseSalary' | translate" type="number" formControlName="baseSalary" />
-              <gl-input [label]="'contracts.form.allowancesTotal' | translate" type="number" formControlName="allowancesTotal" />
-            </div>
-
-            <div class="contract-form__row">
-              <gl-input [label]="'common.currency' | translate" formControlName="currency" placeholder="e.g. USD" />
-            </div>
+            <pf-dynamic-form [definition]="compensationDefinition()" [form]="form" />
 
             <div class="contract-form__section-title">{{ 'contracts.form.sectionClauses' | translate }}</div>
-            <textarea
-              pTextarea
-              class="contract-form__textarea"
-              formControlName="clauses"
-              rows="4"
-              [placeholder]="'contracts.form.clausesPlaceholder' | translate"
-              id="contract-clauses"
-            ></textarea>
+            <pf-dynamic-form [definition]="clausesDefinition()" [form]="form" />
 
             <div class="contract-form__actions">
               <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
-              <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
+              <gl-button [loading]="saving()" [disabled]="!formState.valid()" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
             </div>
           </form>
         }
@@ -247,7 +141,6 @@ export class ContractFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly badgeTone = statusBadgeTone;
@@ -260,6 +153,8 @@ export class ContractFormPage {
     this.translate.currentLang();
     return CONTRACT_REVISION_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`contracts.revisionTypes.${t.translationKey}`) }));
   });
+  protected readonly contractTypeFieldOptions = computed<readonly FieldOption[]>(() => this.contractTypes().map((t) => ({ id: String(t.value), label: t.label })));
+  protected readonly revisionTypeFieldOptions = computed<readonly FieldOption[]>(() => this.revisionTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly statusLabel = computed(() => {
     this.translate.currentLang();
     const current = this.status();
@@ -280,8 +175,8 @@ export class ContractFormPage {
     return at ? this.translate.instant('contracts.form.signedOn', { date: at }) : this.translate.instant('contracts.form.signAsHr');
   });
   protected readonly employees = signal<Employee[]>([]);
-  protected readonly employeeOptions = computed(() =>
-    this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.employees().map((e) => ({ id: e.id, label: `${e.fullName} (${e.employeeNumber})` })),
   );
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
@@ -301,39 +196,123 @@ export class ContractFormPage {
 
   private contractId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    contractNumber: ['', Validators.required],
-    contractType: [0, Validators.required],
-    startDate: ['', Validators.required],
-    endDate: [null as string | null],
-    probationMonths: [null as number | null],
-    noticePeriodDays: [null as number | null],
-    baseSalary: [null as number | null],
-    allowancesTotal: [null as number | null],
-    workHoursPerWeek: [null as number | null],
-    currency: [null as string | null],
-    clauses: [null as string | null],
+  private static readonly PARTIES_FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'contractNumber', fieldType: 'text', required: true },
+  ];
+  private static readonly TERMS_FIELDS: readonly FieldDefinition[] = [
+    { key: 'contractType', fieldType: 'select', required: true },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'endDate', fieldType: 'date' },
+    { key: 'probationMonths', fieldType: 'number' },
+    { key: 'noticePeriodDays', fieldType: 'number' },
+    { key: 'workHoursPerWeek', fieldType: 'number' },
+  ];
+  private static readonly COMPENSATION_FIELDS: readonly FieldDefinition[] = [
+    { key: 'baseSalary', fieldType: 'number' },
+    { key: 'allowancesTotal', fieldType: 'number' },
+    { key: 'currency', fieldType: 'text' },
+  ];
+  private static readonly CLAUSES_FIELD: FieldDefinition = { key: 'clauses', fieldType: 'textarea' };
+
+  private static readonly REVISE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'newContractNumber', fieldType: 'text', required: true },
+    { key: 'revisionType', fieldType: 'select', required: true },
+    { key: 'contractType', fieldType: 'select', required: true },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'endDate', fieldType: 'date' },
+    { key: 'baseSalary', fieldType: 'number' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    {
+      id: 'contract-form',
+      fields: [
+        ...ContractFormPage.PARTIES_FIELDS,
+        ...ContractFormPage.TERMS_FIELDS,
+        ...ContractFormPage.COMPENSATION_FIELDS,
+        ContractFormPage.CLAUSES_FIELD,
+      ],
+    },
+    { contractType: '0' },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly reviseForm = buildFormGroup({ id: 'contract-revise-form', fields: ContractFormPage.REVISE_FIELDS }, { revisionType: '0', contractType: '0' });
+  protected readonly reviseFormState = trackFormInstanceState(this.reviseForm);
+
+  protected readonly partiesDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'contract-parties',
+      fields: [
+        { ...ContractFormPage.PARTIES_FIELDS[0], label: this.translate.instant('contracts.form.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('contracts.form.selectEmployee') } },
+        { ...ContractFormPage.PARTIES_FIELDS[1], label: this.translate.instant('contracts.form.contractNumber') },
+      ],
+    };
   });
 
-  protected readonly reviseForm = this.formBuilder.nonNullable.group({
-    newContractNumber: ['', Validators.required],
-    revisionType: [0, Validators.required],
-    contractType: [0, Validators.required],
-    startDate: ['', Validators.required],
-    endDate: [null as string | null],
-    baseSalary: [null as number | null],
+  protected readonly termsDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'contract-terms',
+      fields: [
+        { ...ContractFormPage.TERMS_FIELDS[0], label: this.translate.instant('contracts.form.contractType'), props: { options: this.contractTypeFieldOptions() } },
+        { ...ContractFormPage.TERMS_FIELDS[1], label: this.translate.instant('contracts.form.startDate') },
+        { ...ContractFormPage.TERMS_FIELDS[2], label: this.translate.instant('contracts.form.endDate'), props: { placeholder: this.translate.instant('contracts.form.endDatePlaceholder') } },
+        { ...ContractFormPage.TERMS_FIELDS[3], label: this.translate.instant('contracts.form.probationMonths') },
+        { ...ContractFormPage.TERMS_FIELDS[4], label: this.translate.instant('contracts.form.noticePeriodDays') },
+        { ...ContractFormPage.TERMS_FIELDS[5], label: this.translate.instant('contracts.form.workHoursPerWeek') },
+      ],
+    };
+  });
+
+  protected readonly compensationDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'contract-compensation',
+      fields: [
+        { ...ContractFormPage.COMPENSATION_FIELDS[0], label: this.translate.instant('contracts.form.baseSalary') },
+        { ...ContractFormPage.COMPENSATION_FIELDS[1], label: this.translate.instant('contracts.form.allowancesTotal') },
+        { ...ContractFormPage.COMPENSATION_FIELDS[2], label: this.translate.instant('common.currency'), props: { placeholder: 'e.g. USD' } },
+      ],
+    };
+  });
+
+  protected readonly clausesDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'contract-clauses',
+      fields: [{ ...ContractFormPage.CLAUSES_FIELD, label: '', props: { rows: 4, placeholder: this.translate.instant('contracts.form.clausesPlaceholder') } }],
+    };
+  });
+
+  protected readonly reviseDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'contract-revise',
+      fields: [
+        { ...ContractFormPage.REVISE_FIELDS[0], label: this.translate.instant('contracts.form.newContractNumber') },
+        { ...ContractFormPage.REVISE_FIELDS[1], label: this.translate.instant('contracts.form.revisionType'), props: { options: this.revisionTypeFieldOptions() } },
+        { ...ContractFormPage.REVISE_FIELDS[2], label: this.translate.instant('contracts.form.contractType'), props: { options: this.contractTypeFieldOptions() } },
+        { ...ContractFormPage.REVISE_FIELDS[3], label: this.translate.instant('contracts.form.startDate') },
+        { ...ContractFormPage.REVISE_FIELDS[4], label: this.translate.instant('contracts.form.endDate'), props: { placeholder: this.translate.instant('contracts.form.endDatePlaceholder') } },
+        { ...ContractFormPage.REVISE_FIELDS[5], label: this.translate.instant('contracts.form.baseSalary') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
 
       if (id) {
         this.contractId = id;
         this.isEditMode.set(true);
-        this.form.controls.employeeId.disable();
-        this.form.controls.contractNumber.disable();
+        this.form.controls['employeeId'].disable();
+        this.form.controls['contractNumber'].disable();
         this.load();
       } else {
         this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
@@ -360,7 +339,7 @@ export class ContractFormPage {
     this.form.patchValue({
       employeeId: contract.employeeId,
       contractNumber: contract.contractNumber,
-      contractType: this.contractTypeValue(contract.contractType),
+      contractType: String(this.contractTypeValue(contract.contractType)),
       startDate: contract.startDate,
       endDate: contract.endDate,
       probationMonths: contract.probationMonths,
@@ -406,7 +385,7 @@ export class ContractFormPage {
       this.contractService
         .update({
           id: this.contractId,
-          contractType: value.contractType,
+          contractType: Number(value.contractType),
           startDate: value.startDate,
           endDate: value.endDate,
           probationMonths: value.probationMonths,
@@ -437,7 +416,7 @@ export class ContractFormPage {
           contractNumber: value.contractNumber,
           employeeId: value.employeeId,
           positionId: (this.employees().find((e) => e.id === value.employeeId)?.currentPositionId as string) ?? '',
-          contractType: value.contractType,
+          contractType: Number(value.contractType),
           startDate: value.startDate,
           endDate: value.endDate,
           probationMonths: value.probationMonths,
@@ -508,7 +487,12 @@ export class ContractFormPage {
       .revise(
         {
           contractId: this.contractId,
-          ...value,
+          newContractNumber: value.newContractNumber,
+          revisionType: Number(value.revisionType),
+          contractType: Number(value.contractType),
+          startDate: value.startDate,
+          endDate: value.endDate,
+          baseSalary: value.baseSalary,
           probationMonths: null,
           noticePeriodDays: null,
           allowancesTotal: null,
@@ -518,16 +502,16 @@ export class ContractFormPage {
         crypto.randomUUID(),
       )
       .subscribe({
-      next: (result) => {
-        this.toastService.success(this.translate.instant('contracts.toast.revisionDrafted'));
-        this.actionLoading.set(false);
-        this.router.navigate(['/contracts', result.id]);
-      },
-      error: () => {
-        this.toastService.error(this.translate.instant('contracts.toast.createRevisionFailed'));
-        this.actionLoading.set(false);
-      },
-    });
+        next: (result) => {
+          this.toastService.success(this.translate.instant('contracts.toast.revisionDrafted'));
+          this.actionLoading.set(false);
+          this.router.navigate(['/contracts', result.id]);
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('contracts.toast.createRevisionFailed'));
+          this.actionLoading.set(false);
+        },
+      });
   }
 
   private runAction(request$: import('rxjs').Observable<void>, successMessage: string): void {
