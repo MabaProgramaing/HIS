@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, FormDialogComponent,
-  InputComponent, SelectComponent, ToastService, type DataTableColumn,
+  SelectComponent, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -23,11 +25,10 @@ const PAGE_SIZE = 50;
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     SelectComponent,
     FormDialogComponent,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     DataTableCellDirective,
     DataTableComponent,
     TagModule,
@@ -88,52 +89,14 @@ const PAGE_SIZE = 50;
         (visibleChange)="showDialog.set($event)"
         [header]="'orgUnits.form.newTitle' | translate"
         [saving]="saving()"
-        [saveDisabled]="form.invalid"
+        [saveDisabled]="!formState.valid()"
         [saveLabel]="'common.save' | translate"
         [cancelLabel]="'common.cancel' | translate"
         (save)="save()"
         (cancel)="showDialog.set(false)"
       >
-        <form [formGroup]="form" class="org-unit-list__dialog-form">
-          <div class="org-unit-list__dialog-row">
-            <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. ICU" />
-            <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="ICU Ward" />
-          </div>
-
-          <div class="org-unit-list__dialog-row">
-            <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="وحدة العناية المركزة" />
-
-            <gl-select
-              [label]="'common.type' | translate"
-              formControlName="type"
-              [required]="true"
-              [options]="orgUnitTypes()"
-              optionLabel="label"
-              optionValue="value"
-            />
-          </div>
-
-          <div class="org-unit-list__dialog-row">
-            <gl-select
-              [label]="'orgUnits.form.parent' | translate"
-              formControlName="parentId"
-              [options]="dialogParentOptions()"
-              optionLabel="name"
-              optionValue="id"
-              [placeholder]="'orgUnits.form.noParent' | translate"
-              [showClear]="true"
-            />
-
-            <gl-select
-              [label]="'orgUnits.form.costCenter' | translate"
-              formControlName="costCenterId"
-              [options]="dialogCostCenters()"
-              optionLabel="name"
-              optionValue="id"
-              [placeholder]="'orgUnits.form.noCostCenter' | translate"
-              [showClear]="true"
-            />
-          </div>
+        <form class="org-unit-list__dialog-form">
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
         </form>
       </gl-form-dialog>
     </gl-app-shell-layout>
@@ -147,7 +110,6 @@ export class OrgUnitListPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly orgUnitTypes = computed(() => {
@@ -166,6 +128,7 @@ export class OrgUnitListPage {
       { key: 'status', header: this.translate.instant('common.status'), exportable: false },
     ];
   });
+  protected readonly orgUnitTypeFieldOptions = computed<readonly FieldOption[]>(() => this.orgUnitTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly facilityId = signal<string | null>(null);
@@ -175,20 +138,41 @@ export class OrgUnitListPage {
   protected readonly showDialog = signal(false);
   protected readonly saving = signal(false);
   protected readonly dialogParentOptions = signal<OrgUnit[]>([]);
+  protected readonly dialogParentFieldOptions = computed<readonly FieldOption[]>(() => this.dialogParentOptions().map((u) => ({ id: u.id, label: u.name })));
   protected readonly dialogCostCenters = signal<CostCenter[]>([]);
+  protected readonly dialogCostCenterFieldOptions = computed<readonly FieldOption[]>(() => this.dialogCostCenters().map((c) => ({ id: c.id, label: c.name })));
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    arabicName: [''],
-    type: [5, Validators.required],
-    parentId: [null as string | null],
-    costCenterId: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'arabicName', fieldType: 'text', props: { dir: 'rtl' } },
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'parentId', fieldType: 'select' },
+    { key: 'costCenterId', fieldType: 'select' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'org-unit', fields: OrgUnitListPage.FIELDS }, { type: '5' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'org-unit',
+      fields: [
+        { ...OrgUnitListPage.FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'e.g. ICU' } },
+        { ...OrgUnitListPage.FIELDS[1], label: this.translate.instant('common.nameEnglish'), props: { placeholder: 'ICU Ward' } },
+        { ...OrgUnitListPage.FIELDS[2], label: this.translate.instant('common.nameArabic'), props: { dir: 'rtl', placeholder: 'وحدة العناية المركزة' } },
+        { ...OrgUnitListPage.FIELDS[3], label: this.translate.instant('common.type'), props: { options: this.orgUnitTypeFieldOptions() } },
+        { ...OrgUnitListPage.FIELDS[4], label: this.translate.instant('orgUnits.form.parent'), props: { options: this.dialogParentFieldOptions(), showClear: true, placeholder: this.translate.instant('orgUnits.form.noParent') } },
+        { ...OrgUnitListPage.FIELDS[5], label: this.translate.instant('orgUnits.form.costCenter'), props: { options: this.dialogCostCenterFieldOptions(), showClear: true, placeholder: this.translate.instant('orgUnits.form.noCostCenter') } },
+      ],
+    };
   });
 
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
 
     // Kept in the URL so returning from the edit page (or a page refresh) doesn't force
@@ -220,7 +204,7 @@ export class OrgUnitListPage {
       return;
     }
 
-    this.form.reset({ code: '', name: '', arabicName: '', type: 5, parentId: null, costCenterId: null });
+    this.form.reset({ code: '', name: '', arabicName: '', type: '5', parentId: null, costCenterId: null });
 
     this.orgUnitService.list(facilityId, null, false, 1, 500).subscribe((page) => this.dialogParentOptions.set([...page.items]));
     this.costCenterService.list(facilityId, null, false, 1, 200).subscribe((page) => this.dialogCostCenters.set([...page.items]));
@@ -244,7 +228,7 @@ export class OrgUnitListPage {
           facilityId,
           code: value.code,
           name: value.name,
-          type: value.type,
+          type: Number(value.type),
           parentId: value.parentId,
           costCenterId: value.costCenterId,
           arabicName: value.arabicName || null,
