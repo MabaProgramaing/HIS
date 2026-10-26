@@ -1,7 +1,10 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ApiClient, AppShellLayoutComponent, AuthService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  ApiClient, AppShellLayoutComponent, AuthService, DataTableCellDirective, DataTableComponent, DataTableExpansionDirective, ToastService, localDateKey,
+  type DataTableColumn, type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -9,7 +12,6 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -73,13 +75,15 @@ function today(): string {
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableExpansionDirective,
     DecimalPipe,
     DialogModule,
     FormsModule,
     InputTextModule,
     ReactiveFormsModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -200,82 +204,30 @@ function today(): string {
               <p class="billing-empty__title">{{ 'recurringJournals.empty' | translate }}</p>
             </div>
           } @else {
-            <p-table [value]="templates()" dataKey="id" styleClass="billing-table" [expandedRowKeys]="expanded()">
-              <ng-template #header>
-                <tr>
-                  <th></th>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'recurringJournals.columns.schedule' | translate }}</th>
-                  <th>{{ 'recurringJournals.columns.next' | translate }}</th>
-                  <th class="rj-page__num">{{ 'common.amount' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="rj-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="templates()" [columns]="templateColumns()" [lazy]="false" [rowKey]="'id'" [expandable]="true" [rowActions]="templateRowActions()">
+              <ng-template glCell="schedule" let-t>{{ scheduleLabel(t) }}</ng-template>
+              <ng-template glCell="next" let-t>{{ t.nextRunDate ?? '—' }}</ng-template>
+              <ng-template glCell="amount" let-t>{{ t.amount | number: '1.2-2' }}</ng-template>
+              <ng-template glCell="status" let-t>
+                <p-tag [severity]="t.status === 'Active' ? 'success' : 'secondary'" [value]="('recurringJournals.status.' + t.status) | translate" />
               </ng-template>
-              <ng-template #body let-t let-expandedRow="expanded">
-                <tr>
-                  <td>
-                    <p-button [text]="true" severity="secondary" [icon]="expandedRow ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" (onClick)="toggle(t.id)" [ariaLabel]="'recurringJournals.showLinesAndRuns' | translate" />
-                  </td>
-                  <td class="rj-page__code">{{ t.code }}</td>
-                  <td>{{ t.name }}</td>
-                  <td>{{ scheduleLabel(t) }}</td>
-                  <td>{{ t.nextRunDate ?? '—' }}</td>
-                  <td class="rj-page__num">{{ t.amount | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="t.status === 'Active' ? 'success' : 'secondary'" [value]="('recurringJournals.status.' + t.status) | translate" /></td>
-                  <td class="rj-page__actions-col">
-                    @if (canUse()) {
-                      <p-button [text]="true" [label]="'recurringJournals.draftEntry' | translate" (onClick)="useTemplate(t)" />
-                    }
-                    @if (canWrite() && t.status !== 'Completed') {
-                      <p-button [text]="true" severity="secondary" [label]="'common.edit' | translate" (onClick)="edit(t)" />
-                    }
-                    @if (canWrite() && t.status === 'Active' && t.frequency) {
-                      <p-button [text]="true" severity="secondary" [label]="'recurringJournals.pause' | translate" (onClick)="setActive(t, false)" />
-                    }
-                    @if (canWrite() && t.status === 'Paused') {
-                      <p-button [text]="true" severity="secondary" [label]="'recurringJournals.resume' | translate" (onClick)="setActive(t, true)" />
-                    }
-                  </td>
-                </tr>
+              <ng-template glExpansion let-t>
+                <div class="rj-page__detail">
+                  <gl-data-table [items]="t.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'lineNumber'">
+                    <ng-template glCell="account" let-l><span class="rj-page__code">{{ l.accountCode }}</span> {{ l.accountName }}</ng-template>
+                    <ng-template glCell="narrative" let-l>{{ l.description ?? '' }}</ng-template>
+                    <ng-template glCell="debit" let-l>{{ l.debit ? (l.debit | number: '1.2-2') : '' }}</ng-template>
+                    <ng-template glCell="credit" let-l>{{ l.credit ? (l.credit | number: '1.2-2') : '' }}</ng-template>
+                  </gl-data-table>
+                  @if (t.recentRuns.length > 0) {
+                    <gl-data-table [items]="t.recentRuns" [columns]="recentRunColumns()" [lazy]="false" [rowKey]="'journalEntryId'">
+                      <ng-template glCell="journalEntry" let-r><span class="rj-page__code">{{ r.journalEntryNumber }}</span></ng-template>
+                      <ng-template glCell="status" let-r>{{ ('journalEntries.status.' + r.journalEntryStatus) | translate }}</ng-template>
+                    </gl-data-table>
+                  }
+                </div>
               </ng-template>
-              <ng-template #expandedrow let-t>
-                <tr>
-                  <td colspan="8">
-                    <div class="rj-page__detail">
-                      <p-table [value]="t.lines" styleClass="billing-table">
-                        <ng-template #header>
-                          <tr><th>{{ 'common.account' | translate }}</th><th>{{ 'recurringJournals.columns.narrative' | translate }}</th><th class="rj-page__num">{{ 'common.debit' | translate }}</th><th class="rj-page__num">{{ 'common.credit' | translate }}</th></tr>
-                        </ng-template>
-                        <ng-template #body let-l>
-                          <tr>
-                            <td><span class="rj-page__code">{{ l.accountCode }}</span> {{ l.accountName }}</td>
-                            <td>{{ l.description ?? '' }}</td>
-                            <td class="rj-page__num">{{ l.debit ? (l.debit | number: '1.2-2') : '' }}</td>
-                            <td class="rj-page__num">{{ l.credit ? (l.credit | number: '1.2-2') : '' }}</td>
-                          </tr>
-                        </ng-template>
-                      </p-table>
-                      @if (t.recentRuns.length > 0) {
-                        <p-table [value]="t.recentRuns" styleClass="billing-table">
-                          <ng-template #header>
-                            <tr><th>{{ 'recurringJournals.columns.occurrence' | translate }}</th><th>{{ 'recurringJournals.columns.journalEntry' | translate }}</th><th>{{ 'common.status' | translate }}</th></tr>
-                          </ng-template>
-                          <ng-template #body let-r>
-                            <tr>
-                              <td>{{ r.occurrenceDate }}</td>
-                              <td class="rj-page__code">{{ r.journalEntryNumber }}</td>
-                              <td>{{ ('journalEntries.status.' + r.journalEntryStatus) | translate }}</td>
-                            </tr>
-                          </ng-template>
-                        </p-table>
-                      }
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           }
         </p-card>
       </div>
@@ -303,7 +255,6 @@ export class RecurringJournalPage {
   protected readonly companies = signal<Company[]>([]);
   /** The template being edited; null while the form creates a new one. */
   protected readonly editing = signal<RecurringJournalTemplate | null>(null);
-  protected readonly expanded = signal<Record<string, boolean>>({});
   protected readonly creating = signal(false);
   protected readonly running = signal(false);
   protected readonly canWrite = computed(() => this.has('billing:recurring-journals:write'));
@@ -336,6 +287,70 @@ export class RecurringJournalPage {
   protected readonly balanced = computed(() => {
     const t = this.totals();
     return t.debit > 0 && Math.abs(t.debit - t.credit) < 0.00005;
+  });
+
+  protected readonly templateColumns = computed<DataTableColumn<RecurringJournalTemplate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'schedule', header: this.translate.instant('recurringJournals.columns.schedule'), exportable: false },
+      { key: 'next', header: this.translate.instant('recurringJournals.columns.next'), exportable: false },
+      { key: 'amount', header: this.translate.instant('common.amount'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly templateRowActions = computed<DataTableRowAction<RecurringJournalTemplate>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-file-plus',
+        label: this.translate.instant('recurringJournals.draftEntry'),
+        visible: () => this.canUse(),
+        onClick: (row: RecurringJournalTemplate) => this.useTemplate(row),
+      },
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('common.edit'),
+        severity: 'secondary' as const,
+        visible: (row: RecurringJournalTemplate) => this.canWrite() && row.status !== 'Completed',
+        onClick: (row: RecurringJournalTemplate) => this.edit(row),
+      },
+      {
+        icon: 'pi pi-pause',
+        label: this.translate.instant('recurringJournals.pause'),
+        severity: 'secondary' as const,
+        visible: (row: RecurringJournalTemplate) => this.canWrite() && row.status === 'Active' && !!row.frequency,
+        onClick: (row: RecurringJournalTemplate) => this.setActive(row, false),
+      },
+      {
+        icon: 'pi pi-play',
+        label: this.translate.instant('recurringJournals.resume'),
+        severity: 'secondary' as const,
+        visible: (row: RecurringJournalTemplate) => this.canWrite() && row.status === 'Paused',
+        onClick: (row: RecurringJournalTemplate) => this.setActive(row, true),
+      },
+    ];
+  });
+
+  protected readonly lineColumns = computed<DataTableColumn<RecurringJournalTemplate['lines'][number]>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'account', header: this.translate.instant('common.account'), alwaysVisible: true, exportable: false },
+      { key: 'narrative', header: this.translate.instant('recurringJournals.columns.narrative'), exportable: false },
+      { key: 'debit', header: this.translate.instant('common.debit'), exportable: false },
+      { key: 'credit', header: this.translate.instant('common.credit'), exportable: false },
+    ];
+  });
+
+  protected readonly recentRunColumns = computed<DataTableColumn<RecurringJournalTemplate['recentRuns'][number]>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'occurrence', header: this.translate.instant('recurringJournals.columns.occurrence'), alwaysVisible: true, cell: (row) => row.occurrenceDate },
+      { key: 'journalEntry', header: this.translate.instant('recurringJournals.columns.journalEntry'), cell: (row) => row.journalEntryNumber },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
   });
 
   constructor() {
@@ -374,10 +389,6 @@ export class RecurringJournalPage {
     if (this.lines.length > 2) {
       this.lines.removeAt(index);
     }
-  }
-
-  protected toggle(id: string): void {
-    this.expanded.update((all) => ({ ...all, [id]: !all[id] }));
   }
 
   /** Loads a template into the form; saving then rewrites it instead of creating a new one. */
