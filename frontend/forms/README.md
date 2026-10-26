@@ -8,8 +8,8 @@ Full architecture: [docs/frontend/his-shared/2026-10-26-primeng-dynamic-form-arc
 
 ## Status
 
-**Phases 1-3 done**: contracts + standalone fields, the engine + presentations, and rules/
-validation/data-sources.
+**Phases 1-4 done**: contracts + standalone fields, the engine + presentations, rules/validation/
+data-sources, and nested collections + the submission pipeline.
 
 Phase 1:
 - `contracts/field` -- `FieldContract<TValue>`, `AsyncFieldContract<TValue>`.
@@ -100,9 +100,57 @@ it from within the same effect re-triggers itself endlessly. Confirmed by an act
 (a jest worker had to be killed). Fixed by moving the "read the old value to dispose it" step to a
 plain (non-signal) field, so only code OUTSIDE that effect reads the signal reactively.
 
-Not yet built (later phases, see the architecture doc's own ordering, section 10): nested
-collections (`FormGroup`/`FormArray`/repeatable sections), the submission pipeline, and the draft
-subsystem.
+Phase 4:
+- `contracts/collection` -- `ArrayFieldDefinition` (`kind: 'array'`, the only new property
+  distinguishing it from a plain `FieldDefinition` -- an existing definition has no `kind` at all,
+  so nothing from Phases 1-3 had to change) + `ArrayItem` (a row's `FormGroup` paired with a
+  STABLE id that survives reorder/add/remove -- never the row's array index, which remaps the
+  instant anything shifts). `FormDefinition.fields` is now `readonly FormFieldEntry[]`
+  (`FieldDefinition | ArrayFieldDefinition`).
+- `dynamic-form/collections/item-identity` -- `generateItemId()`.
+- `dynamic-form/collections/form-array` -- `createArrayFieldState()` (owns one repeatable
+  section's rows: a reactive `items` list + a real kept-in-sync `FormArray`; `addItem`/
+  `removeItem`/`moveItem` only ever splice the `items` array, NEVER rebuild an existing row's
+  `FormGroup`, so its validators/dirty-state survive every reorder) + `getArrayFieldState()`/
+  `registerArrayFieldState()` (a `WeakMap` keyed by the `FormArray` control itself, so
+  `buildFormGroup`'s return type stays a plain `FormGroup` -- every Phase 1-3 caller keeps working
+  unchanged; look up a field's `ArrayFieldState` via `getArrayFieldState(form.get(key) as
+  FormArray)`).
+- `buildFormGroup` extended to build a real `FormArray` for an `ArrayFieldDefinition`, passing
+  ITSELF as the row-group factory (dependency inversion, so `collections/form-array` never
+  imports `control-tree-factory` back) -- which means a row can itself contain another array
+  field (nested collections) for free.
+- `contracts/action` -- `FormAction`/`FormActionContext` (deliberately NOT a `FormInstanceHandle`
+  -- `public-api` depends on `dynamic-form`, never the reverse; a `FormInstanceHandle` happens to
+  satisfy `FormActionContext` structurally anyway, so no adapter is needed in practice).
+- `dynamic-form/actions/action-dispatcher` -- `createActionDispatcher()`.
+- `dynamic-form/actions/{save,cancel,reset}` -- the 3 built-in actions. Cancel and Reset are
+  mechanically identical right now (both call `context.reset()`) but are deliberately separate
+  action TYPES, so a host can tell them apart (e.g. confirm before Cancel, not before Reset)
+  without this module knowing or caring why.
+- `contracts/submission` -- `SubmissionTransport` (accepts an `Observable` or a `Promise`, host-
+  injected, never knows about HTTP/endpoints itself) + `SubmissionResult`.
+- `dynamic-form/submission/pre-submit-validation` -- `isFormSubmittable()` (marks all touched,
+  reports validity).
+- `dynamic-form/submission/submission-coordinator` -- `submitForm()`: validate -> build the
+  payload (the caller's `buildPayload`, typically `handle.value()` so it already went through
+  the Phase 3 active-field-policy) -> transmit -> finalize ONLY on confirmed success. An invalid
+  form or a rejecting transport returns `{ success: false }` and touches nothing else.
+- `dynamic-form/submission/post-submit-finalization` -- `finalizeSubmission()` (marks the form
+  pristine -- only ever called after a CONFIRMED success).
+
+Phase 4 gate met (verified by test, including through `buildFormGroup`'s real `FormArray`
+integration): nested/reordered arrays submit the correct values -- a row's data follows ITS OWN
+identity through add/remove/reorder, never the position it happened to start at -- and a failed
+submission preserves the form's state (values, dirty, array row order) exactly, ready to retry.
+
+Not yet built (later phases, see the architecture doc's own ordering, section 10): the draft
+subsystem (local-first autosave, recovery, server sync, conflict resolution). Also still deferred
+from earlier phases: `autocomplete-field` doesn't yet consume `PagedFieldOptionSource` (Phase 3),
+and there's no `<pf-repeatable-section>` rendering component yet for an `ArrayFieldDefinition` --
+`DynamicFormComponent` builds and correctly manages its `FormArray`/`ArrayFieldState` but skips it
+when rendering (both are field/engine-level UI work for whenever a real array-typed form is
+needed, not core collection-management correctness, which IS built and tested).
 
 ## Running unit tests
 
