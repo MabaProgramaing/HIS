@@ -1,0 +1,15 @@
+.pf-field-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+
+  &__label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--p-text-color, #1f2937);
+  }
+
+  &__required {
+    color: var(--p-red-500, #ef4444);
+  }
+}
