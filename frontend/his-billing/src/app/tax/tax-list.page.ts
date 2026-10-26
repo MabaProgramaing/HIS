@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import { AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService, localDateKey, type DataTableColumn, type DataTableRowAction } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -9,7 +9,6 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -28,6 +27,8 @@ function today(): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -38,7 +39,6 @@ function today(): string {
     CheckboxModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -99,34 +99,12 @@ function today(): string {
               <p class="billing-empty__subtitle">{{ 'tax.createOneAbove' | translate }}</p>
             </div>
           } @else {
-            <p-table [value]="taxCodes()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th class="tax-page__amount-col">{{ 'tax.rate' | translate }}</th>
-                  <th>{{ 'tax.effectiveFrom' | translate }}</th>
-                  <th>{{ 'tax.effectiveTo' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
+            <gl-data-table [items]="taxCodes()" [columns]="taxCodeColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="taxCodeRowActions()">
+              <ng-template glCell="rate" let-taxCode>{{ taxCode.rate | number: '1.2-2' }}%</ng-template>
+              <ng-template glCell="status" let-taxCode>
+                <p-tag [severity]="taxCode.isActive ? 'success' : 'danger'" [value]="(taxCode.isActive ? 'common.active' : 'common.inactive') | translate" />
               </ng-template>
-              <ng-template #body let-taxCode>
-                <tr>
-                  <td class="tax-page__code">{{ taxCode.code }}</td>
-                  <td>{{ taxCode.name }}</td>
-                  <td class="tax-page__amount-col">{{ taxCode.rate | number: '1.2-2' }}%</td>
-                  <td>{{ taxCode.effectiveFrom }}</td>
-                  <td>{{ taxCode.effectiveTo || '—' }}</td>
-                  <td><p-tag [severity]="taxCode.isActive ? 'success' : 'danger'" [value]="(taxCode.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td>
-                    @if (taxCode.isActive) {
-                      <p-button severity="secondary" [text]="true" [label]="'common.deactivate' | translate" (onClick)="toggleActive(taxCode)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           }
         </p-card>
 
@@ -218,28 +196,13 @@ function today(): string {
               <p class="billing-empty__subtitle">{{ 'tax.noTransactions' | translate }}</p>
             </div>
           } @else {
-            <p-table [value]="transactions()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'tax.taxCode' | translate }}</th>
-                  <th>{{ 'tax.direction' | translate }}</th>
-                  <th class="tax-page__amount-col">{{ 'tax.taxableAmount' | translate }}</th>
-                  <th class="tax-page__amount-col">{{ 'tax.taxAmount' | translate }}</th>
-                  <th>{{ 'common.description' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="transactions()" [columns]="transactionColumns()" [lazy]="false" [rowKey]="'id'">
+              <ng-template glCell="direction" let-transaction>
+                <p-tag [severity]="transaction.direction === 'Output' ? 'info' : 'success'" [value]="('tax.directionValue.' + transaction.direction) | translate" />
               </ng-template>
-              <ng-template #body let-transaction>
-                <tr>
-                  <td>{{ transaction.transactionDate }}</td>
-                  <td class="tax-page__code">{{ transaction.taxCodeCode }}</td>
-                  <td><p-tag [severity]="transaction.direction === 'Output' ? 'info' : 'success'" [value]="('tax.directionValue.' + transaction.direction) | translate" /></td>
-                  <td class="tax-page__amount-col">{{ transaction.taxableAmount | number: '1.2-2' }}</td>
-                  <td class="tax-page__amount-col">{{ transaction.taxAmount | number: '1.2-2' }}</td>
-                  <td>{{ transaction.description || '—' }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+              <ng-template glCell="taxableAmount" let-transaction>{{ transaction.taxableAmount | number: '1.2-2' }}</ng-template>
+              <ng-template glCell="taxAmount" let-transaction>{{ transaction.taxAmount | number: '1.2-2' }}</ng-template>
+            </gl-data-table>
           }
         </p-card>
 
@@ -296,34 +259,18 @@ function today(): string {
               <p class="billing-empty__subtitle">{{ 'tax.noTaxGroups' | translate }}</p>
             </div>
           } @else {
-            <p-table [value]="taxGroups()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.code' | translate }}</th>
-                  <th>{{ 'common.name' | translate }}</th>
-                  <th>{{ 'tax.members' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th></th>
-                </tr>
+            <gl-data-table [items]="taxGroups()" [columns]="taxGroupColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="taxGroupRowActions()">
+              <ng-template glCell="members" let-group>
+                @for (member of group.members; track member.id) {
+                  <p-tag [severity]="member.isCompound ? 'warn' : 'secondary'" [value]="member.taxCodeCode + ' (' + member.taxCodeRate + '%)' + (member.isCompound ? ' ' + ('tax.compound' | translate) : '')" />
+                } @empty {
+                  —
+                }
               </ng-template>
-              <ng-template #body let-group>
-                <tr>
-                  <td class="tax-page__code">{{ group.code }}</td>
-                  <td>{{ group.name }}</td>
-                  <td>
-                    @for (member of group.members; track member.id) {
-                      <p-tag [severity]="member.isCompound ? 'warn' : 'secondary'" [value]="member.taxCodeCode + ' (' + member.taxCodeRate + '%)' + (member.isCompound ? ' ' + ('tax.compound' | translate) : '')" />
-                    } @empty {
-                      —
-                    }
-                  </td>
-                  <td><p-tag [severity]="group.isActive ? 'success' : 'secondary'" [value]="(group.isActive ? 'common.active' : 'common.inactive') | translate" /></td>
-                  <td>
-                    <p-button severity="secondary" [text]="true" [label]="(group.isActive ? 'common.deactivate' : 'common.activate') | translate" (onClick)="toggleGroupActive(group)" />
-                  </td>
-                </tr>
+              <ng-template glCell="status" let-group>
+                <p-tag [severity]="group.isActive ? 'success' : 'secondary'" [value]="(group.isActive ? 'common.active' : 'common.inactive') | translate" />
               </ng-template>
-            </p-table>
+            </gl-data-table>
           }
         </p-card>
       </div>
@@ -366,6 +313,72 @@ export class TaxListPage {
 
   protected readonly activeTaxCodes = computed(() => this.taxCodes().filter((t) => t.isActive));
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+
+  protected readonly taxCodeColumns = computed<DataTableColumn<TaxCode>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'rate', header: this.translate.instant('tax.rate'), exportable: false },
+      { key: 'effectiveFrom', header: this.translate.instant('tax.effectiveFrom'), cell: (row) => row.effectiveFrom },
+      { key: 'effectiveTo', header: this.translate.instant('tax.effectiveTo'), cell: (row) => row.effectiveTo || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly taxCodeRowActions = computed<DataTableRowAction<TaxCode>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'secondary' as const,
+        visible: (row: TaxCode) => row.isActive,
+        onClick: (row: TaxCode) => this.toggleActive(row),
+      },
+    ];
+  });
+
+  protected readonly transactionColumns = computed<DataTableColumn<TaxTransaction>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'transactionDate', header: this.translate.instant('common.date'), alwaysVisible: true, cell: (row) => row.transactionDate },
+      { key: 'taxCodeCode', header: this.translate.instant('tax.taxCode'), cell: (row) => row.taxCodeCode },
+      { key: 'direction', header: this.translate.instant('tax.direction'), exportable: false },
+      { key: 'taxableAmount', header: this.translate.instant('tax.taxableAmount'), exportable: false },
+      { key: 'taxAmount', header: this.translate.instant('tax.taxAmount'), exportable: false },
+      { key: 'description', header: this.translate.instant('common.description'), cell: (row) => row.description || '—' },
+    ];
+  });
+
+  protected readonly taxGroupColumns = computed<DataTableColumn<TaxGroup>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
+      { key: 'members', header: this.translate.instant('tax.members'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly taxGroupRowActions = computed<DataTableRowAction<TaxGroup>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-sync',
+        label: this.translate.instant('common.activate'),
+        visible: (row: TaxGroup) => !row.isActive,
+        onClick: (row: TaxGroup) => this.toggleGroupActive(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'secondary' as const,
+        visible: (row: TaxGroup) => row.isActive,
+        onClick: (row: TaxGroup) => this.toggleGroupActive(row),
+      },
+    ];
+  });
 
   protected readonly createCodeForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
