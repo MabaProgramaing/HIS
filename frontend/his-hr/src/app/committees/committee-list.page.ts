@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService, type AppError } from '@greenland/his-shared';
+import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, ToastService, type AppError } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Committee } from './committee.models';
@@ -10,7 +12,7 @@ import { CommitteeService } from './committee.service';
 @Component({
   selector: 'his-hr-committee-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -24,12 +26,11 @@ import { CommitteeService } from './committee.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'committees.list.newCommitteeTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" [placeholder]="'committees.list.namePlaceholder' | translate" />
-              <gl-input [label]="'committees.list.description' | translate" formControlName="description" [placeholder]="'committees.list.descriptionPlaceholder' | translate" />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'committees.list.createCommittee' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'committees.list.createCommittee' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -84,19 +85,33 @@ export class CommitteeListPage {
   private readonly committeeService = inject(CommitteeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly committees = signal<Committee[]>([]);
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    name: ['', Validators.required],
-    description: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'description', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'committee-create', fields: CommitteeListPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'committee-create',
+      fields: [
+        { ...CommitteeListPage.FIELDS[0], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('committees.list.namePlaceholder') } },
+        { ...CommitteeListPage.FIELDS[1], label: this.translate.instant('committees.list.description'), props: { placeholder: this.translate.instant('committees.list.descriptionPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.load();
   }
 
