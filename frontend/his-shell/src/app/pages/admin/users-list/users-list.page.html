@@ -5,38 +5,10 @@
 
   @if (showCreateForm()) {
     <p-card class="admin-form">
-      <form class="admin-form__form" [formGroup]="form" (ngSubmit)="submit()">
-        <div class="admin-form__row">
-          <gl-input label="Username" formControlName="username" />
-          <gl-input label="Password" type="password" formControlName="password" />
-        </div>
-        <div class="admin-form__row">
-          <gl-input label="First name" formControlName="firstName" />
-          <gl-input label="Last name" formControlName="lastName" />
-        </div>
-        <gl-input label="Email" type="email" formControlName="email" />
+      <form class="admin-form__form" (ngSubmit)="submit()">
+        <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
-        <div class="admin-form__field">
-          <span class="admin-form__label">Roles</span>
-          <div class="admin-form__checkbox-list">
-            @for (role of availableRoles(); track role.id) {
-              <label class="admin-form__checkbox" [for]="'role-' + role.id">
-                <p-checkbox
-                  [inputId]="'role-' + role.id"
-                  [binary]="true"
-                  [ngModel]="selectedRoleNames().has(role.name)"
-                  [ngModelOptions]="{ standalone: true }"
-                  (onChange)="toggleRole(role.name)"
-                />
-                {{ role.name }}
-              </label>
-            }
-          </div>
-        </div>
-
-        <gl-button variant="primary" [loading]="submitting()" [disabled]="form.invalid" (pressed)="submit()">
-          Create
-        </gl-button>
+        <gl-button variant="primary" [loading]="submitting()" (pressed)="submit()">Create</gl-button>
       </form>
     </p-card>
   }

@@ -97,6 +97,11 @@ export class DynamicFieldHostComponent {
         accessor.setDisabledState?.(control.disabled);
         this.syncErrorMessage(componentRef, control, definition);
       }),
+      // `markAsTouched()`/`markAllAsTouched()` called from OUTSIDE this field (e.g.
+      // `isFormSubmittable`'s "mark everything touched on a submit attempt") emits neither
+      // `valueChanges` nor `statusChanges` -- only `control.events` (a `TouchedChangeEvent`).
+      // Without this, a field that was never individually blurred shows no error on first submit.
+      control.events.subscribe(() => this.syncErrorMessage(componentRef, control, definition)),
     );
   }
 
