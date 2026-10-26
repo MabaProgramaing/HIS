@@ -1,12 +1,22 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableExpansionDirective,
+  InputComponent,
+  SelectComponent,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 import { DeliveryNote, PRICING_CHANGED_CODES } from './sales-order.models';
@@ -21,7 +31,22 @@ import { SalesOrderService } from './sales-order.service';
 @Component({
   selector: 'his-billing-delivery-note-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, DecimalPipe, FormsModule, BillingNavComponent, InputComponent, SelectComponent, ButtonModule, CardModule, InputTextModule, TableModule, TagModule, TranslatePipe],
+  imports: [
+    AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableExpansionDirective,
+    DecimalPipe,
+    FormsModule,
+    BillingNavComponent,
+    InputComponent,
+    SelectComponent,
+    ButtonModule,
+    CardModule,
+    InputTextModule,
+    TagModule,
+    TranslatePipe,
+  ],
   providers: [SalesDocumentLookups],
   template: `
     <gl-app-shell-layout>
@@ -37,93 +62,57 @@ import { SalesOrderService } from './sales-order.service';
           </div>
         </header>
 
-        <p-card [header]="'salesOrders.deliveryNotes.title' | translate">
-          <div class="inv-page__row">
-            <gl-select [label]="'salesOrders.doc.fiscalYear' | translate" [options]="lookups.fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'salesOrders.doc.selectFiscalYear' | translate" [ngModel]="fiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" />
-            <gl-select [label]="'salesOrders.doc.fiscalPeriod' | translate" [options]="lookups.fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'salesOrders.doc.selectPeriod' | translate" [ngModel]="fiscalPeriodId()" (ngModelChange)="fiscalPeriodId.set($event)" />
-            <gl-input [label]="'salesOrders.deliveryNotes.invoiceOrReturnDate' | translate" type="date" [ngModel]="invoiceDate()" (ngModelChange)="invoiceDate.set($event)" />
-          </div>
+        <div class="inv-page__row">
+          <gl-select [label]="'salesOrders.doc.fiscalYear' | translate" [options]="lookups.fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'salesOrders.doc.selectFiscalYear' | translate" [ngModel]="fiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" />
+          <gl-select [label]="'salesOrders.doc.fiscalPeriod' | translate" [options]="lookups.fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'salesOrders.doc.selectPeriod' | translate" [ngModel]="fiscalPeriodId()" (ngModelChange)="fiscalPeriodId.set($event)" />
+          <gl-input [label]="'salesOrders.deliveryNotes.invoiceOrReturnDate' | translate" type="date" [ngModel]="invoiceDate()" (ngModelChange)="invoiceDate.set($event)" />
+        </div>
 
-          @if (notes().length === 0) {
-            <div class="inv-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'salesOrders.deliveryNotes.emptyTitle' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'salesOrders.deliveryNotes.emptySubtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="notes()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th class="inv-page__toggle-col"><span class="inv-page__sr-only">{{ 'salesOrders.doc.lines' | translate }}</span></th>
-                  <th>{{ 'salesOrders.doc.number' | translate }}</th>
-                  <th>{{ 'salesOrders.deliveryNotes.salesOrder' | translate }}</th>
-                  <th>{{ 'common.customer' | translate }}</th>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'salesOrders.deliveryNotes.warehouse' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'salesOrders.deliveryNotes.invoice' | translate }}</th>
-                  <th class="inv-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-note let-expanded="expanded">
-                <tr>
-                  <td class="inv-page__toggle-col">
-                    <p-button type="button" [pRowToggler]="note" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="expanded ? ('salesOrders.doc.hideLines' | translate: { number: note.number }) : ('salesOrders.doc.showLines' | translate: { number: note.number })" />
-                  </td>
-                  <td class="inv-page__number">{{ note.number }}</td>
-                  <td>{{ note.salesOrderNumber }}</td>
-                  <td>{{ note.customerCode }} -- {{ note.customerName }}</td>
-                  <td>{{ note.deliveryDate }}</td>
-                  <td>{{ note.warehouseName }}</td>
-                  <td><p-tag [severity]="note.status === 'Invoiced' ? 'success' : note.status === 'Voided' ? 'danger' : 'info'" [value]="('salesOrders.deliveryStatus.' + note.status) | translate" /></td>
-                  <td>{{ note.salesInvoiceNumber ?? '--' }}</td>
-                  <td class="inv-page__actions-col">
-                    @if (note.status === 'Delivered') {
-                      <p-button severity="success" [text]="true" [label]="'salesOrders.deliveryNotes.createInvoice' | translate" (onClick)="invoice(note)" />
-                      <p-button severity="danger" [text]="true" [label]="'common.void' | translate" (onClick)="voidNote(note)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #expandedrow let-note>
-                <tr>
-                  <td colspan="9">
-                    <table class="inv-page__lines">
-                      <thead>
-                        <tr><th>#</th><th>{{ 'salesOrders.doc.item' | translate }}</th><th>{{ 'salesOrders.deliveryNotes.ordered' | translate }}</th><th>{{ 'salesOrders.deliveryNotes.shipped' | translate }}</th><th>{{ 'salesOrders.deliveryNotes.returned' | translate }}</th>@if (note.status === 'Invoiced') {<th>{{ 'salesOrders.deliveryNotes.returnNow' | translate }}</th>}</tr>
-                      </thead>
-                      <tbody>
-                        @for (line of note.lines; track line.id) {
-                          <tr>
-                            <td>{{ line.lineNumber }}</td>
-                            <td>{{ line.itemCode }} -- {{ line.itemName }}</td>
-                            <td>{{ line.orderedQuantity | number: '1.0-4' }}</td>
-                            <td>{{ line.quantity | number: '1.0-4' }}</td>
-                            <td>{{ line.returnedQuantity | number: '1.0-4' }}</td>
-                            @if (note.status === 'Invoiced') {
-                              <td>
-                                <input pInputText type="number" min="0" [max]="line.quantity - line.returnedQuantity" step="any"
-                                  [disabled]="line.quantity - line.returnedQuantity <= 0"
-                                  [ngModel]="returnQuantities()[line.id] ?? null" (ngModelChange)="setReturnQuantity(line.id, $event)"
-                                  [attr.aria-label]="'salesOrders.deliveryNotes.quantityReturnedOf' | translate: { item: line.itemCode }" />
-                              </td>
-                            }
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
+        <gl-data-table
+          [items]="notes()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [expandable]="true"
+          [title]="'salesOrders.deliveryNotes.title' | translate"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glCell="status" let-note>
+            <p-tag [severity]="note.status === 'Invoiced' ? 'success' : note.status === 'Voided' ? 'danger' : 'info'" [value]="('salesOrders.deliveryStatus.' + note.status) | translate" />
+          </ng-template>
+          <ng-template glExpansion let-note>
+            <table class="inv-page__lines">
+              <thead>
+                <tr><th>#</th><th>{{ 'salesOrders.doc.item' | translate }}</th><th>{{ 'salesOrders.deliveryNotes.ordered' | translate }}</th><th>{{ 'salesOrders.deliveryNotes.shipped' | translate }}</th><th>{{ 'salesOrders.deliveryNotes.returned' | translate }}</th>@if (note.status === 'Invoiced') {<th>{{ 'salesOrders.deliveryNotes.returnNow' | translate }}</th>}</tr>
+              </thead>
+              <tbody>
+                @for (line of note.lines; track line.id) {
+                  <tr>
+                    <td>{{ line.lineNumber }}</td>
+                    <td>{{ line.itemCode }} -- {{ line.itemName }}</td>
+                    <td>{{ line.orderedQuantity | number: '1.0-4' }}</td>
+                    <td>{{ line.quantity | number: '1.0-4' }}</td>
+                    <td>{{ line.returnedQuantity | number: '1.0-4' }}</td>
                     @if (note.status === 'Invoiced') {
-                      <div class="inv-page__form-actions">
-                        <input pInputText [placeholder]="'salesOrders.deliveryNotes.returnReason' | translate" [ngModel]="returnReason()" (ngModelChange)="returnReason.set($event)" [attr.aria-label]="'salesOrders.deliveryNotes.returnReason' | translate" />
-                        <p-button severity="secondary" [label]="'salesOrders.deliveryNotes.recordReturn' | translate" (onClick)="recordReturn(note)" />
-                      </div>
+                      <td>
+                        <input pInputText type="number" min="0" [max]="line.quantity - line.returnedQuantity" step="any"
+                          [disabled]="line.quantity - line.returnedQuantity <= 0"
+                          [ngModel]="returnQuantities()[line.id] ?? null" (ngModelChange)="setReturnQuantity(line.id, $event)"
+                          [attr.aria-label]="'salesOrders.deliveryNotes.quantityReturnedOf' | translate: { item: line.itemCode }" />
+                      </td>
                     }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (note.status === 'Invoiced') {
+              <div class="inv-page__form-actions">
+                <input pInputText [placeholder]="'salesOrders.deliveryNotes.returnReason' | translate" [ngModel]="returnReason()" (ngModelChange)="returnReason.set($event)" [attr.aria-label]="'salesOrders.deliveryNotes.returnReason' | translate" />
+                <p-button severity="secondary" [label]="'salesOrders.deliveryNotes.recordReturn' | translate" (onClick)="recordReturn(note)" />
+              </div>
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -146,6 +135,27 @@ export class DeliveryNoteListPage {
   constructor() {
     this.load();
   }
+
+  protected readonly columns = computed<DataTableColumn<DeliveryNote>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('salesOrders.doc.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'salesOrder', header: this.translate.instant('salesOrders.deliveryNotes.salesOrder'), cell: (row) => row.salesOrderNumber },
+      { key: 'customer', header: this.translate.instant('common.customer'), cell: (row) => `${row.customerCode} -- ${row.customerName}` },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.deliveryDate },
+      { key: 'warehouse', header: this.translate.instant('salesOrders.deliveryNotes.warehouse'), cell: (row) => row.warehouseName },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'invoice', header: this.translate.instant('salesOrders.deliveryNotes.invoice'), cell: (row) => row.salesInvoiceNumber ?? '--' },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<DeliveryNote>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-file', label: this.translate.instant('salesOrders.deliveryNotes.createInvoice'), severity: 'success', visible: (row) => row.status === 'Delivered', onClick: (row) => this.invoice(row) },
+      { icon: 'pi pi-ban', label: this.translate.instant('common.void'), severity: 'danger', visible: (row) => row.status === 'Delivered', onClick: (row) => this.voidNote(row) },
+    ];
+  });
 
   protected onFiscalYearChange(fiscalYearId: string | null): void {
     this.fiscalYearId.set(fiscalYearId);

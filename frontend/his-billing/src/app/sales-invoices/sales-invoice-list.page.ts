@@ -3,13 +3,24 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableExpansionDirective,
+  InputComponent,
+  SelectComponent,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -54,8 +65,12 @@ function today(): string {
 @Component({
   selector: 'his-billing-sales-invoice-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DecimalPipe],
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableExpansionDirective,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -68,7 +83,6 @@ function today(): string {
     CardModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -202,116 +216,68 @@ function today(): string {
           </p-card>
         }
 
-        <p-card [header]="'salesInvoices.invoices' | translate">
-          @if (invoices().length === 0) {
-            <div class="inv-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'salesInvoices.emptyTitle' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'salesInvoices.emptySubtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="invoices()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
+        <gl-data-table
+          [items]="invoices()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [expandable]="true"
+          [title]="'salesInvoices.invoices' | translate"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glCell="status" let-invoice>
+            <p-tag [severity]="statusSeverity(invoice.status)" [value]="('salesInvoices.status.' + invoice.status) | translate" />
+          </ng-template>
+          <ng-template glCell="salesperson" let-invoice>
+            <p-select
+              [options]="salespeople()"
+              optionLabel="code"
+              optionValue="id"
+              [placeholder]="'salesInvoices.unassigned' | translate"
+              [showClear]="true"
+              [ngModel]="invoice.salespersonId"
+              (ngModelChange)="assignSalesperson(invoice, $event)"
+              [ngModelOptions]="{ standalone: true }"
+            />
+          </ng-template>
+          <ng-template glExpansion let-invoice>
+            <table class="inv-page__lines">
+              <thead>
                 <tr>
-                  <th class="inv-page__toggle-col"><span class="inv-page__sr-only">{{ 'salesInvoices.lines' | translate }}</span></th>
-                  <th>{{ 'salesInvoices.number' | translate }}</th>
-                  <th>{{ 'common.customer' | translate }}</th>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'salesInvoices.company' | translate }}</th>
-                  <th>{{ 'common.currency' | translate }}</th>
+                  <th>#</th>
+                  <th>{{ 'salesInvoices.itemDescription' | translate }}</th>
+                  <th>{{ 'salesInvoices.qty' | translate }}</th>
+                  <th>{{ 'salesInvoices.unitPrice' | translate }}</th>
+                  <th>{{ 'salesInvoices.discount' | translate }}</th>
                   <th>{{ 'salesInvoices.net' | translate }}</th>
+                  <th>{{ 'common.account' | translate }}</th>
                   <th>{{ 'salesInvoices.tax' | translate }}</th>
-                  <th>{{ 'common.total' | translate }}</th>
-                  <th>{{ 'common.balance' | translate }}</th>
-                  <th>{{ 'salesInvoices.baseBalance' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'salesInvoices.salesperson' | translate }}</th>
-                  <th class="inv-page__actions-col">{{ 'common.actions' | translate }}</th>
+                  <th>{{ 'salesInvoices.lineTotal' | translate }}</th>
                 </tr>
-              </ng-template>
-              <ng-template #body let-invoice let-expanded="expanded">
-                <tr>
-                  <td class="inv-page__toggle-col">
-                    <p-button type="button" [pRowToggler]="invoice" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="expanded ? ('salesInvoices.hideLines' | translate: { number: invoice.number }) : ('salesInvoices.showLines' | translate: { number: invoice.number })" />
-                  </td>
-                  <td class="inv-page__number">{{ invoice.number }}</td>
-                  <td>{{ invoice.customerCode }} -- {{ invoice.customerName }}</td>
-                  <td>{{ invoice.invoiceDate }}</td>
-                  <td>{{ companyCode(invoice.companyId) }}</td>
-                  <td>{{ currencyLabel(invoice) }}</td>
-                  <td>{{ invoice.subtotal - invoice.discountTotal | number: '1.2-2' }}</td>
-                  <td>{{ invoice.taxTotal | number: '1.2-2' }}</td>
-                  <td>{{ invoice.amount | number: '1.2-2' }}</td>
-                  <td>{{ invoice.balance | number: '1.2-2' }}</td>
-                  <td>{{ invoice.baseBalance === null ? '--' : (invoice.baseBalance | number: '1.2-2') }}</td>
-                  <td><p-tag [severity]="statusSeverity(invoice.status)" [value]="('salesInvoices.status.' + invoice.status) | translate" /></td>
-                  <td>
-                    <p-select
-                      [options]="salespeople()"
-                      optionLabel="code"
-                      optionValue="id"
-                      [placeholder]="'salesInvoices.unassigned' | translate"
-                      [showClear]="true"
-                      [ngModel]="invoice.salespersonId"
-                      (ngModelChange)="assignSalesperson(invoice, $event)"
-                      [ngModelOptions]="{ standalone: true }"
-                    />
-                  </td>
-                  <td class="inv-page__actions-col">
-                    @if (invoice.status === 'Draft') {
-                      <p-button severity="secondary" [text]="true" [label]="'common.post' | translate" (onClick)="post(invoice)" />
-                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelInvoice(invoice)" />
-                    }
-                    @if (invoice.status === 'Posted') {
-                      <p-button severity="danger" [text]="true" [label]="'common.void' | translate" (onClick)="voidInvoice(invoice)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #expandedrow let-invoice>
-                <tr>
-                  <td colspan="14">
-                    <table class="inv-page__lines">
-                      <thead>
-                        <tr>
-                          <th>#</th>
-                          <th>{{ 'salesInvoices.itemDescription' | translate }}</th>
-                          <th>{{ 'salesInvoices.qty' | translate }}</th>
-                          <th>{{ 'salesInvoices.unitPrice' | translate }}</th>
-                          <th>{{ 'salesInvoices.discount' | translate }}</th>
-                          <th>{{ 'salesInvoices.net' | translate }}</th>
-                          <th>{{ 'common.account' | translate }}</th>
-                          <th>{{ 'salesInvoices.tax' | translate }}</th>
-                          <th>{{ 'salesInvoices.lineTotal' | translate }}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (line of invoice.lines; track line.id) {
-                          <tr>
-                            <td>{{ line.lineNumber }}</td>
-                            <td>{{ lineLabel(line) }}</td>
-                            <td>{{ line.quantity | number: '1.0-4' }}</td>
-                            <td>{{ line.unitPrice | number: '1.2-4' }}</td>
-                            <td>
-                              {{ line.discountAmount | number: '1.2-2' }}
-                              @if (line.discountAmount > 0) {
-                                <small class="inv-page__discount-source">{{ discountLabel(line) }}</small>
-                              }
-                            </td>
-                            <td>{{ line.netAmount | number: '1.2-2' }}</td>
-                            <td>{{ accountCode(line.revenueAccountId) }}</td>
-                            <td>{{ taxLabel(line.taxCodeId, line.taxGroupId) }} {{ line.taxAmount | number: '1.2-2' }}</td>
-                            <td>{{ line.lineTotal | number: '1.2-2' }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+              </thead>
+              <tbody>
+                @for (line of invoice.lines; track line.id) {
+                  <tr>
+                    <td>{{ line.lineNumber }}</td>
+                    <td>{{ lineLabel(line) }}</td>
+                    <td>{{ line.quantity | number: '1.0-4' }}</td>
+                    <td>{{ line.unitPrice | number: '1.2-4' }}</td>
+                    <td>
+                      {{ line.discountAmount | number: '1.2-2' }}
+                      @if (line.discountAmount > 0) {
+                        <small class="inv-page__discount-source">{{ discountLabel(line) }}</small>
+                      }
+                    </td>
+                    <td>{{ line.netAmount | number: '1.2-2' }}</td>
+                    <td>{{ accountCode(line.revenueAccountId) }}</td>
+                    <td>{{ taxLabel(line.taxCodeId, line.taxGroupId) }} {{ line.taxAmount | number: '1.2-2' }}</td>
+                    <td>{{ line.lineTotal | number: '1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -334,6 +300,7 @@ export class SalesInvoiceListPage {
   private readonly salesControlBreach = inject(SalesControlBreachService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly invoices = signal<SalesInvoice[]>([]);
   protected readonly customers = signal<Customer[]>([]);
@@ -380,6 +347,37 @@ export class SalesInvoiceListPage {
   protected readonly creditableInvoices = computed(() =>
     this.invoices().filter((i) => i.status === 'Posted' || i.status === 'PartiallyPaid'),
   );
+
+  protected readonly columns = computed<DataTableColumn<SalesInvoice>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('salesInvoices.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'customer', header: this.translate.instant('common.customer'), cell: (row) => `${row.customerCode} -- ${row.customerName}` },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.invoiceDate },
+      { key: 'company', header: this.translate.instant('salesInvoices.company'), cell: (row) => this.companyCode(row.companyId) },
+      { key: 'currency', header: this.translate.instant('common.currency'), cell: (row) => this.currencyLabel(row) },
+      { key: 'net', header: this.translate.instant('salesInvoices.net'), cell: (row) => this.decimalPipe.transform(row.subtotal - row.discountTotal, '1.2-2') ?? '' },
+      { key: 'tax', header: this.translate.instant('salesInvoices.tax'), cell: (row) => this.decimalPipe.transform(row.taxTotal, '1.2-2') ?? '' },
+      { key: 'total', header: this.translate.instant('common.total'), cell: (row) => this.decimalPipe.transform(row.amount, '1.2-2') ?? '' },
+      { key: 'balance', header: this.translate.instant('common.balance'), cell: (row) => this.decimalPipe.transform(row.balance, '1.2-2') ?? '' },
+      {
+        key: 'baseBalance',
+        header: this.translate.instant('salesInvoices.baseBalance'),
+        cell: (row) => (row.baseBalance === null ? '--' : this.decimalPipe.transform(row.baseBalance, '1.2-2') ?? ''),
+      },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'salesperson', header: this.translate.instant('salesInvoices.salesperson'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<SalesInvoice>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-check', label: this.translate.instant('common.post'), severity: 'success', visible: (row) => row.status === 'Draft', onClick: (row) => this.post(row) },
+      { icon: 'pi pi-times', label: this.translate.instant('common.cancel'), severity: 'danger', visible: (row) => row.status === 'Draft', onClick: (row) => this.cancelInvoice(row) },
+      { icon: 'pi pi-ban', label: this.translate.instant('common.void'), severity: 'danger', visible: (row) => row.status === 'Posted', onClick: (row) => this.voidInvoice(row) },
+    ];
+  });
 
   protected readonly issuingCreditNote = signal(false);
   protected readonly selectedInvoiceCreditNotes = signal<CustomerCreditNote[]>([]);

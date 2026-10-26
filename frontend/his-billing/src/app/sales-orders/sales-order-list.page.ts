@@ -1,14 +1,24 @@
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, InputComponent, SelectComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableExpansionDirective,
+  InputComponent,
+  SelectComponent,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Observable, catchError, distinctUntilChanged, forkJoin, map, of, switchMap } from 'rxjs';
 import { BillingNavComponent } from '../shared/billing-nav.component';
@@ -41,6 +51,9 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableExpansionDirective,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -53,11 +66,10 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
     ButtonModule,
     CardModule,
     InputTextModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
-  providers: [SalesDocumentLookups],
+  providers: [SalesDocumentLookups, DecimalPipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -134,94 +146,44 @@ const FULFILLING: SalesOrderStatus[] = ['Confirmed', 'Reserved', 'PartiallyDeliv
           </form>
         </p-dialog>
 
-        <p-card [header]="'salesOrders.orders.title' | translate">
-          <div class="inv-page__row">
-            <gl-select [label]="'salesOrders.orders.invoiceFiscalYear' | translate" [options]="lookups.fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'salesOrders.orders.forDirectInvoices' | translate" [ngModel]="fiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
-            <gl-select [label]="'salesOrders.orders.invoiceFiscalPeriod' | translate" [options]="lookups.fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'salesOrders.doc.selectPeriod' | translate" [ngModel]="fiscalPeriodId()" (ngModelChange)="fiscalPeriodId.set($event)" [ngModelOptions]="{ standalone: true }" />
-            <gl-input [label]="'salesOrders.orders.invoiceDeliveryDate' | translate" type="date" [ngModel]="documentDate()" (ngModelChange)="documentDate.set($event)" [ngModelOptions]="{ standalone: true }" />
-          </div>
+        <div class="inv-page__row">
+          <gl-select [label]="'salesOrders.orders.invoiceFiscalYear' | translate" [options]="lookups.fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'salesOrders.orders.forDirectInvoices' | translate" [ngModel]="fiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
+          <gl-select [label]="'salesOrders.orders.invoiceFiscalPeriod' | translate" [options]="lookups.fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'salesOrders.doc.selectPeriod' | translate" [ngModel]="fiscalPeriodId()" (ngModelChange)="fiscalPeriodId.set($event)" [ngModelOptions]="{ standalone: true }" />
+          <gl-input [label]="'salesOrders.orders.invoiceDeliveryDate' | translate" type="date" [ngModel]="documentDate()" (ngModelChange)="documentDate.set($event)" [ngModelOptions]="{ standalone: true }" />
+        </div>
 
-          @if (orders().length === 0) {
-            <div class="inv-page__empty">
-              <span class="billing-empty__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
-              <p class="billing-empty__title">{{ 'salesOrders.orders.emptyTitle' | translate }}</p>
-              <p class="billing-empty__subtitle">{{ 'salesOrders.orders.emptySubtitle' | translate }}</p>
-            </div>
-          } @else {
-            <p-table [value]="orders()" dataKey="id" styleClass="billing-table">
-              <ng-template #header>
-                <tr>
-                  <th class="inv-page__toggle-col"><span class="inv-page__sr-only">{{ 'salesOrders.doc.lines' | translate }}</span></th>
-                  <th>{{ 'salesOrders.doc.number' | translate }}</th>
-                  <th>{{ 'common.customer' | translate }}</th>
-                  <th>{{ 'common.date' | translate }}</th>
-                  <th>{{ 'salesOrders.orders.shipFrom' | translate }}</th>
-                  <th>{{ 'common.total' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th class="inv-page__actions-col">{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-order let-expanded="expanded">
-                <tr>
-                  <td class="inv-page__toggle-col">
-                    <p-button type="button" [pRowToggler]="order" [text]="true" [rounded]="true" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [ariaLabel]="expanded ? ('salesOrders.doc.hideLines' | translate: { number: order.number }) : ('salesOrders.doc.showLines' | translate: { number: order.number })" />
-                  </td>
-                  <td class="inv-page__number">{{ order.number }}</td>
-                  <td>{{ order.customerCode }} -- {{ order.customerName }}</td>
-                  <td>{{ order.orderDate }}</td>
-                  <td>{{ order.warehouseName ?? '--' }}</td>
-                  <td>{{ order.total | number: '1.2-2' }}</td>
-                  <td><p-tag [severity]="statusSeverity(order.status)" [value]="('salesOrders.status.' + order.status) | translate" /></td>
-                  <td class="inv-page__actions-col">
-                    @if (order.status === 'Draft') {
-                      <p-button severity="secondary" [text]="true" [label]="'common.submit' | translate" (onClick)="change(order, 'submit')" />
-                    }
-                    @if (order.status === 'Submitted') {
-                      <p-button severity="success" [text]="true" [label]="'common.confirm' | translate" (onClick)="change(order, 'confirm')" />
-                    }
-                    @if (order.status === 'Confirmed' || order.status === 'PartiallyDelivered') {
-                      @if (hasUnreservedGoods(order)) {
-                        <p-button severity="secondary" [text]="true" [label]="'salesOrders.orders.reserve' | translate" (onClick)="change(order, 'reserve')" />
-                      }
-                    }
-                    @if (isFulfilling(order) && hasGoodsToDeliver(order)) {
-                      <p-button severity="secondary" [text]="true" [label]="'salesOrders.orders.deliverAll' | translate" (onClick)="deliver(order, null)" />
-                    }
-                    @if (hasServicesToInvoice(order)) {
-                      <p-button severity="secondary" [text]="true" [label]="'salesOrders.orders.directInvoice' | translate" (onClick)="directInvoice(order)" />
-                    }
-                    @if (isCancellable(order)) {
-                      <p-button severity="danger" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancel(order)" />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #expandedrow let-order>
-                <tr>
-                  <td colspan="8">
-                    <his-billing-sales-document-lines [lines]="order.lines" [lookups]="lookups" [showProgress]="true" />
-                    @if (isFulfilling(order) && hasGoodsToDeliver(order)) {
-                      <div class="inv-page__form">
-                        <p class="inv-page__subtitle">{{ 'salesOrders.orders.partialDeliveryHint' | translate }}</p>
-                        @for (line of order.lines; track line.id) {
-                          @if (line.itemId && line.quantity > line.deliveredQuantity) {
-                            <label class="inv-page__field">
-                              {{ 'salesOrders.orders.partialLine' | translate: { line: line.lineNumber, item: line.itemCode, open: (line.quantity - line.deliveredQuantity | number: '1.0-4') } }}
-                              <input pInputText type="number" min="0" [max]="line.quantity - line.deliveredQuantity" step="any" [ngModel]="partialQuantity(line.id)" (ngModelChange)="setPartialQuantity(line.id, $event)" [ngModelOptions]="{ standalone: true }" />
-                            </label>
-                          }
-                        }
-                        <div class="inv-page__form-actions">
-                          <p-button severity="secondary" [label]="'salesOrders.orders.recordPartialDelivery' | translate" (onClick)="deliver(order, partialLines(order))" />
-                        </div>
-                      </div>
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
-          }
-        </p-card>
+        <gl-data-table
+          [items]="orders()"
+          [columns]="columns()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [expandable]="true"
+          [title]="'salesOrders.orders.title' | translate"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glCell="status" let-order>
+            <p-tag [severity]="statusSeverity(order.status)" [value]="('salesOrders.status.' + order.status) | translate" />
+          </ng-template>
+          <ng-template glExpansion let-order>
+            <his-billing-sales-document-lines [lines]="order.lines" [lookups]="lookups" [showProgress]="true" />
+            @if (isFulfilling(order) && hasGoodsToDeliver(order)) {
+              <div class="inv-page__form">
+                <p class="inv-page__subtitle">{{ 'salesOrders.orders.partialDeliveryHint' | translate }}</p>
+                @for (line of order.lines; track line.id) {
+                  @if (line.itemId && line.quantity > line.deliveredQuantity) {
+                    <label class="inv-page__field">
+                      {{ 'salesOrders.orders.partialLine' | translate: { line: line.lineNumber, item: line.itemCode, open: (line.quantity - line.deliveredQuantity | number: '1.0-4') } }}
+                      <input pInputText type="number" min="0" [max]="line.quantity - line.deliveredQuantity" step="any" [ngModel]="partialQuantity(line.id)" (ngModelChange)="setPartialQuantity(line.id, $event)" [ngModelOptions]="{ standalone: true }" />
+                    </label>
+                  }
+                }
+                <div class="inv-page__form-actions">
+                  <p-button severity="secondary" [label]="'salesOrders.orders.recordPartialDelivery' | translate" (onClick)="deliver(order, partialLines(order))" />
+                </div>
+              </div>
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -239,6 +201,7 @@ export class SalesOrderListPage {
   protected readonly lookups = inject(SalesDocumentLookups);
   protected readonly companyOptions = signal<{ id: string; label: string }[]>([]);
   private readonly priceListService = inject(PriceListService);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly priceLists = signal<PriceList[]>([]);
   protected readonly priceListId = signal<string | null>(null);
 
@@ -287,6 +250,45 @@ export class SalesOrderListPage {
       )
       .subscribe((sets) => this.lookups.discountRuleSets.set(sets));
   }
+
+  protected readonly columns = computed<DataTableColumn<SalesOrder>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('salesOrders.doc.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'customer', header: this.translate.instant('common.customer'), cell: (row) => `${row.customerCode} -- ${row.customerName}` },
+      { key: 'date', header: this.translate.instant('common.date'), cell: (row) => row.orderDate },
+      { key: 'shipFrom', header: this.translate.instant('salesOrders.orders.shipFrom'), cell: (row) => row.warehouseName ?? '--' },
+      { key: 'total', header: this.translate.instant('common.total'), cell: (row) => this.decimalPipe.transform(row.total, '1.2-2') ?? '' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<SalesOrder>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { icon: 'pi pi-send', label: this.translate.instant('common.submit'), visible: (row) => row.status === 'Draft', onClick: (row) => this.change(row, 'submit') },
+      { icon: 'pi pi-check', label: this.translate.instant('common.confirm'), severity: 'success', visible: (row) => row.status === 'Submitted', onClick: (row) => this.change(row, 'confirm') },
+      {
+        icon: 'pi pi-lock',
+        label: this.translate.instant('salesOrders.orders.reserve'),
+        visible: (row) => (row.status === 'Confirmed' || row.status === 'PartiallyDelivered') && this.hasUnreservedGoods(row),
+        onClick: (row) => this.change(row, 'reserve'),
+      },
+      {
+        icon: 'pi pi-truck',
+        label: this.translate.instant('salesOrders.orders.deliverAll'),
+        visible: (row) => this.isFulfilling(row) && this.hasGoodsToDeliver(row),
+        onClick: (row) => this.deliver(row, null),
+      },
+      {
+        icon: 'pi pi-file',
+        label: this.translate.instant('salesOrders.orders.directInvoice'),
+        visible: (row) => this.hasServicesToInvoice(row),
+        onClick: (row) => this.directInvoice(row),
+      },
+      { icon: 'pi pi-times', label: this.translate.instant('common.cancel'), severity: 'danger', visible: (row) => this.isCancellable(row), onClick: (row) => this.cancel(row) },
+    ];
+  });
 
   protected statusSeverity(status: SalesOrderStatus): 'secondary' | 'success' | 'info' | 'warn' | 'danger' {
     if (status === 'Invoiced' || status === 'Delivered') return 'success';
