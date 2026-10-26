@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent,
   ConfirmDialogService,
@@ -11,11 +11,12 @@ import {
   type DataTableColumn,
   type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
@@ -52,12 +53,11 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
     DataTableComponent,
     DecimalPipe,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
-    InputTextModule,
     MultiSelectModule,
     SelectModule,
     TagModule,
@@ -92,20 +92,11 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
             <p-button [label]="'bankReconciliations.newReconciliation' | translate" icon="pi pi-plus" (onClick)="createReconciliationDialogOpen.set(true)" />
           </div>
           <p-dialog [header]="'bankReconciliations.newReconciliation' | translate" [modal]="true" [(visible)]="createReconciliationDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="createForm" (ngSubmit)="createReconciliation()" class="brec-page__form">
-              <div class="brec-page__row">
-                <label class="brec-page__field">
-                  {{ 'bankReconciliations.statementDate' | translate }} <span class="brec-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="statementDate" placeholder="YYYY-MM-DD" />
-                </label>
-                <label class="brec-page__field">
-                  {{ 'bankReconciliations.statementEndingBalance' | translate }} <span class="brec-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" step="0.01" formControlName="statementEndingBalance" />
-                </label>
-              </div>
+            <form (ngSubmit)="createReconciliation()" class="brec-page__form">
+              <pf-dynamic-form [definition]="createDefinition()" [form]="createForm" />
               <div class="brec-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'bankReconciliations.start' | translate" />
+                <p-button type="submit" [loading]="creating()" [disabled]="!createFormState.valid()" [label]="'bankReconciliations.start' | translate" />
               </div>
             </form>
           </p-dialog>
@@ -159,24 +150,11 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
             </div>
             <p-dialog [header]="'bankReconciliations.addStatementLine' | translate" [modal]="true" [(visible)]="addLineDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="brec-page__subtitle">{{ 'bankReconciliations.addStatementLineHint' | translate }}</p>
-              <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="brec-page__form">
-                <div class="brec-page__row">
-                  <label class="brec-page__field">
-                    {{ 'common.date' | translate }} <span class="brec-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
-                  </label>
-                  <label class="brec-page__field">
-                    {{ 'bankReconciliations.amountSigned' | translate }} <span class="brec-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" step="0.01" formControlName="amount" />
-                  </label>
-                  <label class="brec-page__field">
-                    {{ 'common.description' | translate }}
-                    <input pInputText formControlName="description" />
-                  </label>
-                </div>
+              <form (ngSubmit)="addLine()" class="brec-page__form">
+                <pf-dynamic-form [definition]="lineDefinition()" [form]="lineForm" />
                 <div class="brec-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" [label]="'bankReconciliations.addLine' | translate" />
+                  <p-button type="submit" [loading]="addingLine()" [disabled]="!lineFormState.valid()" [label]="'bankReconciliations.addLine' | translate" />
                 </div>
               </form>
             </p-dialog>
@@ -249,7 +227,6 @@ export class BankReconciliationPage {
   private readonly reconciliationService = inject(BankReconciliationService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly decimalPipe = inject(DecimalPipe);
 
@@ -267,18 +244,48 @@ export class BankReconciliationPage {
   protected readonly importFile = signal<File | null>(null);
   private readonly pendingMatchSelections = signal<Record<string, string[]>>({});
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    statementDate: [today(), Validators.required],
-    statementEndingBalance: [null as number | null, Validators.required],
+  private static readonly CREATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'statementDate', fieldType: 'date', required: true },
+    { key: 'statementEndingBalance', fieldType: 'number', required: true },
+  ];
+
+  protected readonly createForm = buildFormGroup({ id: 'bank-reconciliation-create', fields: BankReconciliationPage.CREATE_FIELDS }, { statementDate: today() });
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'bank-reconciliation-create',
+      fields: [
+        { ...BankReconciliationPage.CREATE_FIELDS[0], label: this.translate.instant('bankReconciliations.statementDate') },
+        { ...BankReconciliationPage.CREATE_FIELDS[1], label: this.translate.instant('bankReconciliations.statementEndingBalance'), props: { step: 0.01 } },
+      ],
+    };
   });
 
-  protected readonly lineForm = this.formBuilder.nonNullable.group({
-    transactionDate: [today(), Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(-1000000000), Validators.max(1000000000)]],
-    description: [''],
+  private static readonly LINE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'transactionDate', fieldType: 'date', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(-1000000000), Validators.max(1000000000)] },
+    { key: 'description', fieldType: 'text' },
+  ];
+
+  protected readonly lineForm = buildFormGroup({ id: 'bank-reconciliation-line', fields: BankReconciliationPage.LINE_FIELDS }, { transactionDate: today() });
+  protected readonly lineFormState = trackFormInstanceState(this.lineForm);
+
+  protected readonly lineDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'bank-reconciliation-line',
+      fields: [
+        { ...BankReconciliationPage.LINE_FIELDS[0], label: this.translate.instant('common.date') },
+        { ...BankReconciliationPage.LINE_FIELDS[1], label: this.translate.instant('bankReconciliations.amountSigned'), props: { step: 0.01 } },
+        { ...BankReconciliationPage.LINE_FIELDS[2], label: this.translate.instant('common.description') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.bankAccountService.list(true).subscribe((bankAccounts) => this.bankAccounts.set(bankAccounts));
   }
 
