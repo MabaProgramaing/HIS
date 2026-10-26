@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -19,9 +20,8 @@ import { GoalService } from './goals.service';
     ButtonComponent,
     InputComponent,
     SkeletonComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
-    SelectModule,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -56,24 +56,10 @@ import { GoalService } from './goals.service';
           @if (g.status === 'Active') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'goals.detail.recordProgress' | translate }}</div>
-              <form [formGroup]="progressForm" (ngSubmit)="recordProgress()" class="master-data-page__form">
-                <gl-input [label]="'goals.detail.progressPercent' | translate" type="number" formControlName="progressPercent" [required]="true" />
-                <gl-input [label]="'goals.detail.evidence' | translate" formControlName="evidence" [placeholder]="'goals.detail.optionalPlaceholder' | translate" />
-                <label class="master-data-page__field" for="goal-updated-by-id">
-                  {{ 'goals.detail.updatedBy' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="goal-updated-by-id"
-                    formControlName="updatedById"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'goals.detail.selectEmployee' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
+              <form (ngSubmit)="recordProgress()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="progressDefinition()" [form]="progressForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="recordingProgress()" [disabled]="progressForm.invalid" (pressed)="recordProgress()">
+                  <gl-button [loading]="recordingProgress()" [disabled]="!progressFormState.valid()" (pressed)="recordProgress()">
                     {{ 'goals.detail.recordProgress' | translate }}
                   </gl-button>
                 </div>
@@ -154,12 +140,12 @@ export class GoalDetailPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly goal = signal<PerformanceGoal | null>(null);
   protected readonly progressUpdates = signal<GoalProgressUpdate[]>([]);
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly actionLoading = signal(false);
   protected readonly recordingProgress = signal(false);
   protected readonly savingManagerRating = signal(false);
@@ -181,15 +167,31 @@ export class GoalDetailPage {
   protected managerRatingInput: number | null = null;
   protected employeeRatingInput: number | null = null;
 
-  protected readonly progressForm = this.formBuilder.nonNullable.group({
-    progressPercent: [0, Validators.required],
-    evidence: [''],
-    updatedById: [null as string | null, Validators.required],
+  private static readonly PROGRESS_FIELDS: readonly FieldDefinition[] = [
+    { key: 'progressPercent', fieldType: 'number', required: true },
+    { key: 'evidence', fieldType: 'text' },
+    { key: 'updatedById', fieldType: 'select', required: true },
+  ];
+
+  protected readonly progressForm = buildFormGroup({ id: 'goal-progress', fields: GoalDetailPage.PROGRESS_FIELDS }, { progressPercent: 0 });
+  protected readonly progressFormState = trackFormInstanceState(this.progressForm);
+
+  protected readonly progressDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'goal-progress',
+      fields: [
+        { ...GoalDetailPage.PROGRESS_FIELDS[0], label: this.translate.instant('goals.detail.progressPercent') },
+        { ...GoalDetailPage.PROGRESS_FIELDS[1], label: this.translate.instant('goals.detail.evidence'), props: { placeholder: this.translate.instant('goals.detail.optionalPlaceholder') } },
+        { ...GoalDetailPage.PROGRESS_FIELDS[2], label: this.translate.instant('goals.detail.updatedBy'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('goals.detail.selectEmployee') } },
+      ],
+    };
   });
 
   private goalId!: string;
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
 
     this.route.paramMap.subscribe((params) => {
