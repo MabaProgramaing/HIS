@@ -2,6 +2,7 @@ export * from './lib/contracts';
 export * from './lib/fields/field-core';
 export * from './lib/fields/text-field';
 export * from './lib/fields/autocomplete-field';
+export * from './lib/fields/multi-select-field';
 export * from './lib/dynamic-form/configuration';
 export * from './lib/dynamic-form/registries/field-registry';
 export * from './lib/dynamic-form/engine/control-tree-factory';

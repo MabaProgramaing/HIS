@@ -1,19 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CardModule } from 'primeng/card';
-import { CheckboxModule } from 'primeng/checkbox';
 import { MessageModule } from 'primeng/message';
+import type { FieldOption } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, submitForm } from '@greenland/forms';
+import type { FormDefinition, SubmissionTransport } from '@greenland/forms';
 import {
   AdminPageLayoutComponent,
   AppUsersAdminService,
   ButtonComponent,
   DataTableComponent,
-  InputComponent,
   RolesAdminService,
   ToastService,
   type AppError,
   type AppUserSummary,
+  type CreateAppUserRequest,
   type DataTableColumn,
   type RecordStatusFilter,
   type RoleSummary,
@@ -22,25 +24,43 @@ import {
 const PAGE_SIZE = 20;
 const EXPORT_PAGE_SIZE = 200;
 
+const CREATE_USER_DEFINITION: FormDefinition = {
+  id: 'create-app-user',
+  fields: [
+    { key: 'username', fieldType: 'text', label: 'Username', required: true, colSpan: 6 },
+    {
+      key: 'password',
+      fieldType: 'text',
+      label: 'Password',
+      required: true,
+      colSpan: 6,
+      sensitive: true,
+      validators: [Validators.minLength(8)],
+      errorMessages: { minlength: 'Password must be at least 8 characters.' },
+      props: { type: 'password' },
+    },
+    { key: 'firstName', fieldType: 'text', label: 'First name', required: true, colSpan: 6 },
+    { key: 'lastName', fieldType: 'text', label: 'Last name', required: true, colSpan: 6 },
+    {
+      key: 'email',
+      fieldType: 'text',
+      label: 'Email',
+      required: true,
+      validators: [Validators.email],
+      props: { type: 'email' },
+    },
+    { key: 'roleNames', fieldType: 'multi-select', label: 'Roles' },
+  ],
+};
+
 @Component({
   selector: 'his-shell-users-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    ReactiveFormsModule,
-    FormsModule,
-    AdminPageLayoutComponent,
-    ButtonComponent,
-    InputComponent,
-    DataTableComponent,
-    CardModule,
-    CheckboxModule,
-    MessageModule,
-  ],
+  imports: [AdminPageLayoutComponent, ButtonComponent, DataTableComponent, DynamicFormComponent, CardModule, MessageModule],
   templateUrl: './users-list.page.html',
   styleUrl: './users-list.page.scss',
 })
 export class UsersListPage {
-  private readonly fb = inject(FormBuilder);
   private readonly usersService = inject(AppUsersAdminService);
   private readonly rolesService = inject(RolesAdminService);
   private readonly toast = inject(ToastService);
@@ -90,18 +110,21 @@ export class UsersListPage {
     };
   });
 
-  protected readonly form = this.fb.nonNullable.group({
-    username: ['', Validators.required],
-    password: ['', [Validators.required, Validators.minLength(8)]],
-    firstName: ['', Validators.required],
-    lastName: ['', Validators.required],
-    email: ['', [Validators.required, Validators.email]],
-    roleNames: this.fb.nonNullable.control<readonly string[]>([]),
-  });
+  /** Roles are selected by name, not id -- `CreateAppUserRequest.roleNames` is a list of role names, so the option id IS the role name. */
+  protected readonly roleOptions = computed<readonly FieldOption[]>(() => this.availableRoles().map((role) => ({ id: role.name, label: role.name })));
 
-  protected readonly selectedRoleNames = computed(() => new Set(this.form.controls.roleNames.value));
+  protected readonly formDefinition = computed<FormDefinition>(() => ({
+    ...CREATE_USER_DEFINITION,
+    fields: CREATE_USER_DEFINITION.fields.map((field) => (field.key === 'roleNames' ? { ...field, props: { options: this.roleOptions() } } : field)),
+  }));
+
+  protected readonly form = buildFormGroup(CREATE_USER_DEFINITION, { roleNames: [] });
 
   constructor() {
+    // Registered here (not in the app's root providers) so this library's field components --
+    // and the PrimeNG modules they pull in -- land in this already-lazy-loaded page's own chunk.
+    registerDefaultFields(inject(FieldRegistryService));
+
     this.loadUsers();
     this.rolesService.list(1, 100).subscribe((page) => this.availableRoles.set(page.items));
   }
@@ -138,33 +161,33 @@ export class UsersListPage {
     this.errorMessage.set(null);
   }
 
-  protected toggleRole(roleName: string): void {
-    const current = this.form.controls.roleNames.value;
-    const next = current.includes(roleName) ? current.filter((name) => name !== roleName) : [...current, roleName];
-    this.form.controls.roleNames.setValue(next);
-  }
-
-  protected submit(): void {
-    if (this.form.invalid || this.submitting()) {
+  protected async submit(): Promise<void> {
+    if (this.submitting()) {
       return;
     }
 
     this.submitting.set(true);
     this.errorMessage.set(null);
 
-    this.usersService.create(this.form.getRawValue()).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.showCreateForm.set(false);
-        this.form.reset({ roleNames: [] });
-        this.toast.success('User created.');
-        this.loadUsers();
-      },
-      error: (error: AppError) => {
-        this.submitting.set(false);
-        this.errorMessage.set(error.detail);
-      },
-    });
+    const transport: SubmissionTransport<Record<string, unknown>, { id: string }> = {
+      submit: (payload) => this.usersService.create(payload as unknown as CreateAppUserRequest),
+    };
+
+    const result = await submitForm(this.form, () => this.form.getRawValue() as Record<string, unknown>, transport);
+
+    this.submitting.set(false);
+
+    if (result.success) {
+      this.showCreateForm.set(false);
+      this.form.reset({ roleNames: [] });
+      this.toast.success('User created.');
+      this.loadUsers();
+      return;
+    }
+
+    if (result.error !== 'validation') {
+      this.errorMessage.set((result.error as AppError)?.detail ?? 'Something went wrong.');
+    }
   }
 
   private loadUsers(): void {
