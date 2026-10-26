@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
-import { SelectModule } from 'primeng/select';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -25,7 +26,7 @@ import { RequisitionService } from './requisition.service';
 @Component({
   selector: 'his-hr-requisition-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -112,137 +113,25 @@ import { RequisitionService } from './requisition.service';
         }
 
         @if (!isEditMode() || status() === 'Draft') {
-          <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
+          <form (ngSubmit)="save()" class="contract-form__card">
             <div class="contract-form__section-title">{{ 'requisitions.form.sectionPosition' | translate }}</div>
-
-            <div class="contract-form__row">
-              <label class="contract-form__field" for="requisition-position">
-                {{ 'requisitions.form.vacantPosition' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="requisition-position"
-                  formControlName="positionId"
-                  [options]="positionOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'requisitions.form.selectPosition' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'requisitions.form.requisitionNumber' | translate" formControlName="requisitionNumber" [required]="true" />
-            </div>
-
-            <div class="contract-form__row">
-              <label class="contract-form__field" for="requisition-type">
-                {{ 'common.type' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="requisition-type"
-                  formControlName="requisitionType"
-                  [options]="requisitionTypeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-              @if (form.controls.requisitionType.value === 2) {
-                <label class="contract-form__field" for="requisition-replacement-employee">
-                  {{ 'requisitions.form.replacementEmployee' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                  <p-select
-                    inputId="requisition-replacement-employee"
-                    formControlName="replacementEmployeeId"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'requisitions.form.selectEmployee' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
-              }
-            </div>
+            <pf-dynamic-form [definition]="positionDefinition()" [form]="form" />
+            @if (replacementRequired()) {
+              <pf-dynamic-form [definition]="replacementDefinition()" [form]="form" />
+            }
 
             <div class="contract-form__section-title">{{ 'requisitions.form.sectionJustification' | translate }}</div>
-
-            <gl-input [label]="'requisitions.form.justification' | translate" formControlName="justification" [required]="true" />
-
-            <div class="contract-form__row">
-              <label class="contract-form__field" for="requisition-hiring-manager">
-                {{ 'requisitions.form.hiringManager' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="requisition-hiring-manager"
-                  formControlName="hiringManagerId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'requisitions.form.selectHiringManager' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <label class="contract-form__field" for="requisition-recruiter">
-                {{ 'requisitions.form.recruiter' | translate }}
-                <p-select
-                  inputId="requisition-recruiter"
-                  formControlName="recruiterId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'requisitions.form.unassignedPlaceholder' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-            </div>
+            <pf-dynamic-form [definition]="justificationDefinition()" [form]="form" />
 
             <div class="contract-form__section-title">{{ 'requisitions.form.sectionPlanning' | translate }}</div>
-
-            <div class="contract-form__row">
-              <gl-input [label]="'requisitions.form.vacancyCount' | translate" type="number" formControlName="vacancyCount" [required]="true" />
-              <label class="contract-form__field" for="requisition-priority">
-                {{ 'requisitions.form.priority' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="requisition-priority"
-                  formControlName="priority"
-                  [options]="priorityOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-            </div>
-
-            <div class="contract-form__row">
-              <label class="contract-form__field" for="requisition-channel">
-                {{ 'requisitions.form.recruitmentChannel' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="requisition-channel"
-                  formControlName="recruitmentChannel"
-                  [options]="channelOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-              <gl-input
-                [label]="'requisitions.form.requiredHireDate' | translate"
-                type="date"
-                [placeholder]="'requisitions.form.hireDatePlaceholder' | translate"
-                formControlName="requiredHireDate"
-              />
-            </div>
+            <pf-dynamic-form [definition]="planningDefinition()" [form]="form" />
 
             <div class="contract-form__section-title">{{ 'requisitions.form.sectionBudget' | translate }}</div>
-
-            <div class="contract-form__row">
-              <gl-input [label]="'requisitions.form.budget' | translate" type="number" formControlName="budget" />
-              <gl-input [label]="'requisitions.form.expectedSalaryMin' | translate" type="number" formControlName="expectedSalaryMin" />
-            </div>
-            <gl-input [label]="'requisitions.form.expectedSalaryMax' | translate" type="number" formControlName="expectedSalaryMax" />
+            <pf-dynamic-form [definition]="budgetDefinition()" [form]="form" />
 
             <div class="contract-form__actions">
               <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
-              <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
+              <gl-button [loading]="saving()" [disabled]="!formState.valid()" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
             </div>
           </form>
         }
@@ -259,7 +148,6 @@ export class RequisitionFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly badgeTone = statusBadgeTone;
@@ -277,8 +165,12 @@ export class RequisitionFormPage {
     return RECRUITMENT_CHANNELS.map((c) => ({ value: c.value, label: this.translate.instant(`requisitions.channels.${c.translationKey}`) }));
   });
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly positions = signal<Position[]>([]);
-  protected readonly positionOptions = computed(() => this.positions().map((p) => ({ label: `${p.code} (${p.jobName})`, value: p.id })));
+  protected readonly positionOptions = computed<readonly FieldOption[]>(() => this.positions().map((p) => ({ id: p.id, label: `${p.code} (${p.jobName})` })));
+  protected readonly requisitionTypeFieldOptions = computed<readonly FieldOption[]>(() => this.requisitionTypeOptions().map((t) => ({ id: String(t.value), label: t.label })));
+  protected readonly priorityFieldOptions = computed<readonly FieldOption[]>(() => this.priorityOptions().map((p) => ({ id: String(p.value), label: p.label })));
+  protected readonly channelFieldOptions = computed<readonly FieldOption[]>(() => this.channelOptions().map((c) => ({ id: String(c.value), label: c.label })));
   protected readonly approvals = signal<RequisitionApproval[]>([]);
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
@@ -293,24 +185,112 @@ export class RequisitionFormPage {
 
   private requisitionId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    positionId: [null as string | null, Validators.required],
-    requisitionNumber: ['', Validators.required],
-    requisitionType: [1, Validators.required],
-    replacementEmployeeId: [null as string | null],
-    justification: ['', Validators.required],
-    hiringManagerId: [null as string | null, Validators.required],
-    recruiterId: [null as string | null],
-    vacancyCount: [1, Validators.required],
-    priority: [2, Validators.required],
-    recruitmentChannel: [2, Validators.required],
-    requiredHireDate: [null as string | null],
-    budget: [null as number | null],
-    expectedSalaryMin: [null as number | null],
-    expectedSalaryMax: [null as number | null],
+  private static readonly POSITION_FIELDS: readonly FieldDefinition[] = [
+    { key: 'positionId', fieldType: 'select', required: true },
+    { key: 'requisitionNumber', fieldType: 'text', required: true },
+    { key: 'requisitionType', fieldType: 'select', required: true },
+  ];
+  private static readonly REPLACEMENT_FIELD: FieldDefinition = { key: 'replacementEmployeeId', fieldType: 'select', required: true };
+  private static readonly JUSTIFICATION_FIELDS: readonly FieldDefinition[] = [
+    { key: 'justification', fieldType: 'text', required: true },
+    { key: 'hiringManagerId', fieldType: 'select', required: true },
+    { key: 'recruiterId', fieldType: 'select' },
+  ];
+  private static readonly PLANNING_FIELDS: readonly FieldDefinition[] = [
+    { key: 'vacancyCount', fieldType: 'number', required: true },
+    { key: 'priority', fieldType: 'select', required: true },
+    { key: 'recruitmentChannel', fieldType: 'select', required: true },
+    { key: 'requiredHireDate', fieldType: 'date' },
+  ];
+  private static readonly BUDGET_FIELDS: readonly FieldDefinition[] = [
+    { key: 'budget', fieldType: 'number' },
+    { key: 'expectedSalaryMin', fieldType: 'number' },
+    { key: 'expectedSalaryMax', fieldType: 'number' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    {
+      id: 'requisition-form',
+      fields: [
+        ...RequisitionFormPage.POSITION_FIELDS,
+        RequisitionFormPage.REPLACEMENT_FIELD,
+        ...RequisitionFormPage.JUSTIFICATION_FIELDS,
+        ...RequisitionFormPage.PLANNING_FIELDS,
+        ...RequisitionFormPage.BUDGET_FIELDS,
+      ],
+    },
+    { requisitionType: '1', vacancyCount: 1, priority: '2', recruitmentChannel: '2' },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  /** Mirrors the requisitionType control since FormControl.value isn't itself a signal. */
+  protected readonly requisitionType = signal<string | null>('1');
+  protected readonly replacementRequired = computed(() => this.requisitionType() === '2');
+
+  protected readonly positionDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'requisition-position',
+      fields: [
+        { ...RequisitionFormPage.POSITION_FIELDS[0], label: this.translate.instant('requisitions.form.vacantPosition'), props: { options: this.positionOptions(), filter: true, placeholder: this.translate.instant('requisitions.form.selectPosition') } },
+        { ...RequisitionFormPage.POSITION_FIELDS[1], label: this.translate.instant('requisitions.form.requisitionNumber') },
+        { ...RequisitionFormPage.POSITION_FIELDS[2], label: this.translate.instant('common.type'), props: { options: this.requisitionTypeFieldOptions() } },
+      ],
+    };
+  });
+
+  protected readonly replacementDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'requisition-replacement',
+      fields: [{ ...RequisitionFormPage.REPLACEMENT_FIELD, label: this.translate.instant('requisitions.form.replacementEmployee'), props: { options: this.employeeOptions(), filter: true, placeholder: this.translate.instant('requisitions.form.selectEmployee') } }],
+    };
+  });
+
+  protected readonly justificationDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'requisition-justification',
+      fields: [
+        { ...RequisitionFormPage.JUSTIFICATION_FIELDS[0], label: this.translate.instant('requisitions.form.justification') },
+        { ...RequisitionFormPage.JUSTIFICATION_FIELDS[1], label: this.translate.instant('requisitions.form.hiringManager'), props: { options: this.employeeOptions(), filter: true, placeholder: this.translate.instant('requisitions.form.selectHiringManager') } },
+        { ...RequisitionFormPage.JUSTIFICATION_FIELDS[2], label: this.translate.instant('requisitions.form.recruiter'), props: { options: this.employeeOptions(), filter: true, showClear: true, placeholder: this.translate.instant('requisitions.form.unassignedPlaceholder') } },
+      ],
+    };
+  });
+
+  protected readonly planningDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'requisition-planning',
+      fields: [
+        { ...RequisitionFormPage.PLANNING_FIELDS[0], label: this.translate.instant('requisitions.form.vacancyCount') },
+        { ...RequisitionFormPage.PLANNING_FIELDS[1], label: this.translate.instant('requisitions.form.priority'), props: { options: this.priorityFieldOptions() } },
+        { ...RequisitionFormPage.PLANNING_FIELDS[2], label: this.translate.instant('requisitions.form.recruitmentChannel'), props: { options: this.channelFieldOptions() } },
+        { ...RequisitionFormPage.PLANNING_FIELDS[3], label: this.translate.instant('requisitions.form.requiredHireDate'), props: { placeholder: this.translate.instant('requisitions.form.hireDatePlaceholder') } },
+      ],
+    };
+  });
+
+  protected readonly budgetDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'requisition-budget',
+      fields: [
+        { ...RequisitionFormPage.BUDGET_FIELDS[0], label: this.translate.instant('requisitions.form.budget') },
+        { ...RequisitionFormPage.BUDGET_FIELDS[1], label: this.translate.instant('requisitions.form.expectedSalaryMin') },
+        { ...RequisitionFormPage.BUDGET_FIELDS[2], label: this.translate.instant('requisitions.form.expectedSalaryMax') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+    this.form.controls['requisitionType'].valueChanges.subscribe((value) => {
+      this.requisitionType.set(value as string);
+      this.syncReplacementRequirement(value as string);
+    });
+    this.syncReplacementRequirement(this.form.controls['requisitionType'].value as string);
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
 
     this.essService.getProfile().subscribe({
@@ -329,11 +309,23 @@ export class RequisitionFormPage {
     if (id) {
       this.requisitionId = id;
       this.isEditMode.set(true);
-      this.form.controls.positionId.disable();
-      this.form.controls.requisitionNumber.disable();
+      this.form.controls['positionId'].disable();
+      this.form.controls['requisitionNumber'].disable();
       this.load();
     } else {
       this.positionService.list(null, null, 'Vacant', null, false, 1, 200).subscribe((page) => this.positions.set([...page.items]));
+    }
+  }
+
+  /** Keeps replacementEmployeeId's required validator from sticking once it's hidden: a disabled control is excluded from the parent FormGroup's validity regardless of rendering. */
+  private syncReplacementRequirement(requisitionType: string): void {
+    const control = this.form.controls['replacementEmployeeId'];
+
+    if (requisitionType === '2') {
+      control.enable();
+    } else {
+      control.disable();
+      control.setValue(null);
     }
   }
 
@@ -379,14 +371,14 @@ export class RequisitionFormPage {
     this.form.patchValue({
       positionId: req.positionId,
       requisitionNumber: req.requisitionNumber,
-      requisitionType: REQUISITION_TYPES.find((t) => t.name === req.requisitionType)?.value ?? 1,
+      requisitionType: String(REQUISITION_TYPES.find((t) => t.name === req.requisitionType)?.value ?? 1),
       replacementEmployeeId: req.replacementEmployeeId,
       justification: req.justification,
       hiringManagerId: req.hiringManagerId,
       recruiterId: req.recruiterId,
       vacancyCount: req.vacancyCount,
-      priority: REQUISITION_PRIORITIES.find((p) => p.name === req.priority)?.value ?? 2,
-      recruitmentChannel: RECRUITMENT_CHANNELS.find((c) => c.name === req.recruitmentChannel)?.value ?? 2,
+      priority: String(REQUISITION_PRIORITIES.find((p) => p.name === req.priority)?.value ?? 2),
+      recruitmentChannel: String(RECRUITMENT_CHANNELS.find((c) => c.name === req.recruitmentChannel)?.value ?? 2),
       requiredHireDate: req.requiredHireDate,
       budget: req.budget,
       expectedSalaryMin: req.expectedSalaryMin,
@@ -415,7 +407,7 @@ export class RequisitionFormPage {
       this.requisitionService
         .update({
           id: this.requisitionId,
-          requisitionType: value.requisitionType,
+          requisitionType: Number(value.requisitionType),
           replacementEmployeeId: value.replacementEmployeeId,
           vacancyCount: value.vacancyCount,
           justification: value.justification,
@@ -424,9 +416,9 @@ export class RequisitionFormPage {
           expectedSalaryMax: value.expectedSalaryMax,
           hiringManagerId: value.hiringManagerId as string,
           recruiterId: value.recruiterId,
-          priority: value.priority,
+          priority: Number(value.priority),
           requiredHireDate: value.requiredHireDate,
-          recruitmentChannel: value.recruitmentChannel,
+          recruitmentChannel: Number(value.recruitmentChannel),
         })
         .subscribe({
           next: () => {
@@ -453,7 +445,7 @@ export class RequisitionFormPage {
         {
           requisitionNumber: value.requisitionNumber,
           positionId: value.positionId,
-          requisitionType: value.requisitionType,
+          requisitionType: Number(value.requisitionType),
           replacementEmployeeId: value.replacementEmployeeId,
           vacancyCount: value.vacancyCount,
           justification: value.justification,
@@ -462,9 +454,9 @@ export class RequisitionFormPage {
           expectedSalaryMax: value.expectedSalaryMax,
           hiringManagerId: value.hiringManagerId,
           recruiterId: value.recruiterId,
-          priority: value.priority,
+          priority: Number(value.priority),
           requiredHireDate: value.requiredHireDate,
-          recruitmentChannel: value.recruitmentChannel,
+          recruitmentChannel: Number(value.recruitmentChannel),
         },
         crypto.randomUUID(),
       )

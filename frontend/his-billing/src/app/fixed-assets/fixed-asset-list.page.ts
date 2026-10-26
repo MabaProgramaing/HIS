@@ -538,7 +538,11 @@ export class FixedAssetListPage {
   constructor() {
     registerDefaultFields(inject(FieldRegistryService));
     this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
-    this.createForm.controls['depreciationMethod'].valueChanges.subscribe((method) => this.createDepreciationMethod.set(method as DepreciationMethod));
+    this.createForm.controls['depreciationMethod'].valueChanges.subscribe((method) => {
+      this.createDepreciationMethod.set(method as DepreciationMethod);
+      this.syncTotalExpectedUnitsRequirement(method as DepreciationMethod);
+    });
+    this.syncTotalExpectedUnitsRequirement(this.createForm.controls['depreciationMethod'].value as DepreciationMethod);
     this.createForm.controls['assetCategoryId'].valueChanges.subscribe(() => this.onAssetCategoryChanged());
     this.loadAssets();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
@@ -551,6 +555,18 @@ export class FixedAssetListPage {
         this.fiscalYearService.listPeriods(years[0].id).subscribe((periods) => this.fiscalPeriods.set(periods));
       }
     });
+  }
+
+  /** Keeps totalExpectedUnits's required validator from sticking once it's excluded from the definition: a disabled control is excluded from the parent FormGroup's validity regardless of rendering. */
+  private syncTotalExpectedUnitsRequirement(method: DepreciationMethod): void {
+    const control = this.createForm.controls['totalExpectedUnits'];
+
+    if (method === 'UnitsOfProduction') {
+      control.enable();
+    } else {
+      control.disable();
+      control.setValue(null);
+    }
   }
 
   protected accountLabel(account: Account | undefined): string {
