@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
@@ -20,8 +22,8 @@ import { PostingRuleService } from './posting-rule.service';
   selector: 'his-billing-posting-rule-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, FormsModule, ReactiveFormsModule, BillingNavComponent, InventoryPostingAccountsComponent,
-    ButtonModule, DataTableCellDirective, DataTableComponent, DialogModule, SelectModule, TagModule, TranslatePipe,
+    AppShellLayoutComponent, DynamicFormComponent, BillingNavComponent, InventoryPostingAccountsComponent,
+    ButtonModule, DataTableCellDirective, DataTableComponent, DialogModule, FormsModule, SelectModule, TagModule, TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout>
@@ -31,41 +33,15 @@ import { PostingRuleService } from './posting-rule.service';
 
       <div class="pr-page">
         <p-dialog [header]="editingId() === null ? ('postingRules.newRule' | translate) : ('postingRules.editRule' | translate: { event: editingEvent() })" [modal]="true" [(visible)]="ruleDialogOpen" (onHide)="cancelEdit()" [style]="{ width: 'min(48rem, 95vw)' }">
-          <form [formGroup]="form" (ngSubmit)="save()" class="pr-page__form">
-            <div class="pr-page__row">
-              <label class="pr-page__field">
-                {{ 'postingRules.event' | translate }} <span class="pr-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="event" [options]="availableEventTypes()" optionLabel="event" optionValue="event" [disabled]="editingId() !== null" [placeholder]="'postingRules.selectEvent' | translate" />
-              </label>
-              <label class="pr-page__field">
-                {{ 'postingRules.debitAccount' | translate }}
-                <p-select formControlName="debitAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'postingRules.none' | translate" [showClear]="true">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="pr-page__field">
-                {{ 'postingRules.creditAccount' | translate }}
-                <p-select formControlName="creditAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'postingRules.none' | translate" [showClear]="true">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="pr-page__field">
-                {{ 'postingRules.taxAccount' | translate }}
-                <p-select formControlName="taxAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'postingRules.none' | translate" [showClear]="true">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-            </div>
+          <form class="pr-page__form" (ngSubmit)="save()">
+            <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
             <div class="pr-page__form-actions">
               @if (editingId() !== null) {
                 <p-button type="button" severity="secondary" [text]="true" [label]="'common.cancel' | translate" (onClick)="cancelEdit()" />
               } @else {
                 <span></span>
               }
-              <p-button type="submit" [loading]="saving()" [disabled]="form.invalid" [label]="(editingId() === null ? 'postingRules.addRule' : 'postingRules.saveChanges') | translate" />
+              <p-button type="submit" [loading]="saving()" [disabled]="!formState.valid()" [label]="(editingId() === null ? 'postingRules.addRule' : 'postingRules.saveChanges') | translate" />
             </div>
           </form>
         </p-dialog>
@@ -95,7 +71,6 @@ export class PostingRuleListPage {
   private readonly postingRuleService = inject(PostingRuleService);
   private readonly accountService = inject(AccountService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly ruleDialogOpen = signal(false);
@@ -107,21 +82,40 @@ export class PostingRuleListPage {
   protected readonly editingEvent = signal('');
 
   protected readonly postingAccounts = () => this.accounts().filter((a) => a.isPostingAccount);
+  protected readonly postingAccountOptions = computed<readonly FieldOption[]>(() => this.postingAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
 
   /** An event that already has a rule is not offered again -- Edit changes the existing one instead. */
   protected readonly availableEventTypes = () => {
     const configured = new Set(this.rules().map((r) => r.event));
     return this.editingId() === null ? this.eventTypes().filter((e) => !configured.has(e.event)) : this.eventTypes();
   };
+  protected readonly eventTypeOptions = computed<readonly FieldOption[]>(() => this.availableEventTypes().map((e) => ({ id: e.event, label: e.event })));
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    event: [null as string | null, Validators.required],
-    debitAccountId: [null as string | null],
-    creditAccountId: [null as string | null],
-    taxAccountId: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'event', fieldType: 'select', required: true },
+    { key: 'debitAccountId', fieldType: 'select' },
+    { key: 'creditAccountId', fieldType: 'select' },
+    { key: 'taxAccountId', fieldType: 'select' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'posting-rule', fields: PostingRuleListPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'posting-rule',
+      fields: [
+        { ...PostingRuleListPage.FIELDS[0], label: this.translate.instant('postingRules.event'), props: { options: this.eventTypeOptions(), placeholder: this.translate.instant('postingRules.selectEvent') } },
+        { ...PostingRuleListPage.FIELDS[1], label: this.translate.instant('postingRules.debitAccount'), props: { options: this.postingAccountOptions(), filter: true, showClear: true, placeholder: this.translate.instant('postingRules.none') } },
+        { ...PostingRuleListPage.FIELDS[2], label: this.translate.instant('postingRules.creditAccount'), props: { options: this.postingAccountOptions(), filter: true, showClear: true, placeholder: this.translate.instant('postingRules.none') } },
+        { ...PostingRuleListPage.FIELDS[3], label: this.translate.instant('postingRules.taxAccount'), props: { options: this.postingAccountOptions(), filter: true, showClear: true, placeholder: this.translate.instant('postingRules.none') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadRules();
     this.postingRuleService.eventTypes().subscribe((eventTypes) => this.eventTypes.set(eventTypes));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
@@ -172,12 +166,14 @@ export class PostingRuleListPage {
       creditAccountId: rule.creditAccountId,
       taxAccountId: rule.taxAccountId,
     });
+    this.form.controls['event'].disable();
   }
 
   protected cancelEdit(): void {
     this.ruleDialogOpen.set(false);
     this.editingId.set(null);
     this.form.reset({ event: null, debitAccountId: null, creditAccountId: null, taxAccountId: null });
+    this.form.controls['event'].enable();
   }
 
   protected save(): void {

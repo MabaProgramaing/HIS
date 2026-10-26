@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -28,11 +30,12 @@ const DOCUMENT_TYPES: { label: string; value: NumberingDocumentType }[] = [
   imports: [
     AppShellLayoutComponent,
     DialogModule,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     BillingNavComponent,
     ButtonModule,
     DataTableCellDirective,
     DataTableComponent,
+    FormsModule,
     InputTextModule,
     SelectModule,
     TagModule,
@@ -46,29 +49,10 @@ const DOCUMENT_TYPES: { label: string; value: NumberingDocumentType }[] = [
 
       <div class="numbering-page">
         <p-dialog [header]="'numberingSequences.newSequence' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="form" (ngSubmit)="save()" class="numbering-page__form">
-            <label class="numbering-page__field">
-              {{ 'numberingSequences.documentType' | translate }} <span class="numbering-page__required" aria-hidden="true">*</span>
-              <p-select formControlName="documentType" [options]="documentTypes()" optionLabel="label" optionValue="value" [placeholder]="'numberingSequences.select' | translate" />
-            </label>
-            <label class="numbering-page__field">
-              {{ 'numberingSequences.fiscalYear' | translate }} <span class="numbering-page__required" aria-hidden="true">*</span>
-              <p-select formControlName="fiscalYearId" [options]="fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'numberingSequences.selectYear' | translate" />
-            </label>
-            <label class="numbering-page__field">
-              {{ 'numberingSequences.prefix' | translate }} <span class="numbering-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="prefix" placeholder="INV" />
-            </label>
-            <label class="numbering-page__field">
-              {{ 'numberingSequences.paddingDigits' | translate }} <span class="numbering-page__required" aria-hidden="true">*</span>
-              <input pInputText type="number" min="1" max="10" formControlName="padding" />
-            </label>
-            <label class="numbering-page__field">
-              {{ 'numberingSequences.startingValue' | translate }} <span class="numbering-page__required" aria-hidden="true">*</span>
-              <input pInputText type="number" min="1" formControlName="startingValue" />
-            </label>
+          <form class="numbering-page__form" (ngSubmit)="save()">
+            <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
             <div class="numbering-page__form-actions">
-              <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'numberingSequences.createSequence' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!formState.valid()" [label]="'numberingSequences.createSequence' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -95,7 +79,6 @@ export class NumberingSequenceListPage {
   private readonly numberingSequenceService = inject(NumberingSequenceService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly saveDialogOpen = signal(false);
@@ -103,8 +86,10 @@ export class NumberingSequenceListPage {
     this.translate.currentLang();
     return DOCUMENT_TYPES.map((type) => ({ value: type.value, label: this.translate.instant(type.label) }));
   });
+  protected readonly documentTypeOptions = computed<readonly FieldOption[]>(() => this.documentTypes().map((t) => ({ id: t.value, label: t.label })));
   protected readonly sequences = signal<NumberingSequence[]>([]);
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
+  protected readonly fiscalYearOptions = computed<readonly FieldOption[]>(() => this.fiscalYears().map((y) => ({ id: y.id, label: y.name })));
   protected readonly creating = signal(false);
 
   protected readonly columns = computed<DataTableColumn<NumberingSequence>[]>(() => {
@@ -119,15 +104,33 @@ export class NumberingSequenceListPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    documentType: [null as NumberingDocumentType | null, Validators.required],
-    fiscalYearId: [null as string | null, Validators.required],
-    prefix: ['', Validators.required],
-    padding: [6, [Validators.required, Validators.min(1), Validators.max(10)]],
-    startingValue: [1, [Validators.required, Validators.min(1)]],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'documentType', fieldType: 'select', required: true },
+    { key: 'fiscalYearId', fieldType: 'select', required: true },
+    { key: 'prefix', fieldType: 'text', required: true },
+    { key: 'padding', fieldType: 'number', required: true, validators: [Validators.min(1), Validators.max(10)] },
+    { key: 'startingValue', fieldType: 'number', required: true, validators: [Validators.min(1)] },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'numbering-sequence', fields: NumberingSequenceListPage.FIELDS }, { padding: 6, startingValue: 1 });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'numbering-sequence',
+      fields: [
+        { ...NumberingSequenceListPage.FIELDS[0], label: this.translate.instant('numberingSequences.documentType'), props: { options: this.documentTypeOptions(), placeholder: this.translate.instant('numberingSequences.select') } },
+        { ...NumberingSequenceListPage.FIELDS[1], label: this.translate.instant('numberingSequences.fiscalYear'), props: { options: this.fiscalYearOptions(), placeholder: this.translate.instant('numberingSequences.selectYear') } },
+        { ...NumberingSequenceListPage.FIELDS[2], label: this.translate.instant('numberingSequences.prefix'), props: { placeholder: 'INV' } },
+        { ...NumberingSequenceListPage.FIELDS[3], label: this.translate.instant('numberingSequences.paddingDigits') },
+        { ...NumberingSequenceListPage.FIELDS[4], label: this.translate.instant('numberingSequences.startingValue') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadSequences();
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
   }

@@ -1,11 +1,13 @@
 import { DecimalPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, AuthService, DataTableCellDirective, DataTableComponent, ToastService,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -17,7 +19,6 @@ import { BillingNavComponent } from '../shared/billing-nav.component';
 import {
   ItemSalesControl,
   SALES_CONTROL_ACTION_OPTIONS,
-  SalesControlAction,
   SalesControlApproval,
   SalesControlApprovalStatus,
   SalesControlService,
@@ -44,9 +45,9 @@ function numberOrNull(value: unknown): number | null {
     DataTableComponent,
     DatePipe,
     DecimalPipe,
+    DynamicFormComponent,
     FormsModule,
     InputTextModule,
-    ReactiveFormsModule,
     SelectModule,
     TagModule,
     TranslatePipe,
@@ -59,29 +60,8 @@ function numberOrNull(value: unknown): number | null {
 
       <div class="sc-page">
         <p-card [header]="'salesControls.policy.title' | translate">
-          <form [formGroup]="policyForm" (ngSubmit)="savePolicy()" class="sc-page__form">
-            <div class="sc-page__row">
-              <label class="sc-page__field">
-                {{ 'salesControls.policy.minimumMargin' | translate }}
-                <input pInputText type="number" step="0.01" formControlName="minimumMarginPercent" [placeholder]="'salesControls.policy.noFloor' | translate" [readonly]="!canManage()" />
-              </label>
-              <label class="sc-page__field">
-                {{ 'salesControls.policy.maximumDiscount' | translate }}
-                <input pInputText type="number" step="0.01" min="0" max="100" formControlName="maximumDiscountPercent" [placeholder]="'salesControls.policy.noCeiling' | translate" [readonly]="!canManage()" />
-              </label>
-              <label class="sc-page__field">
-                {{ 'salesControls.policy.manualDiscountApproval' | translate }}
-                <input pInputText type="number" step="0.01" min="0" max="100" formControlName="manualDiscountApprovalPercent" [placeholder]="'salesControls.noneParen' | translate" [readonly]="!canManage()" />
-              </label>
-              <label class="sc-page__field">
-                {{ 'salesControls.policy.whenBreached' | translate }}
-                <p-select formControlName="action" [options]="actions()" optionLabel="label" optionValue="value" />
-              </label>
-            </div>
-            <label class="sc-page__toggle">
-              <p-checkbox formControlName="flagLossMakingSales" [binary]="true" inputId="sc-loss" />
-              <span>{{ 'salesControls.policy.flagLoss' | translate }}</span>
-            </label>
+          <form class="sc-page__form" (ngSubmit)="savePolicy()">
+            <pf-dynamic-form [definition]="policyDefinition()" [form]="policyForm" />
             @if (canManage()) {
               <div class="sc-page__actions">
                 <p-button type="submit" [label]="'salesControls.policy.save' | translate" [loading]="savingPolicy()" />
@@ -146,12 +126,12 @@ export class SalesControlPage {
   private readonly toast = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly auth = inject(AuthService);
-  private readonly formBuilder = inject(FormBuilder);
 
   protected readonly actions = computed(() => {
     this.translate.currentLang();
     return SALES_CONTROL_ACTION_OPTIONS.map((o) => ({ value: o.value, label: this.translate.instant(`salesControls.action.${o.value}`) }));
   });
+  protected readonly actionOptions = computed<readonly FieldOption[]>(() => this.actions().map((a) => ({ id: a.value, label: a.label })));
   protected readonly canManage = computed(() => this.auth.currentUser()?.permissions.includes('billing:sales-control:manage') ?? false);
   protected readonly itemControls = signal<ItemSalesControl[]>([]);
   protected readonly approvals = signal<SalesControlApproval[]>([]);
@@ -162,19 +142,47 @@ export class SalesControlPage {
   protected readonly restricted = signal(false);
   protected readonly savingPolicy = signal(false);
 
-  protected readonly policyForm = this.formBuilder.nonNullable.group({
-    minimumMarginPercent: [null as number | null],
-    maximumDiscountPercent: [null as number | null],
-    manualDiscountApprovalPercent: [null as number | null],
-    flagLossMakingSales: [false],
-    action: ['RequireApproval' as SalesControlAction],
+  private static readonly POLICY_FIELDS: readonly FieldDefinition[] = [
+    { key: 'minimumMarginPercent', fieldType: 'number' },
+    { key: 'maximumDiscountPercent', fieldType: 'number', validators: [Validators.min(0), Validators.max(100)] },
+    { key: 'manualDiscountApprovalPercent', fieldType: 'number', validators: [Validators.min(0), Validators.max(100)] },
+    { key: 'action', fieldType: 'select' },
+    { key: 'flagLossMakingSales', fieldType: 'checkbox' },
+  ];
+
+  protected readonly policyForm = buildFormGroup({ id: 'sales-control-policy', fields: SalesControlPage.POLICY_FIELDS }, { action: 'RequireApproval', flagLossMakingSales: false });
+
+  protected readonly policyDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'sales-control-policy',
+      fields: [
+        { ...SalesControlPage.POLICY_FIELDS[0], label: this.translate.instant('salesControls.policy.minimumMargin'), props: { placeholder: this.translate.instant('salesControls.policy.noFloor') } },
+        { ...SalesControlPage.POLICY_FIELDS[1], label: this.translate.instant('salesControls.policy.maximumDiscount'), props: { placeholder: this.translate.instant('salesControls.policy.noCeiling') } },
+        { ...SalesControlPage.POLICY_FIELDS[2], label: this.translate.instant('salesControls.policy.manualDiscountApproval'), props: { placeholder: this.translate.instant('salesControls.noneParen') } },
+        { ...SalesControlPage.POLICY_FIELDS[3], label: this.translate.instant('salesControls.policy.whenBreached'), props: { options: this.actionOptions() } },
+        { ...SalesControlPage.POLICY_FIELDS[4], label: this.translate.instant('salesControls.policy.flagLoss') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.service.policy().subscribe((p) => this.policyForm.reset(p));
     this.itemLookup.list().subscribe((page) => this.items.set(page.items));
     this.loadItems();
     this.service.approvals().subscribe((a) => this.approvals.set(a));
+
+    // Non-managers never had a submit path for this form (the button itself is hidden for them) --
+    // disabling the whole form for them is more consistent than the original's partial readonly
+    // (which only covered 3 of the 5 fields) and achieves the same practical outcome.
+    effect(() => {
+      if (this.canManage()) {
+        this.policyForm.enable();
+      } else {
+        this.policyForm.disable();
+      }
+    });
   }
 
   protected readonly itemControlColumns = computed<DataTableColumn<ItemSalesControl>[]>(() => {
