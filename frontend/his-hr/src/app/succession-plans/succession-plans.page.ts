@@ -1,11 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, ToastService, type DataTableColumn,
-} from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -18,7 +16,7 @@ import { SuccessionPlanService } from './succession-plans.service';
 @Component({
   selector: 'his-hr-succession-plans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, DataTableCellDirective, DataTableComponent, TagModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, DataTableCellDirective, DataTableComponent, TagModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -32,52 +30,10 @@ import { SuccessionPlanService } from './succession-plans.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'successionPlans.list.newPlanTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="succession-position-id">
-                {{ 'successionPlans.fields.position' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="succession-position-id"
-                  formControlName="positionId"
-                  [options]="positionOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'successionPlans.list.selectPositionPlaceholder' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="succession-current-holder-employee-id">
-                {{ 'successionPlans.list.currentHolderOptionalLabel' | translate }}
-                <p-select
-                  inputId="succession-current-holder-employee-id"
-                  formControlName="currentHolderEmployeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'successionPlans.fields.vacantPlaceholder' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="succession-risk-of-vacancy">
-                {{ 'successionPlans.fields.riskOfVacancy' | translate }}
-                <p-select
-                  inputId="succession-risk-of-vacancy"
-                  formControlName="riskOfVacancy"
-                  [options]="riskLevels()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'successionPlans.fields.notes' | translate" formControlName="notes" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
-
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'successionPlans.list.createButton' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'successionPlans.list.createButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -109,24 +65,41 @@ export class SuccessionPlansPage {
   private readonly positionService = inject(PositionService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly riskLevels = computed(() => {
     this.translate.currentLang();
     return RISK_LEVELS.map((r) => ({ value: r.value, label: this.translate.instant(`successionPlans.riskLevels.${r.translationKey}`) }));
   });
+  protected readonly riskLevelFieldOptions = computed<readonly FieldOption[]>(() => this.riskLevels().map((r) => ({ id: String(r.value), label: r.label })));
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly positions = signal<Position[]>([]);
-  protected readonly positionOptions = computed(() => this.positions().map((x) => ({ label: `${x.code} — ${x.jobName}`, value: x.id })));
+  protected readonly positionFieldOptions = computed<readonly FieldOption[]>(() => this.positions().map((x) => ({ id: x.id, label: `${x.code} — ${x.jobName}` })));
   protected readonly plans = signal<SuccessionPlan[]>([]);
   protected readonly creating = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    positionId: [null as string | null, Validators.required],
-    currentHolderEmployeeId: [null as string | null],
-    riskOfVacancy: [1],
-    notes: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'positionId', fieldType: 'select', required: true },
+    { key: 'currentHolderEmployeeId', fieldType: 'select' },
+    { key: 'riskOfVacancy', fieldType: 'select' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'succession-plan', fields: SuccessionPlansPage.FIELDS }, { riskOfVacancy: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'succession-plan',
+      fields: [
+        { ...SuccessionPlansPage.FIELDS[0], label: this.translate.instant('successionPlans.fields.position'), props: { options: this.positionFieldOptions(), filter: true, placeholder: this.translate.instant('successionPlans.list.selectPositionPlaceholder') } },
+        { ...SuccessionPlansPage.FIELDS[1], label: this.translate.instant('successionPlans.list.currentHolderOptionalLabel'), props: { options: this.employeeFieldOptions(), filter: true, showClear: true, placeholder: this.translate.instant('successionPlans.fields.vacantPlaceholder') } },
+        { ...SuccessionPlansPage.FIELDS[2], label: this.translate.instant('successionPlans.fields.riskOfVacancy'), props: { options: this.riskLevelFieldOptions() } },
+        { ...SuccessionPlansPage.FIELDS[3], label: this.translate.instant('successionPlans.fields.notes'), props: { placeholder: this.translate.instant('successionPlans.fields.optionalPlaceholder') } },
+      ],
+    };
   });
 
   protected readonly columns = computed<DataTableColumn<SuccessionPlan>[]>(() => {
@@ -140,6 +113,7 @@ export class SuccessionPlansPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.positionService.list(null, null, null, null, false, 1, 200).subscribe((page) => this.positions.set([...page.items]));
     this.loadPlans();
@@ -165,7 +139,7 @@ export class SuccessionPlansPage {
 
     this.planService
       .create(
-        { positionId: value.positionId, currentHolderEmployeeId: value.currentHolderEmployeeId, riskOfVacancy: value.riskOfVacancy, notes: value.notes || null },
+        { positionId: value.positionId, currentHolderEmployeeId: value.currentHolderEmployeeId, riskOfVacancy: Number(value.riskOfVacancy), notes: value.notes || null },
         crypto.randomUUID(),
       )
       .subscribe({
