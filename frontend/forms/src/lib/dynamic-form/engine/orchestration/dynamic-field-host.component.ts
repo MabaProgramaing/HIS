@@ -5,19 +5,27 @@ import type { FieldDefinition } from '../../../contracts/configuration';
 import type { FieldRegistryEntry } from '../../../contracts/registry';
 import { resolveFieldErrorMessage } from '../../validation/error-mapping';
 
-const errorMessageSupportCache = new WeakMap<Type<unknown>, boolean>();
+const declaredInputCache = new WeakMap<Type<unknown>, ReadonlySet<string>>();
 
-/** `errorMessage` is this library's OWN field-core convention (`BaseFieldComponent`), not part of `ControlValueAccessor` -- a third-party registered field is never required to have it (architecture: registry extension needs no engine changes, and must not need every field-core convention either). */
-function supportsErrorMessageInput(componentType: Type<unknown>): boolean {
-  const cached = errorMessageSupportCache.get(componentType);
+/**
+ * Not every registered field declares every input `toInputs()`/`errorMessage` might try to set --
+ * `errorMessage` is this library's own `field-core` convention (`BaseFieldComponent`), and
+ * `placeholder` is each field's OWN optional extra (e.g. `CheckboxFieldComponent` has neither a
+ * meaningful placeholder nor that input at all). `ComponentRef.setInput()` THROWS (`NG0303`) for
+ * any key the target component doesn't declare, so EVERY key from EITHER source must be checked
+ * here first -- a third-party field, or one of this library's own fields missing an optional
+ * input, must never crash the engine just for lacking a convention it never needed.
+ */
+function declaredInputs(componentType: Type<unknown>): ReadonlySet<string> {
+  const cached = declaredInputCache.get(componentType);
 
   if (cached !== undefined) {
     return cached;
   }
 
-  const supported = !!reflectComponentType(componentType)?.inputs.some((metadata) => metadata.propName === 'errorMessage');
-  errorMessageSupportCache.set(componentType, supported);
-  return supported;
+  const inputs = new Set(reflectComponentType(componentType)?.inputs.map((metadata) => metadata.propName) ?? []);
+  declaredInputCache.set(componentType, inputs);
+  return inputs;
 }
 
 /**
@@ -62,8 +70,12 @@ export class DynamicFieldHostComponent {
       this.wireControlValueAccessor(this.componentRef, control, definition);
     }
 
+    const supported = declaredInputs(entry.component);
+
     for (const [key, value] of Object.entries(entry.toInputs(definition))) {
-      this.componentRef.setInput(key, value);
+      if (supported.has(key)) {
+        this.componentRef.setInput(key, value);
+      }
     }
 
     this.syncErrorMessage(this.componentRef, control, definition);
@@ -106,7 +118,7 @@ export class DynamicFieldHostComponent {
   }
 
   private syncErrorMessage(componentRef: ComponentRef<ControlValueAccessor>, control: FormControl, definition: FieldDefinition): void {
-    if (supportsErrorMessageInput(componentRef.componentType)) {
+    if (declaredInputs(componentRef.componentType).has('errorMessage')) {
       componentRef.setInput('errorMessage', resolveFieldErrorMessage(control, definition));
     }
   }
