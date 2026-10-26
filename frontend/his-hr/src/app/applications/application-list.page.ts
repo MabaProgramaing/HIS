@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Candidate } from '../candidates/candidate.models';
 import { CandidateService } from '../candidates/candidate.service';
@@ -18,7 +19,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-application-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, ReactiveFormsModule, SelectModule, DataTableComponent, HrNavComponent, DecimalPipe, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, FormsModule, DataTableComponent, HrNavComponent, DecimalPipe, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -64,35 +65,10 @@ const PAGE_SIZE = 20;
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'applications.list.newApplication.title' | translate }}</h2>
 
-            <form [formGroup]="createForm" (ngSubmit)="createApplication()" class="master-data-page__form">
-              <label class="master-data-page__field" for="application-candidate">
-                {{ 'applications.list.newApplication.candidate' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="application-candidate"
-                  formControlName="candidateId"
-                  [options]="candidateOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'applications.list.newApplication.selectCandidate' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <label class="master-data-page__field" for="application-requisition">
-                {{ 'applications.list.newApplication.requisition' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="application-requisition"
-                  formControlName="requisitionId"
-                  [options]="requisitionOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'applications.list.newApplication.selectRequisition' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
+            <form (ngSubmit)="createApplication()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="createDefinition()" [form]="createForm" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="createApplication()">
+                <gl-button [loading]="creating()" [disabled]="!createFormState.valid()" (pressed)="createApplication()">
                   {{ 'applications.list.newApplication.submit' | translate }}
                 </gl-button>
               </div>
@@ -125,17 +101,16 @@ export class ApplicationListPage {
   private readonly requisitionService = inject(RequisitionService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly stages = APPLICATION_STAGES;
   protected readonly candidates = signal<Candidate[]>([]);
-  protected readonly candidateOptions = computed(() =>
-    this.candidates().map((c) => ({ label: `${c.fullName} (${c.candidateNumber})`, value: c.id })),
+  protected readonly candidateOptions = computed<readonly FieldOption[]>(() =>
+    this.candidates().map((c) => ({ id: c.id, label: `${c.fullName} (${c.candidateNumber})` })),
   );
   protected readonly publishedRequisitions = signal<Requisition[]>([]);
-  protected readonly requisitionOptions = computed(() =>
-    this.publishedRequisitions().map((r) => ({ label: `${r.requisitionNumber} — ${r.jobName}`, value: r.id })),
+  protected readonly requisitionOptions = computed<readonly FieldOption[]>(() =>
+    this.publishedRequisitions().map((r) => ({ id: r.id, label: `${r.requisitionNumber} — ${r.jobName}` })),
   );
   protected readonly applications = signal<JobApplication[]>([]);
   protected readonly analytics = signal<RecruitmentAnalytics | null>(null);
@@ -155,12 +130,27 @@ export class ApplicationListPage {
     ];
   });
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    candidateId: [null as string | null, Validators.required],
-    requisitionId: [null as string | null, Validators.required],
+  private static readonly CREATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'candidateId', fieldType: 'select', required: true },
+    { key: 'requisitionId', fieldType: 'select', required: true },
+  ];
+
+  protected readonly createForm = buildFormGroup({ id: 'application-create', fields: ApplicationListPage.CREATE_FIELDS });
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'application-create',
+      fields: [
+        { ...ApplicationListPage.CREATE_FIELDS[0], label: this.translate.instant('applications.list.newApplication.candidate'), props: { options: this.candidateOptions(), filter: true, placeholder: this.translate.instant('applications.list.newApplication.selectCandidate') } },
+        { ...ApplicationListPage.CREATE_FIELDS[1], label: this.translate.instant('applications.list.newApplication.requisition'), props: { options: this.requisitionOptions(), filter: true, placeholder: this.translate.instant('applications.list.newApplication.selectRequisition') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.candidateService.list(null, true, false, 1, 200).subscribe((page) => this.candidates.set([...page.items]));
     this.requisitionService.list('Published', null, 1, 200).subscribe((page) => this.publishedRequisitions.set([...page.items]));
     this.applicationService.analytics().subscribe((analytics) => this.analytics.set(analytics));
