@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FieldRule, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -21,8 +23,8 @@ import { AccountService } from './account.service';
   imports: [
     AppShellLayoutComponent,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CheckboxModule,
@@ -43,46 +45,10 @@ import { AccountService } from './account.service';
       <div class="account-page">
         <p-dialog [header]="'accounts.newAccount' | translate" [modal]="true" [(visible)]="saveAccountDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="account-page__hint">{{ 'accounts.headerHint' | translate }}</p>
-          <form [formGroup]="accountForm" (ngSubmit)="saveAccount()" class="account-page__form">
-            <label class="account-page__field">
-              {{ 'common.code' | translate }} <span class="account-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="code" />
-            </label>
-            <label class="account-page__field">
-              {{ 'common.name' | translate }} <span class="account-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="name" />
-            </label>
-            <label class="account-page__field">
-              {{ 'common.type' | translate }} <span class="account-page__required" aria-hidden="true">*</span>
-              <p-select formControlName="type" [options]="accountTypes()" optionLabel="label" optionValue="value" [placeholder]="'accounts.selectType' | translate" />
-            </label>
-            <label class="account-page__field">
-              {{ 'accounts.parentAccount' | translate }}
-              <p-select
-                formControlName="parentAccountId"
-                [options]="parentOptions()"
-                optionLabel="label"
-                optionValue="id"
-                [showClear]="true"
-                [placeholder]="'accounts.noneTopLevel' | translate"
-              />
-            </label>
-            <label class="account-page__checkbox">
-              <p-checkbox formControlName="isPostingAccount" [binary]="true" inputId="account-posting" />
-              {{ 'accounts.postingAccountLabel' | translate }}
-            </label>
-            <label class="account-page__checkbox">
-              <p-checkbox formControlName="isCashAccount" [binary]="true" inputId="account-cash" />
-              {{ 'accounts.cashAccountLabel' | translate }}
-            </label>
-            @if (!accountForm.value.isCashAccount) {
-              <label class="account-page__field">
-                {{ 'accounts.cashFlowCategory' | translate }}
-                <p-select formControlName="cashFlowCategory" [options]="cashFlowCategories()" optionLabel="label" optionValue="value" [showClear]="true" [placeholder]="'accounts.uncategorized' | translate" />
-              </label>
-            }
+          <form class="account-page__form" (ngSubmit)="saveAccount()">
+            <pf-dynamic-form [definition]="accountDefinition()" [form]="accountForm" [rules]="accountRules" />
             <div class="account-page__form-actions">
-              <p-button type="submit" [loading]="creatingAccount()" [disabled]="accountForm.invalid" [label]="'accounts.addAccount' | translate" />
+              <p-button type="submit" [loading]="creatingAccount()" [disabled]="!accountFormState.valid()" [label]="'accounts.addAccount' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -145,7 +111,6 @@ export class AccountListPage {
   private readonly accountService = inject(AccountService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly saveAccountDialogOpen = signal(false);
@@ -157,24 +122,58 @@ export class AccountListPage {
     this.translate.currentLang();
     return CASH_FLOW_CATEGORIES.map((value) => ({ value, label: this.translate.instant(`accounts.cashFlowCategories.${value}`) }));
   });
+  protected readonly accountTypeOptions = computed<readonly FieldOption[]>(() => this.accountTypes().map((t) => ({ id: t.value, label: t.label })));
+  protected readonly cashFlowCategoryOptions = computed<readonly FieldOption[]>(() => this.cashFlowCategories().map((c) => ({ id: c.value, label: c.label })));
 
   protected readonly accounts = signal<Account[]>([]);
   protected readonly creatingAccount = signal(false);
   protected readonly showInactive = signal(false);
   protected readonly search = signal('');
 
-  protected readonly parentOptions = computed(() =>
+  protected readonly parentOptions = computed<readonly FieldOption[]>(() =>
     this.accounts().map((account) => ({ id: account.id, label: `${account.code} -- ${account.name}` })),
   );
 
-  protected readonly accountForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    type: [null as AccountType | null, Validators.required],
-    parentAccountId: [null as string | null],
-    isPostingAccount: [true],
-    isCashAccount: [false],
-    cashFlowCategory: [null as CashFlowCategory | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'parentAccountId', fieldType: 'select' },
+    { key: 'isPostingAccount', fieldType: 'checkbox' },
+    { key: 'isCashAccount', fieldType: 'checkbox' },
+    { key: 'cashFlowCategory', fieldType: 'select' },
+  ];
+
+  /** Mirrors the original `@if (!accountForm.value.isCashAccount)` -- a cash account never has its own cash-flow category. */
+  protected readonly accountRules: readonly FieldRule[] = [
+    { targetKey: 'cashFlowCategory', dependsOn: ['isCashAccount'], effect: 'visible', evaluate: (v) => !v['isCashAccount'] },
+  ];
+
+  protected readonly accountForm = buildFormGroup({ id: 'account', fields: AccountListPage.FIELDS }, { isPostingAccount: true, isCashAccount: false });
+  protected readonly accountFormState = trackFormInstanceState(this.accountForm);
+
+  protected readonly accountDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'account',
+      fields: [
+        { ...AccountListPage.FIELDS[0], label: this.translate.instant('common.code') },
+        { ...AccountListPage.FIELDS[1], label: this.translate.instant('common.name') },
+        { ...AccountListPage.FIELDS[2], label: this.translate.instant('common.type'), props: { options: this.accountTypeOptions(), placeholder: this.translate.instant('accounts.selectType') } },
+        {
+          ...AccountListPage.FIELDS[3],
+          label: this.translate.instant('accounts.parentAccount'),
+          props: { options: this.parentOptions(), showClear: true, placeholder: this.translate.instant('accounts.noneTopLevel') },
+        },
+        { ...AccountListPage.FIELDS[4], label: this.translate.instant('accounts.postingAccountLabel') },
+        { ...AccountListPage.FIELDS[5], label: this.translate.instant('accounts.cashAccountLabel') },
+        {
+          ...AccountListPage.FIELDS[6],
+          label: this.translate.instant('accounts.cashFlowCategory'),
+          props: { options: this.cashFlowCategoryOptions(), showClear: true, placeholder: this.translate.instant('accounts.uncategorized') },
+        },
+      ],
+    };
   });
 
   protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
@@ -213,6 +212,7 @@ export class AccountListPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadAccounts();
   }
 

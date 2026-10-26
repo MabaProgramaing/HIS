@@ -1,10 +1,12 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   ToastService, type AppError, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -23,8 +25,8 @@ import { SupplierService } from './supplier.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CheckboxModule,
@@ -46,25 +48,10 @@ import { SupplierService } from './supplier.service';
 
       <div class="supp-page">
         <p-dialog [header]="'suppliers.newSupplier' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="form" (ngSubmit)="save()" class="supp-page__form">
-            <label class="supp-page__field">
-              {{ 'common.code' | translate }} <span class="supp-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="code" />
-            </label>
-            <label class="supp-page__field">
-              {{ 'common.name' | translate }} <span class="supp-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="name" />
-            </label>
-            <label class="supp-page__field">
-              {{ 'suppliers.email' | translate }}
-              <input pInputText type="email" formControlName="email" />
-            </label>
-            <label class="supp-page__field">
-              {{ 'suppliers.paymentTermsDays' | translate }}
-              <input pInputText type="number" min="0" formControlName="paymentTermsDays" />
-            </label>
+          <form class="supp-page__form" (ngSubmit)="save()">
+            <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
             <div class="supp-page__form-actions">
-              <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'suppliers.addSupplier' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!formState.valid()" [label]="'suppliers.addSupplier' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -181,7 +168,6 @@ export class SupplierListPage {
   private readonly currencyService = inject(CurrencyService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly saveDialogOpen = signal(false);
@@ -196,11 +182,27 @@ export class SupplierListPage {
   protected readonly limitTarget = signal<Supplier | null>(null);
   protected readonly limitValue = signal('');
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    email: [''],
-    paymentTermsDays: [30, [Validators.min(0)]],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'email', fieldType: 'text', props: { type: 'email' } },
+    { key: 'paymentTermsDays', fieldType: 'number', validators: [Validators.min(0)] },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'supplier', fields: SupplierListPage.FIELDS }, { paymentTermsDays: 30 });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'supplier',
+      fields: [
+        { ...SupplierListPage.FIELDS[0], label: this.translate.instant('common.code') },
+        { ...SupplierListPage.FIELDS[1], label: this.translate.instant('common.name') },
+        { ...SupplierListPage.FIELDS[2], label: this.translate.instant('suppliers.email') },
+        { ...SupplierListPage.FIELDS[3], label: this.translate.instant('suppliers.paymentTermsDays') },
+      ],
+    };
   });
 
   protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
@@ -265,6 +267,7 @@ export class SupplierListPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadSuppliers();
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
   }
