@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -20,8 +22,8 @@ import { ProfitCenterService } from './profit-center.service';
   imports: [
     AppShellLayoutComponent,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CheckboxModule,
@@ -40,17 +42,10 @@ import { ProfitCenterService } from './profit-center.service';
 
       <div class="pc-page">
         <p-dialog [header]="'profitCenters.new' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="form" (ngSubmit)="save()" class="pc-page__form">
-            <label class="pc-page__field">
-              {{ 'common.code' | translate }} <span class="pc-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="code" />
-            </label>
-            <label class="pc-page__field">
-              {{ 'common.name' | translate }} <span class="pc-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="name" />
-            </label>
+          <form class="pc-page__form" (ngSubmit)="save()">
+            <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
             <div class="pc-page__form-actions">
-              <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'profitCenters.add' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!formState.valid()" [label]="'profitCenters.add' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -87,7 +82,6 @@ export class ProfitCenterListPage {
   private readonly profitCenterService = inject(ProfitCenterService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly saveDialogOpen = signal(false);
@@ -95,9 +89,23 @@ export class ProfitCenterListPage {
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'profit-center', fields: ProfitCenterListPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'profit-center',
+      fields: [
+        { ...ProfitCenterListPage.FIELDS[0], label: this.translate.instant('common.code') },
+        { ...ProfitCenterListPage.FIELDS[1], label: this.translate.instant('common.name') },
+      ],
+    };
   });
 
   protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
@@ -131,6 +139,7 @@ export class ProfitCenterListPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadProfitCenters();
   }
 
