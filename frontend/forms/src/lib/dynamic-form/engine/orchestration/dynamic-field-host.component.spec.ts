@@ -4,6 +4,7 @@ import { FormControl, Validators } from '@angular/forms';
 import { NG_VALUE_ACCESSOR, type ControlValueAccessor } from '@angular/forms';
 import type { FieldDefinition } from '../../../contracts/configuration';
 import type { FieldRegistryEntry } from '../../../contracts/registry';
+import { CheckboxFieldComponent } from '../../../fields/checkbox-field';
 import { TextFieldComponent } from '../../../fields/text-field';
 import { DynamicFieldHostComponent } from './dynamic-field-host.component';
 
@@ -88,5 +89,41 @@ describe('DynamicFieldHostComponent reacts to an externally-triggered markAllAsT
     const error = fixture.nativeElement.querySelector('.pf-field-error') as HTMLElement;
     expect(error).not.toBeNull();
     expect(error.textContent).toBe('Username is required.');
+  });
+});
+
+const CHECKBOX_DEFINITION: FieldDefinition = { key: 'isCompound', fieldType: 'checkbox', label: 'Compound', props: { placeholder: 'ignored' } };
+const CHECKBOX_ENTRY: FieldRegistryEntry = {
+  component: CheckboxFieldComponent,
+  toInputs: (d) => ({ label: d.label ?? '', required: d.required ?? false, placeholder: '', ...d.props }),
+};
+
+@Component({
+  imports: [DynamicFieldHostComponent],
+  template: `<pf-dynamic-field-host [entry]="entry" [definition]="definition" [control]="control" />`,
+})
+class CheckboxHostComponent {
+  readonly entry = CHECKBOX_ENTRY;
+  readonly definition = CHECKBOX_DEFINITION;
+  readonly control = new FormControl(false);
+}
+
+/**
+ * Regression test for a real bug found live in a browser while converting the first his-billing
+ * screen: `toCommonInputs()` (the default registrations' `toInputs`) always includes `placeholder`
+ * -- correct for most fields, but `CheckboxFieldComponent` has no `placeholder` input at all (a
+ * checkbox has nothing to put a placeholder in). The host used to call `componentRef.setInput(key, ...)`
+ * for EVERY key `toInputs()` returned with no check, which THREW (`NG0303`) the instant a checkbox
+ * field was rendered on a real page, breaking the whole form. The `errorMessage`-only guard from an
+ * earlier fix didn't cover this because the crashing key here is `placeholder`, not `errorMessage` --
+ * the fix had to generalize to check EVERY key, not special-case one.
+ */
+describe('DynamicFieldHostComponent with a field missing one of toInputs()\' common keys', () => {
+  it('renders without throwing when toInputs() returns a key (placeholder) the field does not declare', () => {
+    TestBed.configureTestingModule({ imports: [CheckboxHostComponent] });
+    const fixture: ComponentFixture<CheckboxHostComponent> = TestBed.createComponent(CheckboxHostComponent);
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(fixture.nativeElement.querySelector('p-checkbox')).not.toBeNull();
   });
 });

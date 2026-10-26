@@ -1,13 +1,13 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService, localDateKey, type DataTableColumn, type DataTableRowAction } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
-import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
@@ -31,13 +31,11 @@ function today(): string {
     DataTableComponent,
     DecimalPipe,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
-    CheckboxModule,
-    InputTextModule,
     SelectModule,
     TagModule,
     TranslatePipe,
@@ -61,32 +59,11 @@ function today(): string {
         </header>
 
         <p-dialog [header]="'tax.newTaxCode' | translate" [modal]="true" [(visible)]="createTaxCodeDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="createCodeForm" (ngSubmit)="createTaxCode()" class="tax-page__form">
-            <div class="tax-page__row">
-              <label class="tax-page__field">
-                {{ 'common.code' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" placeholder="VAT15" />
-              </label>
-              <label class="tax-page__field">
-                {{ 'common.name' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" [placeholder]="'tax.namePlaceholder' | translate" />
-              </label>
-              <label class="tax-page__field">
-                {{ 'tax.ratePercent' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0" step="0.01" formControlName="rate" />
-              </label>
-              <label class="tax-page__field">
-                {{ 'tax.effectiveFrom' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="effectiveFrom" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="tax-page__field">
-                {{ 'tax.effectiveTo' | translate }}
-                <input pInputText formControlName="effectiveTo" placeholder="YYYY-MM-DD" />
-              </label>
-            </div>
+          <form class="tax-page__form" (ngSubmit)="createTaxCode()">
+            <pf-dynamic-form [definition]="createCodeDefinition()" [form]="createCodeForm" />
             <div class="tax-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creatingCode()" [disabled]="createCodeForm.invalid" [label]="'tax.createTaxCode' | translate" />
+              <p-button type="submit" [loading]="creatingCode()" [disabled]="!createCodeFormState.valid()" [label]="'tax.createTaxCode' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -109,49 +86,11 @@ function today(): string {
         </p-card>
 
         <p-dialog [header]="'tax.recordTaxTransaction' | translate" [modal]="true" [(visible)]="recordTransactionDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="transactionForm" (ngSubmit)="recordTransaction()" class="tax-page__form">
-            <div class="tax-page__row">
-              <label class="tax-page__field">
-                {{ 'tax.taxCode' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="taxCodeId" [options]="activeTaxCodes()" optionLabel="code" optionValue="id" [placeholder]="'tax.selectTaxCode' | translate">
-                  <ng-template #selectedItem let-selected>{{ taxCodeLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ taxCodeLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="tax-page__field">
-                {{ 'tax.direction' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="direction" [options]="directions()" optionLabel="label" optionValue="value" [placeholder]="'tax.selectDirection' | translate" />
-              </label>
-              <label class="tax-page__field">
-                {{ 'tax.taxableAmount' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0.01" step="0.01" formControlName="taxableAmount" />
-              </label>
-              <label class="tax-page__field">
-                {{ 'tax.transactionDate' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="tax-page__field">
-                {{ 'tax.fiscalPeriod' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'tax.selectPeriod' | translate" />
-              </label>
-              <label class="tax-page__field">
-                {{ 'tax.taxAccount' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="taxAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'tax.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="tax-page__field">
-                {{ 'tax.offsetAccount' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'tax.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-            </div>
+          <form class="tax-page__form" (ngSubmit)="recordTransaction()">
+            <pf-dynamic-form [definition]="transactionDefinition()" [form]="transactionForm" />
             <div class="tax-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="recording()" [disabled]="transactionForm.invalid" [label]="'tax.recordTransaction' | translate" severity="secondary" />
+              <p-button type="submit" [loading]="recording()" [disabled]="!transactionFormState.valid()" [label]="'tax.recordTransaction' | translate" severity="secondary" />
             </div>
           </form>
         </p-dialog>
@@ -208,47 +147,22 @@ function today(): string {
 
         <p-dialog [header]="'tax.newTaxGroup' | translate" [modal]="true" [(visible)]="createTaxGroupDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="tax-page__subtitle">{{ 'tax.groupHint' | translate }}</p>
-          <form [formGroup]="createGroupForm" (ngSubmit)="createTaxGroup()" class="tax-page__form">
-            <div class="tax-page__row">
-              <label class="tax-page__field">
-                {{ 'common.code' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" placeholder="COMBO" />
-              </label>
-              <label class="tax-page__field">
-                {{ 'common.name' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
-              </label>
-            </div>
+          <form class="tax-page__form" (ngSubmit)="createTaxGroup()">
+            <pf-dynamic-form [definition]="createGroupDefinition()" [form]="createGroupForm" />
             <div class="tax-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creatingGroup()" [disabled]="createGroupForm.invalid" [label]="'tax.addTaxGroup' | translate" severity="secondary" />
+              <p-button type="submit" [loading]="creatingGroup()" [disabled]="!createGroupFormState.valid()" [label]="'tax.addTaxGroup' | translate" severity="secondary" />
             </div>
           </form>
         </p-dialog>
 
         <p-dialog [header]="'tax.addTaxGroupMember' | translate" [modal]="true" [(visible)]="addTaxGroupMemberDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="tax-page__subtitle">{{ 'tax.memberHint' | translate }}</p>
-          <form [formGroup]="addMemberForm" (ngSubmit)="addTaxGroupMember()" class="tax-page__form">
-            <div class="tax-page__row">
-              <label class="tax-page__field">
-                {{ 'tax.taxGroup' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="taxGroupId" [options]="taxGroups()" optionLabel="code" optionValue="id" [placeholder]="'tax.selectGroup' | translate" />
-              </label>
-              <label class="tax-page__field">
-                {{ 'tax.taxCode' | translate }} <span class="tax-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="taxCodeId" [options]="activeTaxCodes()" optionLabel="code" optionValue="id" [placeholder]="'tax.selectTaxCode' | translate">
-                  <ng-template #selectedItem let-selected>{{ taxCodeLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ taxCodeLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="tax-page__field tax-page__field--checkbox">
-                <p-checkbox formControlName="isCompound" [binary]="true" inputId="tax-group-compound" />
-                <label for="tax-group-compound">{{ 'tax.compoundLabel' | translate }}</label>
-              </label>
-            </div>
+          <form class="tax-page__form" (ngSubmit)="addTaxGroupMember()">
+            <pf-dynamic-form [definition]="addMemberDefinition()" [form]="addMemberForm" />
             <div class="tax-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="addingMember()" [disabled]="addMemberForm.invalid" [label]="'tax.addMember' | translate" severity="secondary" />
+              <p-button type="submit" [loading]="addingMember()" [disabled]="!addMemberFormState.valid()" [label]="'tax.addMember' | translate" severity="secondary" />
             </div>
           </form>
         </p-dialog>
@@ -283,7 +197,6 @@ export class TaxListPage {
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly createTaxCodeDialogOpen = signal(false);
@@ -380,36 +293,107 @@ export class TaxListPage {
     ];
   });
 
-  protected readonly createCodeForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    rate: [null as number | null, [Validators.required, Validators.min(0)]],
-    effectiveFrom: [today(), Validators.required],
-    effectiveTo: [''],
+  protected readonly taxCodeOptions = computed<readonly FieldOption[]>(() => this.activeTaxCodes().map((t) => ({ id: t.id, label: this.taxCodeLabel(t) })));
+  protected readonly directionOptions = computed<readonly FieldOption[]>(() => this.directions().map((d) => ({ id: d.value, label: d.label })));
+  protected readonly fiscalPeriodOptions = computed<readonly FieldOption[]>(() => this.fiscalPeriods().map((p) => ({ id: p.id, label: p.name })));
+  protected readonly accountOptions = computed<readonly FieldOption[]>(() => this.postingAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly taxGroupOptions = computed<readonly FieldOption[]>(() => this.taxGroups().map((g) => ({ id: g.id, label: g.code })));
+
+  private static readonly CREATE_CODE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'rate', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+    { key: 'effectiveTo', fieldType: 'date' },
+  ];
+
+  private static readonly TRANSACTION_FIELDS: readonly FieldDefinition[] = [
+    { key: 'taxCodeId', fieldType: 'select', required: true },
+    { key: 'direction', fieldType: 'select', required: true },
+    { key: 'taxableAmount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'transactionDate', fieldType: 'date', required: true },
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'taxAccountId', fieldType: 'select', required: true },
+    { key: 'offsetAccountId', fieldType: 'select', required: true },
+  ];
+
+  private static readonly CREATE_GROUP_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+  ];
+
+  private static readonly ADD_MEMBER_FIELDS: readonly FieldDefinition[] = [
+    { key: 'taxGroupId', fieldType: 'select', required: true },
+    { key: 'taxCodeId', fieldType: 'select', required: true },
+    { key: 'isCompound', fieldType: 'checkbox' },
+  ];
+
+  protected readonly createCodeForm = buildFormGroup({ id: 'tax-create-code', fields: TaxListPage.CREATE_CODE_FIELDS }, { effectiveFrom: today(), effectiveTo: '' });
+  protected readonly transactionForm = buildFormGroup({ id: 'tax-transaction', fields: TaxListPage.TRANSACTION_FIELDS }, { transactionDate: today() });
+  protected readonly createGroupForm = buildFormGroup({ id: 'tax-create-group', fields: TaxListPage.CREATE_GROUP_FIELDS });
+  protected readonly addMemberForm = buildFormGroup({ id: 'tax-add-member', fields: TaxListPage.ADD_MEMBER_FIELDS }, { isCompound: false });
+
+  protected readonly createCodeFormState = trackFormInstanceState(this.createCodeForm);
+  protected readonly transactionFormState = trackFormInstanceState(this.transactionForm);
+  protected readonly createGroupFormState = trackFormInstanceState(this.createGroupForm);
+  protected readonly addMemberFormState = trackFormInstanceState(this.addMemberForm);
+
+  protected readonly createCodeDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'tax-create-code',
+      fields: [
+        { ...TaxListPage.CREATE_CODE_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'VAT15' } },
+        { ...TaxListPage.CREATE_CODE_FIELDS[1], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('tax.namePlaceholder') } },
+        { ...TaxListPage.CREATE_CODE_FIELDS[2], label: this.translate.instant('tax.ratePercent') },
+        { ...TaxListPage.CREATE_CODE_FIELDS[3], label: this.translate.instant('tax.effectiveFrom') },
+        { ...TaxListPage.CREATE_CODE_FIELDS[4], label: this.translate.instant('tax.effectiveTo') },
+      ],
+    };
   });
 
-  protected readonly transactionForm = this.formBuilder.nonNullable.group({
-    taxCodeId: [null as string | null, Validators.required],
-    direction: [null as TaxDirection | null, Validators.required],
-    taxableAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    transactionDate: [today(), Validators.required],
-    fiscalPeriodId: [null as string | null, Validators.required],
-    taxAccountId: [null as string | null, Validators.required],
-    offsetAccountId: [null as string | null, Validators.required],
+  protected readonly transactionDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'tax-transaction',
+      fields: [
+        { ...TaxListPage.TRANSACTION_FIELDS[0], label: this.translate.instant('tax.taxCode'), props: { options: this.taxCodeOptions(), placeholder: this.translate.instant('tax.selectTaxCode') } },
+        { ...TaxListPage.TRANSACTION_FIELDS[1], label: this.translate.instant('tax.direction'), props: { options: this.directionOptions(), placeholder: this.translate.instant('tax.selectDirection') } },
+        { ...TaxListPage.TRANSACTION_FIELDS[2], label: this.translate.instant('tax.taxableAmount') },
+        { ...TaxListPage.TRANSACTION_FIELDS[3], label: this.translate.instant('tax.transactionDate') },
+        { ...TaxListPage.TRANSACTION_FIELDS[4], label: this.translate.instant('tax.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('tax.selectPeriod') } },
+        { ...TaxListPage.TRANSACTION_FIELDS[5], label: this.translate.instant('tax.taxAccount'), props: { options: this.accountOptions(), filter: true, placeholder: this.translate.instant('tax.selectAccount') } },
+        { ...TaxListPage.TRANSACTION_FIELDS[6], label: this.translate.instant('tax.offsetAccount'), props: { options: this.accountOptions(), filter: true, placeholder: this.translate.instant('tax.selectAccount') } },
+      ],
+    };
   });
 
-  protected readonly createGroupForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
+  protected readonly createGroupDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'tax-create-group',
+      fields: [
+        { ...TaxListPage.CREATE_GROUP_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'COMBO' } },
+        { ...TaxListPage.CREATE_GROUP_FIELDS[1], label: this.translate.instant('common.name') },
+      ],
+    };
   });
 
-  protected readonly addMemberForm = this.formBuilder.nonNullable.group({
-    taxGroupId: [null as string | null, Validators.required],
-    taxCodeId: [null as string | null, Validators.required],
-    isCompound: [false],
+  protected readonly addMemberDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'tax-add-member',
+      fields: [
+        { ...TaxListPage.ADD_MEMBER_FIELDS[0], label: this.translate.instant('tax.taxGroup'), props: { options: this.taxGroupOptions(), placeholder: this.translate.instant('tax.selectGroup') } },
+        { ...TaxListPage.ADD_MEMBER_FIELDS[1], label: this.translate.instant('tax.taxCode'), props: { options: this.taxCodeOptions(), placeholder: this.translate.instant('tax.selectTaxCode') } },
+        { ...TaxListPage.ADD_MEMBER_FIELDS[2], label: this.translate.instant('tax.compoundLabel') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+
     this.loadTaxCodes();
     this.loadTransactions();
     this.loadTaxGroups();
