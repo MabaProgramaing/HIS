@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -23,7 +24,7 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
 @Component({
   selector: 'his-hr-attendance-periods-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, DataTableComponent, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, FormsModule, DataTableComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -37,23 +38,10 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'attendancePeriods.newTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="attendance-period-facility">
-                {{ 'common.facility' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="attendance-period-facility"
-                  formControlName="facilityId"
-                  [options]="facilities()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'attendancePeriods.selectFacilityPlaceholder' | translate"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'attendancePeriods.periodStart' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
-              <gl-input [label]="'attendancePeriods.periodEnd' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'attendancePeriods.createButton' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'attendancePeriods.createButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -80,18 +68,33 @@ export class AttendancePeriodsPage {
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly badgeTone = statusBadgeTone;
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly periods = signal<AttendancePeriod[]>([]);
   protected readonly creating = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null, Validators.required],
-    periodStart: ['', Validators.required],
-    periodEnd: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select', required: true },
+    { key: 'periodStart', fieldType: 'date', required: true },
+    { key: 'periodEnd', fieldType: 'date', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'attendance-period', fields: AttendancePeriodsPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'attendance-period',
+      fields: [
+        { ...AttendancePeriodsPage.FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), placeholder: this.translate.instant('attendancePeriods.selectFacilityPlaceholder') } },
+        { ...AttendancePeriodsPage.FIELDS[1], label: this.translate.instant('attendancePeriods.periodStart') },
+        { ...AttendancePeriodsPage.FIELDS[2], label: this.translate.instant('attendancePeriods.periodEnd') },
+      ],
+    };
   });
 
   protected readonly columns = computed<DataTableColumn<AttendancePeriod>[]>(() => {
@@ -105,6 +108,7 @@ export class AttendancePeriodsPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.loadPeriods();
   }
