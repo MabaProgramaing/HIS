@@ -146,7 +146,7 @@ Decisions taken with the product owner:
   - The content is one versioned `jsonb` document (`PhysiotherapyAssessmentContent`, schema 1), checked on
     every save:
     - ranges (NPRS 0–10, Oxford 0–5, reflex grades);
-    - the fixed lists in `PhysiotherapyReference` (28 movements with normals, 22 muscle groups, 11 reflexes,
+    - the fixed lists in `PhysiotherapyReference` (29 movements with normals, 22 muscle groups, 11 reflexes,
       body regions);
     - every coded id an active item of its own catalog;
     - a goal's care plan belongs to the patient.
@@ -166,7 +166,14 @@ Decisions taken with the product owner:
   - Migration-chain tests on Postgres: 37, none skipped. No pending model changes.
   - his-emr specs: the section and the client rules (region mapping, VAS levels, suggestions).
   - Lint, tests and build.
-  - API smoke test and screenshots below.
+  - API smoke test on a fresh database from Baseline9:
+    - start, save (enum strings and catalog ids bind), unknown region refused (400), sign, change after
+      signing refused (409);
+    - reassessment copies the signed content; content read back with nulls saves again; discard; the
+      timeline row is written.
+  - Screenshots, Arabic and English, desktop and 390 px, with no horizontal overflow. They showed the ROM
+    table clipped beside the MMT card, so ROM and MMT now stack at full width. Knee extension was missing
+    from the ROM list, so `KNEE-EXT` was added (normal 0°; a lag is recorded negative, with no percentage).
 
 ## 2026-10-26 — MMSE and Modified Ashworth Scale added to the outcome measures
 

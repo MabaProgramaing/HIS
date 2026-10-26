@@ -74,7 +74,7 @@ const REFLEX_LABELS: Record<number, string> = { 0: '0', 1: '+1', 2: '+2', 3: '+3
         </section>
       </div>
 
-      <div class="pa-grid2">
+      <div class="pa-stack">
         <section class="pa-card">
           <div class="pa-row pa-row--between">
             <h3 class="pa-h">{{ 'emr.pa.rom' | translate }}</h3>
@@ -97,7 +97,7 @@ const REFLEX_LABELS: Record<number, string> = { 0: '0', 1: '+1', 2: '+2', 3: '+3
                       @if (row.before !== null && row.before !== row.entry.active) { <small class="pa-muted">{{ 'emr.pa.was' | translate: { value: row.before } }}</small> }</td>
                     <td><input class="pa-input pa-input--n" type="number" min="-30" max="360" dir="ltr" [attr.aria-label]="'emr.pa.passive' | translate"
                       [ngModel]="row.entry.passive" (ngModelChange)="updateRom(i, { passive: number($event) })" /></td>
-                    <td dir="ltr">0–{{ row.normal }}° @if (row.percent !== null) { <small class="pa-muted">({{ row.percent }}%)</small> }</td>
+                    <td dir="ltr">{{ row.normal > 0 ? '0–' + row.normal : row.normal }}° @if (row.percent !== null) { <small class="pa-muted">({{ row.percent }}%)</small> }</td>
                     <td><p-select [options]="endFeels()" optionLabel="label" optionValue="value" [showClear]="true" appendTo="body" [placeholder]="'—'"
                       [ngModel]="row.entry.endFeel" (ngModelChange)="updateRom(i, { endFeel: $event ?? null })" /></td>
                     <td><button type="button" class="pa-icon" (click)="removeRom(i)" [attr.aria-label]="'emr.pa.remove' | translate"><i class="pi pi-times" aria-hidden="true"></i></button></td>
@@ -287,7 +287,7 @@ export class PhysioObjectiveStepComponent {
         entry,
         name: movement ? this.name(movement) : entry.movementCode,
         normal: movement?.normalDegrees ?? 0,
-        percent: movement && entry.active !== null ? Math.round((entry.active / movement.normalDegrees) * 100) : null,
+        percent: movement && movement.normalDegrees > 0 && entry.active !== null ? Math.round((entry.active / movement.normalDegrees) * 100) : null,
         before: previous?.active ?? null,
       };
     });

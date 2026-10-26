@@ -109,7 +109,7 @@ public class PhysiotherapyAssessmentTests
         Assert.All(new[] { PhysiotherapyReference.RomMovements.Select(m => m.Code), PhysiotherapyReference.MmtMuscles.Select(m => m.Code),
             PhysiotherapyReference.Reflexes.Select(r => r.Code), PhysiotherapyReference.BodyRegions.Select(r => r.Code) },
             codes => Assert.Equal(codes.Count(), codes.Distinct().Count()));
-        Assert.All(PhysiotherapyReference.RomMovements, m => Assert.InRange(m.NormalDegrees, 1, 180));
+        Assert.All(PhysiotherapyReference.RomMovements, m => Assert.InRange(m.NormalDegrees, 0, 180));
         Assert.Equal(135, PhysiotherapyReference.FindMovement("KNEE-FLEX")!.NormalDegrees);
         Assert.Contains(PhysiotherapyReference.BodyRegions, r => r.Code == "KNEE-L" && r.NameAr == "الركبة — يسار");
     }

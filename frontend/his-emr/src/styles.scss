@@ -4331,6 +4331,7 @@ button.pa-from { cursor: pointer; }
 .pa-vas__mark { position: absolute; top: -7px; width: 4px; height: 24px; margin-left: -2px; border-radius: 2px; background: var(--gl-color-text); }
 .pa-vas__ticks { display: flex; justify-content: space-between; margin-top: 6px; color: var(--gl-color-text-muted); font-size: 11px; }
 .pa-table-wrap { overflow-x: auto; }
+.pa-table .p-select { width: 7.5rem; min-width: 0; }
 .pa-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .pa-table th { padding: 8px 6px; border-bottom: 1px solid var(--gl-color-border); color: var(--gl-color-text-muted); font-weight: 600; text-align: start; white-space: nowrap; }
 .pa-table td { padding: 6px; border-bottom: 1px solid var(--gl-color-border); vertical-align: middle; }

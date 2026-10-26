@@ -55,6 +55,8 @@ public static class PhysiotherapyReference
         new("HIP-ER", "Hip external rotation", "الدوران الخارجي للورك", 45),
         new("HIP-IR", "Hip internal rotation", "الدوران الداخلي للورك", 45),
         new("KNEE-FLEX", "Knee flexion", "ثني الركبة", 135),
+        // Full extension is 0°; a knee that stops short is recorded negative (an extension lag of 10° is -10).
+        new("KNEE-EXT", "Knee extension", "بسط الركبة", 0),
         new("ANKLE-DF", "Ankle dorsiflexion", "الثني الظهري للكاحل", 20),
         new("ANKLE-PF", "Ankle plantar flexion", "الثني الأخمصي للكاحل", 50),
         new("ANKLE-INV", "Ankle inversion", "قلب القدم للداخل", 35),
