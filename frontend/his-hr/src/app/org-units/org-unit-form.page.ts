@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { of, switchMap } from 'rxjs';
 import { forkJoin } from 'rxjs';
@@ -17,7 +19,7 @@ import { OrgUnitService } from './org-unit.service';
 @Component({
   selector: 'his-hr-org-unit-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -27,59 +29,10 @@ import { OrgUnitService } from './org-unit.service';
       <div class="org-unit-form">
         <h1>{{ 'orgUnits.form.editTitle' | translate }}</h1>
 
-        <form [formGroup]="form" (ngSubmit)="save()" class="org-unit-form__card">
-          <div class="org-unit-form__row">
-            <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="ICU Ward" />
-
-            <label class="org-unit-form__field" for="org-unit-type">
-              {{ 'common.type' | translate }} <span class="org-unit-form__required" aria-hidden="true">*</span>
-
-              <p-select
-                inputId="org-unit-type"
-                formControlName="type"
-                [options]="orgUnitTypes()"
-                optionLabel="label"
-                optionValue="value"
-                fluid
-              />
-            </label>
-          </div>
+        <form (ngSubmit)="save()" class="org-unit-form__card">
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
           <div class="org-unit-form__row">
-            <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="وحدة العناية المركزة" />
-
-            <label class="org-unit-form__field" for="org-unit-cost-center">
-              {{ 'orgUnits.form.costCenter' | translate }}
-
-              <p-select
-                inputId="org-unit-cost-center"
-                formControlName="costCenterId"
-                [options]="costCenters()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'orgUnits.form.noCostCenter' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-          </div>
-
-          <div class="org-unit-form__row">
-            <label class="org-unit-form__field" for="org-unit-parent">
-              {{ 'orgUnits.form.parent' | translate }}
-
-              <p-select
-                inputId="org-unit-parent"
-                formControlName="parentId"
-                [options]="parentOptions()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'orgUnits.form.noParent' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-
             @if (parentChangedFromOriginal()) {
               <gl-input
                 [label]="'orgUnits.form.parentEffectiveDate' | translate"
@@ -148,15 +101,17 @@ export class OrgUnitFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly orgUnitTypes = computed(() => {
     this.translate.currentLang();
     return ORG_UNIT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`orgUnits.types.${t.translationKey}`) }));
   });
+  protected readonly orgUnitTypeOptions = computed<readonly FieldOption[]>(() => this.orgUnitTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly parentOptions = signal<OrgUnit[]>([]);
+  protected readonly parentOptionsField = computed<readonly FieldOption[]>(() => this.parentOptions().map((u) => ({ id: u.id, label: u.name })));
   protected readonly costCenters = signal<CostCenter[]>([]);
+  protected readonly costCenterOptionsField = computed<readonly FieldOption[]>(() => this.costCenters().map((c) => ({ id: c.id, label: c.name })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly headEmployeeId = signal<string | null>(null);
   protected readonly parentHistory = signal<OrgUnitParentHistoryEntry[]>([]);
@@ -170,15 +125,33 @@ export class OrgUnitFormPage {
   private facilityId: string | null = null;
   private originalParentId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    name: ['', Validators.required],
-    arabicName: [''],
-    type: [5, Validators.required],
-    parentId: [null as string | null],
-    costCenterId: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'arabicName', fieldType: 'text', props: { dir: 'rtl' } },
+    { key: 'costCenterId', fieldType: 'select' },
+    { key: 'parentId', fieldType: 'select' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'org-unit-form', fields: OrgUnitFormPage.FIELDS }, { type: '5' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'org-unit-form',
+      fields: [
+        { ...OrgUnitFormPage.FIELDS[0], label: this.translate.instant('common.nameEnglish'), props: { placeholder: 'ICU Ward' } },
+        { ...OrgUnitFormPage.FIELDS[1], label: this.translate.instant('common.type'), props: { options: this.orgUnitTypeOptions() } },
+        { ...OrgUnitFormPage.FIELDS[2], label: this.translate.instant('common.nameArabic'), props: { dir: 'rtl', placeholder: 'وحدة العناية المركزة' } },
+        { ...OrgUnitFormPage.FIELDS[3], label: this.translate.instant('orgUnits.form.costCenter'), props: { options: this.costCenterOptionsField(), showClear: true, placeholder: this.translate.instant('orgUnits.form.noCostCenter') } },
+        { ...OrgUnitFormPage.FIELDS[4], label: this.translate.instant('orgUnits.form.parent'), props: { options: this.parentOptionsField(), showClear: true, placeholder: this.translate.instant('orgUnits.form.noParent') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.orgUnitId = this.route.snapshot.paramMap.get('id') as string;
 
     this.orgUnitService.getById(this.orgUnitId).subscribe((unit) => {
@@ -188,7 +161,7 @@ export class OrgUnitFormPage {
       this.form.patchValue({
         name: unit.name,
         arabicName: unit.arabicName ?? '',
-        type: ORG_UNIT_TYPES.find((t) => t.name === unit.type)?.value ?? 5,
+        type: String(ORG_UNIT_TYPES.find((t) => t.name === unit.type)?.value ?? 5),
         parentId: unit.parentId,
         costCenterId: unit.costCenterId,
       });
@@ -202,7 +175,7 @@ export class OrgUnitFormPage {
   }
 
   protected parentChangedFromOriginal(): boolean {
-    return this.form.controls.parentId.value !== this.originalParentId;
+    return this.form.controls['parentId'].value !== this.originalParentId;
   }
 
   protected cancel(): void {
@@ -254,7 +227,7 @@ export class OrgUnitFormPage {
       .update({
         id: this.orgUnitId,
         name: value.name,
-        type: value.type,
+        type: Number(value.type),
         costCenterId: value.costCenterId,
         arabicName: value.arabicName || null,
       })
