@@ -9,3 +9,4 @@ export * from './rule';
 export * from './collection';
 export * from './action';
 export * from './submission';
+export * from './draft';

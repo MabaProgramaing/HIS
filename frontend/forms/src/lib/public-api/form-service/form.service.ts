@@ -1,11 +1,22 @@
 import { Injectable, signal } from '@angular/core';
 import type { FormDefinition } from '../../contracts/configuration';
+import type { DraftIdentity, DraftRecoveryPolicy, DraftStorage, DraftSyncTransport } from '../../contracts/draft';
 import type { FieldRule, FieldValueReaction } from '../../contracts/rule';
 import type { FormMode } from '../../contracts/state';
+import { createDraftCoordinator } from '../../dynamic-form/drafts';
 import { buildFormGroup } from '../../dynamic-form/engine/control-tree-factory';
 import { applyResolvedFieldStates, applyValueReactions, buildActivePayload, detectRuleCycles, trackFieldRuleStates } from '../../dynamic-form/rules';
 import { trackFormInstanceState } from '../../dynamic-form/state/form-state';
 import type { FormInstanceHandle } from '../form-instance-handle';
+
+export interface OpenFormDraftConfig {
+  readonly identity: DraftIdentity;
+  readonly storage: DraftStorage;
+  readonly recoveryPolicy?: DraftRecoveryPolicy;
+  readonly autosaveDebounceMs?: number;
+  readonly baseVersion?: string | null;
+  readonly syncTransport?: DraftSyncTransport;
+}
 
 export interface OpenFormConfig<TValue extends Record<string, unknown> = Record<string, unknown>> {
   readonly definition: FormDefinition;
@@ -13,6 +24,8 @@ export interface OpenFormConfig<TValue extends Record<string, unknown> = Record<
   readonly initialValue?: Partial<TValue>;
   readonly rules?: readonly FieldRule[];
   readonly valueReactions?: readonly FieldValueReaction[];
+  /** Omit entirely for a form with no draft persistence -- the handle's `draftRecovery`/`draftSaveStatus` then stay at their inert defaults. */
+  readonly draft?: OpenFormDraftConfig;
 }
 
 let nextInstanceId = 0;
@@ -46,6 +59,19 @@ export class FormService {
     applyFieldStates();
     const applySubscription = form.valueChanges.subscribe(applyFieldStates);
 
+    const draftCoordinator = config.draft
+      ? createDraftCoordinator({
+          form,
+          definition: config.definition,
+          identity: config.draft.identity,
+          storage: config.draft.storage,
+          recoveryPolicy: config.draft.recoveryPolicy,
+          autosaveDebounceMs: config.draft.autosaveDebounceMs,
+          baseVersion: config.draft.baseVersion,
+          syncTransport: config.draft.syncTransport,
+        })
+      : null;
+
     return {
       id,
       form,
@@ -63,7 +89,12 @@ export class FormService {
         ruleTracker.dispose();
         applySubscription.unsubscribe();
         reactionSubscriptions.forEach((subscription) => subscription.unsubscribe());
+        draftCoordinator?.dispose();
       },
+      draftRecovery: draftCoordinator?.recovery ?? signal(null).asReadonly(),
+      draftSaveStatus: draftCoordinator?.saveStatus ?? signal('idle' as const).asReadonly(),
+      applyRecoveredDraft: () => draftCoordinator?.applyRecoveredValue(),
+      discardDraft: () => draftCoordinator?.discard(),
     };
   }
 }

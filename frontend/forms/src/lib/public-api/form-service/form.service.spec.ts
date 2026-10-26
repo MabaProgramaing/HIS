@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import type { FormDefinition } from '../../contracts/configuration';
+import type { DraftIdentity } from '../../contracts/draft';
 import type { FieldRule } from '../../contracts/rule';
+import { createInMemoryDraftStorage } from '../../dynamic-form/drafts';
 import { FormService } from './form.service';
 
 const DEFINITION: FormDefinition = {
@@ -141,5 +143,33 @@ describe('FormService', () => {
     handle.form.get('country')?.setValue('US'); // visible again, still empty -- now it DOES block
 
     expect(handle.valid()).toBe(false);
+  });
+
+  it('without a draft config, the draft-related handle members stay inert', () => {
+    const handle = service.open({ definition: DEFINITION });
+
+    expect(handle.draftRecovery()).toBeNull();
+    expect(handle.draftSaveStatus()).toBe('idle');
+    expect(() => handle.applyRecoveredDraft()).not.toThrow();
+    expect(() => handle.discardDraft()).not.toThrow();
+  });
+
+  it('with a draft config, autosaves and restores across a close/reopen (same GATE as createDraftCoordinator, through the public API)', () => {
+    jest.useFakeTimers();
+    const storage = createInMemoryDraftStorage();
+    const identity: DraftIdentity = { userId: 'u1', formId: 'contact-form', mode: 'create', recordId: null };
+
+    const first = service.open({ definition: DEFINITION, draft: { identity, storage } });
+    first.form.get('name')?.setValue('Alice');
+    jest.advanceTimersByTime(1000);
+    first.close();
+
+    const second = service.open({ definition: DEFINITION, draft: { identity, storage } });
+
+    expect(second.draftRecovery()).toEqual({ kind: 'restored', value: { name: 'Alice', notes: null } });
+    expect(second.form.get('name')?.value).toBe('Alice');
+
+    second.discardDraft();
+    jest.useRealTimers();
   });
 });
