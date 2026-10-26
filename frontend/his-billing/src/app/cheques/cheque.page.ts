@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent,
   ConfirmDialogService,
@@ -10,10 +10,11 @@ import {
   type DataTableColumn,
   type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
@@ -38,11 +39,10 @@ function today(): string {
     DataTableCellDirective,
     DataTableComponent,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
-    InputTextModule,
     SelectModule,
     TagModule,
     TranslatePipe,
@@ -58,92 +58,22 @@ function today(): string {
 
         <div class="chq-page__issue-forms">
           <p-dialog [header]="'cheques.issueOutgoing' | translate" [modal]="true" [(visible)]="issueOutgoingDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="outgoingForm" (ngSubmit)="issueOutgoing()" class="chq-page__form">
-              <label class="chq-page__field">
-                {{ 'cheques.form.chequeNumber' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="chequeNumber" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.bankAccount' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="bankAccountId" [options]="bankAccounts()" optionLabel="code" optionValue="id" [placeholder]="'cheques.form.selectBankAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ bankAccountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ bankAccountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.payee' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="payeeName" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'common.amount' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.issueDate' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="issueDate" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.dueDatePostDated' | translate }}
-                <input pInputText formControlName="dueDate" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.fiscalPeriod' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'cheques.form.selectPeriod' | translate" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.offsetPayable' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'cheques.form.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
+            <form (ngSubmit)="issueOutgoing()" class="chq-page__form">
+              <pf-dynamic-form [definition]="outgoingDefinition()" [form]="outgoingForm" />
               <div class="chq-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="issuing()" [disabled]="outgoingForm.invalid" [label]="'cheques.issueCheque' | translate" />
+                <p-button type="submit" [loading]="issuing()" [disabled]="!outgoingFormState.valid()" [label]="'cheques.issueCheque' | translate" />
               </div>
             </form>
           </p-dialog>
 
           <p-dialog [header]="'cheques.recordIncoming' | translate" [modal]="true" [(visible)]="recordIncomingDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="chq-page__subtitle">{{ 'cheques.incomingHint' | translate }}</p>
-            <form [formGroup]="incomingForm" (ngSubmit)="recordIncoming()" class="chq-page__form">
-              <label class="chq-page__field">
-                {{ 'cheques.form.chequeNumber' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="chequeNumber" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.bankAccount' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="bankAccountId" [options]="bankAccounts()" optionLabel="code" optionValue="id" [placeholder]="'cheques.form.selectBankAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ bankAccountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ bankAccountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.payer' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="payerName" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'common.amount' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.receivedDate' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="receivedDate" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.dueDatePostDated' | translate }}
-                <input pInputText formControlName="dueDate" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="chq-page__field">
-                {{ 'cheques.form.offsetReceivable' | translate }} <span class="chq-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'cheques.form.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
+            <form (ngSubmit)="recordIncoming()" class="chq-page__form">
+              <pf-dynamic-form [definition]="incomingDefinition()" [form]="incomingForm" />
               <div class="chq-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="recording()" [disabled]="incomingForm.invalid" [label]="'cheques.recordCheque' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="recording()" [disabled]="!incomingFormState.valid()" [label]="'cheques.recordCheque' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -179,7 +109,6 @@ export class ChequePage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly issueOutgoingDialogOpen = signal(false);
@@ -194,6 +123,9 @@ export class ChequePage {
   protected readonly recording = signal(false);
 
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+  protected readonly bankAccountOptions = computed<readonly FieldOption[]>(() => this.bankAccounts().map((b) => ({ id: b.id, label: this.bankAccountLabel(b) })));
+  protected readonly postingAccountOptions = computed<readonly FieldOption[]>(() => this.postingAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly fiscalPeriodOptions = computed<readonly FieldOption[]>(() => this.fiscalPeriods().map((p) => ({ id: p.id, label: p.name })));
 
   protected readonly columns = computed<DataTableColumn<Cheque>[]>(() => {
     this.translate.currentLang();
@@ -240,28 +172,68 @@ export class ChequePage {
     ];
   });
 
-  protected readonly outgoingForm = this.formBuilder.nonNullable.group({
-    chequeNumber: ['', Validators.required],
-    bankAccountId: [null as string | null, Validators.required],
-    payeeName: ['', Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    issueDate: [today(), Validators.required],
-    dueDate: [''],
-    fiscalPeriodId: [null as string | null, Validators.required],
-    offsetAccountId: [null as string | null, Validators.required],
+  private static readonly OUTGOING_FIELDS: readonly FieldDefinition[] = [
+    { key: 'chequeNumber', fieldType: 'text', required: true },
+    { key: 'bankAccountId', fieldType: 'select', required: true },
+    { key: 'payeeName', fieldType: 'text', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'issueDate', fieldType: 'date', required: true },
+    { key: 'dueDate', fieldType: 'date' },
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'offsetAccountId', fieldType: 'select', required: true },
+  ];
+
+  protected readonly outgoingForm = buildFormGroup({ id: 'cheque-outgoing', fields: ChequePage.OUTGOING_FIELDS }, { issueDate: today() });
+  protected readonly outgoingFormState = trackFormInstanceState(this.outgoingForm);
+
+  protected readonly outgoingDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'cheque-outgoing',
+      fields: [
+        { ...ChequePage.OUTGOING_FIELDS[0], label: this.translate.instant('cheques.form.chequeNumber') },
+        { ...ChequePage.OUTGOING_FIELDS[1], label: this.translate.instant('cheques.form.bankAccount'), props: { options: this.bankAccountOptions(), placeholder: this.translate.instant('cheques.form.selectBankAccount') } },
+        { ...ChequePage.OUTGOING_FIELDS[2], label: this.translate.instant('cheques.form.payee') },
+        { ...ChequePage.OUTGOING_FIELDS[3], label: this.translate.instant('common.amount'), props: { min: 0.01, step: 0.01 } },
+        { ...ChequePage.OUTGOING_FIELDS[4], label: this.translate.instant('cheques.form.issueDate') },
+        { ...ChequePage.OUTGOING_FIELDS[5], label: this.translate.instant('cheques.form.dueDatePostDated') },
+        { ...ChequePage.OUTGOING_FIELDS[6], label: this.translate.instant('cheques.form.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('cheques.form.selectPeriod') } },
+        { ...ChequePage.OUTGOING_FIELDS[7], label: this.translate.instant('cheques.form.offsetPayable'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('cheques.form.selectAccount') } },
+      ],
+    };
   });
 
-  protected readonly incomingForm = this.formBuilder.nonNullable.group({
-    chequeNumber: ['', Validators.required],
-    bankAccountId: [null as string | null, Validators.required],
-    payerName: ['', Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    receivedDate: [today(), Validators.required],
-    dueDate: [''],
-    offsetAccountId: [null as string | null, Validators.required],
+  private static readonly INCOMING_FIELDS: readonly FieldDefinition[] = [
+    { key: 'chequeNumber', fieldType: 'text', required: true },
+    { key: 'bankAccountId', fieldType: 'select', required: true },
+    { key: 'payerName', fieldType: 'text', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'receivedDate', fieldType: 'date', required: true },
+    { key: 'dueDate', fieldType: 'date' },
+    { key: 'offsetAccountId', fieldType: 'select', required: true },
+  ];
+
+  protected readonly incomingForm = buildFormGroup({ id: 'cheque-incoming', fields: ChequePage.INCOMING_FIELDS }, { receivedDate: today() });
+  protected readonly incomingFormState = trackFormInstanceState(this.incomingForm);
+
+  protected readonly incomingDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'cheque-incoming',
+      fields: [
+        { ...ChequePage.INCOMING_FIELDS[0], label: this.translate.instant('cheques.form.chequeNumber') },
+        { ...ChequePage.INCOMING_FIELDS[1], label: this.translate.instant('cheques.form.bankAccount'), props: { options: this.bankAccountOptions(), placeholder: this.translate.instant('cheques.form.selectBankAccount') } },
+        { ...ChequePage.INCOMING_FIELDS[2], label: this.translate.instant('cheques.form.payer') },
+        { ...ChequePage.INCOMING_FIELDS[3], label: this.translate.instant('common.amount'), props: { min: 0.01, step: 0.01 } },
+        { ...ChequePage.INCOMING_FIELDS[4], label: this.translate.instant('cheques.form.receivedDate') },
+        { ...ChequePage.INCOMING_FIELDS[5], label: this.translate.instant('cheques.form.dueDatePostDated') },
+        { ...ChequePage.INCOMING_FIELDS[6], label: this.translate.instant('cheques.form.offsetReceivable'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('cheques.form.selectAccount') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadCheques();
     this.bankAccountService.list(false).subscribe((bankAccounts) => this.bankAccounts.set(bankAccounts));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
