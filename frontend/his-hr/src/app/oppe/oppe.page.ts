@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -12,7 +14,7 @@ import { OppeService } from './oppe.service';
 @Component({
   selector: 'his-hr-oppe-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -26,26 +28,10 @@ import { OppeService } from './oppe.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'oppe.form.newTitle' | translate }}</h2>
 
-            <form [formGroup]="createForm" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="oppe-employee">
-                {{ 'oppe.form.employeeLabel' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="oppe-employee"
-                  formControlName="employeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'oppe.form.selectEmployeePlaceholder' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'oppe.form.periodStart' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
-              <gl-input [label]="'oppe.form.periodEnd' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
-              <gl-input [label]="'oppe.form.metricsSummary' | translate" formControlName="metricsSummary" />
-              <gl-input [label]="'oppe.form.notes' | translate" formControlName="notes" />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="createDefinition()" [form]="createForm" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">{{ 'oppe.form.createButton' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!createFormState.valid()" (pressed)="create()">{{ 'oppe.form.createButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -130,7 +116,6 @@ export class OppePage {
   private readonly oppeService = inject(OppeService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -139,6 +124,7 @@ export class OppePage {
     return OPPE_RESULTS.map((r) => ({ value: r.value, label: this.translate.instant(`oppe.results.${r.translationKey}`) }));
   });
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly evaluations = signal<OppeEvaluation[]>([]);
   protected readonly creating = signal(false);
   protected readonly expandedId = signal<string | null>(null);
@@ -148,15 +134,33 @@ export class OppePage {
   protected reviewerIdInput: string | null = null;
   protected overallResultInput = 1;
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    periodStart: ['', Validators.required],
-    periodEnd: ['', Validators.required],
-    metricsSummary: [null as string | null],
-    notes: [null as string | null],
+  private static readonly CREATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'periodStart', fieldType: 'date', required: true },
+    { key: 'periodEnd', fieldType: 'date', required: true },
+    { key: 'metricsSummary', fieldType: 'text' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly createForm = buildFormGroup({ id: 'oppe-create', fields: OppePage.CREATE_FIELDS });
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'oppe-create',
+      fields: [
+        { ...OppePage.CREATE_FIELDS[0], label: this.translate.instant('oppe.form.employeeLabel'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('oppe.form.selectEmployeePlaceholder') } },
+        { ...OppePage.CREATE_FIELDS[1], label: this.translate.instant('oppe.form.periodStart') },
+        { ...OppePage.CREATE_FIELDS[2], label: this.translate.instant('oppe.form.periodEnd') },
+        { ...OppePage.CREATE_FIELDS[3], label: this.translate.instant('oppe.form.metricsSummary') },
+        { ...OppePage.CREATE_FIELDS[4], label: this.translate.instant('oppe.form.notes') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.load();
   }
