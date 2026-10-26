@@ -32,8 +32,8 @@ public sealed class OutcomeMeasure : AuditableEntity
 
     public OutcomeTimepoint Timepoint { get; private set; }
 
-    /// <summary>The scored total (a timed test's mean seconds).</summary>
-    public decimal Total { get; private set; }
+    /// <summary>The scored total (a timed test's mean seconds); null for a profile instrument, which has none.</summary>
+    public decimal? Total { get; private set; }
 
     public string? BandCode { get; private set; }
 
@@ -109,7 +109,7 @@ public sealed class OutcomeMeasure : AuditableEntity
         };
 
         measure._responses.AddRange(responses.Select(r => OutcomeMeasureResponse.Create(measure.Id, r.ItemCode, r.Value, r.Mode)));
-        measure.AddDomainEvent(new OutcomeMeasureRecordedDomainEvent(measure.Id, patientId, instrument.ShortName, result.Total, encounterId));
+        measure.AddDomainEvent(new OutcomeMeasureRecordedDomainEvent(measure.Id, patientId, instrument.ShortName, result.Total, encounterId, responses.Count));
         return measure;
     }
 

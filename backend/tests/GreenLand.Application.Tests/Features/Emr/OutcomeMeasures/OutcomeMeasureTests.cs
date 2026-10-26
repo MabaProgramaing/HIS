@@ -22,7 +22,7 @@ namespace GreenLand.Application.Tests.Features.Emr.OutcomeMeasures;
 /// <summary>
 /// Rehabilitation outcome measures: scored by the server from complete answers, tied to the admission they were
 /// taken in (one admission and one discharge score per instrument per episode), withdrawn rather than edited,
-/// and offered only when switched on -- FIM starts off until the hospital confirms its licence.
+/// and offered only when switched on -- FIM and the MMSE start off until the hospital confirms their licence.
 /// </summary>
 public class OutcomeMeasureTests : IDisposable
 {
@@ -107,7 +107,7 @@ public class OutcomeMeasureTests : IDisposable
             .Handle(new ListOutcomeInstrumentsQuery(), CancellationToken.None)).Value;
 
         Assert.Equal(
-            [("FIM", false), ("BERG", true), ("BARTHEL", true), ("TUG", true)],
+            [("FIM", false), ("BERG", true), ("BARTHEL", true), ("TUG", true), ("MMSE", false), ("MAS", true)],
             instruments.Select(i => (i.Definition.Code, i.IsActive)));
 
         var refused = await Record("FIM", OutcomeTimepoint.Admission, Answers(OutcomeInstruments.FimInstrument, 3));
@@ -323,5 +323,40 @@ public class OutcomeMeasureTests : IDisposable
         Assert.True((await new SetCarePlanOutcomeTargetCommandHandler(_fixture.UnitOfWork, _fixture.DbContext)
             .Handle(new SetCarePlanOutcomeTargetCommand(plan.Value, null, null, null), CancellationToken.None)).IsSuccess);
         Assert.Null(await Target());
+    }
+
+    [Fact]
+    public async Task Ashworth_GradesOnlyTheMusclesExamined_WithoutATotal_AndIsNoCarePlanGoal()
+    {
+        var recorded = await Record("MAS", OutcomeTimepoint.Admission, [new("ELBOW-FLEX-R", 2m, null), new("ANKLE-PF-R", 1.5m, null)]);
+        Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.FirstError.Message : null);
+
+        var mas = Assert.Single(await List());
+        Assert.Null(mas.Total);
+        Assert.Null(mas.BandCode);
+        Assert.Equal([("ANKLE-PF-R", 1.5m), ("ELBOW-FLEX-R", 2m)], mas.Responses.Select(r => (r.ItemCode, r.Value)));
+
+        var nothingGraded = await Record("MAS", OutcomeTimepoint.Interim, []);
+        Assert.True(nothingGraded.IsFailure);
+
+        _fixture.DbContext.ChangeTracker.Clear();
+        var goal = await new CreateCarePlanCommandHandler(_fixture.UnitOfWork, _fixture.DbContext, _currentUser).Handle(
+            new CreateCarePlanCommand(_patientId, "Spasticity", "Reduce tone", "Stretching", null, null, null, null, null, null,
+                OutcomeInstrumentCode: "MAS", OutcomeTargetScore: 1),
+            CancellationToken.None);
+        Assert.Equal("CarePlan.InvalidTarget", goal.FirstError.Code);
+    }
+
+    [Fact]
+    public async Task AProfileMeasure_TellsTheTimelineHowMuchWasGraded()
+    {
+        await new OutcomeMeasureRecordedDomainEventHandler(_fixture.DbContext, _clock).Handle(
+            new DomainEventNotification<OutcomeMeasureRecordedDomainEvent>(
+                new OutcomeMeasureRecordedDomainEvent(Guid.NewGuid(), _patientId, "MAS", null, null, gradedItems: 3)),
+            CancellationToken.None);
+
+        var entry = await _fixture.DbContext.ClinicalTimelineEvents
+            .SingleAsync(e => e.PatientId == _patientId && e.EventType == ClinicalTimelineEventTypes.OutcomeMeasureRecorded);
+        Assert.Equal("MAS recorded: 3 graded", entry.Summary);
     }
 }

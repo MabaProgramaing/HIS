@@ -14117,7 +14117,7 @@ namespace GreenLand.Persistence.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
-                    b.Property<decimal>("Total")
+                    b.Property<decimal?>("Total")
                         .HasPrecision(9, 2)
                         .HasColumnType("numeric(9,2)");
 

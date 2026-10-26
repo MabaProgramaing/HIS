@@ -21,6 +21,8 @@ import {
   bandByCode,
   bilingual,
   compare,
+  gradeText,
+  gradesOf,
   itemsOf,
   previewScore,
 } from '../../outcome-measures/outcome-measure.models';
@@ -56,7 +58,20 @@ import { EncounterService } from '../../encounters/encounter.service';
                 <span class="om__muted">{{ name(instrument) }}</span>
               </header>
 
-              @if (latest) {
+              @if (latest && instrument.kind === 'Profile') {
+                <ul class="om-card__grades" role="list">
+                  @for (row of profileRows(instrument, latest); track row.code) {
+                    <li [attr.data-grade]="row.code">
+                      <span>{{ row.name }}</span>
+                      <strong dir="ltr">{{ row.grade }}</strong>
+                      @if (row.before !== null) {
+                        <small class="om__muted" [class.om__up]="row.better" [class.om__down]="row.worse">{{ 'emr.om.wasGrade' | translate: { grade: ltr(row.before) } }}</small>
+                      }
+                    </li>
+                  }
+                </ul>
+                <p class="om__muted">{{ ('emr.om.timepoint' + latest.timepoint) | translate }} · {{ latest.assessedAt | emrWhen: 'date' }}</p>
+              } @else if (latest) {
                 @let band = bandByCode(instrument, latest.bandCode);
                 <div class="om-card__score">
                   <span class="om-card__total" dir="ltr">{{ display(instrument, latest.total) }}</span>
@@ -65,7 +80,7 @@ import { EncounterService } from '../../encounters/encounter.service';
                   }
                 </div>
                 <p class="om__muted">{{ ('emr.om.timepoint' + latest.timepoint) | translate }} · {{ latest.assessedAt | emrWhen: 'date' }}</p>
-                @if (comparison) {
+                @if (comparison && comparison.change !== null) {
                   <p class="om-card__change" [class.om-card__change--up]="comparison.improved === true" [class.om-card__change--down]="comparison.improved === false">
                     {{ ('emr.om.timepoint' + comparison.baseline.timepoint) | translate }}
                     <span>{{ ltr(display(instrument, comparison.baseline.total) + ' → ' + display(instrument, comparison.latest.total)) }}</span>
@@ -190,7 +205,7 @@ import { EncounterService } from '../../encounters/encounter.service';
                         [title]="bilingual(arabic(), option.labelEn, option.labelAr)"
                         (click)="setValue(item, option.value)"
                       >
-                        <span class="om-option__value" dir="ltr">{{ option.value }}</span>
+                        <span class="om-option__value" dir="ltr">{{ option.display ?? option.value }}</span>
                         <span class="om-option__label">{{ optionText(option.labelEn, option.labelAr) }}</span>
                       </button>
                     }
@@ -223,7 +238,11 @@ import { EncounterService } from '../../encounters/encounter.service';
           </label>
 
           <div class="om__summary">
-            <span class="om__muted">{{ 'emr.om.answered' | translate: { answered: preview().answered, required: preview().required } }}</span>
+            @if (instrument.kind === 'Profile') {
+              <span class="om__muted">{{ 'emr.om.gradedCount' | translate: { count: preview().answered } }}</span>
+            } @else {
+              <span class="om__muted">{{ 'emr.om.answered' | translate: { answered: preview().answered, required: preview().required } }}</span>
+            }
             @if (preview().total !== null) {
               <strong class="om__summary-total" dir="ltr">{{ display(instrument, preview().total ?? 0) }}</strong>
               @for (subscore of instrument.subscores; track subscore.code) {
@@ -251,7 +270,7 @@ import { EncounterService } from '../../encounters/encounter.service';
           }
 
           @if (comparisonOf(instrument); as comparison) {
-            @if (instrument.kind === 'Scored') {
+            @if (instrument.kind !== 'Timed') {
               <div class="om__table-wrap">
                 <table class="om__table">
                   <thead>
@@ -268,7 +287,7 @@ import { EncounterService } from '../../encounters/encounter.service';
                         <td>{{ row.name }}</td>
                         <td dir="ltr">{{ row.before }}{{ row.beforeMode ? ' · ' + row.beforeMode : '' }}</td>
                         <td dir="ltr">{{ row.after }}{{ row.afterMode ? ' · ' + row.afterMode : '' }}</td>
-                        <td dir="ltr" [class.om__up]="row.change > 0" [class.om__down]="row.change < 0">{{ row.change > 0 ? '+' : '' }}{{ row.change }}</td>
+                        <td dir="ltr" [class.om__up]="row.better" [class.om__down]="row.worse">{{ row.changeText }}</td>
                       </tr>
                     }
                   </tbody>
@@ -295,7 +314,13 @@ import { EncounterService } from '../../encounters/encounter.service';
                     <td>{{ measure.assessedAt | emrWhen }}</td>
                     <td>{{ ('emr.om.timepoint' + measure.timepoint) | translate }}</td>
                     <td>
-                      <span dir="ltr">{{ display(instrument, measure.total) }}</span>
+                      @if (instrument.kind === 'Profile') {
+                        @for (grade of grades(instrument, measure); track grade.code) {
+                          <small class="om__sub">{{ grade.name }}: <strong dir="ltr">{{ grade.grade }}</strong></small>
+                        }
+                      } @else {
+                        <span dir="ltr">{{ display(instrument, measure.total) }}</span>
+                      }
                       @for (subscore of instrument.subscores; track subscore.code) {
                         <small class="om__muted om__sub">{{ bilingual(arabic(), subscore.nameEn, subscore.nameAr) }}: <span dir="ltr">{{ measure.subscores[subscore.code] }}</span></small>
                       }
@@ -355,6 +380,9 @@ import { EncounterService } from '../../encounters/encounter.service';
     .om-card__head { display: grid; gap: 2px; }
     .om-card__score { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .om-card__total { font-size: 28px; font-weight: 700; }
+    .om-card__grades { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+    .om-card__grades li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+    .om-card__grades strong { font-size: 15px; }
     .om-card__change { margin: 0; font-size: 13px; }
     .om-card__change--up strong { color: var(--gl-color-success-fg); }
     .om-card__change--down strong { color: var(--gl-color-danger-fg); }
@@ -400,9 +428,10 @@ import { EncounterService } from '../../encounters/encounter.service';
     .om__reason { color: var(--gl-color-danger-fg); }
     .om__withdraw { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
     .om__grow { flex: 1 1 260px; }
+    /* A phone keeps each score's description beside it (the therapist scores from it), one option per line. */
     @media (max-width: 640px) {
-      .om-option__label { display: none; }
-      .om-option { padding: 6px 8px; }
+      .om-item__options { flex-direction: column; align-items: stretch; }
+      .om-option { padding: 6px 8px; text-align: start; }
     }
   `,
 })
@@ -486,9 +515,9 @@ export class OutcomeMeasuresTabComponent implements OnInit {
 
   protected readonly trend = computed(() =>
     this.history()
-      .filter((m) => !m.enteredInErrorAt)
+      .filter((m) => !m.enteredInErrorAt && m.total !== null)
       .sort((a, b) => a.assessedAt.localeCompare(b.assessedAt))
-      .map((m) => ({ label: localDay(m.assessedAt), value: m.total })),
+      .map((m) => ({ label: localDay(m.assessedAt), value: m.total ?? 0 })),
   );
 
   ngOnInit(): void {
@@ -505,7 +534,7 @@ export class OutcomeMeasuresTabComponent implements OnInit {
 
   /** The option's description without its leading score ("4 — Independent" shows as "Independent" beside the 4). */
   protected optionText(en: string, ar: string): string {
-    return bilingual(this.arabic(), en, ar).replace(/^\d+\s*—\s*/, '');
+    return bilingual(this.arabic(), en, ar).replace(/^[\d.]+\+?\s*—\s*/, '');
   }
 
   protected bandLabel(band: OutcomeBand): string {
@@ -517,8 +546,15 @@ export class OutcomeMeasuresTabComponent implements OnInit {
     return `\u2066${text}\u2069`;
   }
 
-  protected display(instrument: OutcomeInstrument, total: number): string {
+  protected display(instrument: OutcomeInstrument, total: number | null): string {
+    if (total === null) {
+      return '—';
+    }
     return instrument.kind === 'Timed' ? `${total} s` : `${total} / ${instrument.max}`;
+  }
+
+  protected grades(instrument: OutcomeInstrument, measure: OutcomeMeasure) {
+    return gradesOf(instrument, measure, this.arabic());
   }
 
   protected contextLabel(instrument: OutcomeInstrument, code: string | null): string | null {
@@ -545,17 +581,51 @@ export class OutcomeMeasuresTabComponent implements OnInit {
       return mode ? bilingual(arabic, mode.labelEn, mode.labelAr) : '';
     };
 
-    return itemsOf(instrument).map((item) => {
+    const profile = instrument.kind === 'Profile';
+    return itemsOf(instrument).flatMap((item) => {
       const b = at(before, item.code);
       const a = at(after, item.code);
+      // A profile only compares the items examined in either measure.
+      if (profile && !a && !b) {
+        return [];
+      }
+      const change = a && b ? Math.round((a.value - b.value) * 10) / 10 : null;
+      const better = change !== null && change !== 0 && (instrument.higherIsBetter ? change > 0 : change < 0);
+      return [
+        {
+          code: item.code,
+          name: bilingual(arabic, item.nameEn, item.nameAr),
+          before: b ? gradeText(instrument, item.code, b.value) : '—',
+          after: a ? gradeText(instrument, item.code, a.value) : '—',
+          beforeMode: modeLabel(item, b?.mode),
+          afterMode: modeLabel(item, a?.mode),
+          // Ashworth grades are steps (1+ sits between 1 and 2), so a profile shows the direction, not a difference.
+          changeText: change === null ? '' : profile ? (change === 0 ? '=' : change < 0 ? '↓' : '↑') : `${change > 0 ? '+' : ''}${change}`,
+          better,
+          worse: change !== null && change !== 0 && !better,
+        },
+      ];
+    });
+  }
+
+  /**
+   * A profile's latest grades, each with the grade the same item had the time before it was examined (Ashworth:
+   * this muscle group on this side), and whether it moved the right way.
+   */
+  protected profileRows(instrument: OutcomeInstrument, latest: OutcomeMeasure) {
+    const earlier = this.measures().filter(
+      (m) => m.instrumentCode === instrument.code && !m.enteredInErrorAt && m.id !== latest.id && m.assessedAt <= latest.assessedAt,
+    );
+    return gradesOf(instrument, latest, this.arabic()).map((grade) => {
+      const previous = earlier.find((m) => m.responses.some((r) => r.itemCode === grade.code));
+      const before = previous?.responses.find((r) => r.itemCode === grade.code)?.value ?? null;
+      const change = before === null ? 0 : grade.value - before;
+      const better = change !== 0 && (instrument.higherIsBetter ? change > 0 : change < 0);
       return {
-        code: item.code,
-        name: bilingual(arabic, item.nameEn, item.nameAr),
-        before: b?.value ?? '—',
-        after: a?.value ?? '—',
-        beforeMode: modeLabel(item, b?.mode),
-        afterMode: modeLabel(item, a?.mode),
-        change: (a?.value ?? 0) - (b?.value ?? 0),
+        ...grade,
+        before: before === null ? null : gradeText(instrument, grade.code, before),
+        better,
+        worse: change !== 0 && !better,
       };
     });
   }
@@ -572,8 +642,15 @@ export class OutcomeMeasuresTabComponent implements OnInit {
     this.recording.set(instrument);
   }
 
+  /** Picks a score; on a profile (only the items examined are graded) picking the chosen grade again clears it. */
   protected setValue(item: OutcomeItem, value: number): void {
-    this.values.set({ ...this.values(), [item.code]: value });
+    const next = { ...this.values() };
+    if (this.recording()?.kind === 'Profile' && next[item.code] === value) {
+      delete next[item.code];
+    } else {
+      next[item.code] = value;
+    }
+    this.values.set(next);
   }
 
   protected setMode(item: OutcomeItem, mode: string): void {

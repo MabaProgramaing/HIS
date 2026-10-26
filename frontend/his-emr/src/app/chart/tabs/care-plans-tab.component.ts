@@ -320,7 +320,8 @@ export class CarePlansTabComponent implements OnInit {
 
     if (this.permissionService.hasPermission('emr:outcome-measures:read')) {
       this.outcomeMeasureService.instruments().subscribe({
-        next: (entries) => this.instruments.set(entries.filter((e) => e.isActive).map((e) => e.definition)),
+        // A profile (Modified Ashworth) grades each muscle separately and has no total to set a goal on.
+        next: (entries) => this.instruments.set(entries.filter((e) => e.isActive && e.definition.kind !== 'Profile').map((e) => e.definition)),
         error: () => this.instruments.set([]),
       });
     }

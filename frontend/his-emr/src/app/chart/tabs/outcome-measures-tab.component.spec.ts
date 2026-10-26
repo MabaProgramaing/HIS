@@ -326,3 +326,105 @@ describe('OutcomeMeasuresTabComponent', () => {
     expect(service.record).toHaveBeenCalledWith(expect.objectContaining({ instrumentCode: 'BAL', timepoint: 'FollowUp', followUpId: 'fu-1' }));
   });
 });
+
+/** Shaped like the Modified Ashworth Scale: one grade per muscle group and side, 1+ stored as 1.5, no total. */
+const grades = [
+  { value: 0, labelEn: '0 — No increase in muscle tone', labelAr: '0 — لا زيادة في التوتر العضلي' },
+  { value: 1, labelEn: '1 — Slight increase in tone', labelAr: '1 — زيادة طفيفة' },
+  { value: 1.5, labelEn: '1+ — Catch then minimal resistance', labelAr: '1+ — التقاط ثم مقاومة بسيطة', display: '1+' },
+  { value: 2, labelEn: '2 — More marked increase', labelAr: '2 — زيادة أوضح' },
+];
+const muscle = (code: string, nameEn: string) => ({ code, nameEn, nameAr: nameEn, options: grades, modes: null, hintEn: null, hintAr: null });
+const ashworth: OutcomeInstrument = {
+  ...balance,
+  code: 'MAS',
+  shortName: 'MAS',
+  nameEn: 'Modified Ashworth Scale',
+  kind: 'Profile',
+  max: 4,
+  higherIsBetter: false,
+  sections: [
+    { code: 'ELBOW-FLEX', nameEn: 'Elbow flexors', nameAr: 'ثنيات المرفق', items: [muscle('ELBOW-FLEX-R', 'Elbow flexors — right'), muscle('ELBOW-FLEX-L', 'Elbow flexors — left')] },
+    { code: 'ANKLE-PF', nameEn: 'Ankle plantar flexors', nameAr: 'الثنيات الأخمصية', items: [muscle('ANKLE-PF-R', 'Ankle plantar flexors — right')] },
+  ],
+  subscores: [],
+  bands: [],
+};
+
+describe('a profile instrument (Modified Ashworth)', () => {
+  let service: Record<'instruments' | 'forPatient' | 'record', jest.Mock>;
+  let tab: ChartTab<OutcomeMeasuresTabComponent>;
+
+  const graded = (id: string, assessedAt: string, responses: { itemCode: string; value: number }[]) =>
+    measure({ id, instrumentCode: 'MAS', total: null, bandCode: null, subscores: {}, assessedAt, responses: responses.map((r) => ({ ...r, mode: null })) });
+
+  async function render(measures: OutcomeMeasure[] = []) {
+    service = {
+      instruments: jest.fn(() => of([{ definition: ashworth, isActive: true }])),
+      forPatient: jest.fn(() => of(measures)),
+      record: jest.fn(() => of('new-id')),
+    };
+    tab = await renderChartTab(OutcomeMeasuresTabComponent, {
+      inputs: { patientId: 'p1' },
+      permissions: ['emr:outcome-measures:read', 'emr:outcome-measures:write'],
+      providers: [
+        { provide: OutcomeMeasureService, useValue: service },
+        { provide: EncounterService, useValue: { listForPatient: () => page([]) } },
+      ],
+    });
+  }
+
+  const option = (item: string, index: number) =>
+    tab.element.querySelector<HTMLButtonElement>(`[data-item="${item}"] .om-option:nth-child(${index + 1})`) as HTMLButtonElement;
+
+  it('grades only the muscles examined, writes 1+ with its description beside it, and posts no total', async () => {
+    await render();
+    press(tab.element, 'Record');
+    await tab.settle();
+
+    const onePlus = option('ELBOW-FLEX-R', 2);
+    expect(onePlus.querySelector('.om-option__value')?.textContent).toBe('1+');
+    expect(onePlus.querySelector('.om-option__label')?.textContent).toBe('Catch then minimal resistance');
+
+    const save = () => buttons(tab.element, 'Save score')[0];
+    expect(save().disabled).toBe(true);
+
+    onePlus.click();
+    option('ANKLE-PF-R', 3).click();
+    // Picking a grade again clears it: the left elbow was not examined after all.
+    option('ELBOW-FLEX-L', 1).click();
+    option('ELBOW-FLEX-L', 1).click();
+    await tab.settle();
+
+    expect(tab.element.querySelector('.om__summary')?.textContent).toContain('2 graded');
+    expect(tab.element.querySelector('.om__summary-total')).toBeNull();
+    save().click();
+    await tab.settle();
+
+    expect(service.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        instrumentCode: 'MAS',
+        responses: [
+          { itemCode: 'ELBOW-FLEX-R', value: 1.5, mode: null },
+          { itemCode: 'ANKLE-PF-R', value: 2, mode: null },
+        ],
+      }),
+    );
+  });
+
+  it('shows each muscle graded with its previous grade, lower being better', async () => {
+    await render([
+      graded('later', '2026-10-15T08:00:00Z', [{ itemCode: 'ELBOW-FLEX-R', value: 1.5 }, { itemCode: 'ANKLE-PF-R', value: 2 }]),
+      graded('first', '2026-10-01T08:00:00Z', [{ itemCode: 'ELBOW-FLEX-R', value: 2 }]),
+    ]);
+
+    const elbow = tab.element.querySelector('[data-grade="ELBOW-FLEX-R"]') as HTMLElement;
+    expect(elbow.querySelector('strong')?.textContent).toBe('1+');
+    expect(elbow.querySelector('small')?.textContent?.replace(/[⁦⁩]/g, '')).toBe('(was 2)');
+    expect(elbow.querySelector('small')?.classList).toContain('om__up');
+
+    // Examined for the first time: nothing to compare with.
+    expect(tab.element.querySelector('[data-grade="ANKLE-PF-R"] small')).toBeNull();
+    expect(tab.element.querySelector('.om-card__total')).toBeNull();
+  });
+});

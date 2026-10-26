@@ -31,7 +31,7 @@ public sealed record OutcomeResponseDto(string ItemCode, decimal Value, string? 
 
 public sealed record OutcomeMeasureDto(
     Guid Id, Guid PatientId, Guid? EncounterId, Guid? AdmissionId, string InstrumentCode, int InstrumentVersion, string Timepoint,
-    decimal Total, IReadOnlyDictionary<string, decimal> Subscores, string? BandCode, string? ContextCode, string? Notes,
+    decimal? Total, IReadOnlyDictionary<string, decimal> Subscores, string? BandCode, string? ContextCode, string? Notes,
     DateTimeOffset AssessedAt, Guid AssessedBy, string? AssessedByName, IReadOnlyList<OutcomeResponseDto> Responses,
     DateTimeOffset? EnteredInErrorAt, string? EnteredInErrorReason, Guid? FollowUpId = null);
 
@@ -359,20 +359,28 @@ public sealed class OutcomeMeasureRecordedDomainEventHandler(IApplicationDbConte
     public async Task Handle(DomainEventNotification<OutcomeMeasureRecordedDomainEvent> notification, CancellationToken cancellationToken)
     {
         var domainEvent = notification.DomainEvent;
-        var total = domainEvent.Total.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        // A profile instrument (Modified Ashworth) has no total; the timeline says how much was graded instead.
+        var summary = domainEvent.Total is { } value
+            ? new TimelineSummary(
+                "outcomeMeasureRecorded",
+                $"{domainEvent.Instrument} recorded: {Format(value)}",
+                Text: new Dictionary<string, string?> { ["instrument"] = domainEvent.Instrument, ["total"] = Format(value) })
+            : new TimelineSummary(
+                "outcomeProfileRecorded",
+                $"{domainEvent.Instrument} recorded: {domainEvent.GradedItems} graded",
+                Text: new Dictionary<string, string?> { ["instrument"] = domainEvent.Instrument, ["count"] = domainEvent.GradedItems.ToString(System.Globalization.CultureInfo.InvariantCulture) });
 
         dbContext.ClinicalTimelineEvents.Add(ClinicalTimelineEvent.Create(
             domainEvent.PatientId,
             ClinicalTimelineEventTypes.OutcomeMeasureRecorded,
             clock.UtcNow,
-            new TimelineSummary(
-                "outcomeMeasureRecorded",
-                $"{domainEvent.Instrument} recorded: {total}",
-                Text: new Dictionary<string, string?> { ["instrument"] = domainEvent.Instrument, ["total"] = total }),
+            summary,
             nameof(OutcomeMeasure),
             domainEvent.OutcomeMeasureId,
             domainEvent.EncounterId));
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    private static string Format(decimal value) => value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 }

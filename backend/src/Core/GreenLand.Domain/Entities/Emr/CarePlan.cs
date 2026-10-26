@@ -112,6 +112,10 @@ public sealed class CarePlan : AuditableEntity
         if (Status != CarePlanStatus.Active)
             throw new InvalidOperationException($"Cannot change the goal of a care plan in status '{Status}'.");
 
+        if (!instrument.HasTotal)
+            throw new ArgumentException(
+                $"{instrument.ShortName} grades each muscle group separately and has no total to set a goal on.", nameof(instrument));
+
         if (targetScore < instrument.Min || targetScore > instrument.Max)
             throw new ArgumentException(
                 $"A {instrument.ShortName} target is between {instrument.Min} and {instrument.Max}.", nameof(targetScore));

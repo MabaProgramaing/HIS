@@ -16,6 +16,13 @@ public enum OutcomeInstrumentKind
 
     /// <summary>A timed test repeated over trials; the result is the mean time in seconds.</summary>
     Timed = 2,
+
+    /// <summary>
+    /// Each item is graded on its own (Modified Ashworth: one grade per muscle group and side) and followed item by
+    /// item across visits. Only the items examined are graded, and there is no total: adding grades of different
+    /// muscles has no clinical meaning.
+    /// </summary>
+    Profile = 3,
 }
 
 /// <summary>How an interpretation band reads: good (green), caution (amber) or danger (red).</summary>
@@ -26,7 +33,8 @@ public enum OutcomeBandTone
     Danger = 3,
 }
 
-public sealed record OutcomeOption(decimal Value, string LabelEn, string LabelAr);
+/// <summary>A score and its description. <see cref="Display"/> is how the score is written when it is not the number itself (Ashworth 1+ is stored as 1.5).</summary>
+public sealed record OutcomeOption(decimal Value, string LabelEn, string LabelAr, string? Display = null);
 
 /// <summary>A coded qualifier recorded with an item, unscored (FIM: walk or wheelchair, auditory or visual, ...).</summary>
 public sealed record OutcomeMode(string Code, string LabelEn, string LabelAr);
@@ -76,6 +84,9 @@ public sealed record OutcomeInstrument(
 {
     public bool DefaultActive => !RequiresLicence;
 
+    /// <summary>False for a profile instrument, which grades items separately and has no total, band or goal.</summary>
+    public bool HasTotal => Kind != OutcomeInstrumentKind.Profile;
+
     public IEnumerable<OutcomeItem> Items() => Sections.SelectMany(s => s.Items);
 
     public OutcomeBand? BandFor(decimal result) =>
@@ -85,7 +96,8 @@ public sealed record OutcomeInstrument(
 /// <summary>One answer: the item's score (a timed trial's seconds) and, where the item asks for one, its mode.</summary>
 public sealed record OutcomeResponse(string ItemCode, decimal Value, string? Mode = null);
 
-public sealed record OutcomeResult(decimal Total, IReadOnlyDictionary<string, decimal> Subscores, OutcomeBand? Band);
+/// <summary>The scored result; <see cref="Total"/> is null for a profile instrument, which has none.</summary>
+public sealed record OutcomeResult(decimal? Total, IReadOnlyDictionary<string, decimal> Subscores, OutcomeBand? Band);
 
 /// <summary>The instruments the EMR offers, and their scoring.</summary>
 public static class OutcomeInstruments
@@ -94,6 +106,8 @@ public static class OutcomeInstruments
     public const string Berg = "BERG";
     public const string Barthel = "BARTHEL";
     public const string Tug = "TUG";
+    public const string Mmse = "MMSE";
+    public const string Mas = "MAS";
 
     private static readonly OutcomeOption[] FimLevels =
     [
@@ -303,14 +317,126 @@ public static class OutcomeInstruments
             new("OTHER", "Other device", "أداة أخرى"),
         ]));
 
-    public static IReadOnlyList<OutcomeInstrument> All { get; } = [FimInstrument, BergInstrument, BarthelInstrument, TugInstrument];
+    /// <summary>"n — n correct" down to 0, for an MMSE task worth <paramref name="max"/> points (one per correct answer).</summary>
+    private static OutcomeOption[] MmsePoints(int max) =>
+        max == 1
+            ? [new(1, "1 — Correct", "1 — صحيح"), new(0, "0 — Incorrect", "0 — خطأ")]
+            :
+            [
+                .. Enumerable.Range(0, max + 1).Reverse().Select(n => n == 0
+                    ? new OutcomeOption(0, "0 — None correct", "0 — لا إجابة صحيحة")
+                    : new OutcomeOption(n, $"{n} — {n} of {max} correct", $"{n} — {n} من {max} صحيحة")),
+            ];
+
+    private static OutcomeItem MmseItem(string code, string en, string ar, int max, string hintEn, string hintAr) =>
+        new(code, en, ar, MmsePoints(max), null, hintEn, hintAr);
+
+    public static readonly OutcomeInstrument MmseInstrument = new(
+        Mmse, 1, "Mini-Mental State Examination (MMSE)", "الفحص المصغّر للحالة العقلية (MMSE)", "MMSE", OutcomeInstrumentKind.Scored, 0, 30,
+        HigherIsBetter: true, RequiresLicence: true,
+        "A cognitive screening test. Score every task; one point for each correct answer.",
+        "اختبار فحص للقدرات الإدراكية. قيّم كل المهام؛ نقطة لكل إجابة صحيحة.",
+        [
+            new("ORIENTATION", "Orientation", "التوجّه",
+            [
+                MmseItem("ORIENT-TIME", "Orientation to time", "التوجّه في الزمان", 5,
+                    "Year, month, day, date, season — one point each", "السنة، الشهر، اليوم، التاريخ، الفصل — نقطة لكلٍّ منها"),
+                MmseItem("ORIENT-PLACE", "Orientation to place", "التوجّه في المكان", 5,
+                    "Country, governorate, town, hospital, ward (clinic) — one point each", "الدولة، المحافظة، المدينة، المستشفى، القسم (العيادة) — نقطة لكلٍّ منها"),
+            ]),
+            new("REGISTRATION", "Registration", "التسجيل",
+            [
+                MmseItem("REGISTRATION", "Registration", "التسجيل", 3,
+                    "Name three objects (e.g. apple, pen, table); the patient repeats them — one point each",
+                    "سمِّ ثلاثة أشياء (مثل تفاحة، قلم، طاولة) ويكرّرها المريض — نقطة لكلٍّ منها"),
+            ]),
+            new("ATTENTION", "Attention", "الانتباه",
+            [
+                MmseItem("ATTENTION", "Attention and calculation", "الانتباه والحساب", 5,
+                    "Subtract 7 from 100 five times (93, 86, 79, 72, 65); or spell WORLD backwards (D L R O W). Score the better task",
+                    "اطرح 7 من 100 خمس مرات (93، 86، 79، 72، 65)؛ أو تهجئة WORLD بالعكس (D L R O W). احتسب الأفضل منهما"),
+            ]),
+            new("RECALL", "Recall", "الاسترجاع",
+            [
+                MmseItem("RECALL", "Recall", "الاسترجاع", 3,
+                    "Ask for the three objects learned earlier — one point each", "اسأل عن الأشياء الثلاثة التي حُفظت سابقاً — نقطة لكلٍّ منها"),
+            ]),
+            new("LANGUAGE", "Language", "اللغة",
+            [
+                MmseItem("NAMING", "Naming", "التسمية", 2, "Name a pencil and a watch", "تسمية قلم رصاص وساعة"),
+                MmseItem("REPETITION", "Repetition", "التكرار", 1, "Repeat: \"No ifs, ands or buts\"", "تكرار عبارة: \"لا إذا ولا لكن ولا أو\""),
+                MmseItem("COMMAND", "Three-stage command", "أمر من ثلاث مراحل", 3,
+                    "\"Take this paper in your right hand, fold it in half and place it on the table\" — one point per stage",
+                    "\"خذ هذه الورقة بيدك اليمنى، اطوِها نصفين وضعها على الطاولة\" — نقطة لكل مرحلة"),
+                MmseItem("READING", "Reading", "القراءة", 1, "Read and obey a written command: \"Close your eyes\"", "قراءة أمر مكتوب وتنفيذه: \"أغمض عينيك\""),
+                MmseItem("WRITING", "Writing", "الكتابة", 1, "Write a sentence; correct if it has a subject and a verb", "كتابة جملة؛ صحيحة إن احتوت فاعلاً وفعلاً"),
+            ]),
+            new("COPYING", "Copying", "النسخ",
+            [
+                MmseItem("COPYING", "Copying", "النسخ", 1,
+                    "Copy intersecting pentagons; correct if they overlap and each has five sides",
+                    "نسخ خماسيين متقاطعين؛ صحيح إن تداخلا وكان لكلٍّ منهما خمسة أضلاع"),
+            ]),
+        ],
+        [],
+        [
+            new("SEVERE-COGNITIVE", 0, 10, "≤ 9", "Severe cognitive impairment", "ضعف إدراكي شديد", OutcomeBandTone.Danger),
+            new("MODERATE-COGNITIVE", 10, 18, "10–17", "Moderate cognitive impairment", "ضعف إدراكي متوسط", OutcomeBandTone.Danger),
+            new("MILD-COGNITIVE", 18, 24, "18–23", "Mild cognitive impairment", "ضعف إدراكي بسيط", OutcomeBandTone.Caution),
+            new("NORMAL-COGNITION", 24, null, "24–30", "Normal cognition", "إدراك طبيعي", OutcomeBandTone.Good),
+        ],
+        Notice: "Mini-Mental State Examination. Copyright © 1975, 1998, 2001 by Mini Mental, LLC. Published by Psychological Assessment "
+            + "Resources, Inc. (PAR). Use requires a licence from PAR.");
+
+    private static readonly OutcomeOption[] AshworthGrades =
+    [
+        new(0, "0 — No increase in muscle tone", "0 — لا زيادة في التوتر العضلي"),
+        new(1, "1 — Slight increase in tone: a catch and release, or minimal resistance at the end of the range",
+            "1 — زيادة طفيفة في التوتر: التقاط ثم إفلات، أو مقاومة بسيطة في نهاية المدى الحركي"),
+        new(1.5m, "1+ — Slight increase in tone: a catch followed by minimal resistance through less than half of the range",
+            "1+ — زيادة طفيفة في التوتر: التقاط تتبعه مقاومة بسيطة خلال أقل من نصف المدى الحركي", Display: "1+"),
+        new(2, "2 — More marked increase in tone through most of the range, but the part is easily moved",
+            "2 — زيادة أوضح في التوتر خلال معظم المدى الحركي، لكن الطرف يتحرك بسهولة"),
+        new(3, "3 — Considerable increase in tone; passive movement is difficult", "3 — زيادة كبيرة في التوتر، والحركة السلبية صعبة"),
+        new(4, "4 — Affected part is rigid in flexion or extension", "4 — الجزء المصاب متيبّس في الثني أو البسط"),
+    ];
+
+    /// <summary>One muscle group, graded on each side separately.</summary>
+    private static OutcomeSection AshworthMuscle(string code, string en, string ar) =>
+        new(code, en, ar,
+        [
+            new($"{code}-R", $"{en} — right", $"{ar} — يمين", AshworthGrades),
+            new($"{code}-L", $"{en} — left", $"{ar} — يسار", AshworthGrades),
+        ]);
+
+    public static readonly OutcomeInstrument MasInstrument = new(
+        Mas, 1, "Modified Ashworth Scale (spasticity)", "مقياس أشوورث المعدَّل (التشنّج)", "MAS", OutcomeInstrumentKind.Profile, 0, 4,
+        HigherIsBetter: false, RequiresLicence: false,
+        "Move the limb passively through its full range and grade the resistance. Grade only the muscle groups examined; "
+            + "leave the rest ungraded. Each muscle group is compared with its own earlier grade.",
+        "حرّك الطرف حركة سلبية خلال مداه الكامل وقيّم المقاومة. قيّم المجموعات العضلية التي فحصتها فقط واترك الباقي دون تقييم. "
+            + "تُقارن كل مجموعة عضلية بتقييمها السابق.",
+        [
+            AshworthMuscle("ELBOW-FLEX", "Elbow flexors", "ثنيات المرفق"),
+            AshworthMuscle("WRIST-FLEX", "Wrist flexors", "ثنيات الرسغ"),
+            AshworthMuscle("FINGER-FLEX", "Finger flexors", "ثنيات الأصابع"),
+            AshworthMuscle("HIP-ADD", "Hip adductors", "مقرّبات الورك"),
+            AshworthMuscle("KNEE-EXT", "Knee extensors", "باسطات الركبة"),
+            AshworthMuscle("KNEE-FLEX", "Knee flexors", "ثنيات الركبة"),
+            AshworthMuscle("ANKLE-PF", "Ankle plantar flexors", "الثنيات الأخمصية للكاحل"),
+        ],
+        [],
+        []);
+
+    public static IReadOnlyList<OutcomeInstrument> All { get; } =
+        [FimInstrument, BergInstrument, BarthelInstrument, TugInstrument, MmseInstrument, MasInstrument];
 
     public static OutcomeInstrument? Find(string code) => All.FirstOrDefault(i => string.Equals(i.Code, code, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Validates a complete set of answers against the instrument and scores it. A scored instrument needs every
     /// item answered with one of its options (and a mode where the item asks for one); a timed test needs at least
-    /// one trial within range.
+    /// one trial within range; a profile needs at least one item graded, and has no total.
     /// </summary>
     public static OutcomeResult Score(OutcomeInstrument instrument, IReadOnlyCollection<OutcomeResponse> responses, string? context)
     {
@@ -330,7 +456,32 @@ public static class OutcomeInstruments
         if (instrument.Context is null && context is not null)
             throw new ArgumentException($"{instrument.ShortName} records no context choice.", nameof(context));
 
-        return instrument.Kind == OutcomeInstrumentKind.Timed ? ScoreTimed(instrument, byItem) : ScoreItems(instrument, byItem);
+        return instrument.Kind switch
+        {
+            OutcomeInstrumentKind.Timed => ScoreTimed(instrument, byItem),
+            OutcomeInstrumentKind.Profile => ScoreProfile(instrument, byItem),
+            _ => ScoreItems(instrument, byItem),
+        };
+    }
+
+    private static OutcomeResult ScoreProfile(OutcomeInstrument instrument, Dictionary<string, OutcomeResponse> byItem)
+    {
+        if (byItem.Count == 0)
+            throw new ArgumentException($"{instrument.ShortName}: grade at least one item.", nameof(byItem));
+
+        foreach (var item in instrument.Items())
+        {
+            if (!byItem.TryGetValue(item.Code, out var response))
+                continue;
+
+            if (item.Options.All(o => o.Value != response.Value))
+                throw new ArgumentException($"{instrument.ShortName}: {response.Value} is not a grade of '{item.NameEn}'.", nameof(byItem));
+
+            if (response.Mode is not null)
+                throw new ArgumentException($"{instrument.ShortName}: '{item.NameEn}' has no mode.", nameof(byItem));
+        }
+
+        return new OutcomeResult(null, new Dictionary<string, decimal>(), null);
     }
 
     private static OutcomeResult ScoreItems(OutcomeInstrument instrument, Dictionary<string, OutcomeResponse> byItem)

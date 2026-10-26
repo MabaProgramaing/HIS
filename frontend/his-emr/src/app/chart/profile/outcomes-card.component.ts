@@ -87,14 +87,19 @@ export class OutcomesCardComponent {
       const band = bandByCode(definition, latest.bandCode);
       const comparison = compare(definition, measures);
       const unit = definition.kind === 'Timed' ? ' s' : ` / ${definition.max}`;
+      // A profile (Modified Ashworth) has no total: say how many muscle groups were graded.
+      const value =
+        latest.total === null
+          ? this.translate.instant('emr.om.gradedCount', { count: latest.responses.length })
+          : `${latest.total}${unit}`;
       return [
         {
           code: definition.code,
           name: definition.shortName,
-          value: `${latest.total}${unit}`,
+          value,
           band: band ? bilingual(arabic, band.labelEn, band.labelAr) : null,
           tone: band ? band.tone.toLowerCase() : null,
-          change: comparison ? `${comparison.change > 0 ? '+' : ''}${comparison.change}` : null,
+          change: comparison && comparison.change !== null ? `${comparison.change > 0 ? '+' : ''}${comparison.change}` : null,
           improved: comparison?.improved ?? null,
         },
       ];
