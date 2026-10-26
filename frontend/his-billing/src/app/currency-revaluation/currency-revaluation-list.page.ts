@@ -1,14 +1,14 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService, localDateKey, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
 import { AccountService } from '../accounts/account.service';
@@ -32,14 +32,13 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DialogModule,
-    ReactiveFormsModule,
+    DynamicFormComponent,
+    FormsModule,
     BillingNavComponent,
     ButtonModule,
     DataTableCellDirective,
     DataTableComponent,
     DecimalPipe,
-    InputTextModule,
-    SelectModule,
     TagModule,
     TranslatePipe,
   ],
@@ -52,48 +51,10 @@ function today(): string {
       <div class="reval-page">
         <div class="reval-page__grid">
           <p-dialog [header]="'currencyRevaluation.runRevaluation' | translate" [modal]="true" [(visible)]="runDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="form" (ngSubmit)="run()" class="reval-page__form">
-              <label class="reval-page__field">
-                {{ 'common.account' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="accountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'currencyRevaluation.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="reval-page__field">
-                {{ 'common.currency' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="currencyCode" [options]="nonBaseCurrencies()" optionLabel="code" optionValue="code" [placeholder]="'currencyRevaluation.selectCurrency' | translate" />
-              </label>
-              <label class="reval-page__field">
-                {{ 'currencyRevaluation.fiscalPeriod' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'currencyRevaluation.selectPeriod' | translate" />
-              </label>
-              <label class="reval-page__field">
-                {{ 'currencyRevaluation.periodEndDate' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="periodEndDate" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="reval-page__field">
-                {{ 'currencyRevaluation.gainAccount' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="gainAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'currencyRevaluation.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="reval-page__field">
-                {{ 'currencyRevaluation.lossAccount' | translate }} <span class="reval-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="lossAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'currencyRevaluation.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              @if (companies().length > 0) {
-                <label class="reval-page__field">
-                  {{ 'currencyRevaluation.company' | translate }}
-                  <p-select formControlName="companyId" [options]="companies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'currencyRevaluation.wholeAccount' | translate" />
-                </label>
-              }
+            <form (ngSubmit)="run()" class="reval-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="reval-page__form-actions">
-                <p-button type="submit" [loading]="running()" [disabled]="form.invalid" [label]="'currencyRevaluation.runRevaluation' | translate" />
+                <p-button type="submit" [loading]="running()" [disabled]="!formState.valid()" [label]="'currencyRevaluation.runRevaluation' | translate" />
               </div>
             </form>
           </p-dialog>
@@ -127,7 +88,6 @@ export class CurrencyRevaluationListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly runDialogOpen = signal(false);
@@ -143,17 +103,51 @@ export class CurrencyRevaluationListPage {
 
   protected readonly companies = signal<Company[]>([]);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    accountId: [null as string | null, Validators.required],
-    currencyCode: [null as string | null, Validators.required],
-    fiscalPeriodId: [null as string | null, Validators.required],
-    periodEndDate: [today(), Validators.required],
-    gainAccountId: [null as string | null, Validators.required],
-    lossAccountId: [null as string | null, Validators.required],
-    companyId: [null as string | null],
+  protected readonly postingAccountOptions = computed<readonly FieldOption[]>(() => this.postingAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly currencyOptions = computed<readonly FieldOption[]>(() => this.nonBaseCurrencies().map((c) => ({ id: c.code, label: c.code })));
+  protected readonly fiscalPeriodOptions = computed<readonly FieldOption[]>(() => this.fiscalPeriods().map((p) => ({ id: p.id, label: p.name })));
+  protected readonly companyOptions = computed<readonly FieldOption[]>(() => this.companies().map((c) => ({ id: c.id, label: c.code })));
+
+  private static readonly BASE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'accountId', fieldType: 'select', required: true },
+    { key: 'currencyCode', fieldType: 'select', required: true },
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'periodEndDate', fieldType: 'date', required: true },
+    { key: 'gainAccountId', fieldType: 'select', required: true },
+    { key: 'lossAccountId', fieldType: 'select', required: true },
+  ];
+  private static readonly COMPANY_FIELD: FieldDefinition = { key: 'companyId', fieldType: 'select' };
+
+  protected readonly form = buildFormGroup(
+    { id: 'currency-revaluation', fields: [...CurrencyRevaluationListPage.BASE_FIELDS, CurrencyRevaluationListPage.COMPANY_FIELD] },
+    { periodEndDate: today() },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [
+      { ...CurrencyRevaluationListPage.BASE_FIELDS[0], label: this.translate.instant('common.account'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('currencyRevaluation.selectAccount') } },
+      { ...CurrencyRevaluationListPage.BASE_FIELDS[1], label: this.translate.instant('common.currency'), props: { options: this.currencyOptions(), placeholder: this.translate.instant('currencyRevaluation.selectCurrency') } },
+      { ...CurrencyRevaluationListPage.BASE_FIELDS[2], label: this.translate.instant('currencyRevaluation.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('currencyRevaluation.selectPeriod') } },
+      { ...CurrencyRevaluationListPage.BASE_FIELDS[3], label: this.translate.instant('currencyRevaluation.periodEndDate') },
+      { ...CurrencyRevaluationListPage.BASE_FIELDS[4], label: this.translate.instant('currencyRevaluation.gainAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('currencyRevaluation.selectAccount') } },
+      { ...CurrencyRevaluationListPage.BASE_FIELDS[5], label: this.translate.instant('currencyRevaluation.lossAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('currencyRevaluation.selectAccount') } },
+    ];
+
+    if (this.companies().length > 0) {
+      fields.push({
+        ...CurrencyRevaluationListPage.COMPANY_FIELD,
+        label: this.translate.instant('currencyRevaluation.company'),
+        props: { options: this.companyOptions(), showClear: true, placeholder: this.translate.instant('currencyRevaluation.wholeAccount') },
+      });
+    }
+
+    return { id: 'currency-revaluation', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     inject(CompanyService).list().subscribe((companies) => this.companies.set(companies));
     this.loadRevaluations();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
