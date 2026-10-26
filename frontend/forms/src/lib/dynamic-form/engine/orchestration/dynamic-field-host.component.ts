@@ -3,6 +3,7 @@ import type { ControlValueAccessor, FormControl } from '@angular/forms';
 import type { Subscription } from 'rxjs';
 import type { FieldDefinition } from '../../../contracts/configuration';
 import type { FieldRegistryEntry } from '../../../contracts/registry';
+import { resolveFieldErrorMessage } from '../../validation/error-mapping';
 
 /**
  * Creates ONE field's resolved component imperatively (`ViewContainerRef.createComponent`)
@@ -41,19 +42,23 @@ export class DynamicFieldHostComponent {
     if (!this.componentRef || this.componentRef.componentType !== entry.component) {
       this.componentRef?.destroy();
       this.componentRef = this.anchor().createComponent(entry.component as Type<ControlValueAccessor>);
-      this.wireControlValueAccessor(this.componentRef.instance, control);
+      this.wireControlValueAccessor(this.componentRef, control, definition);
     } else if (this.boundControl !== control) {
-      this.wireControlValueAccessor(this.componentRef.instance, control);
+      this.wireControlValueAccessor(this.componentRef, control, definition);
     }
 
     for (const [key, value] of Object.entries(entry.toInputs(definition))) {
       this.componentRef.setInput(key, value);
     }
+
+    this.syncErrorMessage(this.componentRef, control, definition);
   }
 
-  private wireControlValueAccessor(accessor: ControlValueAccessor, control: FormControl): void {
+  private wireControlValueAccessor(componentRef: ComponentRef<ControlValueAccessor>, control: FormControl, definition: FieldDefinition): void {
     this.unsubscribeAll();
     this.boundControl = control;
+
+    const accessor = componentRef.instance;
 
     accessor.writeValue(control.value);
     accessor.registerOnChange((value: unknown) => {
@@ -62,13 +67,26 @@ export class DynamicFieldHostComponent {
       control.markAsDirty();
       control.setValue(value);
     });
-    accessor.registerOnTouched(() => control.markAsTouched());
+    accessor.registerOnTouched(() => {
+      control.markAsTouched();
+      this.syncErrorMessage(componentRef, control, definition);
+    });
     accessor.setDisabledState?.(control.disabled);
 
     this.subscriptions.push(
-      control.valueChanges.subscribe((value) => accessor.writeValue(value)),
-      control.statusChanges.subscribe(() => accessor.setDisabledState?.(control.disabled)),
+      control.valueChanges.subscribe((value) => {
+        accessor.writeValue(value);
+        this.syncErrorMessage(componentRef, control, definition);
+      }),
+      control.statusChanges.subscribe(() => {
+        accessor.setDisabledState?.(control.disabled);
+        this.syncErrorMessage(componentRef, control, definition);
+      }),
     );
+  }
+
+  private syncErrorMessage(componentRef: ComponentRef<ControlValueAccessor>, control: FormControl, definition: FieldDefinition): void {
+    componentRef.setInput('errorMessage', resolveFieldErrorMessage(control, definition));
   }
 
   private unsubscribeAll(): void {

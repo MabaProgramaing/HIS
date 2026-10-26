@@ -1,12 +1,14 @@
-import { ChangeDetectionStrategy, Component, type TemplateRef, computed, effect, inject, input, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, type TemplateRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import type { FormControl, FormGroup } from '@angular/forms';
+import type { Subscription } from 'rxjs';
 import type { FieldDefinition, FormDefinition } from '../../../contracts/configuration';
 import type { FieldRegistryEntry } from '../../../contracts/registry';
+import type { FieldRule, FieldValueReaction } from '../../../contracts/rule';
 import type { FormMode } from '../../../contracts/state';
 import { normalizeFormDefinition } from '../../configuration';
 import { DynamicFormGridComponent } from '../../layout/grid';
-import { applyFormMode } from '../../modes';
 import { FieldRegistryService } from '../../registries/field-registry';
+import { applyResolvedFieldStates, applyValueReactions, detectRuleCycles, type FieldRuleStateTracker, trackFieldRuleStates } from '../../rules';
 import { DynamicFieldHostComponent } from './dynamic-field-host.component';
 
 interface ResolvedField {
@@ -24,7 +26,9 @@ interface ResolvedField {
  *
  * Works with a plain `FormGroup` someone else built, or with the `FormGroup` inside a
  * `FormInstanceHandle` from `FormService` -- this component owns no lifecycle of its own; bind
- * `[mode]` to `handle.mode()` to keep rendering in sync with a handle's own mode switches.
+ * `[mode]` to `handle.mode()` to keep rendering in sync with a handle's own mode switches. If
+ * `FormService` was also given `rules`/`valueReactions`, pass the SAME arrays here too, so
+ * rendering and the handle's own active-payload filtering agree on what's hidden.
  */
 @Component({
   selector: 'pf-dynamic-form',
@@ -39,26 +43,61 @@ interface ResolvedField {
 })
 export class DynamicFormComponent {
   private readonly registry = inject(FieldRegistryService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly definition = input.required<FormDefinition>();
   readonly form = input.required<FormGroup>();
   readonly mode = input<FormMode>('create');
+  readonly rules = input<readonly FieldRule[]>([]);
+  readonly valueReactions = input<readonly FieldValueReaction[]>([]);
 
   protected readonly fieldCellTemplate = viewChild.required<TemplateRef<{ $implicit: ResolvedField }>>('fieldCell');
 
+  // A plain field, deliberately NOT read inside the effect that writes `ruleTracker` below --
+  // reading a signal you also write, in the same effect, makes that effect depend on itself and
+  // loops forever (confirmed: this was a real infinite-loop bug caught by a hanging test). Only
+  // code OUTSIDE that effect (the third effect, `resolvedFields`) reads the signal reactively.
+  private currentRuleTracker: FieldRuleStateTracker | null = null;
+  private readonly ruleTracker = signal<FieldRuleStateTracker | null>(null);
+  private readonly ruleStates = computed(() => this.ruleTracker()?.states() ?? new Map());
+  private reactionSubscriptions: Subscription[] = [];
+
   protected readonly resolvedFields = computed<readonly ResolvedField[]>(() => {
     const normalized = normalizeFormDefinition(this.definition());
+    const ruleStates = this.ruleStates();
 
-    return normalized.fields.map((field) => ({
-      key: field.key,
-      colSpan: field.colSpan ?? 12,
-      entry: this.registry.resolve(field.fieldType),
-      definition: field,
-    }));
+    return normalized.fields
+      .filter((field) => ruleStates.get(field.key)?.visible !== false)
+      .map((field) => ({
+        key: field.key,
+        colSpan: field.colSpan ?? 12,
+        entry: this.registry.resolve(field.fieldType),
+        definition: field,
+      }));
   });
 
   constructor() {
-    effect(() => applyFormMode(this.form(), this.mode()));
+    effect(() => {
+      const form = this.form();
+      const rules = this.rules();
+
+      detectRuleCycles(rules);
+      this.currentRuleTracker?.dispose();
+      this.currentRuleTracker = trackFieldRuleStates(form, rules);
+      this.ruleTracker.set(this.currentRuleTracker);
+
+      this.reactionSubscriptions.forEach((subscription) => subscription.unsubscribe());
+      this.reactionSubscriptions = applyValueReactions(form, this.valueReactions());
+    });
+
+    effect(() => {
+      applyResolvedFieldStates(this.form(), normalizeFormDefinition(this.definition()), this.mode(), this.ruleStates());
+    });
+
+    this.destroyRef.onDestroy(() => {
+      this.currentRuleTracker?.dispose();
+      this.reactionSubscriptions.forEach((subscription) => subscription.unsubscribe());
+    });
   }
 
   protected controlFor(key: string): FormControl {

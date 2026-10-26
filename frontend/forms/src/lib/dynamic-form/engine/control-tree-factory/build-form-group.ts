@@ -6,8 +6,13 @@ export function buildFormGroup(definition: FormDefinition, initialValue: Readonl
   const controls: Record<string, FormControl> = {};
 
   for (const field of definition.fields) {
-    controls[field.key] = new FormControl(initialValue[field.key] ?? null, field.required ? Validators.required : undefined);
+    const validators = [...(field.required ? [Validators.required] : []), ...(field.validators ?? [])];
+
+    controls[field.key] = new FormControl(initialValue[field.key] ?? null, {
+      validators,
+      asyncValidators: [...(field.asyncValidators ?? [])],
+    });
   }
 
-  return new FormGroup(controls);
+  return new FormGroup(controls, { validators: [...(definition.groupValidators ?? [])] });
 }

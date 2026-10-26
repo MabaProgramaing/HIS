@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { FormDefinition } from '../../contracts/configuration';
+import type { FieldRule } from '../../contracts/rule';
 import { FormService } from './form.service';
 
 const DEFINITION: FormDefinition = {
@@ -8,6 +9,21 @@ const DEFINITION: FormDefinition = {
     { key: 'name', fieldType: 'text', required: true },
     { key: 'notes', fieldType: 'text' },
   ],
+};
+
+const ADDRESS_DEFINITION: FormDefinition = {
+  id: 'address-form',
+  fields: [
+    { key: 'country', fieldType: 'text' },
+    { key: 'state', fieldType: 'text' },
+  ],
+};
+
+const STATE_VISIBLE_WHEN_US: FieldRule = {
+  targetKey: 'state',
+  dependsOn: ['country'],
+  effect: 'visible',
+  evaluate: (v) => v['country'] === 'US',
 };
 
 describe('FormService', () => {
@@ -91,5 +107,39 @@ describe('FormService', () => {
     handle.form.get('name')?.setValue('Alice');
 
     expect(handle.dirty()).toBe(false); // stale on purpose -- the subscription was released
+  });
+
+  it("Retain & Exclude: a hidden field's value stays on the control but drops out of the active payload, and comes back once visible again", () => {
+    const handle = service.open({ definition: ADDRESS_DEFINITION, rules: [STATE_VISIBLE_WHEN_US] });
+
+    handle.form.get('state')?.setValue('TX');
+    handle.form.get('country')?.setValue('CA'); // state is now hidden (and disabled as a result)
+
+    expect(handle.form.get('state')?.disabled).toBe(true);
+    expect(handle.form.get('state')?.value).toBe('TX'); // retained
+    expect(handle.value()['state']).toBeUndefined(); // excluded from the payload while hidden
+    expect(handle.value()['country']).toBe('CA');
+
+    handle.form.get('country')?.setValue('US'); // state becomes visible again
+
+    expect(handle.form.get('state')?.disabled).toBe(false);
+    expect(handle.value()['state']).toBe('TX'); // included again, unchanged
+  });
+
+  it("a hidden field's own `required: true` never blocks the FormGroup's overall validity while it's hidden", () => {
+    const definitionWithRequiredState: FormDefinition = {
+      ...ADDRESS_DEFINITION,
+      fields: ADDRESS_DEFINITION.fields.map((field) => (field.key === 'state' ? { ...field, required: true } : field)),
+    };
+    const handle = service.open({ definition: definitionWithRequiredState, rules: [STATE_VISIBLE_WHEN_US] });
+
+    handle.form.get('country')?.setValue('CA'); // state stays hidden -- empty AND required, but disabled
+
+    expect(handle.form.get('state')?.disabled).toBe(true);
+    expect(handle.valid()).toBe(true);
+
+    handle.form.get('country')?.setValue('US'); // visible again, still empty -- now it DOES block
+
+    expect(handle.valid()).toBe(false);
   });
 });
