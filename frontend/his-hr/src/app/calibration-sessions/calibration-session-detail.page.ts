@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SkeletonComponent, ToastService, type DataTableColumn,
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, SkeletonComponent, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -19,10 +19,8 @@ import { CalibrationSessionService } from './calibration-sessions.service';
     AppShellLayoutComponent,
     ButtonComponent,
     DataTableComponent,
-    InputComponent,
     SkeletonComponent,
-    ReactiveFormsModule,
-    SelectModule,
+    DynamicFormComponent,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -48,35 +46,10 @@ import { CalibrationSessionService } from './calibration-sessions.service';
           @if (s.status === 'Open') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'calibrationSessions.detail.addAdjustment' | translate }}</div>
-              <form [formGroup]="adjustmentForm" (ngSubmit)="addAdjustment()" class="master-data-page__form">
-                <gl-input
-                  [label]="'calibrationSessions.detail.performanceReviewId' | translate"
-                  formControlName="performanceReviewId"
-                  [required]="true"
-                  [placeholder]="'calibrationSessions.detail.performanceReviewIdPlaceholder' | translate"
-                />
-                <gl-input
-                  [label]="'calibrationSessions.detail.adjustedScore' | translate"
-                  type="number"
-                  formControlName="adjustedScore"
-                  [required]="true"
-                />
-                <gl-input [label]="'calibrationSessions.detail.reason' | translate" formControlName="reason" [required]="true" />
-                <label class="master-data-page__field" for="calibration-adjusted-by-id">
-                  {{ 'calibrationSessions.detail.adjustedBy' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="calibration-adjusted-by-id"
-                    formControlName="adjustedById"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'calibrationSessions.detail.selectEmployee' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
+              <form (ngSubmit)="addAdjustment()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="adjustmentDefinition()" [form]="adjustmentForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="addingAdjustment()" [disabled]="adjustmentForm.invalid" (pressed)="addAdjustment()">
+                  <gl-button [loading]="addingAdjustment()" [disabled]="!adjustmentFormState.valid()" (pressed)="addAdjustment()">
                     {{ 'calibrationSessions.detail.addAdjustment' | translate }}
                   </gl-button>
                 </div>
@@ -127,7 +100,6 @@ export class CalibrationSessionDetailPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly session = signal<CalibrationSession | null>(null);
@@ -144,19 +116,37 @@ export class CalibrationSessionDetailPage {
     ];
   });
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly actionLoading = signal(false);
   protected readonly addingAdjustment = signal(false);
 
-  protected readonly adjustmentForm = this.formBuilder.nonNullable.group({
-    performanceReviewId: ['', Validators.required],
-    adjustedScore: [0, Validators.required],
-    reason: ['', Validators.required],
-    adjustedById: [null as string | null, Validators.required],
+  private static readonly ADJUSTMENT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'performanceReviewId', fieldType: 'text', required: true },
+    { key: 'adjustedScore', fieldType: 'number', required: true },
+    { key: 'reason', fieldType: 'text', required: true },
+    { key: 'adjustedById', fieldType: 'select', required: true },
+  ];
+
+  protected readonly adjustmentForm = buildFormGroup({ id: 'calibration-adjustment', fields: CalibrationSessionDetailPage.ADJUSTMENT_FIELDS });
+  protected readonly adjustmentFormState = trackFormInstanceState(this.adjustmentForm);
+
+  protected readonly adjustmentDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'calibration-adjustment',
+      fields: [
+        { ...CalibrationSessionDetailPage.ADJUSTMENT_FIELDS[0], label: this.translate.instant('calibrationSessions.detail.performanceReviewId'), props: { placeholder: this.translate.instant('calibrationSessions.detail.performanceReviewIdPlaceholder') } },
+        { ...CalibrationSessionDetailPage.ADJUSTMENT_FIELDS[1], label: this.translate.instant('calibrationSessions.detail.adjustedScore') },
+        { ...CalibrationSessionDetailPage.ADJUSTMENT_FIELDS[2], label: this.translate.instant('calibrationSessions.detail.reason') },
+        { ...CalibrationSessionDetailPage.ADJUSTMENT_FIELDS[3], label: this.translate.instant('calibrationSessions.detail.adjustedBy'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('calibrationSessions.detail.selectEmployee') } },
+      ],
+    };
   });
 
   private sessionId!: string;
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
 
     this.route.paramMap.subscribe((params) => {
