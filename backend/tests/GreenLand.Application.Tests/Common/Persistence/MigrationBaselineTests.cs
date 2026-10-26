@@ -39,7 +39,7 @@ namespace GreenLand.Application.Tests.Common.Persistence;
 public class MigrationBaselineTests
 {
     /// <summary>The only migration in the assembly: everything before it has been squashed into it.</summary>
-    private const string BaselineId = "20261023053244_Baseline8";
+    private const string BaselineId = "20261026171859_Baseline9";
 
     /// <summary>
     /// Link 5, retired by HIS-229: Baseline-4 and the six migrations after it.
@@ -99,6 +99,18 @@ public class MigrationBaselineTests
     private const string Baseline7Id = "20261006074411_Baseline7";
     private const string LastLink8Id = "20261023043423_RehabOutcomeMeasures";
     private const int Link8MigrationCount = 8;
+
+    /// <summary>
+    /// Link 9: Baseline-8 and the seven migrations after it.
+    ///
+    /// <para>
+    /// The routine kind, carrying link 8's assertions one link further on. The physiotherapy assessment took
+    /// the folder past <see cref="SquashDueFolderLines"/>. No schema change and no defect fixed.
+    /// </para>
+    /// </summary>
+    private const string Baseline8Id = "20261023053244_Baseline8";
+    private const string LastLink9Id = "20261026171632_PhysiotherapyAssessmentRecords";
+    private const int Link9MigrationCount = 8;
 
     /// <summary>
     /// The figure the standing rule already names as "squash again" (HIS-135), asserted rather than
@@ -240,6 +252,12 @@ public class MigrationBaselineTests
 
     private static string Link8IdsPath => Path.Combine(DeployDirectory, "baseline-7-migration-ids.txt");
 
+    private static string Link9ScriptPath => Path.Combine(DeployDirectory, "migrate-baseline-8-idempotent.sql");
+
+    private static string AdoptBaseline9Path => Path.Combine(DeployDirectory, "adopt-baseline-9.sql");
+
+    private static string Link9IdsPath => Path.Combine(DeployDirectory, "baseline-8-migration-ids.txt");
+
     [Fact]
     public void MigrationsFolder_StaysUnderTheLineBudget()
     {
@@ -274,6 +292,7 @@ public class MigrationBaselineTests
         Assert.Empty(migrations.Intersect(Link6Ids(), StringComparer.Ordinal));
         Assert.Empty(migrations.Intersect(Link7Ids(), StringComparer.Ordinal));
         Assert.Empty(migrations.Intersect(Link8Ids(), StringComparer.Ordinal));
+        Assert.Empty(migrations.Intersect(Link9Ids(), StringComparer.Ordinal));
     }
 
     [Fact]
@@ -626,7 +645,7 @@ public class MigrationBaselineTests
         Assert.Equal(link8, link8.OrderBy(id => id, StringComparer.Ordinal).ToList());
         Assert.Equal(link8.Count, link8.Distinct(StringComparer.Ordinal).Count());
         Assert.All(link8, id => Assert.Matches(MigrationId, id));
-        Assert.True(string.CompareOrdinal(link8[^1], BaselineId) < 0, "every link 8 id must sort before Baseline-8: adopt-baseline-8.sql deletes by that ordering");
+        Assert.True(string.CompareOrdinal(link8[^1], Baseline8Id) < 0, "every link 8 id must sort before Baseline-8: adopt-baseline-8.sql deletes by that ordering");
 
         // Link 7 ends where link 8 begins: link 7's last retired id is the one Baseline-7 replaced,
         // and Baseline-7 is the first thing link 8 retires.
@@ -652,7 +671,7 @@ public class MigrationBaselineTests
             .ToList();
 
         Assert.Equal(Link8Ids(), inserted);
-        Assert.DoesNotContain(BaselineId, script);
+        Assert.DoesNotContain(Baseline8Id, script);
         Assert.Equal(Link8MigrationCount, Link8ScriptSegments().Count);
 
         var firstStatement = script.Split('\n').Select(l => l.TrimEnd('\r'))
@@ -667,6 +686,64 @@ public class MigrationBaselineTests
         var script = File.ReadAllText(AdoptBaseline8Path);
 
         Assert.Contains($"last_retired constant text := '{LastLink8Id}';", script, StringComparison.Ordinal);
+        Assert.Contains($"baseline     constant text := '{Baseline8Id}';", script, StringComparison.Ordinal);
+        Assert.Contains($"tool_version constant text := '{ProductInfo.GetVersion()}';", script, StringComparison.Ordinal);
+    }
+
+    /// <summary>Link 9's id list: the same contiguous shape as link 8, one link further on.</summary>
+    [Fact]
+    public void Link9IdList_IsTheOrderedHistory_EndingWhereTheNinthAdoptScriptExpects()
+    {
+        var link9 = Link9Ids();
+
+        Assert.Equal(Link9MigrationCount, link9.Count);
+        Assert.Equal(Baseline8Id, link9[0]);
+        Assert.Equal(LastLink9Id, link9[^1]);
+        Assert.Equal(link9, link9.OrderBy(id => id, StringComparer.Ordinal).ToList());
+        Assert.Equal(link9.Count, link9.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(link9, id => Assert.Matches(MigrationId, id));
+        Assert.True(string.CompareOrdinal(link9[^1], BaselineId) < 0, "every link 9 id must sort before Baseline-9: adopt-baseline-9.sql deletes by that ordering");
+
+        // Link 8 ends where link 9 begins: link 8's last retired id is the one Baseline-8 replaced,
+        // and Baseline-8 is the first thing link 9 retires.
+        Assert.True(
+            string.CompareOrdinal(Link8Ids()[^1], link9[0]) < 0,
+            "link 8 must end before link 9 begins");
+
+        Assert.Empty(link9.Intersect(LegacyIds(), StringComparer.Ordinal));
+        Assert.Empty(link9.Intersect(RetiredIds(), StringComparer.Ordinal));
+        Assert.Empty(link9.Intersect(Phase16Ids(), StringComparer.Ordinal));
+        Assert.Empty(link9.Intersect(Link4Ids(), StringComparer.Ordinal));
+        Assert.Empty(link9.Intersect(Link5Ids(), StringComparer.Ordinal));
+        Assert.Empty(link9.Intersect(Link6Ids(), StringComparer.Ordinal));
+        Assert.Empty(link9.Intersect(Link7Ids(), StringComparer.Ordinal));
+        Assert.Empty(link9.Intersect(Link8Ids(), StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Link9Script_InsertsEveryLink9Id_AndNotTheNewBaseline()
+    {
+        var script = File.ReadAllText(Link9ScriptPath);
+        var inserted = Regex.Matches(script, @"VALUES \('(\d{14}_\w+)', '([^']+)'\)")
+            .Select(m => m.Groups[1].Value)
+            .ToList();
+
+        Assert.Equal(Link9Ids(), inserted);
+        Assert.DoesNotContain(BaselineId, script);
+        Assert.Equal(Link9MigrationCount, Link9ScriptSegments().Count);
+
+        var firstStatement = script.Split('\n').Select(l => l.TrimEnd('\r'))
+            .First(l => l.Length > 0 && !l.StartsWith("--", StringComparison.Ordinal));
+
+        Assert.StartsWith("CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\"", firstStatement, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NinthAdoptScript_UsesTheSameConstants_AsTheAssemblyAndTheIdList()
+    {
+        var script = File.ReadAllText(AdoptBaseline9Path);
+
+        Assert.Contains($"last_retired constant text := '{LastLink9Id}';", script, StringComparison.Ordinal);
         Assert.Contains($"baseline     constant text := '{BaselineId}';", script, StringComparison.Ordinal);
         Assert.Contains($"tool_version constant text := '{ProductInfo.GetVersion()}';", script, StringComparison.Ordinal);
     }
@@ -878,6 +955,13 @@ public class MigrationBaselineTests
         Assert.Equal(Link8Ids(), await database.HistoryAsync());
 
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline8Path));
+        Assert.Equal(new[] { Baseline8Id }, await database.HistoryAsync());
+
+        // Link 9: Baseline-8 and the seven after it collapse into Baseline-9.
+        await database.ExecuteAsync(Link9ScriptSegments());
+        Assert.Equal(Link9Ids(), await database.HistoryAsync());
+
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline9Path));
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
         // Idempotent: a second run of any adopt script is a no-op.
@@ -889,6 +973,7 @@ public class MigrationBaselineTests
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline6Path));
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline7Path));
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline8Path));
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline9Path));
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
         await using var context = database.CreateContext();
@@ -942,6 +1027,8 @@ public class MigrationBaselineTests
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline7Path));
         await database.ExecuteAsync(Link8ScriptSegments());
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline8Path));
+        await database.ExecuteAsync(Link9ScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline9Path));
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
         await using var context = database.CreateContext();
@@ -1011,6 +1098,13 @@ public class MigrationBaselineTests
         Assert.Equal(Link8Ids(), await database.HistoryAsync());
 
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline8Path));
+        Assert.Equal(new[] { Baseline8Id }, await database.HistoryAsync());
+
+        // Link 9: Baseline-8 and the seven after it collapse into Baseline-9.
+        await database.ExecuteAsync(Link9ScriptSegments());
+        Assert.Equal(Link9Ids(), await database.HistoryAsync());
+
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline9Path));
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
         await using var context = database.CreateContext();
@@ -1055,6 +1149,8 @@ public class MigrationBaselineTests
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline7Path));
         await database.ExecuteAsync(Link8ScriptSegments());
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline8Path));
+        await database.ExecuteAsync(Link9ScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline9Path));
         Assert.Equal(new[] { BaselineId }, await database.HistoryAsync());
 
         await using var context = database.CreateContext();
@@ -1076,6 +1172,7 @@ public class MigrationBaselineTests
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline6Path));
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline7Path));
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline8Path));
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline9Path));
         Assert.Null(await database.HistoryOrNullAsync());
 
         await using var context = database.CreateContext();
@@ -1119,6 +1216,8 @@ public class MigrationBaselineTests
 
     private static List<string> Link8Ids() => IdsFrom(Link8IdsPath);
 
+    private static List<string> Link9Ids() => IdsFrom(Link9IdsPath);
+
     private static List<string> IdsFrom(string path) =>
         File.ReadAllLines(path)
             .Select(line => line.Trim())
@@ -1150,6 +1249,8 @@ public class MigrationBaselineTests
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline7Path));
         await database.ExecuteAsync(Link8ScriptSegments());
         await database.ExecuteAsync(File.ReadAllText(AdoptBaseline8Path));
+        await database.ExecuteAsync(Link9ScriptSegments());
+        await database.ExecuteAsync(File.ReadAllText(AdoptBaseline9Path));
     }
 
     /// <summary>
@@ -1168,6 +1269,8 @@ public class MigrationBaselineTests
     private static List<string> Link7ScriptSegments() => SegmentsOf(Link7ScriptPath);
 
     private static List<string> Link8ScriptSegments() => SegmentsOf(Link8ScriptPath);
+
+    private static List<string> Link9ScriptSegments() => SegmentsOf(Link9ScriptPath);
 
     private static List<string> RetiredScriptSegments() => SegmentsOf(RetiredScriptPath);
 

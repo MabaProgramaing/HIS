@@ -41,6 +41,7 @@ public static class ClinicalTimelineEventTypes
     public const string IntakeOutputRecorded = "emr.intake_output.recorded";
     public const string WoundAssessmentRecorded = "emr.wound_assessment.recorded";
     public const string OutcomeMeasureRecorded = "emr.outcome_measure.recorded";
+    public const string PhysiotherapyAssessmentFinalized = "emr.physio_assessment.finalized";
     public const string PastMedicalHistoryAdded = "emr.past_medical_history.added";
     public const string FamilyHistoryAdded = "emr.family_history.added";
     public const string SocialHistoryAdded = "emr.social_history.added";

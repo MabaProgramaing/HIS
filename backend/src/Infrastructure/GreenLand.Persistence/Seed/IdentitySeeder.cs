@@ -88,6 +88,8 @@ public static class IdentitySeeder
         ("emr:nursing-tasks:supervise", "Take charge of a ward, assign its nursing tasks to others, receive escalations of late tasks, and set each task type's escalation grace period."),
         ("emr:outcome-measures:read", "View a patient's rehabilitation outcome measures (FIM, Berg, Barthel, TUG) and their change over an admission."),
         ("emr:outcome-measures:write", "Record rehabilitation outcome measures and mark a wrong one entered in error."),
+        ("emr:physio-assessments:read", "View a patient's physiotherapy assessments: pain on the body chart, history, objective examination, goals and plan."),
+        ("emr:physio-assessments:write", "Write, sign and reassess physiotherapy assessments, and mark a wrong one entered in error."),
         ("emr:outcome-measures:manage", "Switch outcome instruments on or off for the hospital (FIM stays off until its licence is confirmed)."),
         ("emr:appointments:read", "View clinic appointments, the day board and free slots."),
         ("emr:appointments:write", "Book, move, check in, cancel and close clinic appointments."),

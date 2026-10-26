@@ -349,6 +349,86 @@ public static class ClinicalReferenceSeeder
                 ("RETIRED", "Retired", "متقاعد"), ("UNEMPLOYED", "Unemployed", "غير موظف"),
                 ("OTHER", "Other", "أخرى"),
             }),
+            // Physiotherapy assessment (pain, examination, plan). Hospitals add their own from Reference Data.
+            ("pain-character", "Pain Character", "طبيعة الألم", new (string, string, string?)[]
+            {
+                ("SHARP", "Sharp", "حاد"), ("DULL", "Dull", "كليل"), ("THROBBING", "Throbbing", "نابض"),
+                ("BURNING", "Burning", "حارق"), ("CRAMPING", "Cramping", "تقلّصي"), ("ELECTRIC", "Electric", "كهربائي"),
+                ("NUMBNESS", "Numbness", "خدر"), ("TINGLING", "Tingling", "تنميل"), ("PINS-NEEDLES", "Pins and needles", "وخز الإبر"),
+                ("STABBING", "Stabbing", "طاعن"), ("ACHING", "Aching", "وجع مستمر"),
+            }),
+            ("pain-aggravating-factor", "Pain Aggravating Factors", "ما يزيد الألم", new (string, string, string?)[]
+            {
+                ("STAIRS", "Stairs", "الدرج"), ("SQUATTING", "Squatting", "القرفصاء"), ("PROLONGED-SITTING", "Prolonged sitting", "الجلوس الطويل"),
+                ("PROLONGED-STANDING", "Prolonged standing", "الوقوف الطويل"), ("WALKING", "Walking", "المشي"), ("LIFTING", "Lifting", "حمل الأشياء"),
+                ("BENDING", "Bending forward", "الانحناء للأمام"), ("OVERHEAD", "Overhead activity", "رفع اليد فوق الرأس"),
+                ("MORNING", "On waking", "عند الاستيقاظ"), ("COLD", "Cold weather", "الطقس البارد"), ("COUGH-SNEEZE", "Coughing or sneezing", "السعال أو العطاس"),
+            }),
+            ("pain-easing-factor", "Pain Easing Factors", "ما يخفف الألم", new (string, string, string?)[]
+            {
+                ("REST", "Rest", "الراحة"), ("ICE", "Ice", "الثلج"), ("HEAT", "Heat", "الحرارة"), ("ANALGESIA", "Pain medication", "المسكّنات"),
+                ("POSITION", "Change of position", "تغيير الوضعية"), ("MOVEMENT", "Gentle movement", "الحركة الخفيفة"),
+                ("LYING", "Lying down", "الاستلقاء"), ("SUPPORT", "Brace or support", "الدعامة أو المشد"),
+            }),
+            ("pain-associated-symptom", "Pain Associated Symptoms", "أعراض مصاحبة للألم", new (string, string, string?)[]
+            {
+                ("STIFFNESS", "Stiffness", "تيبّس"), ("SWELLING", "Swelling", "تورّم"), ("LOCKING", "Locking", "انغلاق المفصل"),
+                ("GIVING-WAY", "Giving way", "خذلان المفصل"), ("WEAKNESS", "Weakness", "ضعف"), ("NUMBNESS", "Numbness", "خدر"),
+                ("CLICKING", "Clicking", "طقطقة"), ("INSTABILITY", "Instability", "عدم ثبات"), ("NIGHT-SWEATS", "Night sweats", "تعرّق ليلي"),
+                ("WEIGHT-LOSS", "Unexplained weight loss", "نقص وزن غير مبرَّر"), ("BLADDER-BOWEL", "Bladder or bowel change", "تغيّر في المثانة أو الأمعاء"),
+            }),
+            ("posture-finding", "Posture and Symmetry Findings", "ملاحظات القوام والتماثل", new (string, string, string?)[]
+            {
+                ("SCOLIOSIS", "Scoliosis", "جنف"), ("KYPHOSIS", "Kyphosis", "حداب"), ("LORDOSIS", "Lordosis", "بزخ"),
+                ("FLAT-BACK", "Flat back", "استقامة الظهر"), ("FORWARD-HEAD", "Forward head", "تقدّم الرأس"),
+                ("SCAPULAR-WINGING", "Scapular winging", "لوح الكتف المجنّح"), ("SHOULDER-ASYMMETRY", "Shoulder asymmetry", "عدم تماثل الكتفين"),
+                ("PELVIC-OBLIQUITY", "Pelvic obliquity / hip asymmetry", "ميلان الحوض / عدم تماثل الوركين"),
+                ("GENU-VALGUM", "Genu valgum", "ركبة فحجاء"), ("GENU-VARUM", "Genu varum", "ركبة روحاء"),
+                ("GENU-RECURVATUM", "Genu recurvatum", "فرط بسط الركبة"), ("FLAT-FOOT", "Flat foot", "قدم مسطحة"),
+                ("MUSCLE-WASTING", "Muscle wasting", "ضمور عضلي"), ("ABNORMAL-GAIT", "Abnormal gait", "مشي غير طبيعي"),
+            }),
+            ("skin-finding", "Skin and Soft Tissue Findings", "ملاحظات الجلد والأنسجة", new (string, string, string?)[]
+            {
+                ("REDNESS", "Redness", "احمرار"), ("BRUISE", "Bruise", "كدمة"), ("SWELLING", "Swelling", "تورّم"),
+                ("SCAR", "Scar", "ندبة"), ("OEDEMA", "Oedema", "وذمة"), ("WOUND", "Wound", "جرح"), ("SHINY-SKIN", "Shiny / trophic skin", "جلد لامع (تغيرات غذائية)"),
+            }),
+            ("special-test", "Special Tests", "الاختبارات الخاصة", new (string, string, string?)[]
+            {
+                // The code's prefix is the region the test examines; the chart suggests a pain site's tests from it.
+                ("KNEE-LACHMAN", "Lachman", "اختبار لاكمان"), ("KNEE-ANT-DRAWER", "Anterior drawer (knee)", "الدرج الأمامي (الركبة)"),
+                ("KNEE-POST-DRAWER", "Posterior drawer (knee)", "الدرج الخلفي (الركبة)"), ("KNEE-MCMURRAY", "McMurray", "ماكموري"),
+                ("KNEE-VALGUS", "Valgus stress", "إجهاد الأروح"), ("KNEE-VARUS", "Varus stress", "إجهاد الأفحج"),
+                ("KNEE-APLEY", "Apley compression", "ضغط آبلي"), ("KNEE-THESSALY", "Thessaly", "ثيساليا"),
+                ("SHOULDER-NEER", "Neer impingement", "انحشار نير"), ("SHOULDER-HAWKINS", "Hawkins-Kennedy", "هوكنز-كينيدي"),
+                ("SHOULDER-EMPTY-CAN", "Empty can", "العلبة الفارغة"), ("SHOULDER-SPEED", "Speed's", "اختبار سبيد"),
+                ("SHOULDER-APPREHENSION", "Apprehension", "اختبار التوجّس"), ("SHOULDER-DROP-ARM", "Drop arm", "سقوط الذراع"),
+                ("SPINE-SLR", "Straight leg raise", "رفع الساق المستقيمة"), ("SPINE-SLUMP", "Slump", "اختبار الانهيار"),
+                ("SPINE-SPURLING", "Spurling", "سبيرلنغ"), ("SPINE-PRONE-INSTABILITY", "Prone instability", "عدم الثبات بالانبطاح"),
+                ("HIP-FABER", "FABER (Patrick)", "فابر (باتريك)"), ("HIP-FADIR", "FADIR", "فادير"), ("HIP-THOMAS", "Thomas", "اختبار توماس"),
+                ("HIP-TRENDELENBURG", "Trendelenburg", "ترندلنبرغ"), ("HIP-OBER", "Ober", "اختبار أوبر"),
+                ("ANKLE-ANT-DRAWER", "Anterior drawer (ankle)", "الدرج الأمامي (الكاحل)"), ("ANKLE-TALAR-TILT", "Talar tilt", "إمالة الكاحل"),
+                ("ANKLE-THOMPSON", "Thompson", "اختبار طومسون"), ("ELBOW-COZEN", "Cozen", "اختبار كوزن"), ("ELBOW-MILL", "Mill", "اختبار ميل"),
+                ("ELBOW-GOLFER", "Golfer's elbow", "مرفق لاعب الغولف"), ("WRIST-PHALEN", "Phalen", "اختبار فالن"),
+                ("WRIST-TINEL", "Tinel (wrist)", "تينيل (الرسغ)"), ("WRIST-FINKELSTEIN", "Finkelstein", "فينكلشتاين"),
+            }),
+            ("physio-intervention", "Physiotherapy Interventions", "التدخلات العلاجية الطبيعية", new (string, string, string?)[]
+            {
+                ("THERAPEUTIC-EXERCISE", "Therapeutic exercise", "تمارين علاجية"), ("MANUAL-THERAPY", "Manual therapy", "علاج يدوي"),
+                ("COLD", "Cold therapy", "علاج بالبرودة"), ("HEAT", "Heat therapy", "علاج بالحرارة"), ("TENS", "TENS", "تحفيز كهربائي عبر الجلد (TENS)"),
+                ("ULTRASOUND", "Therapeutic ultrasound", "موجات فوق صوتية علاجية"), ("SHOCKWAVE", "Shockwave therapy", "علاج بالموجات التصادمية"),
+                ("GAIT-TRAINING", "Gait training", "تدريب المشي"), ("BALANCE-TRAINING", "Balance training", "تدريب التوازن"),
+                ("TAPING", "Taping", "التثبيت اللاصق"), ("HYDROTHERAPY", "Hydrotherapy", "العلاج المائي"),
+                ("EDUCATION", "Patient education", "تثقيف المريض"), ("ORTHOSIS", "Orthosis / brace fitting", "تركيب جبيرة أو دعامة"),
+            }),
+            ("home-exercise", "Home Exercises", "التمارين المنزلية", new (string, string, string?)[]
+            {
+                ("QUAD-SET", "Quadriceps setting", "شدّ العضلة الرباعية"), ("SLR", "Straight leg raise", "رفع الساق مستقيمة"),
+                ("HEEL-SLIDE", "Heel slides", "انزلاق الكعب"), ("TOWEL-KNEE-FLEX", "Knee flexion with towel", "ثني الركبة بالمنشفة"),
+                ("BRIDGING", "Bridging", "الجسر"), ("CLAMSHELL", "Clamshell", "تمرين الصدفة"), ("CALF-RAISE", "Calf raises", "رفع الكعبين"),
+                ("ANKLE-PUMPS", "Ankle pumps", "ضخ الكاحل"), ("PENDULUM", "Pendulum (shoulder)", "تمرين البندول (الكتف)"),
+                ("WALL-SLIDE", "Wall slides (shoulder)", "انزلاق الذراع على الحائط"), ("CHIN-TUCK", "Chin tucks", "سحب الذقن"),
+                ("PELVIC-TILT", "Pelvic tilt", "إمالة الحوض"), ("CAT-CAMEL", "Cat-camel", "القط والجمل"), ("SINGLE-LEG-STANCE", "Single-leg stance", "الوقوف على رجل واحدة"),
+            }),
             ("city", "Cities", "المدن", new (string, string, string?)[]
             {
                 ("JERUSALEM", "Jerusalem", "القدس"), ("RAMALLAH", "Ramallah", "رام الله"),
