@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+  ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -27,8 +29,7 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
     SelectModule,
@@ -61,51 +62,10 @@ type PayrollAccountingTab = 'mappings' | 'journal-entries';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'payrollAccounting.mappings.newTitle' | translate }}</h2>
 
-              <form [formGroup]="mappingForm" (ngSubmit)="createMapping()" class="master-data-page__form">
-                <label class="master-data-page__field" for="mapping-component-type">
-                  {{ 'payrollAccounting.mappings.componentTypeLabel' | translate }}
-                  <p-select
-                    inputId="mapping-component-type"
-                    formControlName="componentType"
-                    [options]="componentTypes()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'payrollAccounting.mappings.none' | translate"
-                    [showClear]="true"
-                    fluid
-                  />
-                </label>
-                <label class="master-data-page__field" for="mapping-component">
-                  {{ 'payrollAccounting.mappings.componentLabel' | translate }}
-                  <p-select
-                    inputId="mapping-component"
-                    formControlName="payrollComponentId"
-                    [options]="componentOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'payrollAccounting.mappings.none' | translate"
-                    [showClear]="true"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
-                <label class="master-data-page__field" for="mapping-cost-center">
-                  {{ 'payrollAccounting.mappings.costCenterLabel' | translate }}
-                  <p-select
-                    inputId="mapping-cost-center"
-                    formControlName="costCenterId"
-                    [options]="costCenters()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'payrollAccounting.mappings.allCostCenters' | translate"
-                    [showClear]="true"
-                    fluid
-                  />
-                </label>
-                <gl-input [label]="'payrollAccounting.mappings.accountCode' | translate" formControlName="accountCode" [required]="true" />
-                <gl-input [label]="'payrollAccounting.mappings.accountName' | translate" formControlName="accountName" [required]="true" />
+              <form (ngSubmit)="createMapping()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="mappingDefinition()" [form]="mappingForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingMapping()" [disabled]="mappingForm.invalid" (pressed)="createMapping()">
+                  <gl-button [loading]="creatingMapping()" [disabled]="!mappingFormState.valid()" (pressed)="createMapping()">
                     {{ 'payrollAccounting.mappings.addButton' | translate }}
                   </gl-button>
                 </div>
@@ -209,7 +169,6 @@ export class PayrollAccountingPage {
   private readonly costCenterService = inject(CostCenterService);
   private readonly runService = inject(PayrollRunService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<PayrollAccountingTab>('mappings');
@@ -244,10 +203,13 @@ export class PayrollAccountingPage {
     ];
   });
 
+  protected readonly componentTypeFieldOptions = computed<readonly FieldOption[]>(() => this.componentTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly mappings = signal<PayrollAccountMapping[]>([]);
   protected readonly components = signal<PayrollComponent[]>([]);
   protected readonly componentOptions = computed(() => this.components().map((c) => ({ label: `${c.code} — ${c.name}`, value: c.id })));
+  protected readonly componentFieldOptions = computed<readonly FieldOption[]>(() => this.components().map((c) => ({ id: c.id, label: `${c.code} — ${c.name}` })));
   protected readonly costCenters = signal<CostCenter[]>([]);
+  protected readonly costCenterFieldOptions = computed<readonly FieldOption[]>(() => this.costCenters().map((c) => ({ id: c.id, label: c.name })));
   protected readonly creatingMapping = signal(false);
   protected readonly showInactiveMappings = signal(false);
 
@@ -296,15 +258,33 @@ export class PayrollAccountingPage {
 
   protected generateRunIdInput: string | null = null;
 
-  protected readonly mappingForm = this.formBuilder.nonNullable.group({
-    componentType: [null as number | null],
-    payrollComponentId: [null as string | null],
-    costCenterId: [null as string | null],
-    accountCode: ['', Validators.required],
-    accountName: ['', Validators.required],
+  private static readonly MAPPING_FIELDS: readonly FieldDefinition[] = [
+    { key: 'componentType', fieldType: 'select' },
+    { key: 'payrollComponentId', fieldType: 'select' },
+    { key: 'costCenterId', fieldType: 'select' },
+    { key: 'accountCode', fieldType: 'text', required: true },
+    { key: 'accountName', fieldType: 'text', required: true },
+  ];
+
+  protected readonly mappingForm = buildFormGroup({ id: 'payroll-mapping', fields: PayrollAccountingPage.MAPPING_FIELDS });
+  protected readonly mappingFormState = trackFormInstanceState(this.mappingForm);
+
+  protected readonly mappingDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'payroll-mapping',
+      fields: [
+        { ...PayrollAccountingPage.MAPPING_FIELDS[0], label: this.translate.instant('payrollAccounting.mappings.componentTypeLabel'), props: { options: this.componentTypeFieldOptions(), showClear: true, placeholder: this.translate.instant('payrollAccounting.mappings.none') } },
+        { ...PayrollAccountingPage.MAPPING_FIELDS[1], label: this.translate.instant('payrollAccounting.mappings.componentLabel'), props: { options: this.componentFieldOptions(), showClear: true, filter: true, placeholder: this.translate.instant('payrollAccounting.mappings.none') } },
+        { ...PayrollAccountingPage.MAPPING_FIELDS[2], label: this.translate.instant('payrollAccounting.mappings.costCenterLabel'), props: { options: this.costCenterFieldOptions(), showClear: true, placeholder: this.translate.instant('payrollAccounting.mappings.allCostCenters') } },
+        { ...PayrollAccountingPage.MAPPING_FIELDS[3], label: this.translate.instant('payrollAccounting.mappings.accountCode') },
+        { ...PayrollAccountingPage.MAPPING_FIELDS[4], label: this.translate.instant('payrollAccounting.mappings.accountName') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.componentService.list(null, false).subscribe((components) => this.components.set([...components]));
     this.costCenterService.list(null, null, false, 1, 200).subscribe((page) => this.costCenters.set([...page.items]));
     this.runService.list(null, null).subscribe((runs) => this.runs.set([...runs]));
@@ -339,7 +319,9 @@ export class PayrollAccountingPage {
     const value = this.mappingForm.getRawValue();
     this.creatingMapping.set(true);
 
-    this.accountingService.createMapping(value, crypto.randomUUID()).subscribe({
+    this.accountingService
+      .createMapping({ ...value, componentType: value.componentType === null ? null : Number(value.componentType) }, crypto.randomUUID())
+      .subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('payrollAccounting.toast.mappingCreated'));
         this.mappingForm.reset();
