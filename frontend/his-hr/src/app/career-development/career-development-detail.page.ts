@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, SkeletonComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, SkeletonComponent,
   statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -34,9 +36,8 @@ import { CareerDevelopmentService } from './career-development.service';
     ButtonComponent,
     DataTableCellDirective,
     DataTableComponent,
-    InputComponent,
     SkeletonComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     SelectModule,
     HrNavComponent,
@@ -74,33 +75,10 @@ import { CareerDevelopmentService } from './career-development.service';
           @if (p.status === 'Active') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'careerDevelopment.detail.addActivity' | translate }}</div>
-              <form [formGroup]="activityForm" (ngSubmit)="addActivity(p)" class="master-data-page__form">
-                <gl-input [label]="'careerDevelopment.detail.description' | translate" formControlName="description" [required]="true" />
-                <div class="contract-form__row">
-                  <gl-input
-                    type="date"
-                    [label]="'careerDevelopment.detail.targetDate' | translate"
-                    formControlName="targetDate"
-                    [required]="true"
-                    [placeholder]="'careerDevelopment.detail.datePlaceholder' | translate"
-                  />
-                  <label class="master-data-page__field" for="career-training-course-id">
-                    {{ 'careerDevelopment.detail.trainingCourseOptional' | translate }}
-                    <p-select
-                      inputId="career-training-course-id"
-                      formControlName="trainingCourseId"
-                      [options]="courseOptions()"
-                      optionLabel="label"
-                      optionValue="value"
-                      [placeholder]="'careerDevelopment.detail.noneOption' | translate"
-                      [showClear]="true"
-                      [filter]="true"
-                      fluid
-                    />
-                  </label>
-                </div>
+              <form (ngSubmit)="addActivity(p)" class="master-data-page__form">
+                <pf-dynamic-form [definition]="activityDefinition()" [form]="activityForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="addingActivity()" [disabled]="activityForm.invalid" (pressed)="addActivity(p)">
+                  <gl-button [loading]="addingActivity()" [disabled]="!activityFormState.valid()" (pressed)="addActivity(p)">
                     {{ 'careerDevelopment.detail.addActivity' | translate }}
                   </gl-button>
                 </div>
@@ -218,7 +196,6 @@ export class CareerDevelopmentDetailPage {
   private readonly courseService = inject(TrainingCourseService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly plan = signal<CareerDevelopmentPlan | null>(null);
@@ -227,6 +204,7 @@ export class CareerDevelopmentDetailPage {
   protected readonly positionOptions = computed(() => this.positions().map((x) => ({ label: `${x.code} — ${x.jobName}`, value: x.id })));
   protected readonly courses = signal<TrainingCourse[]>([]);
   protected readonly courseOptions = computed(() => this.courses().map((x) => ({ label: `${x.code} — ${x.name}`, value: x.id })));
+  protected readonly courseFieldOptions = computed<readonly FieldOption[]>(() => this.courses().map((x) => ({ id: x.id, label: `${x.code} — ${x.name}` })));
   protected readonly actionLoading = signal(false);
   protected readonly addingActivity = signal(false);
   protected readonly workingActivityId = signal<string | null>(null);
@@ -267,15 +245,31 @@ export class CareerDevelopmentDetailPage {
   protected gapEmployeeId: string | null = null;
   protected gapPositionId: string | null = null;
 
-  protected readonly activityForm = this.formBuilder.nonNullable.group({
-    description: ['', Validators.required],
-    targetDate: ['', Validators.required],
-    trainingCourseId: [null as string | null],
+  private static readonly ACTIVITY_FIELDS: readonly FieldDefinition[] = [
+    { key: 'description', fieldType: 'text', required: true },
+    { key: 'targetDate', fieldType: 'date', required: true },
+    { key: 'trainingCourseId', fieldType: 'select' },
+  ];
+
+  protected readonly activityForm = buildFormGroup({ id: 'career-development-activity', fields: CareerDevelopmentDetailPage.ACTIVITY_FIELDS });
+  protected readonly activityFormState = trackFormInstanceState(this.activityForm);
+
+  protected readonly activityDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'career-development-activity',
+      fields: [
+        { ...CareerDevelopmentDetailPage.ACTIVITY_FIELDS[0], label: this.translate.instant('careerDevelopment.detail.description') },
+        { ...CareerDevelopmentDetailPage.ACTIVITY_FIELDS[1], label: this.translate.instant('careerDevelopment.detail.targetDate'), props: { placeholder: this.translate.instant('careerDevelopment.detail.datePlaceholder') } },
+        { ...CareerDevelopmentDetailPage.ACTIVITY_FIELDS[2], label: this.translate.instant('careerDevelopment.detail.trainingCourseOptional'), props: { options: this.courseFieldOptions(), filter: true, showClear: true, placeholder: this.translate.instant('careerDevelopment.detail.noneOption') } },
+      ],
+    };
   });
 
   private planId!: string;
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.positionService.list(null, null, null, null, false, 1, 200).subscribe((page) => this.positions.set([...page.items]));
     this.courseService.list(null, null, true, 1, 200).subscribe((page) => this.courses.set([...page.items]));
