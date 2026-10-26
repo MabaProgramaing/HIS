@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent,
   statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -17,7 +17,7 @@ import { PayrollRunService } from './payroll-runs.service';
   selector: 'his-hr-payroll-runs-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    AppShellLayoutComponent, ButtonComponent, DynamicFormComponent,
     DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
   ],
   template: `
@@ -33,73 +33,10 @@ import { PayrollRunService } from './payroll-runs.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'payrollRuns.list.newSectionTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <gl-input
-                [label]="'payrollRuns.list.runNumber' | translate"
-                formControlName="payrollRunNumber"
-                [required]="true"
-                [placeholder]="'payrollRuns.list.runNumberPlaceholder' | translate"
-              />
-
-              <label class="master-data-page__field" for="run-facility">
-                {{ 'payrollRuns.list.facilityLabel' | translate }}
-                <p-select
-                  inputId="run-facility"
-                  formControlName="facilityId"
-                  [options]="facilities()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'payrollRuns.allFacilities' | translate"
-                  [showClear]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="run-type">
-                {{ 'payrollRuns.list.runType' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="run-type"
-                  formControlName="runType"
-                  [options]="runTypes()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
-              <div class="eval-page__row">
-                <gl-input
-                  [label]="'payrollRuns.list.payPeriodStart' | translate"
-                  type="date"
-                  [placeholder]="'payrollRuns.list.datePlaceholder' | translate"
-                  formControlName="payPeriodStart"
-                  [required]="true"
-                />
-                <gl-input
-                  [label]="'payrollRuns.list.payPeriodEnd' | translate"
-                  type="date"
-                  [placeholder]="'payrollRuns.list.datePlaceholder' | translate"
-                  formControlName="payPeriodEnd"
-                  [required]="true"
-                />
-              </div>
-
-              <label class="master-data-page__field" for="run-adjusts">
-                {{ 'payrollRuns.list.adjustsRun' | translate }}
-                <p-select
-                  inputId="run-adjusts"
-                  formControlName="adjustsPayrollRunId"
-                  [options]="runs()"
-                  optionLabel="payrollRunNumber"
-                  optionValue="id"
-                  [placeholder]="'payrollRuns.list.none' | translate"
-                  [showClear]="true"
-                  fluid
-                />
-              </label>
-
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'payrollRuns.list.createButton' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'payrollRuns.list.createButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -130,7 +67,6 @@ export class PayrollRunsPage {
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -138,8 +74,11 @@ export class PayrollRunsPage {
     this.translate.currentLang();
     return PAYROLL_RUN_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`payrollRuns.types.${t.translationKey}`) }));
   });
+  protected readonly runTypeFieldOptions = computed<readonly FieldOption[]>(() => this.runTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly runs = signal<PayrollRun[]>([]);
+  protected readonly runFieldOptions = computed<readonly FieldOption[]>(() => this.runs().map((r) => ({ id: r.id, label: r.payrollRunNumber })));
   protected readonly creating = signal(false);
 
   protected readonly columns = computed<DataTableColumn<PayrollRun>[]>(() => {
@@ -153,16 +92,35 @@ export class PayrollRunsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    payrollRunNumber: ['', Validators.required],
-    facilityId: [null as string | null],
-    runType: [1, Validators.required],
-    payPeriodStart: ['', Validators.required],
-    payPeriodEnd: ['', Validators.required],
-    adjustsPayrollRunId: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'payrollRunNumber', fieldType: 'text', required: true },
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'runType', fieldType: 'select', required: true },
+    { key: 'payPeriodStart', fieldType: 'date', required: true },
+    { key: 'payPeriodEnd', fieldType: 'date', required: true },
+    { key: 'adjustsPayrollRunId', fieldType: 'select' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'payroll-run', fields: PayrollRunsPage.FIELDS }, { runType: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'payroll-run',
+      fields: [
+        { ...PayrollRunsPage.FIELDS[0], label: this.translate.instant('payrollRuns.list.runNumber'), props: { placeholder: this.translate.instant('payrollRuns.list.runNumberPlaceholder') } },
+        { ...PayrollRunsPage.FIELDS[1], label: this.translate.instant('payrollRuns.list.facilityLabel'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('payrollRuns.allFacilities') } },
+        { ...PayrollRunsPage.FIELDS[2], label: this.translate.instant('payrollRuns.list.runType'), props: { options: this.runTypeFieldOptions() } },
+        { ...PayrollRunsPage.FIELDS[3], label: this.translate.instant('payrollRuns.list.payPeriodStart'), props: { placeholder: this.translate.instant('payrollRuns.list.datePlaceholder') } },
+        { ...PayrollRunsPage.FIELDS[4], label: this.translate.instant('payrollRuns.list.payPeriodEnd'), props: { placeholder: this.translate.instant('payrollRuns.list.datePlaceholder') } },
+        { ...PayrollRunsPage.FIELDS[5], label: this.translate.instant('payrollRuns.list.adjustsRun'), props: { options: this.runFieldOptions(), showClear: true, placeholder: this.translate.instant('payrollRuns.list.none') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.loadRuns();
   }
@@ -185,7 +143,7 @@ export class PayrollRunsPage {
     const value = this.form.getRawValue();
     this.creating.set(true);
 
-    this.runService.create(value, crypto.randomUUID()).subscribe({
+    this.runService.create({ ...value, runType: Number(value.runType) }, crypto.randomUUID()).subscribe({
       next: (result) => {
         this.toastService.success(this.translate.instant('payrollRuns.toast.created'));
         this.creating.set(false);
