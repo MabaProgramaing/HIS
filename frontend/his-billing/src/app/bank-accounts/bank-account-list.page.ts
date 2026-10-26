@@ -1,10 +1,12 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService, localDateKey,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -32,8 +34,8 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -52,49 +54,15 @@ function today(): string {
 
       <div class="bnk-page">
         <p-dialog [header]="'bankAccounts.newBankAccount' | translate" [modal]="true" [(visible)]="createBankAccountDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="createForm" (ngSubmit)="createBankAccount()" class="bnk-page__form">
-            <div class="bnk-page__row">
-              <label class="bnk-page__field">
-                {{ 'common.code' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" placeholder="BNK1" />
-              </label>
-              <label class="bnk-page__field">
-                {{ 'common.name' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" [placeholder]="'bankAccounts.form.namePlaceholder' | translate" />
-              </label>
-              <label class="bnk-page__field">
-                {{ 'bankAccounts.form.glAccount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="glAccountId" [options]="cashAccounts()" optionLabel="code" optionValue="id" [placeholder]="'bankAccounts.form.selectCashAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-            </div>
-            <div class="bnk-page__row">
-              <label class="bnk-page__field">
-                {{ 'bankAccounts.form.bankName' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="bankName" placeholder="First National" />
-              </label>
-              <label class="bnk-page__field">
-                {{ 'bankAccounts.form.accountNumber' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="accountNumber" />
-              </label>
-              <label class="bnk-page__field">
-                IBAN
-                <input pInputText formControlName="iban" />
-              </label>
-              <label class="bnk-page__field">
-                SWIFT
-                <input pInputText formControlName="swift" />
-              </label>
-            </div>
+          <form class="bnk-page__form" (ngSubmit)="createBankAccount()">
+            <pf-dynamic-form [definition]="createDefinition()" [form]="createForm" />
             <div class="bnk-page__form-actions">
               @if (cashAccounts().length === 0) {
                 <span class="bnk-page__hint">{{ 'bankAccounts.form.noCashAccounts' | translate }}</span>
               } @else {
                 <span></span>
               }
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'bankAccounts.form.create' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!createFormState.valid()" [label]="'bankAccounts.form.create' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -134,99 +102,30 @@ function today(): string {
           </div>
           <p-dialog [header]="'bankAccounts.recordTransaction' | translate: { code: selectedBankAccount()!.code }" [modal]="true" [(visible)]="recordTransactionDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
             <div class="bnk-page__tx-forms">
-              <form [formGroup]="depositForm" (ngSubmit)="deposit()" class="bnk-page__form">
+              <form class="bnk-page__form" (ngSubmit)="deposit()">
                 <h3>{{ 'bankAccounts.deposit' | translate }}</h3>
-                <div class="bnk-page__row">
-                  <label class="bnk-page__field">
-                    {{ 'bankAccounts.form.fiscalPeriod' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'bankAccounts.form.selectPeriod' | translate" />
-                  </label>
-                  <label class="bnk-page__field">
-                    {{ 'common.date' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
-                  </label>
-                  <label class="bnk-page__field">
-                    {{ 'common.amount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                  </label>
-                </div>
-                <label class="bnk-page__field">
-                  {{ 'bankAccounts.form.offsetAccount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'bankAccounts.form.selectAccount' | translate">
-                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="bnk-page__field">
-                  {{ 'common.description' | translate }}
-                  <input pInputText formControlName="description" />
-                </label>
+                <pf-dynamic-form [definition]="depositDefinition()" [form]="depositForm" />
                 <div class="bnk-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="depositing()" [disabled]="depositForm.invalid" [label]="'bankAccounts.recordDeposit' | translate" />
+                  <p-button type="submit" [loading]="depositing()" [disabled]="!depositFormState.valid()" [label]="'bankAccounts.recordDeposit' | translate" />
                 </div>
               </form>
 
-              <form [formGroup]="withdrawalForm" (ngSubmit)="withdraw()" class="bnk-page__form">
+              <form class="bnk-page__form" (ngSubmit)="withdraw()">
                 <h3>{{ 'bankAccounts.withdrawal' | translate }}</h3>
-                <div class="bnk-page__row">
-                  <label class="bnk-page__field">
-                    {{ 'bankAccounts.form.fiscalPeriod' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'bankAccounts.form.selectPeriod' | translate" />
-                  </label>
-                  <label class="bnk-page__field">
-                    {{ 'common.date' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
-                  </label>
-                  <label class="bnk-page__field">
-                    {{ 'common.amount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                  </label>
-                </div>
-                <label class="bnk-page__field">
-                  {{ 'bankAccounts.form.offsetAccount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="offsetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'bankAccounts.form.selectAccount' | translate">
-                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="bnk-page__field">
-                  {{ 'common.description' | translate }}
-                  <input pInputText formControlName="description" />
-                </label>
+                <pf-dynamic-form [definition]="withdrawalDefinition()" [form]="withdrawalForm" />
                 <div class="bnk-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="withdrawing()" [disabled]="withdrawalForm.invalid" [label]="'bankAccounts.recordWithdrawal' | translate" severity="secondary" />
+                  <p-button type="submit" [loading]="withdrawing()" [disabled]="!withdrawalFormState.valid()" [label]="'bankAccounts.recordWithdrawal' | translate" severity="secondary" />
                 </div>
               </form>
 
-              <form [formGroup]="transferForm" (ngSubmit)="transfer()" class="bnk-page__form">
+              <form class="bnk-page__form" (ngSubmit)="transfer()">
                 <h3>{{ 'bankAccounts.transferTitle' | translate }}</h3>
-                <div class="bnk-page__row">
-                  <label class="bnk-page__field">
-                    {{ 'bankAccounts.form.fiscalPeriod' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'bankAccounts.form.selectPeriod' | translate" />
-                  </label>
-                  <label class="bnk-page__field">
-                    {{ 'common.date' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
-                  </label>
-                  <label class="bnk-page__field">
-                    {{ 'common.amount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                  </label>
-                </div>
-                <label class="bnk-page__field">
-                  {{ 'bankAccounts.form.toBankAccount' | translate }} <span class="bnk-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="toBankAccountId" [options]="otherBankAccounts()" optionLabel="code" optionValue="id" [placeholder]="'bankAccounts.form.selectDestination' | translate" />
-                </label>
-                <label class="bnk-page__field">
-                  {{ 'common.description' | translate }}
-                  <input pInputText formControlName="description" />
-                </label>
+                <pf-dynamic-form [definition]="transferDefinition()" [form]="transferForm" />
                 <div class="bnk-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="transferring()" [disabled]="transferForm.invalid" [label]="'bankAccounts.recordTransfer' | translate" severity="secondary" />
+                  <p-button type="submit" [loading]="transferring()" [disabled]="!transferFormState.valid()" [label]="'bankAccounts.recordTransfer' | translate" severity="secondary" />
                 </div>
               </form>
             </div>
@@ -260,7 +159,6 @@ export class BankAccountListPage {
   private readonly accountService = inject(AccountService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly decimalPipe = inject(DecimalPipe);
 
@@ -283,41 +181,91 @@ export class BankAccountListPage {
     return this.bankAccounts().filter((a) => a.isActive && a.id !== current?.id);
   });
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    bankName: ['', Validators.required],
-    accountNumber: ['', Validators.required],
-    glAccountId: [null as string | null, Validators.required],
-    iban: [''],
-    swift: [''],
+  protected readonly cashAccountOptions = computed<readonly FieldOption[]>(() => this.cashAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly postingAccountOptions = computed<readonly FieldOption[]>(() => this.postingAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly otherBankAccountOptions = computed<readonly FieldOption[]>(() => this.otherBankAccounts().map((a) => ({ id: a.id, label: a.code })));
+  protected readonly fiscalPeriodOptions = computed<readonly FieldOption[]>(() => this.fiscalPeriods().map((p) => ({ id: p.id, label: p.name })));
+
+  private static readonly CREATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'glAccountId', fieldType: 'select', required: true },
+    { key: 'bankName', fieldType: 'text', required: true },
+    { key: 'accountNumber', fieldType: 'text', required: true },
+    { key: 'iban', fieldType: 'text' },
+    { key: 'swift', fieldType: 'text' },
+  ];
+
+  private static transactionFields(id: string, destinationKey: 'offsetAccountId' | 'toBankAccountId'): readonly FieldDefinition[] {
+    return [
+      { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+      { key: 'transactionDate', fieldType: 'date', required: true },
+      { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+      { key: destinationKey, fieldType: 'select', required: true },
+      { key: 'description', fieldType: 'text' },
+    ];
+  }
+
+  private static readonly DEPOSIT_FIELDS = BankAccountListPage.transactionFields('deposit', 'offsetAccountId');
+  private static readonly WITHDRAWAL_FIELDS = BankAccountListPage.transactionFields('withdrawal', 'offsetAccountId');
+  private static readonly TRANSFER_FIELDS = BankAccountListPage.transactionFields('transfer', 'toBankAccountId');
+
+  protected readonly createForm = buildFormGroup({ id: 'bank-account-create', fields: BankAccountListPage.CREATE_FIELDS }, { iban: '', swift: '' });
+  protected readonly depositForm = buildFormGroup({ id: 'bank-account-deposit', fields: BankAccountListPage.DEPOSIT_FIELDS }, { transactionDate: today() });
+  protected readonly withdrawalForm = buildFormGroup({ id: 'bank-account-withdrawal', fields: BankAccountListPage.WITHDRAWAL_FIELDS }, { transactionDate: today() });
+  protected readonly transferForm = buildFormGroup({ id: 'bank-account-transfer', fields: BankAccountListPage.TRANSFER_FIELDS }, { transactionDate: today() });
+
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+  protected readonly depositFormState = trackFormInstanceState(this.depositForm);
+  protected readonly withdrawalFormState = trackFormInstanceState(this.withdrawalForm);
+  protected readonly transferFormState = trackFormInstanceState(this.transferForm);
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'bank-account-create',
+      fields: [
+        { ...BankAccountListPage.CREATE_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'BNK1' } },
+        { ...BankAccountListPage.CREATE_FIELDS[1], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('bankAccounts.form.namePlaceholder') } },
+        { ...BankAccountListPage.CREATE_FIELDS[2], label: this.translate.instant('bankAccounts.form.glAccount'), props: { options: this.cashAccountOptions(), placeholder: this.translate.instant('bankAccounts.form.selectCashAccount') } },
+        { ...BankAccountListPage.CREATE_FIELDS[3], label: this.translate.instant('bankAccounts.form.bankName'), props: { placeholder: 'First National' } },
+        { ...BankAccountListPage.CREATE_FIELDS[4], label: this.translate.instant('bankAccounts.form.accountNumber') },
+        { ...BankAccountListPage.CREATE_FIELDS[5], label: 'IBAN' },
+        { ...BankAccountListPage.CREATE_FIELDS[6], label: 'SWIFT' },
+      ],
+    };
   });
 
-  protected readonly depositForm = this.formBuilder.nonNullable.group({
-    fiscalPeriodId: [null as string | null, Validators.required],
-    transactionDate: [today(), Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    offsetAccountId: [null as string | null, Validators.required],
-    description: [''],
+  private transactionDefinition(fields: readonly FieldDefinition[], destinationLabelKey: string, destinationOptions: readonly FieldOption[], destinationPlaceholderKey: string, id: string): FormDefinition {
+    return {
+      id,
+      fields: [
+        { ...fields[0], label: this.translate.instant('bankAccounts.form.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('bankAccounts.form.selectPeriod') } },
+        { ...fields[1], label: this.translate.instant('common.date') },
+        { ...fields[2], label: this.translate.instant('common.amount') },
+        { ...fields[3], label: this.translate.instant(destinationLabelKey), props: { options: destinationOptions, placeholder: this.translate.instant(destinationPlaceholderKey) } },
+        { ...fields[4], label: this.translate.instant('common.description') },
+      ],
+    };
+  }
+
+  protected readonly depositDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return this.transactionDefinition(BankAccountListPage.DEPOSIT_FIELDS, 'bankAccounts.form.offsetAccount', this.postingAccountOptions(), 'bankAccounts.form.selectAccount', 'bank-account-deposit');
   });
 
-  protected readonly withdrawalForm = this.formBuilder.nonNullable.group({
-    fiscalPeriodId: [null as string | null, Validators.required],
-    transactionDate: [today(), Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    offsetAccountId: [null as string | null, Validators.required],
-    description: [''],
+  protected readonly withdrawalDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return this.transactionDefinition(BankAccountListPage.WITHDRAWAL_FIELDS, 'bankAccounts.form.offsetAccount', this.postingAccountOptions(), 'bankAccounts.form.selectAccount', 'bank-account-withdrawal');
   });
 
-  protected readonly transferForm = this.formBuilder.nonNullable.group({
-    fiscalPeriodId: [null as string | null, Validators.required],
-    transactionDate: [today(), Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    toBankAccountId: [null as string | null, Validators.required],
-    description: [''],
+  protected readonly transferDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return this.transactionDefinition(BankAccountListPage.TRANSFER_FIELDS, 'bankAccounts.form.toBankAccount', this.otherBankAccountOptions(), 'bankAccounts.form.selectDestination', 'bank-account-transfer');
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
     this.loadBankAccounts();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));

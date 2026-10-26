@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, ToastService,
   type AppError, localDateKey, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -27,7 +29,7 @@ function today(): string {
   selector: 'his-billing-accrual-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, FormsModule, ReactiveFormsModule, BillingNavComponent, ButtonModule,
+    AppShellLayoutComponent, DynamicFormComponent, FormsModule, BillingNavComponent, ButtonModule,
     DataTableCellDirective, DataTableComponent, DialogModule, InputTextModule, SelectModule, TagModule, TranslatePipe,
   ],
   template: `
@@ -38,62 +40,17 @@ function today(): string {
 
       <div class="accrual-page">
         <p-dialog [header]="'accruals.recordAccrual' | translate" [modal]="true" [(visible)]="createDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="createForm" (ngSubmit)="create()" class="accrual-page__form">
-            <div class="accrual-page__row">
-              <label class="accrual-page__field">
-                {{ 'common.type' | translate }} <span class="accrual-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="type" [options]="accrualTypeOptions()" optionLabel="label" optionValue="value" [placeholder]="'accruals.selectType' | translate" />
-              </label>
-              <label class="accrual-page__field">
-                {{ 'common.amount' | translate }} <span class="accrual-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" step="0.01" formControlName="amount" />
-              </label>
-              <label class="accrual-page__field">
-                {{ 'accruals.entryDate' | translate }} <span class="accrual-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="entryDate" placeholder="YYYY-MM-DD" />
-              </label>
-            </div>
-            <div class="accrual-page__row">
-              <label class="accrual-page__field">
-                {{ (createForm.controls.type.value === 'RevenueAccrual' ? 'accruals.accruedRevenueReceivableAccount' : 'accruals.accruedExpensesPayableAccount') | translate }}
-                <span class="accrual-page__required" aria-hidden="true">*</span>
-                <p-select [options]="accounts()" optionLabel="code" optionValue="id" [placeholder]="'accruals.selectAccount' | translate" formControlName="accrualAccountId">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="accrual-page__field">
-                {{ (createForm.controls.type.value === 'RevenueAccrual' ? 'accruals.revenueAccount' : 'accruals.expenseAccount') | translate }}
-                <span class="accrual-page__required" aria-hidden="true">*</span>
-                <p-select [options]="accounts()" optionLabel="code" optionValue="id" [placeholder]="'accruals.selectAccount' | translate" formControlName="recognitionAccountId">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-            </div>
+          <form class="accrual-page__form" (ngSubmit)="create()">
             <div class="accrual-page__row">
               <label class="accrual-page__field">
                 {{ 'accruals.fiscalYear' | translate }} <span class="accrual-page__required" aria-hidden="true">*</span>
                 <p-select [options]="fiscalYears()" optionLabel="code" optionValue="id" [placeholder]="'accruals.selectFiscalYear' | translate" [ngModel]="selectedFiscalYearId()" (ngModelChange)="onSelectFiscalYear($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
-              <label class="accrual-page__field">
-                {{ 'accruals.fiscalPeriod' | translate }} <span class="accrual-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'accruals.selectPeriod' | translate" />
-              </label>
-              <label class="accrual-page__field">
-                {{ 'common.description' | translate }}
-                <input pInputText formControlName="description" />
-              </label>
-              @if (activeCompanies().length > 0) {
-                <label class="accrual-page__field">
-                  {{ 'accruals.company' | translate }}
-                  <p-select formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'accruals.noCompany' | translate" />
-                </label>
-              }
             </div>
+            <pf-dynamic-form [definition]="createDefinition()" [form]="createForm" />
             <div class="accrual-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'accruals.recordAccrual' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!createFormState.valid()" [label]="'accruals.recordAccrual' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -127,32 +84,70 @@ export class AccrualListPage {
   protected readonly activeCompanies = computed(() => this.companies().filter((c) => c.isActive));
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly accrualTypeOptions = computed(() => {
     this.translate.currentLang();
     return ACCRUAL_TYPES.map((value) => ({ value, label: this.translate.instant(`accruals.type.${value}`) as string }));
   });
+  protected readonly accrualTypeFieldOptions = computed<readonly FieldOption[]>(() => this.accrualTypeOptions().map((o) => ({ id: o.value, label: o.label })));
   protected readonly accounts = signal<Account[]>([]);
+  protected readonly accountOptions = computed<readonly FieldOption[]>(() => this.accounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
   protected readonly fiscalYears = signal<FiscalYear[]>([]);
   protected readonly fiscalPeriods = signal<FiscalPeriod[]>([]);
+  protected readonly fiscalPeriodOptions = computed<readonly FieldOption[]>(() => this.fiscalPeriods().map((p) => ({ id: p.id, label: p.name })));
   protected readonly selectedFiscalYearId = signal<string | null>(null);
   protected readonly accruals = signal<Accrual[]>([]);
   protected readonly creating = signal(false);
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    type: ['ExpenseAccrual' as AccrualType, Validators.required],
-    accrualAccountId: [null as string | null, Validators.required],
-    recognitionAccountId: [null as string | null, Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    fiscalPeriodId: [null as string | null, Validators.required],
-    entryDate: [today(), Validators.required],
-    description: [''],
-    companyId: [null as string | null],
+  /** Mirrored from the FormControl so the dynamic field labels below (which branch on it) can be reactive -- FormControl.value itself isn't a signal. */
+  protected readonly accrualType = signal<AccrualType>('ExpenseAccrual');
+
+  private static readonly CREATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'entryDate', fieldType: 'date', required: true },
+    { key: 'accrualAccountId', fieldType: 'select', required: true },
+    { key: 'recognitionAccountId', fieldType: 'select', required: true },
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'description', fieldType: 'text' },
+    { key: 'companyId', fieldType: 'select' },
+  ];
+
+  protected readonly createForm = buildFormGroup({ id: 'accrual-create', fields: AccrualListPage.CREATE_FIELDS }, { type: 'ExpenseAccrual', entryDate: today() });
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const isRevenue = this.accrualType() === 'RevenueAccrual';
+    const fields = [
+      { ...AccrualListPage.CREATE_FIELDS[0], label: this.translate.instant('common.type'), props: { options: this.accrualTypeFieldOptions(), placeholder: this.translate.instant('accruals.selectType') } },
+      { ...AccrualListPage.CREATE_FIELDS[1], label: this.translate.instant('common.amount') },
+      { ...AccrualListPage.CREATE_FIELDS[2], label: this.translate.instant('accruals.entryDate') },
+      {
+        ...AccrualListPage.CREATE_FIELDS[3],
+        label: this.translate.instant(isRevenue ? 'accruals.accruedRevenueReceivableAccount' : 'accruals.accruedExpensesPayableAccount'),
+        props: { options: this.accountOptions(), placeholder: this.translate.instant('accruals.selectAccount') },
+      },
+      {
+        ...AccrualListPage.CREATE_FIELDS[4],
+        label: this.translate.instant(isRevenue ? 'accruals.revenueAccount' : 'accruals.expenseAccount'),
+        props: { options: this.accountOptions(), placeholder: this.translate.instant('accruals.selectAccount') },
+      },
+      { ...AccrualListPage.CREATE_FIELDS[5], label: this.translate.instant('accruals.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('accruals.selectPeriod') } },
+      { ...AccrualListPage.CREATE_FIELDS[6], label: this.translate.instant('common.description') },
+    ];
+
+    if (this.activeCompanies().length > 0) {
+      fields.push({ ...AccrualListPage.CREATE_FIELDS[7], label: this.translate.instant('accruals.company'), props: { options: this.activeCompanies().map((c) => ({ id: c.id, label: c.code })), showClear: true, placeholder: this.translate.instant('accruals.noCompany') } });
+    }
+
+    return { id: 'accrual-create', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+    this.createForm.controls['type'].valueChanges.subscribe((value) => this.accrualType.set(value as AccrualType));
     this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.fiscalYearService.list().subscribe((years) => this.fiscalYears.set(years));
@@ -190,7 +185,7 @@ export class AccrualListPage {
 
   protected onSelectFiscalYear(fiscalYearId: string | null): void {
     this.selectedFiscalYearId.set(fiscalYearId);
-    this.createForm.controls.fiscalPeriodId.setValue(null);
+    this.createForm.controls['fiscalPeriodId'].setValue(null);
 
     if (fiscalYearId !== null) {
       this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.fiscalPeriods.set(periods));
@@ -253,7 +248,7 @@ export class AccrualListPage {
       return;
     }
 
-    const fiscalPeriodId = this.fiscalPeriods()[0]?.id ?? this.createForm.controls.fiscalPeriodId.value;
+    const fiscalPeriodId = this.fiscalPeriods()[0]?.id ?? this.createForm.controls['fiscalPeriodId'].value;
 
     if (!fiscalPeriodId) {
       this.toastService.error(this.translate.instant('accruals.selectFiscalYearFirst'));
