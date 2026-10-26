@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -21,8 +23,8 @@ import { CostCenterService } from './cost-center.service';
   imports: [
     AppShellLayoutComponent,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CheckboxModule,
@@ -42,21 +44,10 @@ import { CostCenterService } from './cost-center.service';
 
       <div class="cc-page">
         <p-dialog [header]="'costCenters.new' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="form" (ngSubmit)="save()" class="cc-page__form">
-            <label class="cc-page__field">
-              {{ 'common.code' | translate }} <span class="cc-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="code" />
-            </label>
-            <label class="cc-page__field">
-              {{ 'common.name' | translate }} <span class="cc-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="name" />
-            </label>
-            <label class="cc-page__field">
-              {{ 'costCenters.parentCostCenter' | translate }}
-              <p-select formControlName="parentCostCenterId" [options]="parentOptions()" optionLabel="label" optionValue="id" [showClear]="true" [placeholder]="'costCenters.noneTopLevel' | translate" />
-            </label>
+          <form class="cc-page__form" (ngSubmit)="save()">
+            <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
             <div class="cc-page__form-actions">
-              <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'costCenters.add' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!formState.valid()" [label]="'costCenters.add' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -93,7 +84,6 @@ export class CostCenterListPage {
   private readonly costCenterService = inject(CostCenterService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly saveDialogOpen = signal(false);
@@ -101,14 +91,31 @@ export class CostCenterListPage {
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
 
-  protected readonly parentOptions = computed(() =>
-    this.costCenters().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })),
-  );
+  protected readonly parentOptions = computed<readonly FieldOption[]>(() => this.costCenters().map((c) => ({ id: c.id, label: `${c.code} -- ${c.name}` })));
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    parentCostCenterId: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'parentCostCenterId', fieldType: 'select' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'cost-center', fields: CostCenterListPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'cost-center',
+      fields: [
+        { ...CostCenterListPage.FIELDS[0], label: this.translate.instant('common.code') },
+        { ...CostCenterListPage.FIELDS[1], label: this.translate.instant('common.name') },
+        {
+          ...CostCenterListPage.FIELDS[2],
+          label: this.translate.instant('costCenters.parentCostCenter'),
+          props: { options: this.parentOptions(), showClear: true, placeholder: this.translate.instant('costCenters.noneTopLevel') },
+        },
+      ],
+    };
   });
 
   protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
@@ -143,6 +150,7 @@ export class CostCenterListPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadCostCenters();
   }
 

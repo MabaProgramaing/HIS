@@ -1,10 +1,12 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -26,8 +28,8 @@ import { SalesTeamService } from './sales-team.service';
     AppShellLayoutComponent,
     DecimalPipe,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -48,17 +50,10 @@ import { SalesTeamService } from './sales-team.service';
 
       <div class="st-page">
         <p-dialog [header]="'salesTeams.new' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="form" (ngSubmit)="save()" class="st-page__form">
-            <label class="st-page__field">
-              {{ 'common.code' | translate }} <span class="st-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="code" placeholder="ALPHA" />
-            </label>
-            <label class="st-page__field">
-              {{ 'common.name' | translate }} <span class="st-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="name" />
-            </label>
+          <form class="st-page__form" (ngSubmit)="save()">
+            <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
             <div class="st-page__form-actions">
-              <p-button type="submit" [loading]="creating()" [disabled]="form.invalid" [label]="'salesTeams.add' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!formState.valid()" [label]="'salesTeams.add' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -126,7 +121,6 @@ export class SalesTeamListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly saveDialogOpen = signal(false);
@@ -139,9 +133,23 @@ export class SalesTeamListPage {
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'sales-team', fields: SalesTeamListPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'sales-team',
+      fields: [
+        { ...SalesTeamListPage.FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'ALPHA' } },
+        { ...SalesTeamListPage.FIELDS[1], label: this.translate.instant('common.name') },
+      ],
+    };
   });
 
   protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
@@ -175,6 +183,7 @@ export class SalesTeamListPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadTeams();
     this.fiscalYearService.list().subscribe((years) => {
       this.fiscalYears.set(years);

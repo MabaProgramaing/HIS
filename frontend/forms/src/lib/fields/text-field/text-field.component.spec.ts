@@ -58,6 +58,10 @@ describe('TextFieldComponent', () => {
     expect(input().getAttribute('dir')).toBe('auto');
   });
 
+  it('has no maxlength attribute by default', () => {
+    expect(input().getAttribute('maxlength')).toBeNull();
+  });
+
   it('shows no error element until errorMessage is set, then shows it with a matching aria-describedby', () => {
     expect(fixture.nativeElement.querySelector('.pf-field-error')).toBeNull();
 

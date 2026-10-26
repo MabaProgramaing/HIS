@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
@@ -20,8 +22,8 @@ import { CurrencyService } from './currency.service';
   imports: [
     AppShellLayoutComponent,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CheckboxModule,
@@ -40,29 +42,10 @@ import { CurrencyService } from './currency.service';
 
       <div class="currency-page">
         <p-dialog [header]="'currencies.newCurrency' | translate" [modal]="true" [(visible)]="saveCurrencyDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="currencyForm" (ngSubmit)="saveCurrency()" class="currency-page__form">
-            <label class="currency-page__field">
-              {{ 'currencies.codeIso' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="code" maxlength="3" placeholder="USD" />
-            </label>
-            <label class="currency-page__field">
-              {{ 'common.name' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="name" [placeholder]="'currencies.namePlaceholder' | translate" />
-            </label>
-            <label class="currency-page__field">
-              {{ 'currencies.symbol' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
-              <input pInputText formControlName="symbol" placeholder="$" />
-            </label>
-            <label class="currency-page__field">
-              {{ 'currencies.decimalPlaces' | translate }} <span class="currency-page__required" aria-hidden="true">*</span>
-              <input pInputText type="number" min="0" max="6" formControlName="decimalPlaces" />
-            </label>
-            <label class="currency-page__checkbox">
-              <p-checkbox formControlName="isBaseCurrency" [binary]="true" inputId="currency-base" />
-              {{ 'currencies.baseCurrency' | translate }}
-            </label>
+          <form class="currency-page__form" (ngSubmit)="saveCurrency()">
+            <pf-dynamic-form [definition]="currencyDefinition()" [form]="currencyForm" />
             <div class="currency-page__form-actions">
-              <p-button type="submit" [loading]="creatingCurrency()" [disabled]="currencyForm.invalid" [label]="'currencies.addCurrency' | translate" />
+              <p-button type="submit" [loading]="creatingCurrency()" [disabled]="!currencyFormState.valid()" [label]="'currencies.addCurrency' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -110,7 +93,6 @@ export class CurrencyListPage {
   private readonly currencyService = inject(CurrencyService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly saveCurrencyDialogOpen = signal(false);
@@ -118,12 +100,29 @@ export class CurrencyListPage {
   protected readonly creatingCurrency = signal(false);
   protected readonly showInactive = signal(false);
 
-  protected readonly currencyForm = this.formBuilder.nonNullable.group({
-    code: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(3)]],
-    name: ['', Validators.required],
-    symbol: ['', Validators.required],
-    decimalPlaces: [2, [Validators.required, Validators.min(0), Validators.max(6)]],
-    isBaseCurrency: [false],
+  private static readonly CURRENCY_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true, validators: [Validators.minLength(3), Validators.maxLength(3)], props: { maxLength: 3 } },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'symbol', fieldType: 'text', required: true },
+    { key: 'decimalPlaces', fieldType: 'number', required: true, validators: [Validators.min(0), Validators.max(6)] },
+    { key: 'isBaseCurrency', fieldType: 'checkbox' },
+  ];
+
+  protected readonly currencyForm = buildFormGroup({ id: 'currency', fields: CurrencyListPage.CURRENCY_FIELDS }, { decimalPlaces: 2, isBaseCurrency: false });
+  protected readonly currencyFormState = trackFormInstanceState(this.currencyForm);
+
+  protected readonly currencyDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'currency',
+      fields: [
+        { ...CurrencyListPage.CURRENCY_FIELDS[0], label: this.translate.instant('currencies.codeIso'), props: { ...CurrencyListPage.CURRENCY_FIELDS[0].props, placeholder: 'USD' } },
+        { ...CurrencyListPage.CURRENCY_FIELDS[1], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('currencies.namePlaceholder') } },
+        { ...CurrencyListPage.CURRENCY_FIELDS[2], label: this.translate.instant('currencies.symbol'), props: { placeholder: '$' } },
+        { ...CurrencyListPage.CURRENCY_FIELDS[3], label: this.translate.instant('currencies.decimalPlaces') },
+        { ...CurrencyListPage.CURRENCY_FIELDS[4], label: this.translate.instant('currencies.baseCurrency') },
+      ],
+    };
   });
 
   protected readonly activeFilterSummary = computed(() => (this.showInactive() ? [this.translate.instant('common.showInactive')] : []));
@@ -160,6 +159,7 @@ export class CurrencyListPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadCurrencies();
   }
 
