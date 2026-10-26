@@ -89,12 +89,18 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
         [virtualScroll]="virtualScroll()"
         [virtualScrollItemSize]="virtualScrollItemSize()"
         [expandedRowKeys]="expandedRowKeys()"
+        [selectionMode]="selectable() ? 'multiple' : null"
+        [selection]="selection()"
+        (selectionChange)="selectionChange.emit($event)"
         (onLazyLoad)="onLazyLoad($event)"
         (onRowExpand)="rowExpand.emit($event.data)"
         (onRowCollapse)="rowCollapse.emit($event.data)"
       >
         <ng-template #header>
           <tr>
+            @if (selectable()) {
+              <th style="width: 2.5rem"><p-table-header-checkbox /></th>
+            }
             @if (expandable()) {
               <th style="width: 2.5rem"></th>
             }
@@ -123,6 +129,9 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
         </ng-template>
         <ng-template #body let-row let-expanded="expanded">
           <tr [class]="rowClassFor(row)" (click)="rowClick.emit(row)">
+            @if (selectable()) {
+              <td (click)="$event.stopPropagation()"><p-table-checkbox [value]="row" /></td>
+            }
             @if (expandable()) {
               <td>
                 <p-button
@@ -197,7 +206,7 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
         @if (expandable()) {
           <ng-template #expandedrow let-row>
             <tr>
-              <td [attr.colspan]="visibleColumns().length + 1 + (showActionsColumn() ? 1 : 0)">
+              <td [attr.colspan]="visibleColumns().length + 1 + (selectable() ? 1 : 0) + (showActionsColumn() ? 1 : 0)">
                 @if (expansionTemplateRef(); as tpl) {
                   <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
                 }
@@ -208,7 +217,7 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
         <ng-template #emptymessage>
           <tr>
             <td
-              [attr.colspan]="visibleColumns().length + (expandable() ? 1 : 0) + (showActionsColumn() ? 1 : 0)"
+              [attr.colspan]="visibleColumns().length + (selectable() ? 1 : 0) + (expandable() ? 1 : 0) + (showActionsColumn() ? 1 : 0)"
               class="gl-data-table__empty"
             >
               {{ emptyMessage() }}
@@ -218,6 +227,9 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
         @if (showTotalsRow()) {
           <ng-template #footer>
             <tr class="gl-data-table__totals-row">
+              @if (selectable()) {
+                <td></td>
+              }
               @if (expandable()) {
                 <td></td>
               }
@@ -269,6 +281,15 @@ export class DataTableComponent<T> {
   /** Fires when a row's expansion panel opens/closes -- e.g. to lazy-load that row's detail on first open. */
   readonly rowExpand = output<T>();
   readonly rowCollapse = output<T>();
+
+  /**
+   * Adds a checkbox column (plus a header "select all") for multi-row selection -- e.g. picking
+   * several rows to drive one batch action. The host owns the selection state; this component only
+   * renders PrimeNG's own checkbox column against it and reports changes back.
+   */
+  readonly selectable = input(false);
+  readonly selection = input<readonly T[]>([]);
+  readonly selectionChange = output<T[]>();
 
   /** Extra CSS class(es) for a row's `<tr>`, computed per row -- e.g. to highlight an overdue or critical row. Return '' for no extra class. */
   readonly rowClass = input<((row: T) => string) | null>(null);

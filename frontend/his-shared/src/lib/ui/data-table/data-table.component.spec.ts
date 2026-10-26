@@ -51,8 +51,11 @@ const COLUMNS: DataTableColumn<Row>[] = [
       [virtualScroll]="virtualScroll()"
       [virtualScrollItemSize]="30"
       [rowActions]="rowActions()"
+      [selectable]="selectable()"
+      [selection]="selection()"
       (rowExpand)="expanded.push($event)"
       (rowCollapse)="collapsed.push($event)"
+      (selectionChange)="selection.set($event)"
     >
       <ng-template glExpansion let-row>{{ row.name }} detail</ng-template>
     </gl-data-table>
@@ -67,6 +70,8 @@ class HostComponent {
   readonly expandable = signal(false);
   readonly virtualScroll = signal(false);
   readonly rowActions = signal<readonly DataTableRowAction<Row>[]>([]);
+  readonly selectable = signal(false);
+  readonly selection = signal<readonly Row[]>([]);
   readonly expanded: Row[] = [];
   readonly collapsed: Row[] = [];
 }
@@ -171,5 +176,25 @@ describe('DataTableComponent', () => {
 
     const buttons = fixture.debugElement.queryAll(By.css('.gl-data-table__actions-group p-button'));
     expect(buttons.map((button) => (button.componentInstance as { loading: () => boolean }).loading())).toEqual([true, false]);
+  });
+
+  it('renders no checkbox column when selectable is not set', () => {
+    expect(fixture.nativeElement.querySelector('p-table-header-checkbox')).toBeNull();
+    expect(fixture.nativeElement.querySelector('p-table-checkbox')).toBeNull();
+  });
+
+  it('renders a checkbox per row plus a header select-all when selectable, and reports selection changes back', () => {
+    host.selectable.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('p-table-header-checkbox')).not.toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('p-table-checkbox').length).toBe(ROWS.length);
+
+    const table = tableInstance();
+    table.selection.set([ROWS[1]]);
+    fixture.detectChanges();
+
+    expect(host.selection()).toEqual([ROWS[1]]);
+    expect(table.selection()).toEqual([ROWS[1]]);
   });
 });
