@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent,
   ConfirmDialogService,
@@ -12,6 +12,8 @@ import {
   type DataTableColumn,
   type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -36,8 +38,6 @@ import { CustomerPaymentService } from './customer-payment.service';
 import { Branch } from '../branches/branch.models';
 import { BranchService } from '../branches/branch.service';
 
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
 function today(): string {
   return localDateKey();
 }
@@ -61,8 +61,8 @@ interface AllocationRow {
     DataTableComponent,
     DecimalPipe,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -89,7 +89,7 @@ interface AllocationRow {
 
         <p-card [header]="'customerPayments.contextTitle' | translate">
           <p class="cpay-page__subtitle">{{ 'customerPayments.contextHint' | translate }}</p>
-          <div [formGroup]="form" class="cpay-page__form">
+          <div class="cpay-page__form">
             <div class="cpay-page__row">
               <label class="cpay-page__field">
                 {{ 'common.customer' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
@@ -99,23 +99,13 @@ interface AllocationRow {
                 {{ 'customerPayments.fiscalYear' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
                 <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'customerPayments.selectFiscalYear' | translate" [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
-              <label class="cpay-page__field">
-                {{ 'customerPayments.fiscalPeriod' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'customerPayments.selectPeriod' | translate" />
-              </label>
-              <label class="cpay-page__field">
-                {{ 'customerPayments.cashAccount' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'customerPayments.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
             </div>
+            <pf-dynamic-form [definition]="contextDefinition()" [form]="contextForm" />
           </div>
         </p-card>
 
         <p-dialog [header]="'customerPayments.recordPayment' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
-          <form [formGroup]="form" (ngSubmit)="save()" class="cpay-page__form">
+          <form (ngSubmit)="save()" class="cpay-page__form">
 
             @if (selectedCustomerId() !== null) {
               @if (allocationRows().length === 0) {
@@ -148,41 +138,22 @@ interface AllocationRow {
               }
             }
 
-            <div class="cpay-page__row">
-              <label class="cpay-page__field">
-                {{ 'customerPayments.paymentDate' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="paymentDate" placeholder="YYYY-MM-DD" />
-              </label>
-            </div>
+            <pf-dynamic-form [definition]="paymentDateDefinition()" [form]="paymentForm" />
             @if (foreignCurrency(); as currency) {
-              <label class="cpay-page__field">
-                {{ 'customerPayments.exchangeRateFor' | translate: { from: currency, to: baseCurrencyCode() } }}
-                <input pInputText type="number" min="0" step="any" formControlName="exchangeRate" [placeholder]="'customerPayments.recordedRate' | translate" />
-                <span class="cpay-page__hint">{{ 'customerPayments.rateHint' | translate }}</span>
-              </label>
+              <p class="cpay-page__hint">{{ 'customerPayments.rateHint' | translate }}</p>
+              <pf-dynamic-form [definition]="exchangeRateDefinition(currency)" [form]="paymentForm" />
             }
-            <label class="cpay-page__field">
-              {{ 'customerPayments.referenceHint' | translate }}
-              <input pInputText formControlName="paymentReference" maxlength="64" />
-              <span class="cpay-page__hint">{{ 'customerPayments.referenceUnique' | translate }}</span>
-            </label>
+            <pf-dynamic-form [definition]="paymentReferenceDefinition()" [form]="paymentForm" />
+            <p class="cpay-page__hint">{{ 'customerPayments.referenceUnique' | translate }}</p>
             @if (branches().length > 0) {
-              <label class="cpay-page__field">
-                {{ 'common.branch' | translate }}
-                <p-select formControlName="branchId" [options]="branches()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'customerPayments.noBranch' | translate" />
-              </label>
+              <pf-dynamic-form [definition]="branchDefinition()" [form]="paymentForm" />
             }
-            <label class="cpay-page__field">
-              <span><p-checkbox formControlName="applyCashRounding" [binary]="true" inputId="cpay-cash-rounding" /> {{ 'customerPayments.cashRounding' | translate }}</span>
-              <span class="cpay-page__hint">{{ 'customerPayments.cashRoundingHint' | translate }}</span>
-            </label>
-            <label class="cpay-page__field">
-              {{ 'common.description' | translate }}
-              <input pInputText formControlName="description" />
-            </label>
+            <pf-dynamic-form [definition]="cashRoundingDefinition()" [form]="paymentForm" />
+            <p class="cpay-page__hint">{{ 'customerPayments.cashRoundingHint' | translate }}</p>
+            <pf-dynamic-form [definition]="paymentDescriptionDefinition()" [form]="paymentForm" />
             <div class="cpay-page__form-actions">
               <span class="cpay-page__total">{{ 'customerPayments.totalLabel' | translate: { total: (selectedTotal() | number: '1.2-2') } }}</span>
-              <p-button type="submit" [loading]="recording()" [disabled]="form.invalid || selectedTotal() === 0" [label]="'customerPayments.recordPayment' | translate" />
+              <p-button type="submit" [loading]="recording()" [disabled]="!paymentFormState.valid() || !contextFormState.valid() || selectedTotal() === 0" [label]="'customerPayments.recordPayment' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -193,37 +164,14 @@ interface AllocationRow {
           </div>
           <p-dialog [header]="'customerPayments.advance.title' | translate" [modal]="true" [(visible)]="saveAdvanceDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="cpay-page__subtitle">{{ 'customerPayments.advance.subtitle' | translate }}</p>
-            <form [formGroup]="advanceForm" (ngSubmit)="saveAdvance()" class="cpay-page__form">
-              <div class="cpay-page__row">
-                @if (activeCompanies().length > 0) {
-                  <label class="cpay-page__field">
-                    {{ 'customerPayments.company' | translate }}
-                    <p-select formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'customerPayments.noCompany' | translate" />
-                  </label>
-                }
-                <label class="cpay-page__field">
-                  {{ 'customerPayments.advanceAccount' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="advanceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'customerPayments.selectAccount' | translate">
-                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="cpay-page__field">
-                  {{ 'common.amount' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                </label>
-              </div>
-              <label class="cpay-page__field">
-                {{ 'customerPayments.referenceHint' | translate }}
-                <input pInputText formControlName="paymentReference" maxlength="64" />
-              </label>
-              <label class="cpay-page__field">
-                {{ 'common.description' | translate }}
-                <input pInputText formControlName="description" />
-              </label>
+            <form (ngSubmit)="saveAdvance()" class="cpay-page__form">
+              @if (activeCompanies().length > 0) {
+                <pf-dynamic-form [definition]="advanceCompanyDefinition()" [form]="advanceForm" />
+              }
+              <pf-dynamic-form [definition]="advanceDefinition()" [form]="advanceForm" />
               <div class="cpay-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="recordingAdvance()" [disabled]="advanceForm.invalid || form.get('fiscalPeriodId')!.invalid || form.get('cashAccountId')!.invalid" [label]="'customerPayments.advance.record' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="recordingAdvance()" [disabled]="!advanceFormState.valid() || !contextFormState.valid()" [label]="'customerPayments.advance.record' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -235,27 +183,11 @@ interface AllocationRow {
           </div>
           <p-dialog [header]="'customerPayments.applyCredit.title' | translate" [modal]="true" [(visible)]="saveCreditDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="cpay-page__subtitle">{{ 'customerPayments.applyCredit.subtitle' | translate }}</p>
-            <form [formGroup]="creditForm" (ngSubmit)="saveCredit()" class="cpay-page__form">
-              <div class="cpay-page__row">
-                <label class="cpay-page__field">
-                  {{ 'customerPayments.sourceAdvance' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="sourcePaymentId" [options]="creditPayments()" optionLabel="number" optionValue="id" [placeholder]="'customerPayments.selectAdvance' | translate">
-                    <ng-template #selectedItem let-selected>{{ creditPaymentLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ creditPaymentLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="cpay-page__field">
-                  {{ 'customerPayments.invoice' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="salesInvoiceId" [options]="eligibleInvoices()" optionLabel="number" optionValue="id" [placeholder]="'customerPayments.selectInvoice' | translate" />
-                </label>
-                <label class="cpay-page__field">
-                  {{ 'common.amount' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                </label>
-              </div>
+            <form (ngSubmit)="saveCredit()" class="cpay-page__form">
+              <pf-dynamic-form [definition]="creditDefinition()" [form]="creditForm" />
               <div class="cpay-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="applyingCredit()" [disabled]="creditForm.invalid" [label]="'customerPayments.applyCredit.apply' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="applyingCredit()" [disabled]="!creditFormState.valid()" [label]="'customerPayments.applyCredit.apply' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -265,30 +197,11 @@ interface AllocationRow {
           </div>
           <p-dialog [header]="'customerPayments.refund.title' | translate" [modal]="true" [(visible)]="saveRefundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="cpay-page__subtitle">{{ 'customerPayments.refund.subtitle' | translate }}</p>
-            <form [formGroup]="refundForm" (ngSubmit)="saveRefund()" class="cpay-page__form">
-              <div class="cpay-page__row">
-                <label class="cpay-page__field">
-                  {{ 'customerPayments.sourceAdvance' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="sourcePaymentId" [options]="creditPayments()" optionLabel="number" optionValue="id" [placeholder]="'customerPayments.selectAdvance' | translate">
-                    <ng-template #selectedItem let-selected>{{ creditPaymentLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ creditPaymentLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="cpay-page__field">
-                  {{ 'customerPayments.cashAccount' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'customerPayments.selectAccount' | translate">
-                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="cpay-page__field">
-                  {{ 'common.amount' | translate }} <span class="cpay-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                </label>
-              </div>
+            <form (ngSubmit)="saveRefund()" class="cpay-page__form">
+              <pf-dynamic-form [definition]="refundDefinition()" [form]="refundForm" />
               <div class="cpay-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="refundingCredit()" [disabled]="refundForm.invalid" [label]="'customerPayments.refund.title' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="refundingCredit()" [disabled]="!refundFormState.valid()" [label]="'customerPayments.refund.title' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -335,7 +248,6 @@ export class CustomerPaymentListPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
 
   protected readonly saveDialogOpen = signal(false);
   protected readonly saveAdvanceDialogOpen = signal(false);
@@ -358,25 +270,123 @@ export class CustomerPaymentListPage {
       .reduce((sum, r) => sum + r.amount, 0),
   );
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    fiscalPeriodId: [null as string | null, Validators.required],
-    paymentDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
-    cashAccountId: [null as string | null, Validators.required],
-    exchangeRate: [null as number | null],
-    branchId: [null as string | null],
-    paymentReference: [''],
-    applyCashRounding: [false],
-    description: [''],
+  protected readonly postingAccountOptions = computed<readonly FieldOption[]>(() => this.postingAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly fiscalPeriodOptions = computed<readonly FieldOption[]>(() => this.fiscalPeriods().map((p) => ({ id: p.id, label: p.name })));
+  protected readonly branchOptions = computed<readonly FieldOption[]>(() => this.branches().map((b) => ({ id: b.id, label: b.code })));
+  protected readonly activeCompanyOptions = computed<readonly FieldOption[]>(() => this.activeCompanies().map((c) => ({ id: c.id, label: c.code })));
+  protected readonly creditPaymentOptions = computed<readonly FieldOption[]>(() => this.creditPayments().map((p) => ({ id: p.id, label: this.creditPaymentLabel(p) })));
+  protected readonly eligibleInvoiceOptions = computed<readonly FieldOption[]>(() => this.eligibleInvoices().map((i) => ({ id: i.id, label: i.number })));
+
+  private static readonly CONTEXT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'cashAccountId', fieldType: 'select', required: true },
+  ];
+
+  protected readonly contextForm = buildFormGroup({ id: 'customer-payment-context', fields: CustomerPaymentListPage.CONTEXT_FIELDS });
+  protected readonly contextFormState = trackFormInstanceState(this.contextForm);
+
+  protected readonly contextDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'customer-payment-context',
+      fields: [
+        { ...CustomerPaymentListPage.CONTEXT_FIELDS[0], label: this.translate.instant('customerPayments.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('customerPayments.selectPeriod') } },
+        { ...CustomerPaymentListPage.CONTEXT_FIELDS[1], label: this.translate.instant('customerPayments.cashAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('customerPayments.selectAccount') } },
+      ],
+    };
+  });
+
+  private static readonly PAYMENT_DATE_FIELD: FieldDefinition = { key: 'paymentDate', fieldType: 'date', required: true };
+  private static readonly EXCHANGE_RATE_FIELD: FieldDefinition = { key: 'exchangeRate', fieldType: 'number' };
+  private static readonly PAYMENT_REFERENCE_FIELD: FieldDefinition = { key: 'paymentReference', fieldType: 'text', props: { maxLength: 64 } };
+  private static readonly BRANCH_FIELD: FieldDefinition = { key: 'branchId', fieldType: 'select' };
+  private static readonly APPLY_CASH_ROUNDING_FIELD: FieldDefinition = { key: 'applyCashRounding', fieldType: 'checkbox' };
+  private static readonly PAYMENT_DESCRIPTION_FIELD: FieldDefinition = { key: 'description', fieldType: 'text' };
+
+  protected readonly paymentForm = buildFormGroup(
+    {
+      id: 'customer-payment',
+      fields: [
+        CustomerPaymentListPage.PAYMENT_DATE_FIELD,
+        CustomerPaymentListPage.EXCHANGE_RATE_FIELD,
+        CustomerPaymentListPage.PAYMENT_REFERENCE_FIELD,
+        CustomerPaymentListPage.BRANCH_FIELD,
+        CustomerPaymentListPage.APPLY_CASH_ROUNDING_FIELD,
+        CustomerPaymentListPage.PAYMENT_DESCRIPTION_FIELD,
+      ],
+    },
+    { paymentDate: today(), applyCashRounding: false },
+  );
+  protected readonly paymentFormState = trackFormInstanceState(this.paymentForm);
+
+  protected readonly paymentDateDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'customer-payment-date', fields: [{ ...CustomerPaymentListPage.PAYMENT_DATE_FIELD, label: this.translate.instant('customerPayments.paymentDate') }] };
+  });
+
+  protected exchangeRateDefinition(currency: string): FormDefinition {
+    this.translate.currentLang();
+    return {
+      id: 'customer-payment-exchange-rate',
+      fields: [{ ...CustomerPaymentListPage.EXCHANGE_RATE_FIELD, label: this.translate.instant('customerPayments.exchangeRateFor', { from: currency, to: this.baseCurrencyCode() }), props: { placeholder: this.translate.instant('customerPayments.recordedRate') } }],
+    };
+  }
+
+  protected readonly paymentReferenceDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'customer-payment-reference', fields: [{ ...CustomerPaymentListPage.PAYMENT_REFERENCE_FIELD, label: this.translate.instant('customerPayments.referenceHint') }] };
+  });
+
+  protected readonly branchDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'customer-payment-branch',
+      fields: [{ ...CustomerPaymentListPage.BRANCH_FIELD, label: this.translate.instant('common.branch'), props: { options: this.branchOptions(), showClear: true, placeholder: this.translate.instant('customerPayments.noBranch') } }],
+    };
+  });
+
+  protected readonly cashRoundingDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'customer-payment-cash-rounding', fields: [{ ...CustomerPaymentListPage.APPLY_CASH_ROUNDING_FIELD, label: this.translate.instant('customerPayments.cashRounding') }] };
+  });
+
+  protected readonly paymentDescriptionDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'customer-payment-description', fields: [{ ...CustomerPaymentListPage.PAYMENT_DESCRIPTION_FIELD, label: this.translate.instant('common.description') }] };
   });
 
   protected readonly recordingAdvance = signal(false);
 
-  protected readonly advanceForm = this.formBuilder.nonNullable.group({
-    advanceAccountId: [null as string | null, Validators.required],
-    companyId: [null as string | null],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    paymentReference: [''],
-    description: [''],
+  private static readonly ADVANCE_COMPANY_FIELD: FieldDefinition = { key: 'companyId', fieldType: 'select' };
+  private static readonly ADVANCE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'advanceAccountId', fieldType: 'select', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'paymentReference', fieldType: 'text', props: { maxLength: 64 } },
+    { key: 'description', fieldType: 'text' },
+  ];
+
+  protected readonly advanceForm = buildFormGroup({ id: 'customer-payment-advance', fields: [CustomerPaymentListPage.ADVANCE_COMPANY_FIELD, ...CustomerPaymentListPage.ADVANCE_FIELDS] });
+  protected readonly advanceFormState = trackFormInstanceState(this.advanceForm);
+
+  protected readonly advanceCompanyDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'customer-payment-advance-company',
+      fields: [{ ...CustomerPaymentListPage.ADVANCE_COMPANY_FIELD, label: this.translate.instant('customerPayments.company'), props: { options: this.activeCompanyOptions(), showClear: true, placeholder: this.translate.instant('customerPayments.noCompany') } }],
+    };
+  });
+
+  protected readonly advanceDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'customer-payment-advance',
+      fields: [
+        { ...CustomerPaymentListPage.ADVANCE_FIELDS[0], label: this.translate.instant('customerPayments.advanceAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('customerPayments.selectAccount') } },
+        { ...CustomerPaymentListPage.ADVANCE_FIELDS[1], label: this.translate.instant('common.amount'), props: { min: 0.01, step: 0.01 } },
+        { ...CustomerPaymentListPage.ADVANCE_FIELDS[2], label: this.translate.instant('customerPayments.referenceHint') },
+        { ...CustomerPaymentListPage.ADVANCE_FIELDS[3], label: this.translate.instant('common.description') },
+      ],
+    };
   });
 
   protected readonly applyingCredit = signal(false);
@@ -385,21 +395,52 @@ export class CustomerPaymentListPage {
     this.payments().filter((p) => p.customerId === this.selectedCustomerId() && p.status === 'Posted' && p.remainingCredit > 0),
   );
 
-  protected readonly creditForm = this.formBuilder.nonNullable.group({
-    sourcePaymentId: [null as string | null, Validators.required],
-    salesInvoiceId: [null as string | null, Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+  private static readonly CREDIT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'sourcePaymentId', fieldType: 'select', required: true },
+    { key: 'salesInvoiceId', fieldType: 'select', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+  ];
+
+  protected readonly creditForm = buildFormGroup({ id: 'customer-payment-credit', fields: CustomerPaymentListPage.CREDIT_FIELDS });
+  protected readonly creditFormState = trackFormInstanceState(this.creditForm);
+
+  protected readonly creditDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'customer-payment-credit',
+      fields: [
+        { ...CustomerPaymentListPage.CREDIT_FIELDS[0], label: this.translate.instant('customerPayments.sourceAdvance'), props: { options: this.creditPaymentOptions(), placeholder: this.translate.instant('customerPayments.selectAdvance') } },
+        { ...CustomerPaymentListPage.CREDIT_FIELDS[1], label: this.translate.instant('customerPayments.invoice'), props: { options: this.eligibleInvoiceOptions(), placeholder: this.translate.instant('customerPayments.selectInvoice') } },
+        { ...CustomerPaymentListPage.CREDIT_FIELDS[2], label: this.translate.instant('common.amount'), props: { min: 0.01, step: 0.01 } },
+      ],
+    };
   });
 
   protected readonly refundingCredit = signal(false);
 
-  protected readonly refundForm = this.formBuilder.nonNullable.group({
-    sourcePaymentId: [null as string | null, Validators.required],
-    cashAccountId: [null as string | null, Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+  private static readonly REFUND_FIELDS: readonly FieldDefinition[] = [
+    { key: 'sourcePaymentId', fieldType: 'select', required: true },
+    { key: 'cashAccountId', fieldType: 'select', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+  ];
+
+  protected readonly refundForm = buildFormGroup({ id: 'customer-payment-refund', fields: CustomerPaymentListPage.REFUND_FIELDS });
+  protected readonly refundFormState = trackFormInstanceState(this.refundForm);
+
+  protected readonly refundDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'customer-payment-refund',
+      fields: [
+        { ...CustomerPaymentListPage.REFUND_FIELDS[0], label: this.translate.instant('customerPayments.sourceAdvance'), props: { options: this.creditPaymentOptions(), placeholder: this.translate.instant('customerPayments.selectAdvance') } },
+        { ...CustomerPaymentListPage.REFUND_FIELDS[1], label: this.translate.instant('customerPayments.cashAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('customerPayments.selectAccount') } },
+        { ...CustomerPaymentListPage.REFUND_FIELDS[2], label: this.translate.instant('common.amount'), props: { min: 0.01, step: 0.01 } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     inject(BranchService).list().subscribe((branches) => this.branches.set(branches));
     this.loadPayments();
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
@@ -514,7 +555,7 @@ export class CustomerPaymentListPage {
 
   protected onFiscalYearChange(fiscalYearId: string | null): void {
     this.selectedFiscalYearId.set(fiscalYearId);
-    this.form.patchValue({ fiscalPeriodId: null });
+    this.contextForm.patchValue({ fiscalPeriodId: null });
 
     if (fiscalYearId) {
       this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.fiscalPeriods.set(periods));
@@ -535,13 +576,14 @@ export class CustomerPaymentListPage {
     const customerId = this.selectedCustomerId();
     const selected = this.allocationRows().filter((r) => r.selected && r.amount > 0);
 
-    if (this.form.invalid || customerId === null || selected.length === 0) {
+    if (this.contextForm.invalid || this.paymentForm.invalid || customerId === null || selected.length === 0) {
       return;
     }
 
-    const value = this.form.getRawValue();
+    const context = this.contextForm.getRawValue();
+    const value = this.paymentForm.getRawValue();
 
-    if (value.fiscalPeriodId === null || value.cashAccountId === null) {
+    if (context.fiscalPeriodId === null || context.cashAccountId === null) {
       return;
     }
 
@@ -551,9 +593,9 @@ export class CustomerPaymentListPage {
       .record(
         {
           customerId,
-          fiscalPeriodId: value.fiscalPeriodId,
+          fiscalPeriodId: context.fiscalPeriodId,
           paymentDate: value.paymentDate,
-          cashAccountId: value.cashAccountId,
+          cashAccountId: context.cashAccountId,
           description: value.description || null,
           allocations: selected.map((r) => ({ salesInvoiceId: r.invoice.id, amount: r.amount })),
           paymentReference: value.paymentReference || null,
@@ -567,7 +609,7 @@ export class CustomerPaymentListPage {
         next: () => {
           this.saveDialogOpen.set(false);
           this.toastService.success(this.translate.instant('customerPayments.recorded'));
-          this.form.patchValue({ description: '', paymentReference: '', exchangeRate: null, applyCashRounding: false });
+          this.paymentForm.patchValue({ description: '', paymentReference: '', exchangeRate: null, applyCashRounding: false });
           this.recording.set(false);
           this.loadPayments();
           this.onCustomerChange(customerId);
@@ -581,8 +623,8 @@ export class CustomerPaymentListPage {
 
   protected saveAdvance(): void {
     const customerId = this.selectedCustomerId();
-    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
-    const cashAccountId = this.form.getRawValue().cashAccountId;
+    const fiscalPeriodId = this.contextForm.getRawValue().fiscalPeriodId;
+    const cashAccountId = this.contextForm.getRawValue().cashAccountId;
 
     if (this.advanceForm.invalid || customerId === null || fiscalPeriodId === null || cashAccountId === null) {
       return;
@@ -601,7 +643,7 @@ export class CustomerPaymentListPage {
         {
           customerId,
           fiscalPeriodId,
-          paymentDate: this.form.getRawValue().paymentDate,
+          paymentDate: this.paymentForm.getRawValue().paymentDate,
           cashAccountId,
           advanceAccountId: value.advanceAccountId,
           companyId: value.companyId,
@@ -627,7 +669,7 @@ export class CustomerPaymentListPage {
   }
 
   protected saveCredit(): void {
-    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+    const fiscalPeriodId = this.contextForm.getRawValue().fiscalPeriodId;
 
     if (this.creditForm.invalid || fiscalPeriodId === null) {
       return;
@@ -668,7 +710,7 @@ export class CustomerPaymentListPage {
   }
 
   protected saveRefund(): void {
-    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+    const fiscalPeriodId = this.contextForm.getRawValue().fiscalPeriodId;
 
     if (this.refundForm.invalid || fiscalPeriodId === null) {
       return;

@@ -1,11 +1,13 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService, type AppError,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
@@ -34,8 +36,8 @@ import { BudgetService } from './budget.service';
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -55,24 +57,11 @@ import { BudgetService } from './budget.service';
 
       <div class="bud-page">
         <p-dialog [header]="'budgets.newBudget' | translate" [modal]="true" [(visible)]="createBudgetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="createForm" (ngSubmit)="createBudget()" class="bud-page__form">
-            <div class="bud-page__row">
-              <label class="bud-page__field">
-                {{ 'common.code' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" placeholder="BUD-2026" />
-              </label>
-              <label class="bud-page__field">
-                {{ 'common.name' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" [placeholder]="'budgets.namePlaceholder' | translate" />
-              </label>
-              <label class="bud-page__field">
-                {{ 'budgets.fiscalYear' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalYearId" [options]="fiscalYears()" optionLabel="code" optionValue="id" [placeholder]="'budgets.selectYear' | translate" (onChange)="onCreateFormFiscalYearChange($event.value)" />
-              </label>
-            </div>
+          <form (ngSubmit)="createBudget()" class="bud-page__form">
+            <pf-dynamic-form [definition]="createDefinition()" [form]="createForm" />
             <div class="bud-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'budgets.createBudget' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!createFormState.valid()" [label]="'budgets.createBudget' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -105,43 +94,11 @@ import { BudgetService } from './budget.service';
             <p-button [label]="'budgets.addLineHeader' | translate: { code: selectedBudget()!.code }" icon="pi pi-plus" (onClick)="addLineDialogOpen.set(true)" />
           </div>
           <p-dialog [header]="'budgets.addLineHeader' | translate: { code: selectedBudget()!.code }" [modal]="true" [(visible)]="addLineDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="bud-page__form">
-              <div class="bud-page__row">
-                <label class="bud-page__field">
-                  {{ 'common.account' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="accountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'budgets.selectAccount' | translate">
-                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="bud-page__field">
-                  {{ 'budgets.costCenter' | translate }}
-                  <p-select formControlName="costCenterId" [options]="costCenters()" optionLabel="code" optionValue="id" [placeholder]="'budgets.none' | translate" [showClear]="true" />
-                </label>
-                <label class="bud-page__field">
-                  {{ 'budgets.department' | translate }}
-                  <p-select formControlName="departmentId" [options]="departments()" optionLabel="code" optionValue="id" [placeholder]="'budgets.none' | translate" [showClear]="true" />
-                </label>
-                <label class="bud-page__field">
-                  {{ 'common.branch' | translate }}
-                  <p-select formControlName="branchId" [options]="branches()" optionLabel="code" optionValue="id" [placeholder]="'budgets.none' | translate" [showClear]="true" />
-                </label>
-                <label class="bud-page__field">
-                  {{ 'budgets.project' | translate }}
-                  <p-select formControlName="projectId" [options]="projects()" optionLabel="code" optionValue="id" [placeholder]="'budgets.none' | translate" [showClear]="true" />
-                </label>
-                <label class="bud-page__field">
-                  {{ 'budgets.fiscalPeriod' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="fiscalPeriodId" [options]="lineFiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'budgets.selectPeriod' | translate" />
-                </label>
-                <label class="bud-page__field">
-                  {{ 'budgets.budgetedAmount' | translate }} <span class="bud-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0.01" step="0.01" formControlName="budgetedAmount" />
-                </label>
-              </div>
+            <form (ngSubmit)="addLine()" class="bud-page__form">
+              <pf-dynamic-form [definition]="lineDefinition()" [form]="lineForm" />
               <div class="bud-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" [label]="'budgets.addLine' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="addingLine()" [disabled]="!lineFormState.valid()" [label]="'budgets.addLine' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -238,7 +195,6 @@ export class BudgetListPage {
   private readonly projectService = inject(ProjectService);
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly createBudgetDialogOpen = signal(false);
@@ -268,23 +224,67 @@ export class BudgetListPage {
 
   protected readonly postingAccounts = () => this.accounts().filter((a) => a.isPostingAccount);
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    fiscalYearId: [null as string | null, Validators.required],
+  protected readonly fiscalYearOptions = computed<readonly FieldOption[]>(() => this.fiscalYears().map((y) => ({ id: y.id, label: y.code })));
+  protected readonly postingAccountOptions = computed<readonly FieldOption[]>(() => this.postingAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly costCenterOptions = computed<readonly FieldOption[]>(() => this.costCenters().map((c) => ({ id: c.id, label: c.code })));
+  protected readonly departmentOptions = computed<readonly FieldOption[]>(() => this.departments().map((d) => ({ id: d.id, label: d.code })));
+  protected readonly branchOptions = computed<readonly FieldOption[]>(() => this.branches().map((b) => ({ id: b.id, label: b.code })));
+  protected readonly projectOptions = computed<readonly FieldOption[]>(() => this.projects().map((p) => ({ id: p.id, label: p.code })));
+  protected readonly lineFiscalPeriodOptions = computed<readonly FieldOption[]>(() => this.lineFiscalPeriods().map((p) => ({ id: p.id, label: p.name })));
+
+  private static readonly CREATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'fiscalYearId', fieldType: 'select', required: true },
+  ];
+
+  protected readonly createForm = buildFormGroup({ id: 'budget-create', fields: BudgetListPage.CREATE_FIELDS });
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'budget-create',
+      fields: [
+        { ...BudgetListPage.CREATE_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'BUD-2026' } },
+        { ...BudgetListPage.CREATE_FIELDS[1], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('budgets.namePlaceholder') } },
+        { ...BudgetListPage.CREATE_FIELDS[2], label: this.translate.instant('budgets.fiscalYear'), props: { options: this.fiscalYearOptions(), placeholder: this.translate.instant('budgets.selectYear') } },
+      ],
+    };
   });
 
-  protected readonly lineForm = this.formBuilder.nonNullable.group({
-    accountId: [null as string | null, Validators.required],
-    costCenterId: [null as string | null],
-    departmentId: [null as string | null],
-    branchId: [null as string | null],
-    projectId: [null as string | null],
-    fiscalPeriodId: [null as string | null, Validators.required],
-    budgetedAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+  private static readonly LINE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'accountId', fieldType: 'select', required: true },
+    { key: 'costCenterId', fieldType: 'select' },
+    { key: 'departmentId', fieldType: 'select' },
+    { key: 'branchId', fieldType: 'select' },
+    { key: 'projectId', fieldType: 'select' },
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'budgetedAmount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+  ];
+
+  protected readonly lineForm = buildFormGroup({ id: 'budget-line', fields: BudgetListPage.LINE_FIELDS });
+  protected readonly lineFormState = trackFormInstanceState(this.lineForm);
+
+  protected readonly lineDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'budget-line',
+      fields: [
+        { ...BudgetListPage.LINE_FIELDS[0], label: this.translate.instant('common.account'), props: { options: this.postingAccountOptions(), filter: true, placeholder: this.translate.instant('budgets.selectAccount') } },
+        { ...BudgetListPage.LINE_FIELDS[1], label: this.translate.instant('budgets.costCenter'), props: { options: this.costCenterOptions(), showClear: true, placeholder: this.translate.instant('budgets.none') } },
+        { ...BudgetListPage.LINE_FIELDS[2], label: this.translate.instant('budgets.department'), props: { options: this.departmentOptions(), showClear: true, placeholder: this.translate.instant('budgets.none') } },
+        { ...BudgetListPage.LINE_FIELDS[3], label: this.translate.instant('common.branch'), props: { options: this.branchOptions(), showClear: true, placeholder: this.translate.instant('budgets.none') } },
+        { ...BudgetListPage.LINE_FIELDS[4], label: this.translate.instant('budgets.project'), props: { options: this.projectOptions(), showClear: true, placeholder: this.translate.instant('budgets.none') } },
+        { ...BudgetListPage.LINE_FIELDS[5], label: this.translate.instant('budgets.fiscalPeriod'), props: { options: this.lineFiscalPeriodOptions(), placeholder: this.translate.instant('budgets.selectPeriod') } },
+        { ...BudgetListPage.LINE_FIELDS[6], label: this.translate.instant('budgets.budgetedAmount'), props: { min: 0.01, step: 0.01 } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+    this.createForm.controls['fiscalYearId'].valueChanges.subscribe((fiscalYearId) => this.onCreateFormFiscalYearChange(fiscalYearId));
     this.loadBudgets();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.costCenterService.list(false).subscribe((costCenters) => this.costCenters.set(costCenters));

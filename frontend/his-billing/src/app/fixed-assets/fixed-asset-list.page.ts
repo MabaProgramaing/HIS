@@ -1,11 +1,13 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, ToastService, localDateKey,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
@@ -37,8 +39,8 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DecimalPipe,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -58,84 +60,11 @@ function today(): string {
 
       <div class="fa-page">
         <p-dialog [header]="'fixedAssets.newFixedAsset' | translate" [modal]="true" [(visible)]="createAssetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="createForm" (ngSubmit)="createAsset()" class="fa-page__form">
-            <div class="fa-page__row">
-              <label class="fa-page__field">
-                {{ 'common.code' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" placeholder="FA1" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'common.name' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.serialNumber' | translate }}
-                <input pInputText formControlName="serialNumber" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.assetCategory' | translate }}
-                <p-select formControlName="assetCategoryId" [options]="assetCategories()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.none' | translate" [showClear]="true" (onChange)="onAssetCategoryChanged()" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.assetClass' | translate }}
-                <p-select formControlName="assetClassId" [options]="assetClassOptions()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.none' | translate" [showClear]="true" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.assetAccount' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="assetAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.accumulatedDepreciationAccount' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="accumulatedDepreciationAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.depreciationExpenseAccount' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="depreciationExpenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.acquisitionDate' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="acquisitionDate" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.acquisitionCost' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0.01" step="0.01" formControlName="acquisitionCost" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.residualValue' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0" step="0.01" formControlName="residualValue" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.usefulLifeMonths' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="1" step="1" formControlName="usefulLifeMonths" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.depreciationMethod' | translate }}
-                <p-select formControlName="depreciationMethod" [options]="methodOptions()" optionLabel="label" optionValue="value" />
-              </label>
-              @if (createForm.controls.depreciationMethod.value === 'UnitsOfProduction') {
-                <label class="fa-page__field">
-                  {{ 'fixedAssets.expectedTotalUnits' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0.0001" step="any" formControlName="totalExpectedUnits" />
-                  <span class="fa-page__hint">{{ 'fixedAssets.expectedUnitsHint' | translate }}</span>
-                </label>
-              }
-              <label class="fa-page__field">
-                {{ 'fixedAssets.depreciationStartDate' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="depreciationStartDate" placeholder="YYYY-MM-DD" />
-              </label>
-            </div>
+          <form (ngSubmit)="createAsset()" class="fa-page__form">
+            <pf-dynamic-form [definition]="createDefinition()" [form]="createForm" />
             <div class="fa-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'fixedAssets.createAsset' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!createFormState.valid()" [label]="'fixedAssets.createAsset' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -223,52 +152,11 @@ function today(): string {
 
         <p-dialog [header]="'fixedAssets.mergeAssets' | translate" [modal]="true" [(visible)]="mergeAssetsDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
           <p class="fa-page__subtitle">{{ 'fixedAssets.mergeHint' | translate }}</p>
-          <form [formGroup]="mergeForm" (ngSubmit)="mergeAssets()" class="fa-page__form">
-            <div class="fa-page__row">
-              <label class="fa-page__field">
-                {{ 'fixedAssets.sourceAssetA' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="sourceAId" [options]="activeAssets()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAsset' | translate">
-                  <ng-template #selectedItem let-selected>{{ assetLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ assetLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.sourceAssetB' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="sourceBId" [options]="activeAssets()" optionLabel="code" optionValue="id" [placeholder]="'fixedAssets.selectAsset' | translate">
-                  <ng-template #selectedItem let-selected>{{ assetLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ assetLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-            </div>
-            <div class="fa-page__row">
-              <label class="fa-page__field">
-                {{ 'fixedAssets.mergedAssetCode' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.mergedAssetName' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.acquisitionDate' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="acquisitionDate" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.residualValue' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0" step="0.01" formControlName="residualValue" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.usefulLifeMonths' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="1" step="1" formControlName="usefulLifeMonths" />
-              </label>
-              <label class="fa-page__field">
-                {{ 'fixedAssets.depreciationStartDate' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="depreciationStartDate" placeholder="YYYY-MM-DD" />
-              </label>
-            </div>
+          <form (ngSubmit)="mergeAssets()" class="fa-page__form">
+            <pf-dynamic-form [definition]="mergeDefinition()" [form]="mergeForm" />
             <div class="fa-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="merging()" [disabled]="mergeForm.invalid" [label]="'fixedAssets.mergeAssets' | translate" severity="warn" />
+              <p-button type="submit" [loading]="merging()" [disabled]="!mergeFormState.valid()" [label]="'fixedAssets.mergeAssets' | translate" severity="warn" />
             </div>
           </form>
         </p-dialog>
@@ -288,20 +176,11 @@ function today(): string {
             </div>
             <p-dialog [header]="'fixedAssets.sellAssetHeader' | translate: { code: selectedAsset()!.code }" [modal]="true" [(visible)]="sellDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">{{ 'fixedAssets.sellHint' | translate: { nbv: (selectedAsset()!.netBookValue | number: '1.2-2') } }}</p>
-              <form [formGroup]="sellForm" (ngSubmit)="sell()" class="fa-page__form">
-                <div class="fa-page__row">
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.saleProceeds' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0" step="0.01" formControlName="saleProceeds" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'common.description' | translate }}
-                    <input pInputText formControlName="description" />
-                  </label>
-                </div>
+              <form (ngSubmit)="sell()" class="fa-page__form">
+                <pf-dynamic-form [definition]="sellDefinition()" [form]="sellForm" />
                 <div class="fa-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="selling()" [disabled]="sellForm.invalid" [label]="'fixedAssets.sellAsset' | translate" severity="warn" />
+                  <p-button type="submit" [loading]="selling()" [disabled]="!sellFormState.valid()" [label]="'fixedAssets.sellAsset' | translate" severity="warn" />
                 </div>
               </form>
             </p-dialog>
@@ -321,20 +200,11 @@ function today(): string {
             </div>
             <p-dialog [header]="'fixedAssets.recordImpairmentHeader' | translate: { code: selectedAsset()!.code }" [modal]="true" [(visible)]="recordImpairmentDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">{{ 'fixedAssets.impairmentHint' | translate: { nbv: (selectedAsset()!.netBookValue | number: '1.2-2') } }}</p>
-              <form [formGroup]="impairmentForm" (ngSubmit)="recordImpairment()" class="fa-page__form">
-                <div class="fa-page__row">
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.impairmentAmount' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0.01" step="0.01" formControlName="impairmentAmount" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'common.description' | translate }}
-                    <input pInputText formControlName="description" />
-                  </label>
-                </div>
+              <form (ngSubmit)="recordImpairment()" class="fa-page__form">
+                <pf-dynamic-form [definition]="impairmentDefinition()" [form]="impairmentForm" />
                 <div class="fa-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="impairing()" [disabled]="impairmentForm.invalid" [label]="'fixedAssets.recordImpairment' | translate" severity="warn" />
+                  <p-button type="submit" [loading]="impairing()" [disabled]="!impairmentFormState.valid()" [label]="'fixedAssets.recordImpairment' | translate" severity="warn" />
                 </div>
               </form>
             </p-dialog>
@@ -364,20 +234,11 @@ function today(): string {
             </div>
             <p-dialog [header]="'fixedAssets.revalueAssetHeader' | translate: { code: selectedAsset()!.code }" [modal]="true" [(visible)]="revalueAssetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">{{ 'fixedAssets.revalueHint' | translate: { cost: (selectedAsset()!.acquisitionCost | number: '1.2-2') } }}</p>
-              <form [formGroup]="revalueForm" (ngSubmit)="revalueAsset()" class="fa-page__form">
-                <div class="fa-page__row">
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.adjustmentAmount' | translate }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" step="0.01" formControlName="adjustmentAmount" [placeholder]="'fixedAssets.adjustmentPlaceholder' | translate" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'common.description' | translate }}
-                    <input pInputText formControlName="description" />
-                  </label>
-                </div>
+              <form (ngSubmit)="revalueAsset()" class="fa-page__form">
+                <pf-dynamic-form [definition]="revalueDefinition()" [form]="revalueForm" />
                 <div class="fa-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="revaluing()" [disabled]="revalueForm.invalid" [label]="'fixedAssets.revalueAsset' | translate" severity="warn" />
+                  <p-button type="submit" [loading]="revaluing()" [disabled]="!revalueFormState.valid()" [label]="'fixedAssets.revalueAsset' | translate" severity="warn" />
                 </div>
               </form>
             </p-dialog>
@@ -389,62 +250,11 @@ function today(): string {
             </div>
             <p-dialog [header]="'fixedAssets.splitAssetHeader' | translate: { code: selectedAsset()!.code }" [modal]="true" [(visible)]="splitAssetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fa-page__subtitle">{{ 'fixedAssets.splitHint' | translate: { cost: (selectedAsset()!.acquisitionCost | number: '1.2-2') } }}</p>
-              <form [formGroup]="splitForm" (ngSubmit)="splitAsset()" class="fa-page__form">
-                <div class="fa-page__row">
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partCode' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="codeA" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partName' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="nameA" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partCost' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0.01" step="0.01" formControlName="costA" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partResidualValue' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0" step="0.01" formControlName="residualA" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partUsefulLife' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="1" step="1" formControlName="usefulLifeA" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partDepreciationStartDate' | translate: { part: 'A' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="startDateA" placeholder="YYYY-MM-DD" />
-                  </label>
-                </div>
-                <div class="fa-page__row">
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partCode' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="codeB" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partName' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="nameB" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partCost' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0.01" step="0.01" formControlName="costB" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partResidualValue' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0" step="0.01" formControlName="residualB" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partUsefulLife' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="1" step="1" formControlName="usefulLifeB" />
-                  </label>
-                  <label class="fa-page__field">
-                    {{ 'fixedAssets.partDepreciationStartDate' | translate: { part: 'B' } }} <span class="fa-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="startDateB" placeholder="YYYY-MM-DD" />
-                  </label>
-                </div>
+              <form (ngSubmit)="splitAsset()" class="fa-page__form">
+                <pf-dynamic-form [definition]="splitDefinition()" [form]="splitForm" />
                 <div class="fa-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="splitting()" [disabled]="splitForm.invalid" [label]="'fixedAssets.splitAsset' | translate" severity="warn" />
+                  <p-button type="submit" [loading]="splitting()" [disabled]="!splitFormState.valid()" [label]="'fixedAssets.splitAsset' | translate" severity="warn" />
                 </div>
               </form>
             </p-dialog>
@@ -491,7 +301,6 @@ export class FixedAssetListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly assets = signal<FixedAsset[]>([]);
@@ -527,74 +336,210 @@ export class FixedAssetListPage {
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
   protected readonly activeAssets = computed(() => this.assets().filter((a) => a.status === 'Active'));
 
-  protected readonly sellForm = this.formBuilder.nonNullable.group({
-    saleProceeds: [null as number | null, [Validators.required, Validators.min(0)]],
-    description: [''],
-  });
-
-  protected readonly impairmentForm = this.formBuilder.nonNullable.group({
-    impairmentAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    description: [''],
-  });
-
-  protected readonly revalueForm = this.formBuilder.nonNullable.group({
-    adjustmentAmount: [null as number | null, [Validators.required]],
-    description: [''],
-  });
-
-  protected readonly splitForm = this.formBuilder.nonNullable.group({
-    codeA: ['', Validators.required],
-    nameA: ['', Validators.required],
-    costA: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    residualA: [0 as number | null, [Validators.required, Validators.min(0)]],
-    usefulLifeA: [null as number | null, [Validators.required, Validators.min(1)]],
-    startDateA: [today(), Validators.required],
-    codeB: ['', Validators.required],
-    nameB: ['', Validators.required],
-    costB: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    residualB: [0 as number | null, [Validators.required, Validators.min(0)]],
-    usefulLifeB: [null as number | null, [Validators.required, Validators.min(1)]],
-    startDateB: [today(), Validators.required],
-  });
-
-  protected readonly mergeForm = this.formBuilder.nonNullable.group({
-    sourceAId: [null as string | null, Validators.required],
-    sourceBId: [null as string | null, Validators.required],
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    acquisitionDate: [today(), Validators.required],
-    residualValue: [0 as number | null, [Validators.required, Validators.min(0)]],
-    usefulLifeMonths: [null as number | null, [Validators.required, Validators.min(1)]],
-    depreciationStartDate: [today(), Validators.required],
-  });
-
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    serialNumber: [''],
-    assetCategoryId: [null as string | null],
-    assetClassId: [null as string | null],
-    assetAccountId: [null as string | null, Validators.required],
-    accumulatedDepreciationAccountId: [null as string | null, Validators.required],
-    depreciationExpenseAccountId: [null as string | null, Validators.required],
-    acquisitionDate: [today(), Validators.required],
-    acquisitionCost: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    residualValue: [null as number | null, [Validators.required, Validators.min(0)]],
-    usefulLifeMonths: [null as number | null, [Validators.required, Validators.min(1)]],
-    depreciationMethod: ['StraightLine' as DepreciationMethod, Validators.required],
-    totalExpectedUnits: [null as number | null],
-    depreciationStartDate: [today(), Validators.required],
-  });
-
+  protected readonly postingAccountOptions = computed<readonly FieldOption[]>(() => this.postingAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly activeAssetOptions = computed<readonly FieldOption[]>(() => this.activeAssets().map((a) => ({ id: a.id, label: this.assetLabel(a) })));
+  protected readonly assetCategoryOptions = computed<readonly FieldOption[]>(() => this.assetCategories().map((c) => ({ id: c.id, label: c.code })));
+  protected readonly assetClassFieldOptions = computed<readonly FieldOption[]>(() => this.assetClassOptions().map((c) => ({ id: c.id, label: c.code })));
   protected readonly methodOptions = computed(() => {
     this.translate.currentLang();
     return DEPRECIATION_METHOD_OPTIONS.map((o) => ({ value: o.value, label: this.translate.instant(`fixedAssets.method.${o.value}`) as string }));
   });
+  protected readonly methodFieldOptions = computed<readonly FieldOption[]>(() => this.methodOptions().map((o) => ({ id: o.value, label: o.label })));
+
+  private static readonly SELL_FIELDS: readonly FieldDefinition[] = [
+    { key: 'saleProceeds', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'description', fieldType: 'text' },
+  ];
+
+  protected readonly sellForm = buildFormGroup({ id: 'fixed-asset-sell', fields: FixedAssetListPage.SELL_FIELDS });
+  protected readonly sellFormState = trackFormInstanceState(this.sellForm);
+
+  protected readonly sellDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'fixed-asset-sell',
+      fields: [
+        { ...FixedAssetListPage.SELL_FIELDS[0], label: this.translate.instant('fixedAssets.saleProceeds'), props: { min: 0, step: 0.01 } },
+        { ...FixedAssetListPage.SELL_FIELDS[1], label: this.translate.instant('common.description') },
+      ],
+    };
+  });
+
+  private static readonly IMPAIRMENT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'impairmentAmount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'description', fieldType: 'text' },
+  ];
+
+  protected readonly impairmentForm = buildFormGroup({ id: 'fixed-asset-impairment', fields: FixedAssetListPage.IMPAIRMENT_FIELDS });
+  protected readonly impairmentFormState = trackFormInstanceState(this.impairmentForm);
+
+  protected readonly impairmentDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'fixed-asset-impairment',
+      fields: [
+        { ...FixedAssetListPage.IMPAIRMENT_FIELDS[0], label: this.translate.instant('fixedAssets.impairmentAmount'), props: { min: 0.01, step: 0.01 } },
+        { ...FixedAssetListPage.IMPAIRMENT_FIELDS[1], label: this.translate.instant('common.description') },
+      ],
+    };
+  });
+
+  private static readonly REVALUE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'adjustmentAmount', fieldType: 'number', required: true },
+    { key: 'description', fieldType: 'text' },
+  ];
+
+  protected readonly revalueForm = buildFormGroup({ id: 'fixed-asset-revalue', fields: FixedAssetListPage.REVALUE_FIELDS });
+  protected readonly revalueFormState = trackFormInstanceState(this.revalueForm);
+
+  protected readonly revalueDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'fixed-asset-revalue',
+      fields: [
+        { ...FixedAssetListPage.REVALUE_FIELDS[0], label: this.translate.instant('fixedAssets.adjustmentAmount'), props: { step: 0.01, placeholder: this.translate.instant('fixedAssets.adjustmentPlaceholder') } },
+        { ...FixedAssetListPage.REVALUE_FIELDS[1], label: this.translate.instant('common.description') },
+      ],
+    };
+  });
+
+  private static readonly SPLIT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'codeA', fieldType: 'text', required: true },
+    { key: 'nameA', fieldType: 'text', required: true },
+    { key: 'costA', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'residualA', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'usefulLifeA', fieldType: 'number', required: true, validators: [Validators.min(1)] },
+    { key: 'startDateA', fieldType: 'date', required: true },
+    { key: 'codeB', fieldType: 'text', required: true },
+    { key: 'nameB', fieldType: 'text', required: true },
+    { key: 'costB', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'residualB', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'usefulLifeB', fieldType: 'number', required: true, validators: [Validators.min(1)] },
+    { key: 'startDateB', fieldType: 'date', required: true },
+  ];
+
+  protected readonly splitForm = buildFormGroup({ id: 'fixed-asset-split', fields: FixedAssetListPage.SPLIT_FIELDS }, { residualA: 0, startDateA: today(), residualB: 0, startDateB: today() });
+  protected readonly splitFormState = trackFormInstanceState(this.splitForm);
+
+  protected readonly splitDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'fixed-asset-split',
+      fields: [
+        { ...FixedAssetListPage.SPLIT_FIELDS[0], label: this.translate.instant('fixedAssets.partCode', { part: 'A' }) },
+        { ...FixedAssetListPage.SPLIT_FIELDS[1], label: this.translate.instant('fixedAssets.partName', { part: 'A' }) },
+        { ...FixedAssetListPage.SPLIT_FIELDS[2], label: this.translate.instant('fixedAssets.partCost', { part: 'A' }), props: { min: 0.01, step: 0.01 } },
+        { ...FixedAssetListPage.SPLIT_FIELDS[3], label: this.translate.instant('fixedAssets.partResidualValue', { part: 'A' }), props: { min: 0, step: 0.01 } },
+        { ...FixedAssetListPage.SPLIT_FIELDS[4], label: this.translate.instant('fixedAssets.partUsefulLife', { part: 'A' }), props: { min: 1, step: 1 } },
+        { ...FixedAssetListPage.SPLIT_FIELDS[5], label: this.translate.instant('fixedAssets.partDepreciationStartDate', { part: 'A' }) },
+        { ...FixedAssetListPage.SPLIT_FIELDS[6], label: this.translate.instant('fixedAssets.partCode', { part: 'B' }) },
+        { ...FixedAssetListPage.SPLIT_FIELDS[7], label: this.translate.instant('fixedAssets.partName', { part: 'B' }) },
+        { ...FixedAssetListPage.SPLIT_FIELDS[8], label: this.translate.instant('fixedAssets.partCost', { part: 'B' }), props: { min: 0.01, step: 0.01 } },
+        { ...FixedAssetListPage.SPLIT_FIELDS[9], label: this.translate.instant('fixedAssets.partResidualValue', { part: 'B' }), props: { min: 0, step: 0.01 } },
+        { ...FixedAssetListPage.SPLIT_FIELDS[10], label: this.translate.instant('fixedAssets.partUsefulLife', { part: 'B' }), props: { min: 1, step: 1 } },
+        { ...FixedAssetListPage.SPLIT_FIELDS[11], label: this.translate.instant('fixedAssets.partDepreciationStartDate', { part: 'B' }) },
+      ],
+    };
+  });
+
+  private static readonly MERGE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'sourceAId', fieldType: 'select', required: true },
+    { key: 'sourceBId', fieldType: 'select', required: true },
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'acquisitionDate', fieldType: 'date', required: true },
+    { key: 'residualValue', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'usefulLifeMonths', fieldType: 'number', required: true, validators: [Validators.min(1)] },
+    { key: 'depreciationStartDate', fieldType: 'date', required: true },
+  ];
+
+  protected readonly mergeForm = buildFormGroup({ id: 'fixed-asset-merge', fields: FixedAssetListPage.MERGE_FIELDS }, { residualValue: 0, acquisitionDate: today(), depreciationStartDate: today() });
+  protected readonly mergeFormState = trackFormInstanceState(this.mergeForm);
+
+  protected readonly mergeDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'fixed-asset-merge',
+      fields: [
+        { ...FixedAssetListPage.MERGE_FIELDS[0], label: this.translate.instant('fixedAssets.sourceAssetA'), props: { options: this.activeAssetOptions(), placeholder: this.translate.instant('fixedAssets.selectAsset') } },
+        { ...FixedAssetListPage.MERGE_FIELDS[1], label: this.translate.instant('fixedAssets.sourceAssetB'), props: { options: this.activeAssetOptions(), placeholder: this.translate.instant('fixedAssets.selectAsset') } },
+        { ...FixedAssetListPage.MERGE_FIELDS[2], label: this.translate.instant('fixedAssets.mergedAssetCode') },
+        { ...FixedAssetListPage.MERGE_FIELDS[3], label: this.translate.instant('fixedAssets.mergedAssetName') },
+        { ...FixedAssetListPage.MERGE_FIELDS[4], label: this.translate.instant('fixedAssets.acquisitionDate') },
+        { ...FixedAssetListPage.MERGE_FIELDS[5], label: this.translate.instant('fixedAssets.residualValue'), props: { min: 0, step: 0.01 } },
+        { ...FixedAssetListPage.MERGE_FIELDS[6], label: this.translate.instant('fixedAssets.usefulLifeMonths'), props: { min: 1, step: 1 } },
+        { ...FixedAssetListPage.MERGE_FIELDS[7], label: this.translate.instant('fixedAssets.depreciationStartDate') },
+      ],
+    };
+  });
+
+  private static readonly CREATE_BASE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'serialNumber', fieldType: 'text' },
+    { key: 'assetCategoryId', fieldType: 'select' },
+    { key: 'assetClassId', fieldType: 'select' },
+    { key: 'assetAccountId', fieldType: 'select', required: true },
+    { key: 'accumulatedDepreciationAccountId', fieldType: 'select', required: true },
+    { key: 'depreciationExpenseAccountId', fieldType: 'select', required: true },
+    { key: 'acquisitionDate', fieldType: 'date', required: true },
+    { key: 'acquisitionCost', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'residualValue', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'usefulLifeMonths', fieldType: 'number', required: true, validators: [Validators.min(1)] },
+    { key: 'depreciationMethod', fieldType: 'select', required: true },
+    { key: 'depreciationStartDate', fieldType: 'date', required: true },
+  ];
+  private static readonly TOTAL_EXPECTED_UNITS_FIELD: FieldDefinition = { key: 'totalExpectedUnits', fieldType: 'number' };
+
+  protected readonly createForm = buildFormGroup(
+    { id: 'fixed-asset-create', fields: [...FixedAssetListPage.CREATE_BASE_FIELDS, FixedAssetListPage.TOTAL_EXPECTED_UNITS_FIELD] },
+    { depreciationMethod: 'StraightLine' as DepreciationMethod, acquisitionDate: today(), depreciationStartDate: today() },
+  );
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+
+  /** Mirrors the form control since FormControl.value isn't itself a signal -- the engine's own pattern for value-dependent rendering. */
+  protected readonly createDepreciationMethod = signal<DepreciationMethod>('StraightLine');
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'FA1' } },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[1], label: this.translate.instant('common.name') },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[2], label: this.translate.instant('fixedAssets.serialNumber') },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[3], label: this.translate.instant('fixedAssets.assetCategory'), props: { options: this.assetCategoryOptions(), showClear: true, placeholder: this.translate.instant('fixedAssets.none') } },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[4], label: this.translate.instant('fixedAssets.assetClass'), props: { options: this.assetClassFieldOptions(), showClear: true, placeholder: this.translate.instant('fixedAssets.none') } },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[5], label: this.translate.instant('fixedAssets.assetAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('fixedAssets.selectAccount') } },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[6], label: this.translate.instant('fixedAssets.accumulatedDepreciationAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('fixedAssets.selectAccount') } },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[7], label: this.translate.instant('fixedAssets.depreciationExpenseAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('fixedAssets.selectAccount') } },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[8], label: this.translate.instant('fixedAssets.acquisitionDate') },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[9], label: this.translate.instant('fixedAssets.acquisitionCost'), props: { min: 0.01, step: 0.01 } },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[10], label: this.translate.instant('fixedAssets.residualValue'), props: { min: 0, step: 0.01 } },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[11], label: this.translate.instant('fixedAssets.usefulLifeMonths'), props: { min: 1, step: 1 } },
+      { ...FixedAssetListPage.CREATE_BASE_FIELDS[12], label: this.translate.instant('fixedAssets.depreciationMethod'), props: { options: this.methodFieldOptions() } },
+    ];
+
+    if (this.createDepreciationMethod() === 'UnitsOfProduction') {
+      fields.push({
+        ...FixedAssetListPage.TOTAL_EXPECTED_UNITS_FIELD,
+        required: true,
+        label: this.translate.instant('fixedAssets.expectedTotalUnits'),
+        props: { min: 0.0001, step: 0.0001 },
+      });
+    }
+
+    fields.push({ ...FixedAssetListPage.CREATE_BASE_FIELDS[13], label: this.translate.instant('fixedAssets.depreciationStartDate') });
+
+    return { id: 'fixed-asset-create', fields };
+  });
+
   protected readonly unitsTarget = signal<FixedAsset | null>(null);
   protected readonly unitsValue = signal('');
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
+    this.createForm.controls['depreciationMethod'].valueChanges.subscribe((method) => this.createDepreciationMethod.set(method as DepreciationMethod));
+    this.createForm.controls['assetCategoryId'].valueChanges.subscribe(() => this.onAssetCategoryChanged());
     this.loadAssets();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
     this.costCenterService.list().subscribe((costCenters) => this.costCenters.set(costCenters));
@@ -614,14 +559,14 @@ export class FixedAssetListPage {
 
   /** A class from a different category than the one just picked would be silently wrong -- clear it. */
   protected onAssetCategoryChanged(): void {
-    const categoryId = this.createForm.controls.assetCategoryId.value;
+    const categoryId = this.createForm.controls['assetCategoryId'].value;
     this.selectedCreateCategoryId.set(categoryId);
 
-    const currentClassId = this.createForm.controls.assetClassId.value;
+    const currentClassId = this.createForm.controls['assetClassId'].value;
     const currentClass = currentClassId ? this.assetClasses().find((c) => c.id === currentClassId) : null;
 
     if (currentClass && currentClass.assetCategoryId !== categoryId) {
-      this.createForm.controls.assetClassId.setValue(null);
+      this.createForm.controls['assetClassId'].setValue(null);
     }
   }
 
