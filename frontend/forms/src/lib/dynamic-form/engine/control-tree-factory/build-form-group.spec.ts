@@ -1,3 +1,4 @@
+import { Validators } from '@angular/forms';
 import type { FormDefinition } from '../../../contracts/configuration';
 import { buildFormGroup } from './build-form-group';
 
@@ -25,5 +26,36 @@ describe('buildFormGroup', () => {
 
     form.get('name')?.setValue('Bob');
     expect(form.get('name')?.valid).toBe(true);
+  });
+
+  it('applies extra sync validators from the field definition alongside required', () => {
+    const withEmail: FormDefinition = {
+      id: 'contact-form',
+      fields: [{ key: 'email', fieldType: 'text', required: true, validators: [Validators.email] }],
+    };
+
+    const form = buildFormGroup(withEmail, { email: 'not-an-email' });
+
+    expect(form.get('email')?.hasError('email')).toBe(true);
+
+    form.get('email')?.setValue('real@example.com');
+    expect(form.get('email')?.valid).toBe(true);
+  });
+
+  it('applies cross-field group validators from the form definition', () => {
+    const matchingFields: FormDefinition = {
+      id: 'password-form',
+      fields: [
+        { key: 'password', fieldType: 'text' },
+        { key: 'confirm', fieldType: 'text' },
+      ],
+      groupValidators: [(group) => (group.get('password')?.value === group.get('confirm')?.value ? null : { mismatch: true })],
+    };
+
+    const form = buildFormGroup(matchingFields, { password: 'a', confirm: 'b' });
+    expect(form.hasError('mismatch')).toBe(true);
+
+    form.get('confirm')?.setValue('a');
+    expect(form.hasError('mismatch')).toBe(false);
   });
 });

@@ -1,3 +1,5 @@
+import type { AsyncValidatorFn, ValidatorFn } from '@angular/forms';
+
 /**
  * One field's configuration inside a `FormDefinition`. `fieldType` is a registry lookup key
  * ('text', 'autocomplete', ...), not the component itself -- the engine resolves it through
@@ -13,4 +15,9 @@ export interface FieldDefinition {
   readonly colSpan?: number;
   /** Extra inputs passed straight through to the resolved field component (e.g. autocomplete-field's `source`). */
   readonly props?: Readonly<Record<string, unknown>>;
+  /** Extra sync validators beyond `required` -- `required` is always applied as `Validators.required`, don't repeat it here. */
+  readonly validators?: readonly ValidatorFn[];
+  readonly asyncValidators?: readonly AsyncValidatorFn[];
+  /** Overrides the default error text for a specific validator key (e.g. `{ email: 'Enter a real email address.' }`). See `resolveFieldErrorMessage`. */
+  readonly errorMessages?: Readonly<Record<string, string>>;
 }
