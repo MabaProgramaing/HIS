@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +14,7 @@ import { OvertimeService } from './overtime.service';
 @Component({
   selector: 'his-hr-overtime-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -27,49 +28,10 @@ import { OvertimeService } from './overtime.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'overtime.form.newTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="overtime-employee">
-                {{ 'overtime.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="overtime-employee"
-                  formControlName="employeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'overtime.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <label class="master-data-page__field" for="overtime-requested-by">
-                {{ 'overtime.form.requestedBy' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="overtime-requested-by"
-                  formControlName="requestedByEmployeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'overtime.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <label class="master-data-page__field" for="overtime-type">
-                {{ 'common.type' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="overtime-type"
-                  formControlName="type"
-                  [options]="types()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'overtime.form.overtimeDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="overtimeDate" [required]="true" />
-              <gl-input [label]="'overtime.form.requestedHours' | translate" type="number" formControlName="requestedHours" [required]="true" />
-              <gl-input [label]="'overtime.form.reason' | translate" formControlName="reason" />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'overtime.form.createButton' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'overtime.form.createButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -133,7 +95,6 @@ export class OvertimePage {
   private readonly employeeService = inject(EmployeeService);
   private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -141,7 +102,9 @@ export class OvertimePage {
     this.translate.currentLang();
     return OVERTIME_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`overtime.types.${t.translationKey}`) }));
   });
+  protected readonly typeFieldOptions = computed<readonly FieldOption[]>(() => this.types().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly requests = signal<OvertimeRequest[]>([]);
   protected readonly creating = signal(false);
   protected readonly expandedId = signal<string | null>(null);
@@ -150,16 +113,35 @@ export class OvertimePage {
 
   protected commentsInput = '';
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    requestedByEmployeeId: [null as string | null, Validators.required],
-    type: [1, Validators.required],
-    overtimeDate: ['', Validators.required],
-    requestedHours: [1, Validators.required],
-    reason: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'requestedByEmployeeId', fieldType: 'select', required: true },
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'overtimeDate', fieldType: 'date', required: true },
+    { key: 'requestedHours', fieldType: 'number', required: true },
+    { key: 'reason', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'overtime', fields: OvertimePage.FIELDS }, { type: '1', requestedHours: 1 });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'overtime',
+      fields: [
+        { ...OvertimePage.FIELDS[0], label: this.translate.instant('overtime.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('overtime.selectEmployee') } },
+        { ...OvertimePage.FIELDS[1], label: this.translate.instant('overtime.form.requestedBy'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('overtime.selectEmployee') } },
+        { ...OvertimePage.FIELDS[2], label: this.translate.instant('common.type'), props: { options: this.typeFieldOptions() } },
+        { ...OvertimePage.FIELDS[3], label: this.translate.instant('overtime.form.overtimeDate') },
+        { ...OvertimePage.FIELDS[4], label: this.translate.instant('overtime.form.requestedHours') },
+        { ...OvertimePage.FIELDS[5], label: this.translate.instant('overtime.form.reason') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.essService.getProfile().subscribe({
       next: (me) => {
@@ -202,7 +184,7 @@ export class OvertimePage {
         {
           employeeId: value.employeeId,
           requestedByEmployeeId: value.requestedByEmployeeId,
-          type: value.type,
+          type: Number(value.type),
           overtimeDate: value.overtimeDate,
           requestedHours: value.requestedHours,
           reason: value.reason,
@@ -213,7 +195,7 @@ export class OvertimePage {
         next: () => {
           this.toastService.success(this.translate.instant('overtime.toast.created'));
           this.creating.set(false);
-          this.form.reset({ type: 1, requestedHours: 1 });
+          this.form.reset({ type: '1', requestedHours: 1 });
           this.loadRequests();
         },
         error: () => {
