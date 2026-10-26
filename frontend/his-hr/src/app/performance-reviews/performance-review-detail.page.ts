@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -11,7 +13,7 @@ import { PerformanceReviewService } from './performance-reviews.service';
 @Component({
   selector: 'his-hr-performance-review-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -59,18 +61,10 @@ import { PerformanceReviewService } from './performance-reviews.service';
           @if (r.status === 'InProgress') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'performanceReviews.detail.sectionRecordScores' | translate }}</div>
-              <form [formGroup]="scoresForm" (ngSubmit)="saveScores(r)" class="master-data-page__form">
-                <div class="contract-form__row">
-                  <gl-input [label]="'performanceReviews.ratings.goalsScoreLabel' | translate" type="number" formControlName="goalsScore" [required]="true" />
-                  <gl-input [label]="'performanceReviews.ratings.competenciesScoreLabel' | translate" type="number" formControlName="competenciesScore" [required]="true" />
-                </div>
-                <div class="contract-form__row">
-                  <gl-input [label]="'performanceReviews.ratings.behaviorScoreLabel' | translate" type="number" formControlName="behaviorScore" [required]="true" />
-                  <gl-input [label]="'performanceReviews.ratings.attendanceScoreLabel' | translate" type="number" formControlName="attendanceScore" [required]="true" />
-                </div>
-                <gl-input [label]="'performanceReviews.ratings.managerComments' | translate" formControlName="managerComments" [placeholder]="'performanceReviews.optionalPlaceholder' | translate" />
+              <form (ngSubmit)="saveScores(r)" class="master-data-page__form">
+                <pf-dynamic-form [definition]="scoresDefinition()" [form]="scoresForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="savingScores()" [disabled]="scoresForm.invalid" (pressed)="saveScores(r)">{{ 'performanceReviews.detail.saveScores' | translate }}</gl-button>
+                  <gl-button [loading]="savingScores()" [disabled]="!scoresFormState.valid()" (pressed)="saveScores(r)">{{ 'performanceReviews.detail.saveScores' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -145,7 +139,6 @@ export class PerformanceReviewDetailPage {
   private readonly reviewService = inject(PerformanceReviewService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly review = signal<PerformanceReview | null>(null);
@@ -172,17 +165,35 @@ export class PerformanceReviewDetailPage {
 
   protected employeeCommentsInput = '';
 
-  protected readonly scoresForm = this.formBuilder.nonNullable.group({
-    goalsScore: [0, Validators.required],
-    competenciesScore: [0, Validators.required],
-    behaviorScore: [0, Validators.required],
-    attendanceScore: [0, Validators.required],
-    managerComments: [''],
+  private static readonly SCORES_FIELDS: readonly FieldDefinition[] = [
+    { key: 'goalsScore', fieldType: 'number', required: true },
+    { key: 'competenciesScore', fieldType: 'number', required: true },
+    { key: 'behaviorScore', fieldType: 'number', required: true },
+    { key: 'attendanceScore', fieldType: 'number', required: true },
+    { key: 'managerComments', fieldType: 'text' },
+  ];
+
+  protected readonly scoresForm = buildFormGroup({ id: 'review-scores', fields: PerformanceReviewDetailPage.SCORES_FIELDS });
+  protected readonly scoresFormState = trackFormInstanceState(this.scoresForm);
+
+  protected readonly scoresDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'review-scores',
+      fields: [
+        { ...PerformanceReviewDetailPage.SCORES_FIELDS[0], label: this.translate.instant('performanceReviews.ratings.goalsScoreLabel') },
+        { ...PerformanceReviewDetailPage.SCORES_FIELDS[1], label: this.translate.instant('performanceReviews.ratings.competenciesScoreLabel') },
+        { ...PerformanceReviewDetailPage.SCORES_FIELDS[2], label: this.translate.instant('performanceReviews.ratings.behaviorScoreLabel') },
+        { ...PerformanceReviewDetailPage.SCORES_FIELDS[3], label: this.translate.instant('performanceReviews.ratings.attendanceScoreLabel') },
+        { ...PerformanceReviewDetailPage.SCORES_FIELDS[4], label: this.translate.instant('performanceReviews.ratings.managerComments'), props: { placeholder: this.translate.instant('performanceReviews.optionalPlaceholder') } },
+      ],
+    };
   });
 
   private reviewId!: string;
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
 
