@@ -101,13 +101,13 @@ public class OutcomeMeasureTests : IDisposable
     }
 
     [Fact]
-    public async Task Fim_IsOffUntilSwitchedOn_TheOthersAreOn()
+    public async Task LicensedInstruments_AreOffUntilSwitchedOn_TheOthersAreOn()
     {
         var instruments = (await new ListOutcomeInstrumentsQueryHandler(_fixture.DbContext)
             .Handle(new ListOutcomeInstrumentsQuery(), CancellationToken.None)).Value;
 
         Assert.Equal(
-            [("FIM", false), ("BERG", true), ("BARTHEL", true), ("TUG", true)],
+            [("FIM", false), ("BERG", true), ("BARTHEL", true), ("TUG", true), ("MMSE", false), ("MAS", true)],
             instruments.Select(i => (i.Definition.Code, i.IsActive)));
 
         var refused = await Record("FIM", OutcomeTimepoint.Admission, Answers(OutcomeInstruments.FimInstrument, 3));

@@ -12,8 +12,10 @@
 
 .psd__views {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  // Columns in proportion to the drawings (anterior, posterior, lateral) so all three share one height.
+  grid-template-columns: 190fr 186fr 62fr;
   gap: 12px;
+  max-width: 720px;
 
   @media (max-width: 640px) {
     grid-template-columns: 1fr;
