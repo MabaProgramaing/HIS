@@ -94,8 +94,6 @@ public static class OutcomeInstruments
     public const string Berg = "BERG";
     public const string Barthel = "BARTHEL";
     public const string Tug = "TUG";
-    public const string Mmse = "MMSE";
-    public const string ModifiedAshworth = "MAS";
 
     private static readonly OutcomeOption[] FimLevels =
     [
@@ -124,12 +122,6 @@ public static class OutcomeInstruments
         new($"B{number:00}", $"{number}. {en}", $"{number}. {ar}", BergLevels, null, hintEn, hintAr);
 
     private static OutcomeItem BarthelItem(string code, string en, string ar, params OutcomeOption[] options) => new(code, en, ar, options);
-
-    /// <summary>An MMSE item scored 0 to <paramref name="max"/>: one point per correct answer, as the form scores it.</summary>
-    private static OutcomeItem MmseItem(string code, string en, string ar, int max, string hintEn, string hintAr) =>
-        new(code, $"{en} (/{max})", $"{ar} (/{max})",
-            [.. Enumerable.Range(0, max + 1).Select(points => new OutcomeOption(points, $"{points} / {max}", $"{points} / {max}"))],
-            null, hintEn, hintAr);
 
     public static readonly OutcomeInstrument FimInstrument = new(
         Fim, 1, "Functional Independence Measure (FIM™)", "مقياس الاستقلال الوظيفي (FIM™)", "FIM", OutcomeInstrumentKind.Scored, 18, 126,
@@ -311,115 +303,7 @@ public static class OutcomeInstruments
             new("OTHER", "Other device", "أداة أخرى"),
         ]));
 
-    public static readonly OutcomeInstrument MmseInstrument = new(
-        Mmse, 1, "Mini Mental State Examination (MMSE)", "الفحص المصغّر للحالة العقلية (MMSE)", "MMSE", OutcomeInstrumentKind.Scored, 0, 30,
-        HigherIsBetter: true, RequiresLicence: true,
-        "A cognitive screening tool. Score each task as written; the total is out of 30.",
-        "أداة فحص للوظائف المعرفية. قيّم كل مهمة كما هو مكتوب؛ المجموع من 30.",
-        [
-            new("ORIENTATION", "Orientation", "التوجّه",
-            [
-                MmseItem("ORIENT-TIME", "Year, month, day, date, season", "السنة، الشهر، اليوم، التاريخ، الفصل", 5,
-                    "Year, month, day, date, season", "السنة، الشهر، اليوم، التاريخ، الفصل"),
-                MmseItem("ORIENT-PLACE", "Country, county, town, hospital, ward (clinic)", "الدولة، المقاطعة، المدينة، المستشفى، القسم (العيادة)", 5,
-                    "Country, county, town, hospital, ward (clinic)", "الدولة، المقاطعة، المدينة، المستشفى، القسم (العيادة)"),
-            ]),
-            new("REGISTRATION", "Registration", "التسجيل",
-            [
-                MmseItem("REGISTRATION", "Repeat three objects", "تكرار ثلاثة أشياء", 3,
-                    "Examiner names three objects (for example, apple, pen, and table). Patient asked to repeat objects, one point for each.",
-                    "يسمّي الفاحص ثلاثة أشياء (مثلاً: تفاحة، قلم، طاولة). يُطلب من المريض تكرارها، نقطة لكل منها."),
-            ]),
-            new("ATTENTION", "Attention", "الانتباه",
-            [
-                MmseItem("ATTENTION", "Serial sevens or WORLD backwards", "طرح 7 المتتالي أو تهجئة WORLD بالعكس", 5,
-                    "Subtract 7 from 100 then repeat from result, stop after five subtractions. (Answers: 93, 86, 79, 72, 65) "
-                        + "Alternatively if patient errs on subtraction get them to spell world backwards: D L R O W. Score best performance on either task.",
-                    "اطرح 7 من 100 ثم كرّر الطرح من الناتج، وتوقف بعد خمس عمليات طرح. (الإجابات: 93، 86، 79، 72، 65) "
-                        + "وإذا أخطأ المريض في الطرح فاطلب منه تهجئة كلمة WORLD بالعكس: D L R O W. تُحتسب أفضل نتيجة في أيٍّ من المهمتين."),
-            ]),
-            new("RECALL", "Recall", "الاستدعاء",
-            [
-                MmseItem("RECALL", "Recall the three objects", "استدعاء الأشياء الثلاثة", 3,
-                    "Ask for the names of the objects learned earlier.", "اطلب منه ذكر أسماء الأشياء التي حفظها سابقاً."),
-            ]),
-            new("LANGUAGE", "Language", "اللغة",
-            [
-                MmseItem("NAMING", "Name a pencil and a watch", "تسمية قلم رصاص وساعة", 2,
-                    "Name a pencil and a watch.", "تسمية قلم رصاص وساعة."),
-                MmseItem("REPETITION", "Repeat: 'No ifs, and, or buts.'", "تكرار: 'No ifs, and, or buts.'", 1,
-                    "Repeat: 'No ifs, and, or buts.'", "تكرار العبارة: 'No ifs, and, or buts.'"),
-                MmseItem("COMMAND", "Three stage command", "أمر من ثلاث مراحل", 3,
-                    "Give a three stage command. Score one for each stage (for example, 'Take this piece of paper in your right hand, fold it in half and place it on the table.')",
-                    "أعطِ أمراً من ثلاث مراحل، ونقطة لكل مرحلة (مثلاً: 'خذ هذه الورقة بيدك اليمنى، اطوِها من المنتصف وضعها على الطاولة.')"),
-                MmseItem("READING", "Read and obey: 'Close your eyes.'", "القراءة والتنفيذ: 'أغمض عينيك.'", 1,
-                    "Ask patient to read and obey a written command on a piece of paper stating: 'Close your eyes.'",
-                    "اطلب من المريض قراءة أمر مكتوب على ورقة وتنفيذه: 'أغمض عينيك.'"),
-                MmseItem("WRITING", "Write a sentence", "كتابة جملة", 1,
-                    "Ask patient to write a sentence. Score correct if it has a subject and a verb.",
-                    "اطلب من المريض كتابة جملة. تُحتسب صحيحة إذا احتوت على فاعل وفعل."),
-            ]),
-            new("COPYING", "Copying", "النسخ",
-            [
-                MmseItem("COPYING", "Copy intersecting pentagons", "نسخ خماسيين متقاطعين", 1,
-                    "Ask patient to copy intersecting pentagons. Score as correct if they overlap and each has five sides.",
-                    "اطلب من المريض نسخ شكلين خماسيين متقاطعين. تُحتسب صحيحة إذا تداخلا وكان لكل منهما خمسة أضلاع."),
-            ]),
-        ],
-        [],
-        [
-            new("SEVERE-COGNITIVE", 0, 10, "≤9", "Severe cognitive impairment", "ضعف معرفي شديد", OutcomeBandTone.Danger),
-            new("MODERATE-COGNITIVE", 10, 18, "10–17", "Moderate cognitive impairment", "ضعف معرفي متوسط", OutcomeBandTone.Danger),
-            new("MILD-COGNITIVE", 18, 24, "18–23", "Mild cognitive impairment", "ضعف معرفي خفيف", OutcomeBandTone.Caution),
-            new("NORMAL-COGNITION", 24, null, "24–30", "Normal cognition", "إدراك طبيعي", OutcomeBandTone.Good),
-        ],
-        Notice: "The Mini-Mental State Examination is copyrighted (Folstein et al.; published by PAR, Inc.). Confirm the hospital's licence before use.");
-
-    /// <summary>
-    /// Muscle tone graded 0, 1, 1+, 2, 3, 4. "1+" is stored as 1.5, the usual numeric coding, and named "1+" by its band;
-    /// the grade is the result and its description is the interpretation. The muscle tested is written in the notes.
-    /// </summary>
-    public static readonly OutcomeInstrument ModifiedAshworthInstrument = new(
-        ModifiedAshworth, 1, "Modified Ashworth Scale (MAS)", "مقياس أشوورث المعدّل (MAS)", "MAS", OutcomeInstrumentKind.Scored, 0, 4,
-        HigherIsBetter: false, RequiresLicence: false,
-        "Grade the resistance to passive movement of one muscle group; write the muscle tested in the notes.",
-        "قيّم مقاومة الحركة السلبية لمجموعة عضلية واحدة، واكتب العضلة المختبرة في الملاحظات.",
-        [
-            new("TONE", "Muscle tone", "توتر العضلات",
-            [
-                new("GRADE", "Score", "الدرجة",
-                [
-                    new(0m, "0 — No increase in muscle tone", "0 — لا زيادة في توتر العضلات"),
-                    new(1m, "1 — Slight increase in tone, catch and release or minimal resistance at end of range",
-                        "1 — زيادة طفيفة في التوتر، إمساك ثم ارتخاء أو مقاومة بسيطة في نهاية المدى"),
-                    new(1.5m, "1+ — Slight increase in tone, catch followed by minimal resistance through less than half of ROM",
-                        "1+ — زيادة طفيفة في التوتر، إمساك تتبعه مقاومة بسيطة خلال أقل من نصف مدى الحركة"),
-                    new(2m, "2 — More marked increase in tone through most of ROM, but easily moved",
-                        "2 — زيادة أوضح في التوتر خلال معظم مدى الحركة، لكن يتحرك بسهولة"),
-                    new(3m, "3 — Considerable increase in tone, passive movement is difficult",
-                        "3 — زيادة كبيرة في التوتر، والحركة السلبية صعبة"),
-                    new(4m, "4 — Affected part is rigid in flexion or extension",
-                        "4 — الجزء المصاب متيبّس في الثني أو البسط"),
-                ]),
-            ]),
-        ],
-        [],
-        [
-            new("MAS-0", 0, 1, "0", "No increase in muscle tone", "لا زيادة في توتر العضلات", OutcomeBandTone.Good),
-            new("MAS-1", 1, 1.5m, "1", "Slight increase in tone, catch and release or minimal resistance at end of range",
-                "زيادة طفيفة في التوتر، إمساك ثم ارتخاء أو مقاومة بسيطة في نهاية المدى", OutcomeBandTone.Caution),
-            new("MAS-1PLUS", 1.5m, 2, "1+", "Slight increase in tone, catch followed by minimal resistance through less than half of ROM",
-                "زيادة طفيفة في التوتر، إمساك تتبعه مقاومة بسيطة خلال أقل من نصف مدى الحركة", OutcomeBandTone.Caution),
-            new("MAS-2", 2, 3, "2", "More marked increase in tone through most of ROM, but easily moved",
-                "زيادة أوضح في التوتر خلال معظم مدى الحركة، لكن يتحرك بسهولة", OutcomeBandTone.Caution),
-            new("MAS-3", 3, 4, "3", "Considerable increase in tone, passive movement is difficult",
-                "زيادة كبيرة في التوتر، والحركة السلبية صعبة", OutcomeBandTone.Danger),
-            new("MAS-4", 4, null, "4", "Affected part is rigid in flexion or extension",
-                "الجزء المصاب متيبّس في الثني أو البسط", OutcomeBandTone.Danger),
-        ]);
-
-    public static IReadOnlyList<OutcomeInstrument> All { get; } =
-        [FimInstrument, BergInstrument, BarthelInstrument, TugInstrument, MmseInstrument, ModifiedAshworthInstrument];
+    public static IReadOnlyList<OutcomeInstrument> All { get; } = [FimInstrument, BergInstrument, BarthelInstrument, TugInstrument];
 
     public static OutcomeInstrument? Find(string code) => All.FirstOrDefault(i => string.Equals(i.Code, code, StringComparison.OrdinalIgnoreCase));
 

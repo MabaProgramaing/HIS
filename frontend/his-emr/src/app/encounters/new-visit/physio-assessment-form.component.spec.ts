@@ -130,10 +130,8 @@ describe('toAssessmentRequest', () => {
 });
 
 describe('vasLevel', () => {
-  it('names the level of the nearest mark on the source VAS line', () => {
-    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(vasLevel)).toEqual([
-      'Nil', 'VeryMild', 'VeryMild', 'Mild', 'Mild', 'Moderate', 'Severe', 'Severe', 'VerySevere', 'VerySevere', 'Intolerable',
-    ]);
+  it('names no level until the bands are read from the source document', () => {
+    expect(vasLevel(5)).toBeNull();
     expect(vasLevel(null)).toBeNull();
   });
 });

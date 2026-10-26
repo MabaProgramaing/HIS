@@ -5,8 +5,7 @@ import { BODY_VIEWS, BodyView, PainSite, PHYSIO_IMAGES } from './physio-assessme
 /**
  * SOCRATE "Site": the source document's body diagram (anterior, posterior and lateral views). A click places a
  * circle over the painful location; a circle can be dragged, resized and removed, and any number can be placed.
- * Positions are fractions of the view's width and height and the radius a fraction of its height (the three views
- * share one height), so a circle keeps its place and size at any screen size.
+ * Positions and radii are fractions of the view's width/height, so they keep their place at any screen size.
  */
 @Component({
   selector: 'his-emr-pain-site-diagram',
@@ -28,7 +27,7 @@ import { BODY_VIEWS, BodyView, PainSite, PHYSIO_IMAGES } from './physio-assessme
                     [class.psd__circle--selected]="selected() === i"
                     [style.left.%]="site.x * 100"
                     [style.top.%]="site.y * 100"
-                    [style.height.%]="site.radius * 200"
+                    [style.width.%]="site.radius * 200"
                     [attr.aria-label]="'emr.pa.painN' | translate: { n: i + 1 }"
                     (pointerdown)="grab($event, i)"
                   >

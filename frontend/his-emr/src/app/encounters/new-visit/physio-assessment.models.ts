@@ -261,19 +261,11 @@ export const PAIN_TIMES = [
 export type VasLevel = 'Nil' | 'VeryMild' | 'Mild' | 'Moderate' | 'Severe' | 'VerySevere' | 'Intolerable';
 
 /**
- * The source document's VAS line: NIL, VERY MILD, MILD, MODERATE, SEVERE, VERY SEVERE and INTOLERABLE stand on its
- * seven evenly spaced marks from 0 to 10 (0, 1.67, 3.33, 5, 6.67, 8.33, 10). A whole NPRS number takes the label of
- * the mark it is nearest to.
+ * Which NPRS numbers each descriptive level covers, read off the VAS image in the source document. The
+ * assessment will not convert a number to a level until these are filled in from that image: guessing the
+ * cut-offs would invent a grading the form does not give.
  */
-export const VAS_BANDS: readonly { level: VasLevel; from: number; to: number }[] = [
-  { level: 'Nil', from: 0, to: 0 },
-  { level: 'VeryMild', from: 1, to: 2 },
-  { level: 'Mild', from: 3, to: 4 },
-  { level: 'Moderate', from: 5, to: 5 },
-  { level: 'Severe', from: 6, to: 7 },
-  { level: 'VerySevere', from: 8, to: 9 },
-  { level: 'Intolerable', from: 10, to: 10 },
-];
+export const VAS_BANDS: readonly { level: VasLevel; from: number; to: number }[] = [];
 
 export function vasLevel(nprs: number | null): VasLevel | null {
   if (nprs === null) {
@@ -290,7 +282,7 @@ export const PHYSIO_IMAGES = {
     Posterior: 'physio/body-posterior.png',
     Lateral: 'physio/body-lateral.png',
   } satisfies Record<BodyView, string>,
-  vasScale: 'physio/vas-scale.jpg',
+  vasScale: 'physio/vas-scale.png',
 };
 
 const duration = (): DurationValue => ({ value: null, unit: null });
