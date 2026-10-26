@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
-import { SelectModule } from 'primeng/select';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -17,9 +17,7 @@ import { PerformanceReviewService } from './performance-reviews.service';
 @Component({
   selector: 'his-hr-performance-reviews-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe,
-  ],
+  imports: [AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DynamicFormComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -33,67 +31,10 @@ import { PerformanceReviewService } from './performance-reviews.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'performanceReviews.list.newReview' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="performance-review-employee-id">
-                {{ 'performanceReviews.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="performance-review-employee-id"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'performanceReviews.list.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="performance-review-cycle-id">
-                {{ 'performanceReviews.list.reviewCycle' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="performance-review-cycle-id"
-                  formControlName="cycleId"
-                  [options]="cycles()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'performanceReviews.list.selectCycle' | translate"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="performance-review-reviewer-id">
-                {{ 'performanceReviews.reviewer' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="performance-review-reviewer-id"
-                  formControlName="reviewerId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'performanceReviews.list.selectReviewer' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="performance-review-review-type">
-                {{ 'performanceReviews.list.reviewType' | translate }}
-                <p-select
-                  inputId="performance-review-review-type"
-                  formControlName="reviewType"
-                  [options]="reviewTypeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
-              <div class="eval-page__row">
-                <gl-input type="date" [label]="'performanceReviews.list.periodStart' | translate" formControlName="periodStart" [required]="true" placeholder="YYYY-MM-DD" />
-                <gl-input type="date" [label]="'performanceReviews.list.periodEnd' | translate" formControlName="periodEnd" [required]="true" placeholder="YYYY-MM-DD" />
-              </div>
-
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'performanceReviews.list.createReview' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'performanceReviews.list.createReview' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -125,7 +66,6 @@ export class PerformanceReviewsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -146,9 +86,12 @@ export class PerformanceReviewsPage {
       Acknowledged: this.translate.instant('performanceReviews.statuses.acknowledged'),
     };
   });
+  protected readonly reviewTypeFieldOptions = computed<readonly FieldOption[]>(() => this.reviewTypeOptions().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
+  protected readonly cycleFieldOptions = computed<readonly FieldOption[]>(() => this.cycles().map((c) => ({ id: c.id, label: c.name })));
   protected readonly reviews = signal<PerformanceReview[]>([]);
   protected readonly creating = signal(false);
 
@@ -164,16 +107,35 @@ export class PerformanceReviewsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    cycleId: [null as string | null, Validators.required],
-    reviewerId: [null as string | null, Validators.required],
-    reviewType: [0],
-    periodStart: ['', Validators.required],
-    periodEnd: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'cycleId', fieldType: 'select', required: true },
+    { key: 'reviewerId', fieldType: 'select', required: true },
+    { key: 'reviewType', fieldType: 'select' },
+    { key: 'periodStart', fieldType: 'date', required: true },
+    { key: 'periodEnd', fieldType: 'date', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'performance-review', fields: PerformanceReviewsPage.FIELDS }, { reviewType: '0' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'performance-review',
+      fields: [
+        { ...PerformanceReviewsPage.FIELDS[0], label: this.translate.instant('performanceReviews.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('performanceReviews.list.selectEmployee') } },
+        { ...PerformanceReviewsPage.FIELDS[1], label: this.translate.instant('performanceReviews.list.reviewCycle'), props: { options: this.cycleFieldOptions(), placeholder: this.translate.instant('performanceReviews.list.selectCycle') } },
+        { ...PerformanceReviewsPage.FIELDS[2], label: this.translate.instant('performanceReviews.reviewer'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('performanceReviews.list.selectReviewer') } },
+        { ...PerformanceReviewsPage.FIELDS[3], label: this.translate.instant('performanceReviews.list.reviewType'), props: { options: this.reviewTypeFieldOptions() } },
+        { ...PerformanceReviewsPage.FIELDS[4], label: this.translate.instant('performanceReviews.list.periodStart'), props: { placeholder: 'YYYY-MM-DD' } },
+        { ...PerformanceReviewsPage.FIELDS[5], label: this.translate.instant('performanceReviews.list.periodEnd'), props: { placeholder: 'YYYY-MM-DD' } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.cycleService.list(null, 1, 200).subscribe((page) => this.cycles.set([...page.items]));
     this.loadReviews();
@@ -198,7 +160,7 @@ export class PerformanceReviewsPage {
           employeeId: value.employeeId,
           cycleId: value.cycleId,
           reviewerId: value.reviewerId,
-          reviewType: value.reviewType,
+          reviewType: Number(value.reviewType),
           periodStart: value.periodStart,
           periodEnd: value.periodEnd,
         },
