@@ -1,14 +1,13 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, PermissionService, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyLocation } from '../locations/location.models';
 import { LocationService } from '../locations/location.service';
@@ -29,16 +28,19 @@ import { ReplenishmentService } from './replenishment.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     DecimalPipe,
     FormsModule,
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
+  // DecimalPipe is also used from the columns' cell callbacks (not only the template).
+  providers: [DecimalPipe],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -112,11 +114,11 @@ import { ReplenishmentService } from './replenishment.service';
             <p-button
               icon="pi pi-send"
               [label]="'replenishment.createRequisition' | translate"
-              [disabled]="!selectedIds().size || submitting() || !canRequest()"
+              [disabled]="!selection().length || submitting() || !canRequest()"
               (onClick)="createRequisition()"
             />
             <span class="replenishment__selection">
-              {{ 'replenishment.selected' | translate: { count: selectedIds().size } }}
+              {{ 'replenishment.selected' | translate: { count: selection().length } }}
             </span>
           </div>
         }
@@ -125,101 +127,79 @@ import { ReplenishmentService } from './replenishment.service';
           <p-message severity="error" [closable]="false">{{ message }}</p-message>
         }
 
-        <p-table [value]="rows()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th style="width: 3rem"></th>
-              <th>{{ 'products.medication' | translate }}</th>
-              <th>{{ 'replenishment.constraints' | translate }}</th>
-              <th class="replenishment__num">{{ 'stock.panel.available' | translate }}</th>
-              <th class="replenishment__num">{{ 'stock.reorderPoint' | translate }}</th>
-              <th class="replenishment__num">{{ 'replenishment.par' | translate }}</th>
-              <th class="replenishment__num">{{ 'replenishment.velocity' | translate }}</th>
-              <th class="replenishment__num">{{ 'replenishment.cover' | translate }}</th>
-              <th class="replenishment__num">{{ 'replenishment.suggested' | translate }}</th>
-              <th>{{ 'replenishment.requisition' | translate }}</th>
-            </tr>
-          </ng-template>
-          <ng-template #body let-row>
-            <tr>
-              <td>
-                <p-checkbox
-                  [binary]="true"
-                  [ngModel]="selectedIds().has(row.id)"
-                  (ngModelChange)="toggle(row)"
-                  [disabled]="!!row.departmentRequisitionId"
-                  [ariaLabel]="row.brandNameEn"
-                />
-              </td>
-              <td>
-                {{ row.medicationGenericName }}
-                <div class="replenishment__meta">{{ row.productCode }} · {{ row.brandNameEn }}</div>
-                <div class="replenishment__flags">
-                  <p-tag [severity]="prioritySeverity(row.priority)" [value]="'replenishment.priorities.' + row.priority | translate" />
-                  @if (row.shortageSeverity) {
-                    <p-tag severity="danger" [value]="'shortages.severities.' + row.shortageSeverity | translate" />
-                  }
-                  @if (row.isControlled) {
-                    <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
-                  }
-                  @if (row.isHighAlert) {
-                    <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
-                  }
-                </div>
-              </td>
-              <td>
-                <div class="replenishment__meta">
-                  {{ 'replenishment.substitution.' + row.substitutionAcceptability | translate }}
-                </div>
-                @if (row.requiredManufacturerName) {
-                  <div class="replenishment__meta">{{ row.requiredManufacturerName }}</div>
+        @if (!locationId()) {
+          <p-message severity="info" [closable]="false">{{ 'replenishment.chooseLocation' | translate }}</p-message>
+        } @else {
+          <gl-data-table
+            [items]="rows()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [selectable]="true"
+            [selection]="selection()"
+            [selectionDisabled]="isSelectionDisabled"
+            (selectionChange)="selection.set($event)"
+          >
+            <ng-template glCell="medication" let-row>
+              {{ row.medicationGenericName }}
+              <div class="replenishment__meta">{{ row.productCode }} · {{ row.brandNameEn }}</div>
+              <div class="replenishment__flags">
+                <p-tag [severity]="prioritySeverity(row.priority)" [value]="'replenishment.priorities.' + row.priority | translate" />
+                @if (row.shortageSeverity) {
+                  <p-tag severity="danger" [value]="'shortages.severities.' + row.shortageSeverity | translate" />
                 }
-                @if (row.doseFormName) {
-                  <div class="replenishment__meta">{{ row.doseFormName }}</div>
+                @if (row.isControlled) {
+                  <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
                 }
-                @if (row.requiresColdChain) {
-                  <p-tag severity="info" [value]="'replenishment.coldChain' | translate" />
+                @if (row.isHighAlert) {
+                  <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
                 }
-              </td>
-              <td class="replenishment__num">
-                {{ row.availableQuantity | number: '1.0-2' }}
-                @if (row.reservedQuantity) {
-                  <div class="replenishment__meta">{{ 'review.reserved' | translate: { quantity: row.reservedQuantity } }}</div>
-                }
-              </td>
-              <td class="replenishment__num">{{ row.reorderPoint | number: '1.0-2' }}</td>
-              <td class="replenishment__num">{{ row.parQuantity | number: '1.0-2' }}</td>
-              <td class="replenishment__num">
-                {{ row.averageDailyDispensed | number: '1.0-2' }}
-                <div class="replenishment__meta">{{ 'replenishment.perDay' | translate }}</div>
-              </td>
-              <td class="replenishment__num">
-                {{ row.coverDays === null ? '—' : (row.coverDays | number: '1.0-1') }}
-                @if (row.leadTimeDays !== null) {
-                  <div class="replenishment__meta">{{ 'replenishment.leadTime' | translate: { days: row.leadTimeDays } }}</div>
-                }
-              </td>
-              <td class="replenishment__num">
-                <strong>{{ row.suggestedQuantity | number: '1.0-2' }}</strong>
-                <div class="replenishment__meta">{{ 'replenishment.packs' | translate: { packs: row.suggestedPackages } }}</div>
-              </td>
-              <td>
-                @if (row.departmentRequisitionNumber) {
-                  <a class="replenishment__link" [href]="requisitionLink(row)">{{ row.departmentRequisitionNumber }}</a>
-                } @else {
-                  <span class="replenishment__meta">—</span>
-                }
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="10" class="replenishment__empty">
-                {{ (locationId() ? 'replenishment.none' : 'replenishment.chooseLocation') | translate }}
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+              </div>
+            </ng-template>
+            <ng-template glCell="constraints" let-row>
+              <div class="replenishment__meta">
+                {{ 'replenishment.substitution.' + row.substitutionAcceptability | translate }}
+              </div>
+              @if (row.requiredManufacturerName) {
+                <div class="replenishment__meta">{{ row.requiredManufacturerName }}</div>
+              }
+              @if (row.doseFormName) {
+                <div class="replenishment__meta">{{ row.doseFormName }}</div>
+              }
+              @if (row.requiresColdChain) {
+                <p-tag severity="info" [value]="'replenishment.coldChain' | translate" />
+              }
+            </ng-template>
+            <ng-template glCell="available" let-row>
+              {{ row.availableQuantity | number: '1.0-2' }}
+              @if (row.reservedQuantity) {
+                <div class="replenishment__meta">{{ 'review.reserved' | translate: { quantity: row.reservedQuantity } }}</div>
+              }
+            </ng-template>
+            <ng-template glCell="velocity" let-row>
+              {{ row.averageDailyDispensed | number: '1.0-2' }}
+              <div class="replenishment__meta">{{ 'replenishment.perDay' | translate }}</div>
+            </ng-template>
+            <ng-template glCell="cover" let-row>
+              {{ row.coverDays === null ? '—' : (row.coverDays | number: '1.0-1') }}
+              @if (row.leadTimeDays !== null) {
+                <div class="replenishment__meta">{{ 'replenishment.leadTime' | translate: { days: row.leadTimeDays } }}</div>
+              }
+            </ng-template>
+            <ng-template glCell="suggested" let-row>
+              <strong>{{ row.suggestedQuantity | number: '1.0-2' }}</strong>
+              <div class="replenishment__meta">{{ 'replenishment.packs' | translate: { packs: row.suggestedPackages } }}</div>
+            </ng-template>
+            <ng-template glCell="requisition" let-row>
+              @if (row.departmentRequisitionNumber) {
+                <a class="replenishment__link" [href]="requisitionLink(row)">{{ row.departmentRequisitionNumber }}</a>
+              } @else {
+                <span class="replenishment__meta">—</span>
+              }
+            </ng-template>
+          </gl-data-table>
+        }
       </div>
     </gl-app-shell-layout>
   `,
@@ -231,12 +211,13 @@ export class ReplenishmentPage {
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly rows = signal<ReplenishmentRecommendation[]>([]);
   protected readonly locations = signal<PharmacyLocation[]>([]);
   protected readonly locationId = signal<string | null>(null);
   protected readonly includeRequested = signal(false);
-  protected readonly selectedIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly selection = signal<ReplenishmentRecommendation[]>([]);
   protected readonly loading = signal(false);
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -250,6 +231,32 @@ export class ReplenishmentPage {
     { label: this.translate.instant('replenishment.requisitionPriorities.Urgent'), value: 'Urgent' },
     { label: this.translate.instant('replenishment.requisitionPriorities.Emergency'), value: 'Emergency' },
   ];
+
+  protected readonly columns = computed<DataTableColumn<ReplenishmentRecommendation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true },
+      { key: 'constraints', header: this.translate.instant('replenishment.constraints') },
+      { key: 'available', header: this.translate.instant('stock.panel.available') },
+      {
+        key: 'reorderPoint',
+        header: this.translate.instant('stock.reorderPoint'),
+        cell: (row) => this.decimalPipe.transform(row.reorderPoint, '1.0-2') ?? '',
+      },
+      {
+        key: 'par',
+        header: this.translate.instant('replenishment.par'),
+        cell: (row) => this.decimalPipe.transform(row.parQuantity, '1.0-2') ?? '',
+      },
+      { key: 'velocity', header: this.translate.instant('replenishment.velocity') },
+      { key: 'cover', header: this.translate.instant('replenishment.cover') },
+      { key: 'suggested', header: this.translate.instant('replenishment.suggested') },
+      { key: 'requisition', header: this.translate.instant('replenishment.requisition') },
+    ];
+  });
+
+  /** A recommendation already tied to a requisition cannot be put on a second one. */
+  protected readonly isSelectionDisabled = (row: ReplenishmentRecommendation): boolean => !!row.departmentRequisitionId;
 
   constructor() {
     this.locationService.list({ isActive: true }).subscribe({
@@ -267,25 +274,13 @@ export class ReplenishmentPage {
 
   protected onLocationChange(id: string | null): void {
     this.locationId.set(id);
-    this.selectedIds.set(new Set());
+    this.selection.set([]);
     this.load();
   }
 
   protected onIncludeRequestedChange(value: boolean): void {
     this.includeRequested.set(value);
     this.load();
-  }
-
-  protected toggle(row: ReplenishmentRecommendation): void {
-    const next = new Set(this.selectedIds());
-
-    if (next.has(row.id)) {
-      next.delete(row.id);
-    } else {
-      next.add(row.id);
-    }
-
-    this.selectedIds.set(next);
   }
 
   protected prioritySeverity(priority: SupplyPriority): 'danger' | 'warn' | 'secondary' {
@@ -317,7 +312,7 @@ export class ReplenishmentPage {
       .subscribe({
         next: (rows) => {
           this.rows.set(rows);
-          this.selectedIds.set(new Set());
+          this.selection.set([]);
           this.loading.set(false);
         },
         error: (error: { message?: string }) => {
@@ -329,7 +324,7 @@ export class ReplenishmentPage {
 
   protected createRequisition(): void {
     const locationId = this.locationId();
-    const ids = [...this.selectedIds()];
+    const ids = this.selection().map((row) => row.id);
 
     if (!locationId || !ids.length) {
       return;

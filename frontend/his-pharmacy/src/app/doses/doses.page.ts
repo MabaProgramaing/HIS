@@ -2,14 +2,21 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableFiltersDirective,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
@@ -62,6 +69,9 @@ import { DosesService } from './doses.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableFiltersDirective,
     DatePipe,
     FormsModule,
     InputNumberModule,
@@ -69,7 +79,6 @@ import { DosesService } from './doses.service';
     PharmacyNavComponent,
     RouterLink,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -129,191 +138,138 @@ import { DosesService } from './doses.service';
         </div>
 
         @if (list() === 'firstDose') {
-          <label class="doses__check" for="doses-breached-only">
-            <p-checkbox
-              inputId="doses-breached-only"
-              [binary]="true"
-              [ngModel]="breachedOnly()"
-              (ngModelChange)="onBreachedOnlyChange($event)"
-            />
-            {{ 'doses.breachedOnly' | translate }}
-          </label>
+          <gl-data-table
+            [items]="firstDoses()"
+            [columns]="firstDoseColumns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [rowClass]="highlightRowClass"
+            [showFiltersButton]="true"
+            [activeFilterSummary]="breachedOnlyFilterSummary()"
+            (clearFilters)="onBreachedOnlyChange(false)"
+          >
+            <ng-template glFilters>
+              <label class="doses__check" for="doses-breached-only">
+                <p-checkbox
+                  inputId="doses-breached-only"
+                  [binary]="true"
+                  [ngModel]="breachedOnly()"
+                  (ngModelChange)="onBreachedOnlyChange($event)"
+                />
+                {{ 'doses.breachedOnly' | translate }}
+              </label>
+            </ng-template>
 
-          <p-table [value]="firstDoses()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'doses.patient' | translate }}</th>
-                <th>{{ 'doses.ward' | translate }}</th>
-                <th>{{ 'doses.medication' | translate }}</th>
-                <th>{{ 'doses.stage' | translate }}</th>
-                <th>{{ 'doses.waiting' | translate }}</th>
-                <th>{{ 'doses.whoseSide' | translate }}</th>
-              </tr>
+            <ng-template glCell="patient" let-row>
+              <a [routerLink]="['/queue', row.pharmacyOrderId]">{{ row.patientName }}</a>
+              @if (row.patientMrn) {
+                <span class="doses__meta">{{ row.patientMrn }}</span>
+              }
             </ng-template>
-            <ng-template #body let-row>
-              <tr [class.doses__row--linked]="row.id === highlightId()">
-                <td>
-                  <a [routerLink]="['/queue', row.pharmacyOrderId]">{{ row.patientName }}</a>
-                  @if (row.patientMrn) {
-                    <span class="doses__meta">{{ row.patientMrn }}</span>
-                  }
-                </td>
-                <td>
-                  {{ row.wardName ?? ('doses.noWard' | translate) }}
-                  @if (row.bedLabel) {
-                    <span class="doses__meta">{{ row.bedLabel }}</span>
-                  }
-                </td>
-                <td>{{ row.medicationDisplay }}</td>
-                <td>
-                  <p-tag severity="secondary" [value]="'doses.stages.' + row.stage | translate" />
-                  @if (row.escalatedAt) {
-                    <div class="doses__meta">{{ 'doses.escalated' | translate }}</div>
-                  }
-                </td>
-                <td>
-                  {{ row.elapsedMinutes }} {{ 'analytics.minutes' | translate }}
-                  @if (row.slaMinutes !== null) {
-                    <p-tag
-                      [severity]="row.isSlaBreached ? 'danger' : 'success'"
-                      [value]="'doses.ofSla' | translate: { minutes: row.slaMinutes }"
-                    />
-                  }
-                </td>
-                <!-- Which side the delay sits on, from the server's own flag. A pharmacist who cannot
-                     tell whether to chase the ward or the bench chases neither. -->
-                <td>
-                  {{ (row.isPharmacySide ? 'doses.pharmacySide' : 'doses.wardSide') | translate }}
-                </td>
-              </tr>
+            <ng-template glCell="ward" let-row>
+              {{ row.wardName ?? ('doses.noWard' | translate) }}
+              @if (row.bedLabel) {
+                <span class="doses__meta">{{ row.bedLabel }}</span>
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6" class="doses__empty">{{ 'doses.noFirstDoses' | translate }}</td>
-              </tr>
+            <ng-template glCell="stage" let-row>
+              <p-tag severity="secondary" [value]="'doses.stages.' + row.stage | translate" />
+              @if (row.escalatedAt) {
+                <div class="doses__meta">{{ 'doses.escalated' | translate }}</div>
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="waiting" let-row>
+              {{ row.elapsedMinutes }} {{ 'analytics.minutes' | translate }}
+              @if (row.slaMinutes !== null) {
+                <p-tag
+                  [severity]="row.isSlaBreached ? 'danger' : 'success'"
+                  [value]="'doses.ofSla' | translate: { minutes: row.slaMinutes }"
+                />
+              }
+            </ng-template>
+            <!-- Which side the delay sits on, from the server's own flag. A pharmacist who cannot
+                 tell whether to chase the ward or the bench chases neither. -->
+            <ng-template glCell="whoseSide" let-row>
+              {{ (row.isPharmacySide ? 'doses.pharmacySide' : 'doses.wardSide') | translate }}
+            </ng-template>
+          </gl-data-table>
         }
 
         @if (list() === 'missed') {
-          <p-table [value]="missed()" dataKey="medicationAdministrationId" [loading]="loading()" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'doses.patient' | translate }}</th>
-                <th>{{ 'doses.ward' | translate }}</th>
-                <th>{{ 'doses.medication' | translate }}</th>
-                <th>{{ 'doses.scheduled' | translate }}</th>
-                <th>{{ 'doses.late' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="missed()" [columns]="missedColumns()" [loading]="loading()" [lazy]="false" [rowKey]="'medicationAdministrationId'">
+            <ng-template glCell="patient" let-row>
+              {{ row.patientName }}
+              @if (row.patientMrn) {
+                <span class="doses__meta">{{ row.patientMrn }}</span>
+              }
             </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>
-                  {{ row.patientName }}
-                  @if (row.patientMrn) {
-                    <span class="doses__meta">{{ row.patientMrn }}</span>
-                  }
-                </td>
-                <td>
-                  {{ row.wardName ?? ('doses.noWard' | translate) }}
-                  @if (row.bedLabel) {
-                    <span class="doses__meta">{{ row.bedLabel }}</span>
-                  }
-                </td>
-                <td>
-                  {{ row.medicationName }}
-                  @if (row.dose) {
-                    <span class="doses__meta">{{ row.dose }}</span>
-                  }
-                </td>
-                <td>{{ row.scheduledAt | date: 'short' }}</td>
-                <td>
-                  {{ row.minutesLate }} {{ 'analytics.minutes' | translate }}
-                  <!-- Late AND never delivered is pharmacy's problem before it is the ward's. -->
-                  @if (row.hasUndeliveredDispense) {
-                    <p-tag severity="danger" [value]="'doses.undelivered' | translate" />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="ward" let-row>
+              {{ row.wardName ?? ('doses.noWard' | translate) }}
+              @if (row.bedLabel) {
+                <span class="doses__meta">{{ row.bedLabel }}</span>
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <!-- The limitation, in the empty state, where somebody reading "nothing missed" will
-                     see it. Nothing schedules eMAR slots from a frequency, so this list only sees
-                     gaps for doses somebody scheduled by hand. -->
-                <td colspan="5" class="doses__empty">{{ 'doses.noMissedCaveat' | translate }}</td>
-              </tr>
+            <ng-template glCell="medication" let-row>
+              {{ row.medicationName }}
+              @if (row.dose) {
+                <span class="doses__meta">{{ row.dose }}</span>
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="scheduled" let-row>
+              {{ row.scheduledAt | date: 'short' }}
+            </ng-template>
+            <ng-template glCell="late" let-row>
+              {{ row.minutesLate }} {{ 'analytics.minutes' | translate }}
+              <!-- Late AND never delivered is pharmacy's problem before it is the ward's. -->
+              @if (row.hasUndeliveredDispense) {
+                <p-tag severity="danger" [value]="'doses.undelivered' | translate" />
+              }
+            </ng-template>
+          </gl-data-table>
         }
 
         @if (list() === 'reconcile') {
-        <p-message severity="info" [closable]="false">{{ 'doses.notice' | translate }}</p-message>
+          <p-message severity="info" [closable]="false">{{ 'doses.notice' | translate }}</p-message>
 
-        <p-table [value]="rows()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'doses.patient' | translate }}</th>
-              <th>{{ 'doses.ward' | translate }}</th>
-              <th>{{ 'doses.medication' | translate }}</th>
-              <th>{{ 'doses.scheduled' | translate }}</th>
-              <th>{{ 'doses.wardSaid' | translate }}</th>
-              <th>{{ 'doses.action' | translate }}</th>
-            </tr>
-          </ng-template>
-
-          <ng-template #body let-row>
-            <tr>
-              <td>
-                <a [routerLink]="['/queue', row.pharmacyOrderId]">{{ row.patientName }}</a>
-                @if (row.mrn) {
-                  <span class="doses__meta">{{ row.mrn }}</span>
-                }
-              </td>
-              <td>{{ row.wardName ?? ('doses.noWard' | translate) }}</td>
-              <td>{{ row.medicationDisplay }}</td>
-              <td>
-                {{ row.scheduledAt | date: 'short' }}
-                <p-tag
-                  [severity]="toneOf(hoursOf(row))"
-                  [value]="'doses.overdueHours' | translate: { hours: hoursOf(row) }"
-                />
-              </td>
-              <td>
-                <p-tag severity="warn" [value]="'doses.statuses.' + row.administrationStatus | translate" />
-              </td>
-              <td>
-                @if (canReconcile()) {
-                  <div class="doses__decide">
-                    <p-select
-                      [options]="actions"
-                      [ngModel]="pending[row.id] ?? null"
-                      (ngModelChange)="pending[row.id] = $event"
-                      [placeholder]="'doses.choose' | translate"
-                      optionLabel="label"
-                      optionValue="value"
-                      [appendTo]="'body'"
-                    />
-                    <p-button
-                      [label]="'doses.record' | translate"
-                      [disabled]="!pending[row.id]"
-                      size="small"
-                      (onClick)="record(row)"
-                    />
-                  </div>
-                } @else {
-                  <span class="doses__meta">{{ 'doses.readOnly' | translate }}</span>
-                }
-              </td>
-            </tr>
-          </ng-template>
-
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="6">{{ 'doses.empty' | translate }}</td>
-            </tr>
-          </ng-template>
-        </p-table>
+          <gl-data-table [items]="rows()" [columns]="reconcileColumns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'">
+            <ng-template glCell="patient" let-row>
+              <a [routerLink]="['/queue', row.pharmacyOrderId]">{{ row.patientName }}</a>
+              @if (row.mrn) {
+                <span class="doses__meta">{{ row.mrn }}</span>
+              }
+            </ng-template>
+            <ng-template glCell="scheduled" let-row>
+              {{ row.scheduledAt | date: 'short' }}
+              <p-tag [severity]="toneOf(hoursOf(row))" [value]="'doses.overdueHours' | translate: { hours: hoursOf(row) }" />
+            </ng-template>
+            <ng-template glCell="wardSaid" let-row>
+              <p-tag severity="warn" [value]="'doses.statuses.' + row.administrationStatus | translate" />
+            </ng-template>
+            <ng-template glCell="action" let-row>
+              @if (canReconcile()) {
+                <div class="doses__decide">
+                  <p-select
+                    [options]="actions"
+                    [ngModel]="pending[row.id] ?? null"
+                    (ngModelChange)="pending[row.id] = $event"
+                    [placeholder]="'doses.choose' | translate"
+                    optionLabel="label"
+                    optionValue="value"
+                    [appendTo]="'body'"
+                  />
+                  <p-button
+                    [label]="'doses.record' | translate"
+                    [disabled]="!pending[row.id]"
+                    size="small"
+                    (onClick)="record(row)"
+                  />
+                </div>
+              } @else {
+                <span class="doses__meta">{{ 'doses.readOnly' | translate }}</span>
+              }
+            </ng-template>
+          </gl-data-table>
         }
       </div>
     </gl-app-shell-layout>
@@ -341,6 +297,8 @@ export class DosesPage {
   /** The row an escalation link named, highlighted so the reader does not have to hunt for it. */
   protected readonly highlightId = signal<string | null>(null);
 
+  protected readonly highlightRowClass = (row: FirstDoseItem): string => (row.id === this.highlightId() ? 'doses__row--linked' : '');
+
   /**
    * Breaches on the first-dose list, shown on its button.
    *
@@ -363,6 +321,46 @@ export class DosesPage {
 
   protected readonly hoursOf = (row: DoseDisposition) => hoursOverdue(row.scheduledAt);
   protected readonly toneOf = overdueTone;
+
+  protected readonly firstDoseColumns = computed<DataTableColumn<FirstDoseItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'patient', header: this.translate.instant('doses.patient'), alwaysVisible: true },
+      { key: 'ward', header: this.translate.instant('doses.ward') },
+      { key: 'medicationDisplay', header: this.translate.instant('doses.medication') },
+      { key: 'stage', header: this.translate.instant('doses.stage') },
+      { key: 'waiting', header: this.translate.instant('doses.waiting') },
+      { key: 'whoseSide', header: this.translate.instant('doses.whoseSide') },
+    ];
+  });
+
+  protected readonly breachedOnlyFilterSummary = computed(() => {
+    this.translate.currentLang();
+    return this.breachedOnly() ? [this.translate.instant('doses.breachedOnly')] : [];
+  });
+
+  protected readonly missedColumns = computed<DataTableColumn<MissedDoseItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'patient', header: this.translate.instant('doses.patient'), alwaysVisible: true },
+      { key: 'ward', header: this.translate.instant('doses.ward') },
+      { key: 'medication', header: this.translate.instant('doses.medication') },
+      { key: 'scheduled', header: this.translate.instant('doses.scheduled') },
+      { key: 'late', header: this.translate.instant('doses.late') },
+    ];
+  });
+
+  protected readonly reconcileColumns = computed<DataTableColumn<DoseDisposition>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'patient', header: this.translate.instant('doses.patient'), alwaysVisible: true },
+      { key: 'ward', header: this.translate.instant('doses.ward'), cell: (row) => row.wardName ?? this.translate.instant('doses.noWard') },
+      { key: 'medicationDisplay', header: this.translate.instant('doses.medication') },
+      { key: 'scheduled', header: this.translate.instant('doses.scheduled') },
+      { key: 'wardSaid', header: this.translate.instant('doses.wardSaid') },
+      { key: 'action', header: this.translate.instant('doses.action'), exportable: false },
+    ];
+  });
 
   constructor() {
     // The deep link an escalation notification carries: ?list=firstDose&id=<tracking id>. Read once,

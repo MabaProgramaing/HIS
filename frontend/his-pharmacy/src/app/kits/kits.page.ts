@@ -1,7 +1,15 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -33,6 +41,8 @@ import { MedicationKitService } from './kits.service';
   imports: [
     AppShellLayoutComponent,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -64,72 +74,47 @@ import { MedicationKitService } from './kits.service';
           <p-message severity="error" [closable]="false">{{ message }}</p-message>
         }
 
-        <p-table [value]="kits()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'kits.kit' | translate }}</th>
-              <th>{{ 'kits.where' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'kits.seal' | translate }}</th>
-              <th>{{ 'kits.earliestExpiry' | translate }}</th>
-              <th class="kits__num">{{ 'kits.contents' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="kits()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glCell="kit" let-kit>
+            {{ kit.templateNameEn }}
+            <div class="kits__meta">{{ kit.code }} · {{ 'kits.kinds.' + kit.kind | translate }}</div>
           </ng-template>
-          <ng-template #body let-kit>
-            <tr>
-              <td>
-                {{ kit.templateNameEn }}
-                <div class="kits__meta">{{ kit.code }} · {{ 'kits.kinds.' + kit.kind | translate }}</div>
-              </td>
-              <td>
-                {{ kit.wardNameEn ?? kit.pharmacyLocationName }}
-                @if (kit.locationNote) {
-                  <div class="kits__meta">{{ kit.locationNote }}</div>
-                }
-              </td>
-              <td>
-                <p-tag [severity]="statusSeverity(kit.status)" [value]="'kits.statuses.' + kit.status | translate" />
-                @if (kit.requiresWitness) {
-                  <p-tag severity="danger" [value]="'kits.witnessRequired' | translate" />
-                }
-                @if (kit.status === 'InUse' && kit.patientName) {
-                  <div class="kits__meta">{{ kit.patientName }}</div>
-                }
-                @if (kit.procedureReference) {
-                  <div class="kits__meta">{{ kit.procedureReference }}</div>
-                }
-              </td>
-              <td>
-                {{ kit.sealNumber ?? '—' }}
-                <div class="kits__meta">{{ 'kits.cycle' | translate: { count: kit.cycleCount } }}</div>
-              </td>
-              <td>
-                {{ kit.earliestComponentExpiry ?? '—' }}
-                @if (kit.isExpiringSoon) {
-                  <p-tag severity="warn" [value]="'kits.expiringSoon' | translate" />
-                }
-              </td>
-              <td class="kits__num">{{ kit.components.length }}</td>
-              <td>
-                @if (kit.status === 'Sealed' && canUse()) {
-                  <p-button [text]="true" severity="danger" [label]="'kits.breakSeal' | translate" (onClick)="openBreakSeal(kit)" />
-                }
-                @if (kit.status === 'InUse' && canUse()) {
-                  <p-button [text]="true" [label]="'kits.reconcile' | translate" (onClick)="openReconcile(kit)" />
-                }
-                @if (kit.status !== 'Sealed' && canAssemble()) {
-                  <p-button [text]="true" [label]="'kits.refill' | translate" (onClick)="openAssemble(kit)" />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="where" let-kit>
+            {{ kit.wardNameEn ?? kit.pharmacyLocationName }}
+            @if (kit.locationNote) {
+              <div class="kits__meta">{{ kit.locationNote }}</div>
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7" class="kits__empty">{{ 'kits.none' | translate }}</td>
-            </tr>
+          <ng-template glCell="status" let-kit>
+            <p-tag [severity]="statusSeverity(kit.status)" [value]="'kits.statuses.' + kit.status | translate" />
+            @if (kit.requiresWitness) {
+              <p-tag severity="danger" [value]="'kits.witnessRequired' | translate" />
+            }
+            @if (kit.status === 'InUse' && kit.patientName) {
+              <div class="kits__meta">{{ kit.patientName }}</div>
+            }
+            @if (kit.procedureReference) {
+              <div class="kits__meta">{{ kit.procedureReference }}</div>
+            }
           </ng-template>
-        </p-table>
+          <ng-template glCell="seal" let-kit>
+            {{ kit.sealNumber ?? '—' }}
+            <div class="kits__meta">{{ 'kits.cycle' | translate: { count: kit.cycleCount } }}</div>
+          </ng-template>
+          <ng-template glCell="earliestExpiry" let-kit>
+            {{ kit.earliestComponentExpiry ?? '—' }}
+            @if (kit.isExpiringSoon) {
+              <p-tag severity="warn" [value]="'kits.expiringSoon' | translate" />
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
 
       <p-dialog
@@ -303,6 +288,40 @@ export class MedicationKitsPage {
 
   protected readonly canUse = computed(() => this.permissionService.hasPermission('pharmacy:kits:use'));
   protected readonly canAssemble = computed(() => this.permissionService.hasPermission('pharmacy:kits:assemble'));
+
+  protected readonly columns = computed<DataTableColumn<MedicationKit>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'kit', header: this.translate.instant('kits.kit'), alwaysVisible: true },
+      { key: 'where', header: this.translate.instant('kits.where') },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'seal', header: this.translate.instant('kits.seal') },
+      { key: 'earliestExpiry', header: this.translate.instant('kits.earliestExpiry') },
+      { key: 'contents', header: this.translate.instant('kits.contents'), cell: (row) => String(row.components.length) },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<MedicationKit>[]>(() => [
+    {
+      icon: 'pi pi-lock-open',
+      label: this.translate.instant('kits.breakSeal'),
+      severity: 'danger',
+      visible: (kit) => kit.status === 'Sealed' && this.canUse(),
+      onClick: (kit) => this.openBreakSeal(kit),
+    },
+    {
+      icon: 'pi pi-list-check',
+      label: this.translate.instant('kits.reconcile'),
+      visible: (kit) => kit.status === 'InUse' && this.canUse(),
+      onClick: (kit) => this.openReconcile(kit),
+    },
+    {
+      icon: 'pi pi-refresh',
+      label: this.translate.instant('kits.refill'),
+      visible: (kit) => kit.status !== 'Sealed' && this.canAssemble(),
+      onClick: (kit) => this.openAssemble(kit),
+    },
+  ]);
 
   constructor() {
     this.load();

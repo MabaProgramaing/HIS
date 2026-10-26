@@ -5,7 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { TranslateService } from '@ngx-translate/core';
 import { MessageService } from 'primeng/api';
-import { Table } from 'primeng/table';
+import { Table, TableCheckbox } from 'primeng/table';
 import { GREENLAND_APP_CONFIG } from '../../config/api-config.token';
 import type { GreenLandAppConfig } from '../../config/api-config.model';
 import { DataTableComponent } from './data-table.component';
@@ -53,6 +53,7 @@ const COLUMNS: DataTableColumn<Row>[] = [
       [rowActions]="rowActions()"
       [selectable]="selectable()"
       [selection]="selection()"
+      [selectionDisabled]="selectionDisabled()"
       (rowExpand)="expanded.push($event)"
       (rowCollapse)="collapsed.push($event)"
       (selectionChange)="selection.set($event)"
@@ -72,6 +73,7 @@ class HostComponent {
   readonly rowActions = signal<readonly DataTableRowAction<Row>[]>([]);
   readonly selectable = signal(false);
   readonly selection = signal<readonly Row[]>([]);
+  readonly selectionDisabled = signal<((row: Row) => boolean) | null>(null);
   readonly expanded: Row[] = [];
   readonly collapsed: Row[] = [];
 }
@@ -196,5 +198,14 @@ describe('DataTableComponent', () => {
 
     expect(host.selection()).toEqual([ROWS[1]]);
     expect(table.selection()).toEqual([ROWS[1]]);
+  });
+
+  it('disables one row\'s checkbox via selectionDisabled without affecting the other rows', () => {
+    host.selectable.set(true);
+    host.selectionDisabled.set((row) => row.id === 'r1');
+    fixture.detectChanges();
+
+    const checkboxes = fixture.debugElement.queryAll(By.directive(TableCheckbox));
+    expect(checkboxes.map((checkbox) => (checkbox.componentInstance as TableCheckbox<Row>).disabled())).toEqual([true, false]);
   });
 });

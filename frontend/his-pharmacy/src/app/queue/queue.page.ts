@@ -1,8 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { Subject, debounceTime } from 'rxjs';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -10,7 +18,6 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { OrderPriority, PharmacyQueueItem } from './queue.models';
@@ -31,15 +38,15 @@ const PRIORITIES: OrderPriority[] = ['Stat', 'Urgent', 'Routine'];
   imports: [
     AppShellLayoutComponent,
     FormsModule,
-    RouterLink,
     PharmacyNavComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -122,91 +129,61 @@ const PRIORITIES: OrderPriority[] = ['Stat', 'Urgent', 'Routine'];
           </label>
         </div>
 
-        <p-table [value]="orders()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'queue.priorityShort' | translate }}</th>
-              <th>{{ 'queue.patient' | translate }}</th>
-              <th>{{ 'queue.medication' | translate }}</th>
-              <th>{{ 'queue.doseRoute' | translate }}</th>
-              <th>{{ 'queue.status' | translate }}</th>
-              <th>{{ 'queue.flags' | translate }}</th>
-              <th>{{ 'queue.remaining' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="orders()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glCell="priority" let-order>
+            <p-tag [severity]="prioritySeverity(order.priority)" [value]="'queue.priorities.' + order.priority | translate" />
           </ng-template>
-          <ng-template #body let-order>
-            <tr>
-              <td>
-                <p-tag [severity]="prioritySeverity(order.priority)" [value]="'queue.priorities.' + order.priority | translate" />
-              </td>
-              <td>
-                {{ order.patientName }}
-                <div class="queue__meta">{{ order.patientMrn }}</div>
-              </td>
-              <td>
-                {{ order.medicationDisplay }}
-                @if (!order.medicationConceptId) {
-                  <p-tag severity="danger" [value]="'queue.unmapped' | translate" />
-                }
-              </td>
-              <td>
-                {{ order.doseDisplay || '—' }}
-                <div class="queue__meta">{{ order.route }} · {{ order.frequencyDisplay }}</div>
-              </td>
-              <td>
-                <p-tag [severity]="statusSeverity(order.status)" [value]="'queue.statuses.' + order.status | translate" />
-                @if (order.isVerifiedForCurrentVersion) {
-                  <p-tag severity="success" [value]="'queue.verified' | translate" />
-                }
-              </td>
-              <td>
-                <div class="queue__flags">
-                  @if (order.isControlled) {
-                    <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
-                  }
-                  @if (order.isHighAlert) {
-                    <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
-                  }
-                  @if (order.requiresFormularyApproval) {
-                    <p-tag severity="warn" [value]="'formulary.approvalRequiredShort' | translate" />
-                  }
-                  @if (order.openClarificationCount > 0) {
-                    <p-tag severity="info" [value]="('queue.clarifications' | translate) + ' ' + order.openClarificationCount" />
-                  }
-                </div>
-              </td>
-              <td>
-                @if (order.remainingQuantity !== null) {
-                  {{ order.remainingQuantity }} / {{ order.requestedQuantity }}
-                } @else {
-                  <span class="queue__meta">{{ 'queue.continuing' | translate }}</span>
-                }
-              </td>
-              <td>
-                <p-button
-                  icon="pi pi-check-circle"
-                  [text]="true"
-                  [routerLink]="['/queue', order.id]"
-                  [label]="'queue.review' | translate"
-                />
-                @if (canPrintLabels() && (order.status === 'Dispensed' || order.status === 'PartiallyDispensed')) {
-                  <p-button
-                    icon="pi pi-print"
-                    [text]="true"
-                    [routerLink]="['/queue', order.id, 'labels']"
-                    [label]="'labels.print' | translate"
-                  />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="patient" let-order>
+            {{ order.patientName }}
+            <div class="queue__meta">{{ order.patientMrn }}</div>
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="8" class="queue__empty">{{ 'queue.empty' | translate }}</td>
-            </tr>
+          <ng-template glCell="medication" let-order>
+            {{ order.medicationDisplay }}
+            @if (!order.medicationConceptId) {
+              <p-tag severity="danger" [value]="'queue.unmapped' | translate" />
+            }
           </ng-template>
-        </p-table>
+          <ng-template glCell="doseRoute" let-order>
+            {{ order.doseDisplay || '—' }}
+            <div class="queue__meta">{{ order.route }} · {{ order.frequencyDisplay }}</div>
+          </ng-template>
+          <ng-template glCell="status" let-order>
+            <p-tag [severity]="statusSeverity(order.status)" [value]="'queue.statuses.' + order.status | translate" />
+            @if (order.isVerifiedForCurrentVersion) {
+              <p-tag severity="success" [value]="'queue.verified' | translate" />
+            }
+          </ng-template>
+          <ng-template glCell="flags" let-order>
+            <div class="queue__flags">
+              @if (order.isControlled) {
+                <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
+              }
+              @if (order.isHighAlert) {
+                <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
+              }
+              @if (order.requiresFormularyApproval) {
+                <p-tag severity="warn" [value]="'formulary.approvalRequiredShort' | translate" />
+              }
+              @if (order.openClarificationCount > 0) {
+                <p-tag severity="info" [value]="('queue.clarifications' | translate) + ' ' + order.openClarificationCount" />
+              }
+            </div>
+          </ng-template>
+          <ng-template glCell="remaining" let-order>
+            @if (order.remainingQuantity !== null) {
+              {{ order.remainingQuantity }} / {{ order.requestedQuantity }}
+            } @else {
+              <span class="queue__meta">{{ 'queue.continuing' | translate }}</span>
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -236,6 +213,33 @@ export class QueuePage {
       ...PRIORITIES.map((value) => ({ value, label: this.translate.instant(`queue.priorities.${value}`) })),
     ];
   });
+
+  protected readonly columns = computed<DataTableColumn<PharmacyQueueItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'priority', header: this.translate.instant('queue.priorityShort'), alwaysVisible: true },
+      { key: 'patient', header: this.translate.instant('queue.patient') },
+      { key: 'medication', header: this.translate.instant('queue.medication') },
+      { key: 'doseRoute', header: this.translate.instant('queue.doseRoute') },
+      { key: 'status', header: this.translate.instant('queue.status') },
+      { key: 'flags', header: this.translate.instant('queue.flags') },
+      { key: 'remaining', header: this.translate.instant('queue.remaining') },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<PharmacyQueueItem>[]>(() => [
+    {
+      icon: 'pi pi-check-circle',
+      label: this.translate.instant('queue.review'),
+      onClick: (order) => void this.router.navigate(['/queue', order.id]),
+    },
+    {
+      icon: 'pi pi-print',
+      label: this.translate.instant('labels.print'),
+      visible: (order) => this.canPrintLabels() && (order.status === 'Dispensed' || order.status === 'PartiallyDispensed'),
+      onClick: (order) => void this.router.navigate(['/queue', order.id, 'labels']),
+    },
+  ]);
 
   constructor() {
     // Someone who last chose the board lands on the board; the toggle there brings them back.

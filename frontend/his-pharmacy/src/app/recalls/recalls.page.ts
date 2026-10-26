@@ -1,7 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -9,7 +17,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { NotifyIndicatorComponent } from '../shared/notify-indicator.component';
@@ -39,6 +46,8 @@ import { RecallService } from './recall.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     FormsModule,
     PharmacyNavComponent,
@@ -50,7 +59,6 @@ import { RecallService } from './recall.service';
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -70,61 +78,34 @@ import { RecallService } from './recall.service';
           <p-button icon="pi pi-refresh" [text]="true" [label]="'queue.refresh' | translate" (onClick)="load()" />
         </header>
 
-        <p-table
-          [value]="recalls()"
-          dataKey="id"
-          [rowHover]="true"
+        <gl-data-table
+          [items]="recalls()"
+          [columns]="columns()"
           [loading]="loading()"
-          styleClass="pharmacy-table"
-          selectionMode="single"
-          [(selection)]="selectedRecall"
-          (selectionChange)="onRecallSelected($event)"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [clickableRows]="true"
+          [rowClass]="recallRowClass"
+          [rowActions]="recallActions()"
+          (rowClick)="onRecallSelected($event)"
         >
-          <ng-template #header>
-            <tr>
-              <th>{{ 'recalls.number' | translate }}</th>
-              <th>{{ 'recalls.item' | translate }}</th>
-              <th>{{ 'recalls.classification' | translate }}</th>
-              <th>{{ 'recalls.announced' | translate }}</th>
-              <th>{{ 'recalls.lots' | translate }}</th>
-              <th>{{ 'recalls.followUps' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+          <ng-template glCell="item" let-row>
+            {{ row.itemName }}
+            <div class="recalls__meta">{{ row.reason }}</div>
           </ng-template>
-          <ng-template #body let-recall>
-            <tr [pSelectableRow]="recall">
-              <td>{{ recall.number }}</td>
-              <td>
-                {{ recall.itemName }}
-                <div class="recalls__meta">{{ recall.reason }}</div>
-              </td>
-              <td>
-                <p-tag
-                  [severity]="classificationTone(recall.classification)"
-                  [value]="'recalls.classifications.' + recall.classification | translate"
-                />
-              </td>
-              <td>{{ recall.announcedAt | date: 'short' }}</td>
-              <td>{{ recall.lotCount }}</td>
-              <td>
-                {{ recall.followUpCount }}
-                @if (recall.openFollowUpCount > 0) {
-                  <p-tag severity="warn" [value]="recall.openFollowUpCount + ' ' + ('recalls.open' | translate)" />
-                }
-              </td>
-              <td>
-                @if (canManage()) {
-                  <p-button [text]="true" [label]="'recalls.trace' | translate" (onClick)="trace(recall)" />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="classification" let-row>
+            <p-tag [severity]="classificationTone(row.classification)" [value]="'recalls.classifications.' + row.classification | translate" />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7" class="recalls__empty">{{ 'recalls.empty' | translate }}</td>
-            </tr>
+          <ng-template glCell="announced" let-row>
+            {{ row.announcedAt | date: 'short' }}
           </ng-template>
-        </p-table>
+          <ng-template glCell="followUps" let-row>
+            {{ row.followUpCount }}
+            @if (row.openFollowUpCount > 0) {
+              <p-tag severity="warn" [value]="row.openFollowUpCount + ' ' + ('recalls.open' | translate)" />
+            }
+          </ng-template>
+        </gl-data-table>
 
         @if (selectedRecall(); as recall) {
           <h2 class="recalls__section">{{ 'recalls.affected' | translate }} · {{ recall.number }}</h2>
@@ -169,84 +150,55 @@ import { RecallService } from './recall.service';
             (closeRequested)="closeRecall($event)"
           />
 
-          <p-table [value]="followUps()" dataKey="id" [rowHover]="true" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'recalls.balance.wentTo' | translate }}</th>
-                <th>{{ 'queue.patient' | translate }}</th>
-                <th>{{ 'products.medication' | translate }}</th>
-                <th>{{ 'recalls.source' | translate }}</th>
-                <th>{{ 'compounding.quantity' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'common.actions' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="followUps()"
+            [columns]="followUpColumns()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [rowActions]="followUpActions()"
+          >
+            <ng-template glCell="exposure" let-row>
+              <p-tag severity="secondary" [value]="'recalls.exposure.' + row.exposureKind | translate" />
+              @if (row.wardName) {
+                <div class="recalls__meta">{{ row.wardName }}</div>
+              }
+              @if (row.kitCode) {
+                <div class="recalls__meta">{{ row.kitCode }}</div>
+              }
             </ng-template>
-            <ng-template #body let-followUp>
-              <tr>
-                <td>
-                  <p-tag severity="secondary" [value]="'recalls.exposure.' + followUp.exposureKind | translate" />
-                  @if (followUp.wardName) {
-                    <div class="recalls__meta">{{ followUp.wardName }}</div>
-                  }
-                  @if (followUp.kitCode) {
-                    <div class="recalls__meta">{{ followUp.kitCode }}</div>
-                  }
-                </td>
-                <td>
-                  {{ followUp.patientName || ('recalls.noPatient' | translate) }}
-                  @if (followUp.patientMrn) {
-                    <div class="recalls__meta">{{ followUp.patientMrn }}</div>
-                  }
-                </td>
-                <td>
-                  {{ followUp.medicationName }}
-                  @if (followUp.lotNumber) {
-                    <div class="recalls__meta">{{ followUp.lotNumber }}</div>
-                  }
-                </td>
-                <td>
-                  {{ followUp.dispenseNumber || followUp.batchNumber }}
-                  @if (followUp.dispensedAt) {
-                    <div class="recalls__meta">{{ followUp.dispensedAt | date: 'short' }}</div>
-                  }
-                </td>
-                <td>
-                  {{ followUp.quantity }}
-                  @if (followUp.retrievedQuantity > 0) {
-                    <div class="recalls__meta">
-                      {{ 'recalls.balance.retrieved' | translate }}: {{ followUp.retrievedQuantity }}
-                    </div>
-                  }
-                </td>
-                <td>
-                  <p-tag
-                    [severity]="statusTone(followUp.status)"
-                    [value]="'recalls.statuses.' + followUp.status | translate"
-                  />
-                  @if (followUp.evidenceReference) {
-                    <div class="recalls__meta">{{ followUp.evidenceReference }}</div>
-                  }
-                </td>
-                <td>
-                  @if (!followUp.isClosed && canManage()) {
-                    @if (!followUp.acknowledgedAt) {
-                      <p-button
-                        [text]="true"
-                        [label]="'recalls.acknowledge' | translate"
-                        (onClick)="acknowledge(followUp)"
-                      />
-                    }
-                    <p-button [text]="true" [label]="'recalls.record' | translate" (onClick)="openOutcome(followUp)" />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="patient" let-row>
+              {{ row.patientName || ('recalls.noPatient' | translate) }}
+              @if (row.patientMrn) {
+                <div class="recalls__meta">{{ row.patientMrn }}</div>
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7" class="recalls__empty">{{ 'recalls.noFollowUps' | translate }}</td>
-              </tr>
+            <ng-template glCell="medicationName" let-row>
+              {{ row.medicationName }}
+              @if (row.lotNumber) {
+                <div class="recalls__meta">{{ row.lotNumber }}</div>
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="source" let-row>
+              {{ row.dispenseNumber || row.batchNumber }}
+              @if (row.dispensedAt) {
+                <div class="recalls__meta">{{ row.dispensedAt | date: 'short' }}</div>
+              }
+            </ng-template>
+            <ng-template glCell="quantity" let-row>
+              {{ row.quantity }}
+              @if (row.retrievedQuantity > 0) {
+                <div class="recalls__meta">
+                  {{ 'recalls.balance.retrieved' | translate }}: {{ row.retrievedQuantity }}
+                </div>
+              }
+            </ng-template>
+            <ng-template glCell="status" let-row>
+              <p-tag [severity]="statusTone(row.status)" [value]="'recalls.statuses.' + row.status | translate" />
+              @if (row.evidenceReference) {
+                <div class="recalls__meta">{{ row.evidenceReference }}</div>
+              }
+            </ng-template>
+          </gl-data-table>
         }
 
         <p-dialog
@@ -362,6 +314,58 @@ export class RecallsPage {
       label: this.translate.instant(`recalls.statuses.${value}`),
     }));
   });
+
+  protected readonly columns = computed<DataTableColumn<PharmacyRecall>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('recalls.number'), alwaysVisible: true },
+      { key: 'item', header: this.translate.instant('recalls.item') },
+      { key: 'classification', header: this.translate.instant('recalls.classification') },
+      { key: 'announced', header: this.translate.instant('recalls.announced') },
+      { key: 'lots', header: this.translate.instant('recalls.lots'), cell: (row) => String(row.lotCount) },
+      { key: 'followUps', header: this.translate.instant('recalls.followUps') },
+    ];
+  });
+
+  protected readonly recallActions = computed<DataTableRowAction<PharmacyRecall>[]>(() => [
+    {
+      icon: 'pi pi-search',
+      label: this.translate.instant('recalls.trace'),
+      visible: () => this.canManage(),
+      onClick: (row) => this.trace(row),
+    },
+  ]);
+
+  protected readonly followUpColumns = computed<DataTableColumn<RecallFollowUp>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'exposure', header: this.translate.instant('recalls.balance.wentTo'), alwaysVisible: true },
+      { key: 'patient', header: this.translate.instant('queue.patient') },
+      { key: 'medicationName', header: this.translate.instant('products.medication') },
+      { key: 'source', header: this.translate.instant('recalls.source') },
+      { key: 'quantity', header: this.translate.instant('compounding.quantity') },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly followUpActions = computed<DataTableRowAction<RecallFollowUp>[]>(() => [
+    {
+      icon: 'pi pi-eye',
+      label: this.translate.instant('recalls.acknowledge'),
+      visible: (row) => !row.isClosed && this.canManage() && !row.acknowledgedAt,
+      onClick: (row) => this.acknowledge(row),
+    },
+    {
+      icon: 'pi pi-pencil',
+      label: this.translate.instant('recalls.record'),
+      visible: (row) => !row.isClosed && this.canManage(),
+      onClick: (row) => this.openOutcome(row),
+    },
+  ]);
+
+  /** The row an escalation link named -- outline, not a colour that means a state. */
+  protected readonly recallRowClass = (row: PharmacyRecall): string =>
+    row.id === this.selectedRecall()?.id ? 'recalls__row--selected' : '';
 
   constructor() {
     this.load();

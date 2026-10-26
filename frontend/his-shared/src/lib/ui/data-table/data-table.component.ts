@@ -130,7 +130,7 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
         <ng-template #body let-row let-expanded="expanded">
           <tr [class]="rowClassFor(row)" (click)="rowClick.emit(row)">
             @if (selectable()) {
-              <td (click)="$event.stopPropagation()"><p-table-checkbox [value]="row" /></td>
+              <td (click)="$event.stopPropagation()"><p-table-checkbox [value]="row" [disabled]="isSelectionDisabled(row)" /></td>
             }
             @if (expandable()) {
               <td>
@@ -291,6 +291,9 @@ export class DataTableComponent<T> {
   readonly selection = input<readonly T[]>([]);
   readonly selectionChange = output<T[]>();
 
+  /** Disables one row's checkbox (e.g. it is already committed elsewhere) without removing it from the list. Default: never disabled. */
+  readonly selectionDisabled = input<((row: T) => boolean) | null>(null);
+
   /** Extra CSS class(es) for a row's `<tr>`, computed per row -- e.g. to highlight an overdue or critical row. Return '' for no extra class. */
   readonly rowClass = input<((row: T) => string) | null>(null);
 
@@ -449,6 +452,11 @@ export class DataTableComponent<T> {
 
   protected isDeleteDisabled(row: T): boolean {
     const predicate = this.deleteDisabled();
+    return predicate ? predicate(row) : false;
+  }
+
+  protected isSelectionDisabled(row: T): boolean {
+    const predicate = this.selectionDisabled();
     return predicate ? predicate(row) : false;
   }
 

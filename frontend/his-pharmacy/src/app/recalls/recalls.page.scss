@@ -72,3 +72,9 @@
   text-align: center;
   color: var(--gl-color-text-muted);
 }
+
+/* The recall whose follow-ups are showing below. Emphasis, not a colour that means a state. */
+.recalls__row--selected {
+  outline: 2px solid var(--gl-color-primary-border, var(--gl-color-border));
+  outline-offset: -2px;
+}
