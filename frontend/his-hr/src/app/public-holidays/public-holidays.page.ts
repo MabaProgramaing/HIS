@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
-import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -21,10 +22,9 @@ import { PublicHolidayService } from './public-holiday.service';
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
-    SelectModule,
     DataTableCellDirective,
     DataTableComponent,
     DataTableFiltersDirective,
@@ -45,38 +45,11 @@ import { PublicHolidayService } from './public-holiday.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'publicHolidays.newTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="holiday-facility">
-                {{ 'common.facility' | translate }}
-                <p-select
-                  inputId="holiday-facility"
-                  formControlName="facilityId"
-                  [options]="facilities()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'publicHolidays.allFacilitiesGlobalPlaceholder' | translate"
-                  [showClear]="true"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'publicHolidays.holidayDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="holidayDate" [required]="true" />
-              <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" placeholder="e.g. Independence Day" />
-
-              <label class="master-data-page__field" for="holiday-type">
-                {{ 'common.type' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="holiday-type"
-                  formControlName="type"
-                  [options]="holidayTypes()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'publicHolidays.addButton' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'publicHolidays.addButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -141,7 +114,6 @@ export class PublicHolidaysPage {
   private readonly publicHolidayService = inject(PublicHolidayService);
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly holidayTypes = computed(() => {
@@ -190,14 +162,34 @@ export class PublicHolidaysPage {
     this.loadHolidays();
   }
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null],
-    holidayDate: ['', Validators.required],
-    name: ['', Validators.required],
-    type: [1, Validators.required],
+  protected readonly facilityOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
+  protected readonly holidayTypeOptions = computed<readonly FieldOption[]>(() => this.holidayTypes().map((t) => ({ id: String(t.value), label: t.label })));
+
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'holidayDate', fieldType: 'date', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'type', fieldType: 'select', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'public-holiday', fields: PublicHolidaysPage.FIELDS }, { type: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'public-holiday',
+      fields: [
+        { ...PublicHolidaysPage.FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityOptions(), showClear: true, placeholder: this.translate.instant('publicHolidays.allFacilitiesGlobalPlaceholder') } },
+        { ...PublicHolidaysPage.FIELDS[1], label: this.translate.instant('publicHolidays.holidayDate') },
+        { ...PublicHolidaysPage.FIELDS[2], label: this.translate.instant('common.name'), props: { placeholder: 'e.g. Independence Day' } },
+        { ...PublicHolidaysPage.FIELDS[3], label: this.translate.instant('common.type'), props: { options: this.holidayTypeOptions() } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.loadHolidays();
   }
@@ -216,11 +208,11 @@ export class PublicHolidaysPage {
     this.creating.set(true);
 
     this.publicHolidayService
-      .create({ facilityId: value.facilityId, holidayDate: value.holidayDate, name: value.name, type: value.type }, crypto.randomUUID())
+      .create({ facilityId: value.facilityId, holidayDate: value.holidayDate, name: value.name, type: Number(value.type) }, crypto.randomUUID())
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('publicHolidays.toast.created'));
-          this.form.reset({ facilityId: null, type: 1 });
+          this.form.reset({ facilityId: null, type: '1' });
           this.creating.set(false);
           this.loadHolidays();
         },
