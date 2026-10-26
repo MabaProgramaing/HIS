@@ -17,7 +17,8 @@
     "target": "es2022",
     "useDefineForClassFields": false,
     "paths": {
-      "@greenland/his-shared": ["./his-shared/src/index.ts"]
+      "@greenland/his-shared": ["./his-shared/src/index.ts"],
+      "@greenland/forms": ["./forms/src/index.ts"]
     }
   }
 }
