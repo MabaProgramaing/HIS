@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -14,7 +16,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-offboarding-cases-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -28,44 +30,10 @@ const PAGE_SIZE = 20;
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'offboardingCases.list.newCaseTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
-                {{ 'offboardingCases.list.employee' | translate }} <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">{{ 'offboardingCases.list.selectEmployeePlaceholder' | translate }}</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="master-data-page__field">
-                {{ 'offboardingCases.list.terminationReasonLabel' | translate }}
-                <select class="master-data-page__select" formControlName="terminationReason">
-                  @for (r of terminationReasons; track r.value) {
-                    <option [ngValue]="r.value">{{ ('offboardingCases.reasons.' + r.translationKey) | translate }}</option>
-                  }
-                </select>
-              </label>
-
-              <gl-input
-                type="date"
-                [label]="'offboardingCases.list.noticeDate' | translate"
-                formControlName="noticeDate"
-                [required]="true"
-                placeholder="YYYY-MM-DD"
-              />
-              <gl-input
-                type="date"
-                [label]="'offboardingCases.list.lastWorkingDate' | translate"
-                formControlName="lastWorkingDate"
-                [required]="true"
-                placeholder="YYYY-MM-DD"
-              />
-              <gl-input [label]="'offboardingCases.list.initiatedBy' | translate" formControlName="initiatedBy" [required]="true" />
-
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">
                   {{ 'offboardingCases.list.createCase' | translate }}
                 </gl-button>
               </div>
@@ -153,12 +121,16 @@ export class OffboardingCasesPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly terminationReasons = TERMINATION_REASONS;
   protected readonly statuses = OFFBOARDING_CASE_STATUSES;
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: `${e.employeeNumber} — ${e.fullName}` })));
+  protected readonly terminationReasonFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.terminationReasons.map((r) => ({ id: String(r.value), label: this.translate.instant(`offboardingCases.reasons.${r.translationKey}`) }));
+  });
   protected readonly cases = signal<OffboardingCase[]>([]);
   protected readonly creating = signal(false);
   protected readonly loading = signal(false);
@@ -169,15 +141,33 @@ export class OffboardingCasesPage {
   protected readonly totalCount = signal(0);
   protected readonly totalPages = signal(1);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    terminationReason: [1],
-    noticeDate: ['', Validators.required],
-    lastWorkingDate: ['', Validators.required],
-    initiatedBy: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'terminationReason', fieldType: 'select' },
+    { key: 'noticeDate', fieldType: 'date', required: true },
+    { key: 'lastWorkingDate', fieldType: 'date', required: true },
+    { key: 'initiatedBy', fieldType: 'text', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'offboarding-case', fields: OffboardingCasesPage.FIELDS }, { terminationReason: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'offboarding-case',
+      fields: [
+        { ...OffboardingCasesPage.FIELDS[0], label: this.translate.instant('offboardingCases.list.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('offboardingCases.list.selectEmployeePlaceholder') } },
+        { ...OffboardingCasesPage.FIELDS[1], label: this.translate.instant('offboardingCases.list.terminationReasonLabel'), props: { options: this.terminationReasonFieldOptions() } },
+        { ...OffboardingCasesPage.FIELDS[2], label: this.translate.instant('offboardingCases.list.noticeDate') },
+        { ...OffboardingCasesPage.FIELDS[3], label: this.translate.instant('offboardingCases.list.lastWorkingDate') },
+        { ...OffboardingCasesPage.FIELDS[4], label: this.translate.instant('offboardingCases.list.initiatedBy') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadCases();
   }
@@ -243,7 +233,7 @@ export class OffboardingCasesPage {
       .create(
         {
           employeeId: value.employeeId,
-          terminationReason: value.terminationReason,
+          terminationReason: Number(value.terminationReason),
           noticeDate: value.noticeDate,
           lastWorkingDate: value.lastWorkingDate,
           initiatedBy: value.initiatedBy,
