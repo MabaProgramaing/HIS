@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EssService } from '../ess/ess.service';
 import {
@@ -30,9 +31,8 @@ import { ExpenseClaimService } from './expense-claims.service';
     DataTableComponent,
     InputComponent,
     SkeletonComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
-    SelectModule,
     HrNavComponent,
     TranslatePipe,
   ],
@@ -117,30 +117,11 @@ import { ExpenseClaimService } from './expense-claims.service';
             />
 
             @if (c.status === 'Draft') {
-              <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="master-data-page__form">
+              <form (ngSubmit)="addLine()" class="master-data-page__form">
                 <div class="contract-form__section-title">{{ 'expenseClaims.detail.addLine' | translate }}</div>
-                <label class="master-data-page__field" for="claim-line-category">
-                  {{ 'expenseClaims.detail.category' | translate }}
-                  <p-select
-                    inputId="claim-line-category"
-                    formControlName="category"
-                    [options]="categories()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <div class="eval-page__row">
-                  <gl-input [label]="'expenseClaims.detail.amount' | translate" type="number" formControlName="amount" [required]="true" />
-                  <gl-input [label]="'expenseClaims.detail.currency' | translate" formControlName="currency" [required]="true" placeholder="e.g. USD" />
-                </div>
-                <gl-input
-                  [label]="'expenseClaims.detail.description' | translate"
-                  formControlName="description"
-                  [placeholder]="'expenseClaims.detail.optionalPlaceholder' | translate"
-                />
+                <pf-dynamic-form [definition]="lineDefinition()" [form]="lineForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="addingLine()" [disabled]="lineForm.invalid" (pressed)="addLine()">{{ 'expenseClaims.detail.addLine' | translate }}</gl-button>
+                  <gl-button [loading]="addingLine()" [disabled]="!lineFormState.valid()" (pressed)="addLine()">{{ 'expenseClaims.detail.addLine' | translate }}</gl-button>
                 </div>
               </form>
             }
@@ -192,13 +173,13 @@ export class ExpenseClaimDetailPage {
   private readonly essService = inject(EssService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly categories = computed(() => {
     this.translate.currentLang();
     return EXPENSE_CATEGORIES.map((c) => ({ value: c.value, label: this.translate.instant(`expenseClaims.categories.${c.translationKey}`) }));
   });
+  protected readonly categoryFieldOptions = computed<readonly FieldOption[]>(() => this.categories().map((c) => ({ id: String(c.value), label: c.label })));
   protected readonly categoryLabels = computed(() => {
     this.translate.currentLang();
     return Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.name, this.translate.instant(`expenseClaims.categories.${c.translationKey}`)]));
@@ -249,16 +230,33 @@ export class ExpenseClaimDetailPage {
   protected commentsInput = '';
   protected cancelReasonInput = '';
 
-  protected readonly lineForm = this.formBuilder.nonNullable.group({
-    category: [0],
-    amount: [0, Validators.required],
-    currency: ['USD', [Validators.required, Validators.minLength(3), Validators.maxLength(3)]],
-    description: [''],
+  private static readonly LINE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'category', fieldType: 'select' },
+    { key: 'amount', fieldType: 'number', required: true },
+    { key: 'currency', fieldType: 'text', required: true, validators: [Validators.minLength(3), Validators.maxLength(3)] },
+    { key: 'description', fieldType: 'text' },
+  ];
+
+  protected readonly lineForm = buildFormGroup({ id: 'expense-claim-line', fields: ExpenseClaimDetailPage.LINE_FIELDS }, { category: '0', amount: 0, currency: 'USD' });
+  protected readonly lineFormState = trackFormInstanceState(this.lineForm);
+
+  protected readonly lineDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'expense-claim-line',
+      fields: [
+        { ...ExpenseClaimDetailPage.LINE_FIELDS[0], label: this.translate.instant('expenseClaims.detail.category'), props: { options: this.categoryFieldOptions() } },
+        { ...ExpenseClaimDetailPage.LINE_FIELDS[1], label: this.translate.instant('expenseClaims.detail.amount') },
+        { ...ExpenseClaimDetailPage.LINE_FIELDS[2], label: this.translate.instant('expenseClaims.detail.currency'), props: { placeholder: 'e.g. USD' } },
+        { ...ExpenseClaimDetailPage.LINE_FIELDS[3], label: this.translate.instant('expenseClaims.detail.description'), props: { placeholder: this.translate.instant('expenseClaims.detail.optionalPlaceholder') } },
+      ],
+    };
   });
 
   private claimId!: string;
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.essService.getProfile().subscribe({
       next: (me) => {
         this.myEmployeeId.set(me.id);
@@ -300,10 +298,10 @@ export class ExpenseClaimDetailPage {
     const value = this.lineForm.getRawValue();
     this.addingLine.set(true);
 
-    this.claimService.addLine(this.claimId, { ...value, description: value.description || null }).subscribe({
+    this.claimService.addLine(this.claimId, { ...value, category: Number(value.category), description: value.description || null }).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('expenseClaims.toast.lineAdded'));
-        this.lineForm.reset({ category: 0, currency: value.currency, description: '' });
+        this.lineForm.reset({ category: '0', currency: value.currency, description: '' });
         this.addingLine.set(false);
         this.load();
       },
