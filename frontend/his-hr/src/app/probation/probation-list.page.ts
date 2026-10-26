@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -22,11 +23,9 @@ import { ProbationService } from './probation.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
-    SelectModule,
     DataTableComponent,
     DataTableFiltersDirective,
     HrNavComponent,
@@ -45,46 +44,10 @@ import { ProbationService } from './probation.service';
           <section class="probation-page__card">
             <h2 class="probation-page__card-title">{{ 'probation.list.startProbation' | translate }}</h2>
 
-            <form [formGroup]="startForm" (ngSubmit)="startProbation()" class="probation-page__form">
-              <label class="probation-page__field" for="probation-employee">
-                {{ 'probation.list.employee' | translate }} <span class="probation-page__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="probation-employee"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'probation.list.selectEmployeePlaceholder' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="probation-page__field" for="probation-contract">
-                {{ 'probation.list.contractLabel' | translate }}
-                <p-select
-                  inputId="probation-contract"
-                  formControlName="contractId"
-                  [options]="contracts()"
-                  optionLabel="contractNumber"
-                  optionValue="id"
-                  [placeholder]="'probation.list.nonePlaceholder' | translate"
-                  [showClear]="true"
-                  fluid
-                />
-              </label>
-
-              <gl-input
-                [label]="'probation.list.startDate' | translate"
-                type="date"
-                [placeholder]="'probation.dateFormatPlaceholder' | translate"
-                formControlName="startDate"
-                [required]="true"
-              />
-              <gl-input [label]="'probation.list.periodMonths' | translate" type="number" formControlName="periodMonths" [required]="true" />
-
+            <form (ngSubmit)="startProbation()" class="probation-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="startForm" />
               <div class="probation-page__form-actions">
-                <gl-button [loading]="starting()" [disabled]="startForm.invalid" (pressed)="startProbation()">{{
+                <gl-button [loading]="starting()" [disabled]="!formState.valid()" (pressed)="startProbation()">{{
                   'probation.list.startProbation' | translate
                 }}</gl-button>
               </div>
@@ -124,7 +87,6 @@ export class ProbationListPage {
   private readonly contractService = inject(ContractService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly employees = signal<Employee[]>([]);
@@ -132,6 +94,8 @@ export class ProbationListPage {
     this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
   );
   protected readonly contracts = signal<Contract[]>([]);
+  protected readonly contractFieldOptions = computed<readonly FieldOption[]>(() => this.contracts().map((c) => ({ id: c.id, label: c.contractNumber })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: `${e.fullName} (${e.employeeNumber})` })));
   protected readonly records = signal<ProbationRecordSummary[]>([]);
   protected readonly starting = signal(false);
   protected readonly openOnly = signal(true);
@@ -154,14 +118,31 @@ export class ProbationListPage {
     ];
   });
 
-  protected readonly startForm = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    contractId: [null as string | null],
-    startDate: ['', Validators.required],
-    periodMonths: [3, [Validators.required, Validators.min(1)]],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'contractId', fieldType: 'select' },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'periodMonths', fieldType: 'number', required: true, validators: [Validators.min(1)] },
+  ];
+
+  protected readonly startForm = buildFormGroup({ id: 'probation-start', fields: ProbationListPage.FIELDS }, { periodMonths: 3 });
+  protected readonly formState = trackFormInstanceState(this.startForm);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'probation-start',
+      fields: [
+        { ...ProbationListPage.FIELDS[0], label: this.translate.instant('probation.list.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('probation.list.selectEmployeePlaceholder') } },
+        { ...ProbationListPage.FIELDS[1], label: this.translate.instant('probation.list.contractLabel'), props: { options: this.contractFieldOptions(), showClear: true, placeholder: this.translate.instant('probation.list.nonePlaceholder') } },
+        { ...ProbationListPage.FIELDS[2], label: this.translate.instant('probation.list.startDate'), props: { placeholder: this.translate.instant('probation.dateFormatPlaceholder') } },
+        { ...ProbationListPage.FIELDS[3], label: this.translate.instant('probation.list.periodMonths') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.contractService.list(null, null, null, 1, 200).subscribe((page) => this.contracts.set([...page.items]));
     this.load();
