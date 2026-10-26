@@ -1,0 +1,9 @@
+.pf-dynamic-form-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 1rem;
+}
+
+.pf-dynamic-form-grid__cell {
+  min-width: 0;
+}

@@ -8,14 +8,14 @@ Full architecture: [docs/frontend/his-shared/2026-10-26-primeng-dynamic-form-arc
 
 ## Status
 
-**Phase 1 -- Contracts and standalone field foundations: in progress.**
+**Phase 1 (contracts + standalone fields) and Phase 2 (engine + presentations): done.**
 
-Done:
+Phase 1:
 - `contracts/field` -- `FieldContract<TValue>`, `AsyncFieldContract<TValue>`.
 - `contracts/value` -- `ValueAdapterContract`.
 - `contracts/data-source` -- `FieldOptionSource`, `FieldOption` (the Phase 1 minimal shape; the
   richer paginated/lazy-loading/cancellable version lives under `dynamic-form/data-sources` once
-  the engine exists, Phase 3).
+  built, Phase 3).
 - `fields/field-core` -- `BaseFieldComponent` (shared CVA + `label`/`required`/`errorMessage`
   inputs every field inherits), `FieldShellComponent` (shared label/control-slot/error layout),
   `FieldErrorComponent`, plus the small `field-state`/`accessibility` helpers both use.
@@ -25,9 +25,42 @@ Done:
   resolves a programmatically-set id back to its label via the injected `FieldOptionSource`, and
   never commits free-typed text as a value (structured-data policy).
 
-Not yet built (later phases, see the architecture doc's own ordering, section 10): the engine,
-registries, presentations (Dialog/Drawer/Page/Inline), rules, full validation, richer data-sources,
-nested collections/submission, and the draft subsystem.
+Phase 2:
+- `contracts/configuration` -- `FieldDefinition`/`FormDefinition` (a flat field list; nested
+  groups/arrays are `collections`, Phase 4).
+- `contracts/registry` -- `FieldRegistryEntry` (component + how a `FieldDefinition` maps onto its
+  inputs).
+- `contracts/state` -- `FormMode` (`'create' | 'edit' | 'view'`).
+- `contracts/presentation` -- `FormPresentation` (`'dialog' | 'drawer' | 'page' | 'inline'`).
+- `dynamic-form/registries/field-registry` -- `FieldRegistryService` (register/resolve by type
+  key) + `provideDefaultFieldRegistrations()` (registers `text`/`autocomplete`).
+- `dynamic-form/engine/control-tree-factory` -- `buildFormGroup()`.
+- `dynamic-form/engine/orchestration` -- `DynamicFormComponent` (resolves a `FormDefinition`
+  against a `FormGroup` through the registry) + `DynamicFieldHostComponent` (bridges a
+  dynamically-created field's `ControlValueAccessor` to its `FormControl` by hand --
+  `ngComponentOutletInputs` only sets `@Input()`s, it doesn't attach `[formControl]`'s own
+  directive machinery to a dynamically-created component).
+- `dynamic-form/layout/grid` -- `DynamicFormGridComponent`, a plain responsive grid that knows
+  nothing about fields or forms.
+- `dynamic-form/modes` -- `applyFormMode()` (View disables the whole control tree).
+- `dynamic-form/state/form-state` -- `trackFormInstanceState()` (valid/dirty signals mirroring a
+  `FormGroup`).
+- `dynamic-form/presentations` -- `DialogPresentationComponent`/`DrawerPresentationComponent`/
+  `PagePresentationComponent`/`InlinePresentationComponent` + `PresentationHostComponent` (switches
+  between the 4; captures its projected content into one `<ng-template>` and passes that single
+  `TemplateRef` down -- Angular only honours ONE unselected `<ng-content>` across sibling
+  conditional branches, confirmed by a real test failure while building this).
+- `public-api` -- `FormInstanceHandle` (the control surface: `form`/`mode`/`valid`/`dirty`/
+  `setMode`/`value`/`reset`/`close`) + `FormService.open()` (builds the control tree, returns an
+  isolated handle; owns lifecycle only, not UI).
+
+Phase 2 gate met: the same `text-field`/`autocomplete-field` work identically whether used directly
+(Phase 1) or rendered dynamically from a `FormDefinition` through `DynamicFormComponent`, in all 4
+presentations.
+
+Not yet built (later phases, see the architecture doc's own ordering, section 10): rules, full
+validation, richer data-sources (pagination/lazy-loading/cancellation), nested
+collections/submission, and the draft subsystem.
 
 ## Running unit tests
 
