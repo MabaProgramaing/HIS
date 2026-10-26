@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent,
   DataTableCellDirective,
@@ -10,11 +10,12 @@ import {
   type DataTableColumn,
   type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Currency } from '../currencies/currency.models';
@@ -39,12 +40,11 @@ function today(): string {
     DataTableComponent,
     DecimalPipe,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
-    InputTextModule,
     SelectModule,
     TagModule,
     TranslatePipe,
@@ -57,24 +57,11 @@ function today(): string {
 
       <div class="pl-page">
         <p-dialog [header]="'priceLists.newPriceList' | translate" [modal]="true" [(visible)]="createPriceListDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="createForm" (ngSubmit)="createPriceList()" class="pl-page__form">
-            <div class="pl-page__row">
-              <label class="pl-page__field">
-                {{ 'common.code' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" placeholder="RETAIL" />
-              </label>
-              <label class="pl-page__field">
-                {{ 'common.name' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" [placeholder]="'priceLists.form.namePlaceholder' | translate" />
-              </label>
-              <label class="pl-page__field">
-                {{ 'common.currency' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="currencyId" [options]="currencies()" optionLabel="code" optionValue="id" [placeholder]="'priceLists.form.selectCurrency' | translate" />
-              </label>
-            </div>
+          <form (ngSubmit)="createPriceList()" class="pl-page__form">
+            <pf-dynamic-form [definition]="createDefinition()" [form]="createForm" />
             <div class="pl-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'priceLists.form.create' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!createFormState.valid()" [label]="'priceLists.form.create' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -102,37 +89,11 @@ function today(): string {
               <p-button [label]="'priceLists.addTierFor' | translate: { code: selectedPriceList()!.code }" icon="pi pi-plus" (onClick)="addLineDialogOpen.set(true)" />
             </div>
             <p-dialog [header]="'priceLists.addTierFor' | translate: { code: selectedPriceList()!.code }" [modal]="true" [(visible)]="addLineDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-              <form [formGroup]="lineForm" (ngSubmit)="addLine()" class="pl-page__form">
-                <div class="pl-page__row">
-                  <label class="pl-page__field">
-                    {{ 'priceLists.item' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="itemId" [options]="items()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'priceLists.searchItem' | translate">
-                      <ng-template #selectedItem let-selected>{{ itemLabel(selected) }}</ng-template>
-                      <ng-template #item let-option>{{ itemLabel(option) }}</ng-template>
-                    </p-select>
-                  </label>
-                  <label class="pl-page__field">
-                    {{ 'priceLists.price' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0.01" step="0.01" formControlName="price" />
-                  </label>
-                  <label class="pl-page__field">
-                    {{ 'priceLists.minimumQuantity' | translate }}
-                    <input pInputText type="number" min="0" step="1" formControlName="minimumQuantity" />
-                  </label>
-                </div>
-                <div class="pl-page__row">
-                  <label class="pl-page__field">
-                    {{ 'priceLists.effectiveFrom' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="effectiveFrom" placeholder="YYYY-MM-DD" />
-                  </label>
-                  <label class="pl-page__field">
-                    {{ 'priceLists.effectiveTo' | translate }}
-                    <input pInputText formControlName="effectiveTo" placeholder="YYYY-MM-DD" />
-                  </label>
-                </div>
+              <form (ngSubmit)="addLine()" class="pl-page__form">
+                <pf-dynamic-form [definition]="lineDefinition()" [form]="lineForm" />
                 <div class="pl-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="addingLine()" [disabled]="lineForm.invalid" [label]="'priceLists.addTier' | translate" severity="secondary" />
+                  <p-button type="submit" [loading]="addingLine()" [disabled]="!lineFormState.valid()" [label]="'priceLists.addTier' | translate" severity="secondary" />
                 </div>
               </form>
             </p-dialog>
@@ -147,31 +108,15 @@ function today(): string {
           />
 
           <p-card [header]="'priceLists.resolveFor' | translate: { code: selectedPriceList()!.code }">
-            <form [formGroup]="resolveForm" (ngSubmit)="resolvePrice()" class="pl-page__form">
-              <div class="pl-page__row">
-                <label class="pl-page__field">
-                  {{ 'priceLists.item' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="itemId" [options]="items()" optionLabel="code" optionValue="id" filter="true" filterBy="code,name" [placeholder]="'priceLists.searchItem' | translate">
-                    <ng-template #selectedItem let-selected>{{ itemLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ itemLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="pl-page__field">
-                  {{ 'priceLists.quantity' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0.01" step="1" formControlName="quantity" />
-                </label>
-                <label class="pl-page__field">
-                  {{ 'priceLists.asOfDate' | translate }} <span class="pl-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="asOfDate" placeholder="YYYY-MM-DD" />
-                </label>
-              </div>
+            <form (ngSubmit)="resolvePrice()" class="pl-page__form">
+              <pf-dynamic-form [definition]="resolveDefinition()" [form]="resolveForm" />
               <div class="pl-page__form-actions">
                 @if (resolvedPrice() !== null) {
                   <span class="pl-page__resolved">{{ 'priceLists.resolvedPrice' | translate }} <strong>{{ resolvedPrice()!.price | number: '1.2-2' }}</strong></span>
                 } @else {
                   <span></span>
                 }
-                <p-button type="submit" [loading]="resolving()" [disabled]="resolveForm.invalid" [label]="'priceLists.resolvePrice' | translate" />
+                <p-button type="submit" [loading]="resolving()" [disabled]="!resolveFormState.valid()" [label]="'priceLists.resolvePrice' | translate" />
               </div>
             </form>
           </p-card>
@@ -186,7 +131,6 @@ export class PriceListPage {
   private readonly currencyService = inject(CurrencyService);
   private readonly itemLookupService = inject(ItemLookupService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly decimalPipe = inject(DecimalPipe);
 
@@ -202,24 +146,74 @@ export class PriceListPage {
   protected readonly addingLine = signal(false);
   protected readonly resolving = signal(false);
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    currencyId: [null as string | null, Validators.required],
+  protected readonly currencyOptions = computed<readonly FieldOption[]>(() => this.currencies().map((c) => ({ id: c.id, label: c.code })));
+  protected readonly itemOptions = computed<readonly FieldOption[]>(() => this.items().map((i) => ({ id: i.id, label: this.itemLabel(i) })));
+
+  private static readonly CREATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'currencyId', fieldType: 'select', required: true },
+  ];
+
+  protected readonly createForm = buildFormGroup({ id: 'price-list-create', fields: PriceListPage.CREATE_FIELDS });
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'price-list-create',
+      fields: [
+        { ...PriceListPage.CREATE_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'RETAIL' } },
+        { ...PriceListPage.CREATE_FIELDS[1], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('priceLists.form.namePlaceholder') } },
+        { ...PriceListPage.CREATE_FIELDS[2], label: this.translate.instant('common.currency'), props: { options: this.currencyOptions(), placeholder: this.translate.instant('priceLists.form.selectCurrency') } },
+      ],
+    };
   });
 
-  protected readonly lineForm = this.formBuilder.nonNullable.group({
-    itemId: [null as string | null, Validators.required],
-    price: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    minimumQuantity: [0, [Validators.required, Validators.min(0)]],
-    effectiveFrom: [today(), Validators.required],
-    effectiveTo: [''],
+  private static readonly LINE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'itemId', fieldType: 'select', required: true },
+    { key: 'price', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'minimumQuantity', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+    { key: 'effectiveTo', fieldType: 'date' },
+  ];
+
+  protected readonly lineForm = buildFormGroup({ id: 'price-list-line', fields: PriceListPage.LINE_FIELDS }, { minimumQuantity: 0, effectiveFrom: today() });
+  protected readonly lineFormState = trackFormInstanceState(this.lineForm);
+
+  protected readonly lineDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'price-list-line',
+      fields: [
+        { ...PriceListPage.LINE_FIELDS[0], label: this.translate.instant('priceLists.item'), props: { options: this.itemOptions(), filter: true, placeholder: this.translate.instant('priceLists.searchItem') } },
+        { ...PriceListPage.LINE_FIELDS[1], label: this.translate.instant('priceLists.price'), props: { min: 0.01, step: 0.01 } },
+        { ...PriceListPage.LINE_FIELDS[2], label: this.translate.instant('priceLists.minimumQuantity'), props: { min: 0, step: 1 } },
+        { ...PriceListPage.LINE_FIELDS[3], label: this.translate.instant('priceLists.effectiveFrom') },
+        { ...PriceListPage.LINE_FIELDS[4], label: this.translate.instant('priceLists.effectiveTo') },
+      ],
+    };
   });
 
-  protected readonly resolveForm = this.formBuilder.nonNullable.group({
-    itemId: [null as string | null, Validators.required],
-    quantity: [1, [Validators.required, Validators.min(0.01)]],
-    asOfDate: [today(), Validators.required],
+  private static readonly RESOLVE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'itemId', fieldType: 'select', required: true },
+    { key: 'quantity', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'asOfDate', fieldType: 'date', required: true },
+  ];
+
+  protected readonly resolveForm = buildFormGroup({ id: 'price-list-resolve', fields: PriceListPage.RESOLVE_FIELDS }, { quantity: 1, asOfDate: today() });
+  protected readonly resolveFormState = trackFormInstanceState(this.resolveForm);
+
+  protected readonly resolveDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'price-list-resolve',
+      fields: [
+        { ...PriceListPage.RESOLVE_FIELDS[0], label: this.translate.instant('priceLists.item'), props: { options: this.itemOptions(), filter: true, placeholder: this.translate.instant('priceLists.searchItem') } },
+        { ...PriceListPage.RESOLVE_FIELDS[1], label: this.translate.instant('priceLists.quantity'), props: { min: 0.01, step: 1 } },
+        { ...PriceListPage.RESOLVE_FIELDS[2], label: this.translate.instant('priceLists.asOfDate') },
+      ],
+    };
   });
 
   protected readonly priceListColumns = computed<DataTableColumn<PriceList>[]>(() => {
@@ -257,6 +251,7 @@ export class PriceListPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadPriceLists();
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
     this.itemLookupService.list().subscribe((page) => this.items.set(page.items));
