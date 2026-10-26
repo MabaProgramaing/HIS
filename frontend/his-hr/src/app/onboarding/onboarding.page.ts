@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { TabsModule } from 'primeng/tabs';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -24,10 +25,9 @@ type OnboardingTab = 'templates' | 'instances';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     RouterLink,
-    SelectModule,
     DataTableCellDirective,
     DataTableComponent,
     DataTableFiltersDirective,
@@ -95,36 +95,11 @@ type OnboardingTab = 'templates' | 'instances';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'onboarding.list.startOnboarding' | translate }}</h2>
 
-              <form [formGroup]="startForm" (ngSubmit)="startOnboarding()" class="master-data-page__form">
-                <label class="onboarding-page__field" for="onboarding-employee">
-                  {{ 'onboarding.list.employee' | translate }}
-                  <p-select
-                    inputId="onboarding-employee"
-                    formControlName="employeeId"
-                    [options]="employeeOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'onboarding.list.selectEmployeePlaceholder' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
-
-                <label class="onboarding-page__field" for="onboarding-templateId-1">
-                  {{ 'onboarding.list.templateAutoMatchLabel' | translate }}
-                  <p-select
-                inputId="onboarding-templateId-1"
-                formControlName="templateId"
-                [options]="activeTemplates()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'onboarding.list.autoSelectPlaceholder' | translate"
-                fluid
-              />
-            </label>
+              <form (ngSubmit)="startOnboarding()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="startDefinition()" [form]="startForm" />
 
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="starting()" [disabled]="startForm.invalid" (pressed)="startOnboarding()">
+                  <gl-button [loading]="starting()" [disabled]="!startFormState.valid()" (pressed)="startOnboarding()">
                     {{ 'onboarding.list.startOnboarding' | translate }}
                   </gl-button>
                 </div>
@@ -154,7 +129,6 @@ export class OnboardingPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<OnboardingTab>('templates');
@@ -199,18 +173,36 @@ export class OnboardingPage {
   protected readonly templates = signal<OnboardingTemplateSummary[]>([]);
   protected readonly instances = signal<OnboardingInstanceSummary[]>([]);
   protected readonly employees = signal<Employee[]>([]);
-  protected readonly employeeOptions = computed(() =>
-    this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
+  protected readonly employeeOptions = computed<readonly FieldOption[]>(() =>
+    this.employees().map((e) => ({ id: e.id, label: `${e.fullName} (${e.employeeNumber})` })),
+  );
+  protected readonly activeTemplateOptions = computed<readonly FieldOption[]>(() =>
+    this.activeTemplates().map((t) => ({ id: t.id, label: t.name })),
   );
   protected readonly showInactiveTemplates = signal(false);
   protected readonly starting = signal(false);
 
-  protected readonly startForm = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    templateId: [null as string | null],
+  private static readonly START_FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'templateId', fieldType: 'select' },
+  ];
+
+  protected readonly startForm = buildFormGroup({ id: 'onboarding-start', fields: OnboardingPage.START_FIELDS });
+  protected readonly startFormState = trackFormInstanceState(this.startForm);
+
+  protected readonly startDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'onboarding-start',
+      fields: [
+        { ...OnboardingPage.START_FIELDS[0], label: this.translate.instant('onboarding.list.employee'), props: { options: this.employeeOptions(), filter: true, placeholder: this.translate.instant('onboarding.list.selectEmployeePlaceholder') } },
+        { ...OnboardingPage.START_FIELDS[1], label: this.translate.instant('onboarding.list.templateAutoMatchLabel'), props: { options: this.activeTemplateOptions(), placeholder: this.translate.instant('onboarding.list.autoSelectPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadTemplates();
     this.loadInstances();
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
