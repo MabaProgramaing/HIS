@@ -6,28 +6,13 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
-## 2026-10-26 — New Visit step 3 becomes the physiotherapy assessment (IN PROGRESS: source images pending)
+## 2026-10-26 — Physiotherapy assessment and MMSE / Modified Ashworth reverted (on request)
 
-* **What changed:** New Visit's Examination step now holds the 13-section physiotherapy assessment from the
-  hospital's form, in its order.
-  * 1 Subjective Examination: the old "وصف الإصابة" heading is gone, and Chief Complaint moved in unchanged.
-    It has 1.1 Present History and 1.2 Pain Assessment, with the SOCRATE tool and "Not applicable".
-  * 2–7: past, family, personal, medical, social and functional history.
-  * 8: Objective Examination, 8.1–8.17.
-  * 9–13: Summary, ICF, Goals, Treatment plan, Home programme.
-* **Replaced:** the old injury fields (body-map region, injury type, pain level, swelling, ROM, description).
-  Findings already saved stay on the chart's body map.
-* **Pain sites:** circles on the document's anterior, posterior and lateral body diagram. They are resizable,
-  draggable and multiple, and each opens a "Pain n" group (all properties except Radiation and Associated
-  symptoms).
-* **Storage:** `emr.PhysiotherapyAssessments`, one per visit, a validated `jsonb` document
-  (`POST /emr/physiotherapy-assessments`, `GET .../encounter/{id}`). It is recorded under the
-  `emr:anatomical-findings:*` grants of the step it replaces.
-* **Pending — the source Word document was not in the session:**
-  * the three body-diagram views (`his-emr/public/physio/body-{anterior,posterior,lateral}.png`);
-  * the VAS image (`physio/vas-scale.png`);
-  * the NPRS → descriptive-level cut-offs (`VAS_BANDS` in `physio-assessment.models.ts`).
-  Until they are supplied the diagram shows no drawing and no level is named.
+* **Reverted on request:** #201 (New Visit step 3 as the physiotherapy assessment) and #203 (its source images,
+  MMSE and Modified Ashworth). New Visit's injury step is back as it was, and the outcome instruments are back to
+  FIM, Berg, Barthel and TUG.
+* **Database:** `PhysiotherapyAssessments` had already been applied, so it stays and
+  `RemovePhysiotherapyAssessments` drops the table. Its Down recreates the table.
 
 ## 2026-10-25 — Billing patient charge bridge (#144) ported onto main
 

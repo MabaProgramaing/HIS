@@ -922,8 +922,6 @@ public interface IApplicationDbContext
 
     DbSet<OutcomeMeasure> OutcomeMeasures { get; }
 
-    DbSet<PhysiotherapyAssessment> PhysiotherapyAssessments { get; }
-
     DbSet<OutcomeMeasureResponse> OutcomeMeasureResponses { get; }
 
     DbSet<OutcomeInstrumentSetting> OutcomeInstrumentSettings { get; }

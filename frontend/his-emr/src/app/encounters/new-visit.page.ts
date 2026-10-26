@@ -6,7 +6,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { AutoComplete, AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { SelectModule } from 'primeng/select';
-import { catchError, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 import { ClinicalLookupItem, ClinicalLookupSource, ClinicalReferenceService } from '../clinical-reference/clinical-reference.service';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
 import { EmrNavComponent } from '../shared/emr-nav.component';
@@ -19,9 +19,10 @@ import {
 import { PatientService } from '../patients/patient.service';
 import { ENCOUNTER_TYPE_OPTIONS, EncounterType } from '../encounters/encounter.models';
 import { EncounterService } from '../encounters/encounter.service';
-import { PhysioAssessmentFormComponent } from './new-visit/physio-assessment-form.component';
-import { emptyPhysioAssessment, PhysioAssessment, toAssessmentRequest } from './new-visit/physio-assessment.models';
-import { PhysioAssessmentService } from './new-visit/physio-assessment.service';
+import { AnatomicalFindingService } from '../anatomical-findings/anatomical-finding.service';
+import { Laterality } from '../anatomical-findings/anatomical-finding.models';
+import { AnatomicalStructureService } from '../anatomical-structures/anatomical-structure.service';
+import { BodyRegionPick, InjuryBodyMapComponent } from './new-visit/injury-body-map.component';
 import { SelectedPatient, SelectedPatientCardComponent } from './new-visit/selected-patient-card.component';
 import { VisitStep, VisitStepperComponent } from './new-visit/visit-stepper.component';
 import { PhoneInputComponent } from '../shared/phone-input.component';
@@ -31,9 +32,16 @@ import { AppointmentService } from '../appointments/appointment.service';
 import { QueueService } from '../queue/queue.service';
 import { ADMISSION_TYPE_OPTIONS, AdmissionSource, AdmissionType, AvailableBed } from '../adt/adt.models';
 import { VisitSummaryComponent, VisitSummaryDetails } from './new-visit/visit-summary.component';
-
-/** The chief complaint's length limit, as the visit stores it. */
-const CHIEF_COMPLAINT_MAX = 500;
+import {
+  BodyRegion,
+  INJURY_DESCRIPTION_MAX,
+  INJURY_LATERALITIES,
+  InjuryDraft,
+  lateralityKey,
+  PAIN_SCORES,
+  painBandKey,
+  severityForPain,
+} from './new-visit/injury.models';
 
 /** A search hit with the display name the picker needs; the API returns the parts, not the whole. */
 interface PatientOption extends PatientSearchResult {
@@ -43,13 +51,14 @@ interface PatientOption extends PatientSearchResult {
 /**
  * Screen: New visit. The one thing a front desk does all day, in one place.
  *
- * Four steps on one screen: the patient, the visit, the physiotherapy assessment, then a summary to confirm. A visit
+ * Four steps on one screen: the patient, the visit, what hurts, then a summary to confirm. A visit
  * starts with a patient, and the patient either exists or does not -- so the screen asks that first
  * and refuses to guess. Searching before registering is deliberate: registering first and checking
  * later is how a hospital ends up with the same person under three MRNs.
  *
- * The assessment (Subjective Examination with the chief complaint, the histories, the objective examination,
- * ICF analysis, goals and plans) is recorded against the new encounter once it is open.
+ * Injuries are picked on a body map and recorded as anatomical findings against the new encounter:
+ * structure, side, injury type, pain score, swelling and range of motion are all reference data or
+ * numbers, and only the description is narrative.
  */
 @Component({
   selector: 'his-emr-new-visit-page',
@@ -64,7 +73,7 @@ interface PatientOption extends PatientSearchResult {
     PhoneInputComponent,
     BedPickerComponent,
     ClinicalLookupComponent,
-    PhysioAssessmentFormComponent,
+    InjuryBodyMapComponent,
     SelectedPatientCardComponent,
     VisitStepperComponent,
     VisitSummaryComponent,
@@ -79,7 +88,7 @@ interface PatientOption extends PatientSearchResult {
 export class NewVisitPage {
   private readonly patientService = inject(PatientService);
   private readonly encounterService = inject(EncounterService);
-  private readonly assessmentService = inject(PhysioAssessmentService);
+  private readonly findingService = inject(AnatomicalFindingService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
@@ -98,7 +107,9 @@ export class NewVisitPage {
   /** The queue place this visit is for (Start visit on the waiting queue); moved to "with the doctor" once open. */
   private readonly queueEntryId = this.route.snapshot.queryParamMap.get('queueEntryId');
 
-  protected readonly textMax = CHIEF_COMPLAINT_MAX;
+  protected readonly textMax = INJURY_DESCRIPTION_MAX;
+  protected readonly lateralityKey = lateralityKey;
+  protected readonly lateralities = INJURY_LATERALITIES;
   protected readonly steps: readonly VisitStep[] = [
     { index: 1, labelKey: 'emr.s.stepPatient' },
     { index: 2, labelKey: 'emr.s.stepViewDetails' },
@@ -145,6 +156,8 @@ export class NewVisitPage {
   protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
   protected readonly facilitySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'facility' };
   protected readonly providerSource: ClinicalLookupSource = { kind: 'users' };
+  protected readonly injuryTypeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'finding-type' };
+  protected readonly rangeOfMotionSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'range-of-motion' };
 
   protected readonly patientForm = this.formBuilder.nonNullable.group({
     firstName: ['', Validators.required],
@@ -157,7 +170,7 @@ export class NewVisitPage {
 
   protected readonly visitForm = this.formBuilder.nonNullable.group({
     encounterType: ['Outpatient' as EncounterType, Validators.required],
-    chiefComplaint: ['', [Validators.required, Validators.maxLength(CHIEF_COMPLAINT_MAX)]],
+    chiefComplaint: ['', [Validators.required, Validators.maxLength(INJURY_DESCRIPTION_MAX)]],
   });
 
   private readonly visitFormValid = toSignal(
@@ -168,8 +181,51 @@ export class NewVisitPage {
     { initialValue: false },
   );
 
-  /** The physiotherapy assessment, one document the form binds into; read whole when the visit is started. */
-  protected readonly assessment = signal<PhysioAssessment>(emptyPhysioAssessment());
+  // --- injury draft -------------------------------------------------------------------------------
+
+  /** Anatomical-structure ids by code, so a map region resolves to a real master row. */
+  private readonly structureIds = toSignal(
+    inject(AnatomicalStructureService)
+      .list()
+      .pipe(
+        map((structures) => new Map(structures.map((s) => [s.code, s.id] as const))),
+        catchError(() => of(new Map<string, string>())),
+      ),
+    { initialValue: new Map<string, string>() },
+  );
+
+  protected readonly availableStructures = computed<ReadonlySet<string>>(() => new Set(this.structureIds().keys()));
+
+  protected readonly injuries = signal<InjuryDraft[]>([]);
+  protected readonly region = signal<BodyRegion | null>(null);
+  protected readonly laterality = signal<Laterality>('NotApplicable');
+  protected readonly injuryType = signal<ClinicalLookupItem | null>(null);
+  protected readonly painScore = signal<number | null>(null);
+  protected readonly swelling = signal<boolean | null>(null);
+  protected readonly rangeOfMotion = signal<ClinicalLookupItem | null>(null);
+  protected readonly injuryDescription = signal('');
+
+  protected readonly painOptions = computed(() => {
+    // Read for its dependency: the labels are re-translated when the language switches.
+    this.translate.currentLang();
+    return PAIN_SCORES.map((value) => ({
+      value,
+      label: `${value} — ${this.translate.instant(painBandKey(value))}`,
+    }));
+  });
+
+  protected readonly injuryDraftComplete = computed(
+    () =>
+      this.region() !== null &&
+      this.injuryType() !== null &&
+      this.painScore() !== null &&
+      this.swelling() !== null &&
+      this.rangeOfMotion() !== null &&
+      this.injuryDescription().trim().length > 0,
+  );
+
+  /** A region picked but not finished blocks moving on, so half an injury is never silently dropped. */
+  private readonly injuryDraftPending = computed(() => this.region() !== null && !this.injuryDraftComplete());
 
   /**
    * The reasons a visit can be for, narrowed to the department that will see the patient. There is
@@ -183,9 +239,8 @@ export class NewVisitPage {
 
   protected readonly patientChosen = computed(() => this.chosenPatient() !== null);
 
-  /** Step 2: the visit's own details. The chief complaint now sits in the assessment's Subjective Examination. */
   private readonly visitDetailsComplete = computed(
-    () => this.facility() !== null && this.provider() !== null && this.reason() !== null,
+    () => this.visitFormValid() && this.facility() !== null && this.provider() !== null && this.reason() !== null,
   );
 
   protected readonly currentStep = computed(() => {
@@ -225,7 +280,7 @@ export class NewVisitPage {
     () =>
       this.patientChosen() &&
       this.visitDetailsComplete() &&
-      this.visitFormValid() &&
+      !this.injuryDraftPending() &&
       (!this.stay() || this.bed() !== null),
   );
 
@@ -348,6 +403,37 @@ export class NewVisitPage {
     this.reason.set(null);
   }
 
+  // --- injuries -----------------------------------------------------------------------------------
+
+  protected pickRegion(pick: BodyRegionPick): void {
+    // Re-pointing at the same region only changes the side; anything else starts a fresh injury.
+    if (this.region()?.key !== pick.region.key) {
+      this.resetInjuryFields();
+    }
+
+    this.region.set(pick.region);
+    this.laterality.set(pick.laterality);
+  }
+
+  protected addInjury(): void {
+    const draft = this.currentDraft();
+
+    if (draft) {
+      this.injuries.update((list) => [...list, draft]);
+      this.clearInjuryDraft();
+    }
+  }
+
+  protected removeInjury(index: number): void {
+    this.injuries.update((list) => list.filter((_, i) => i !== index));
+  }
+
+  protected clearInjuryDraft(): void {
+    this.region.set(null);
+    this.laterality.set('NotApplicable');
+    this.resetInjuryFields();
+  }
+
   // --- flow ---------------------------------------------------------------------------------------
 
   protected review(): void {
@@ -355,6 +441,8 @@ export class NewVisitPage {
       return;
     }
 
+    // A finished injury still on the form counts; the user should not have to press "add" before "next".
+    this.addInjury();
     this.view.set('summary');
   }
 
@@ -392,14 +480,14 @@ export class NewVisitPage {
           this.completeAppointment(encounterId).pipe(
             switchMap(() => this.admitIfStaying(patient.id, encounterId, value.encounterType)),
             switchMap((admissionError) =>
-              this.recordAssessment(encounterId).pipe(map((assessmentFailed) => ({ assessmentFailed, admissionError }))),
+              this.recordInjuries(patient.id, encounterId).pipe(map((failedInjuries) => ({ failedInjuries, admissionError }))),
             ),
           ),
         ),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ assessmentFailed, admissionError }) => {
+        next: ({ failedInjuries, admissionError }) => {
           this.saving.set(false);
           this.toastService.success(this.translate.instant('emr.s.visitStarted'));
 
@@ -409,8 +497,8 @@ export class NewVisitPage {
             this.toastService.success(this.translate.instant('emr.s.patientAdmitted'));
           }
 
-          if (assessmentFailed) {
-            this.toastService.error(this.translate.instant('emr.pa.notSaved'));
+          if (failedInjuries > 0) {
+            this.toastService.error(this.translate.instant('emr.s.injuriesNotSaved', { count: failedInjuries }));
           }
 
           this.router.navigate(['/patients', patient.id], this.stay() ? { queryParams: { tab: 'admissions' } } : undefined);
@@ -423,7 +511,7 @@ export class NewVisitPage {
   }
 
   /**
-   * Admits to the chosen bed against the encounter just opened. Like the assessment, a failure does not
+   * Admits to the chosen bed against the encounter just opened. Like the injuries, a failure does not
    * undo the visit: it is reported (null = admitted or not staying) so it can be redone on the chart.
    */
   private admitIfStaying(patientId: string, encounterId: string, encounterType: EncounterType) {
@@ -445,20 +533,76 @@ export class NewVisitPage {
   }
 
   /**
-   * The assessment, against the encounter just opened. The visit already exists by now, so a failure is
-   * reported (true) rather than rolled back. Nothing entered records nothing.
+   * One finding per injury, against the encounter just opened. The visit already exists by now, so a
+   * failed finding is reported rather than rolled back: it can be re-entered on the chart's body map,
+   * and the count says how many to re-enter.
    */
-  private recordAssessment(encounterId: string) {
-    const content = toAssessmentRequest(this.assessment());
+  private recordInjuries(patientId: string, encounterId: string) {
+    const structureIds = this.structureIds();
+    const requests = this.injuries().map((injury) =>
+      this.findingService
+        .record({
+          patientId,
+          encounterId,
+          anatomicalStructureId: structureIds.get(injury.region.structureCode) ?? '',
+          laterality: injury.laterality,
+          findingCategory: 'Injury',
+          findingTypeItemId: injury.injuryType.id,
+          findingType: injury.injuryType.nameEn,
+          description: injury.description,
+          severity: severityForPain(injury.painScore),
+          verificationStatus: 'Unconfirmed',
+          painScore: injury.painScore,
+          swelling: injury.swelling,
+          rangeOfMotionItemId: injury.rangeOfMotion.id,
+          position: null,
+          surface: null,
+          depth: null,
+          clinicianNotes: null,
+          codeSystem: null,
+          code: null,
+          codeDisplay: null,
+          onsetDate: null,
+        })
+        .pipe(
+          map(() => 0),
+          catchError(() => of(1)),
+        ),
+    );
 
-    if (content === null) {
-      return of(false);
+    return requests.length
+      ? forkJoin(requests).pipe(map((results) => results.reduce((sum, failed) => sum + failed, 0)))
+      : of(0);
+  }
+
+  private currentDraft(): InjuryDraft | null {
+    const region = this.region();
+    const injuryType = this.injuryType();
+    const painScore = this.painScore();
+    const swelling = this.swelling();
+    const rangeOfMotion = this.rangeOfMotion();
+
+    if (!this.injuryDraftComplete() || !region || !injuryType || painScore === null || swelling === null || !rangeOfMotion) {
+      return null;
     }
 
-    return this.assessmentService.record(encounterId, content).pipe(
-      map(() => false),
-      catchError(() => of(true)),
-    );
+    return {
+      region,
+      laterality: region.lateral ? this.laterality() : 'NotApplicable',
+      injuryType,
+      painScore,
+      swelling,
+      rangeOfMotion,
+      description: this.injuryDescription().trim(),
+    };
+  }
+
+  private resetInjuryFields(): void {
+    this.injuryType.set(null);
+    this.painScore.set(null);
+    this.swelling.set(null);
+    this.rangeOfMotion.set(null);
+    this.injuryDescription.set('');
   }
 
   /**
