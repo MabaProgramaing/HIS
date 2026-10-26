@@ -75,6 +75,7 @@ import { BillingTabComponent } from './tabs/billing-tab.component';
 import { HandoversTabComponent } from './tabs/handovers-tab.component';
 import { NursingTasksTabComponent } from './tabs/nursing-tasks-tab.component';
 import { OutcomeMeasuresTabComponent } from './tabs/outcome-measures-tab.component';
+import { PhysioAssessmentTabComponent } from './tabs/physio-assessment-tab.component';
 import { DischargeTabComponent } from './tabs/discharge-tab.component';
 import { TriageTabComponent } from './tabs/triage-tab.component';
 import { SurgeryTabComponent } from './tabs/surgery-tab.component';
@@ -140,6 +141,7 @@ import { EmrWhenPipe } from '../shared/local-time';
     HandoversTabComponent,
     NursingTasksTabComponent,
     OutcomeMeasuresTabComponent,
+    PhysioAssessmentTabComponent,
     DischargeTabComponent,
     TriageTabComponent,
   ],
@@ -439,6 +441,9 @@ import { EmrWhenPipe } from '../shared/local-time';
               }
               @case ('nursingTasks') {
                 <his-emr-nursing-tasks-tab [patientId]="id" />
+              }
+              @case ('physioAssessment') {
+                <his-emr-physio-assessment-tab [patientId]="id" (openTab)="openTab($event)" />
               }
               @case ('outcomeMeasures') {
                 <his-emr-outcome-measures-tab [patientId]="id" />

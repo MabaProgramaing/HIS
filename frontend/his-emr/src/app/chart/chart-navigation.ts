@@ -49,6 +49,7 @@ export type ChartTab =
   | 'handovers'
   | 'nursingTasks'
   | 'outcomeMeasures'
+  | 'physioAssessment'
   | 'discharge'
   | 'triage'
   | 'fhirExport';
@@ -105,6 +106,7 @@ export const CHART_GROUPS: ChartGroup[] = [
     label: 'Treatment & Rehab',
     icon: 'pi-calendar-plus',
     tabs: [
+      { key: 'physioAssessment', label: 'Physiotherapy Assessment', permission: 'emr:physio-assessments:read' },
       { key: 'carePlans', label: 'Care Plans', permission: 'emr:care-plans:read' },
       { key: 'outcomeMeasures', label: 'Rehab Outcomes', permission: 'emr:outcome-measures:read' },
       { key: 'procedures', label: 'Procedures', permission: 'emr:procedures:read' },

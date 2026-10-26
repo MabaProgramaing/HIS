@@ -90,6 +90,91 @@ Open questions for the architect / owner (the map flags each affected room):
   from beside its stamp, and the B1 east stair was numbered 304.
 * Floor height is assumed to be 3.6 m, because no sections were supplied.
 
+## 2026-10-26 — physiotherapy assessment (chart › Treatment & Rehab)
+
+The hospital supplied its physiotherapy assessment form (Word). An earlier attempt copied the form into New Visit
+as 13 sections of mostly free text and was reverted (#211). This one was agreed on an interactive prototype.
+Decisions taken with the product owner:
+- **Placement:** a section of the patient chart, not New Visit.
+- **Content:** use the form's clinical content, not its layout.
+- **Body chart:** imitate the form's drawing.
+
+- **Section:** «Physiotherapy Assessment», first in Treatment & Rehab, and a Physiotherapy and Neurology
+  department favourite. Permissions `emr:physio-assessments:read` and `emr:physio-assessments:write`;
+  Administrator gets them at startup, other roles are given them in role management.
+- **Lifecycle:**
+  - An initial assessment opens on the visit in progress, with the visit's chief complaint.
+  - It is a **draft** saved as the therapist goes, then **signed** (finalize). Signing needs the chief
+    complaint and at least one pain site, or pain marked not applicable.
+  - A signed assessment is read-only. A wrong one is marked entered in error with a coded reason; a draft is
+    discarded instead.
+  - A **reassessment** starts from the last signed assessment's content, and the screen shows the earlier
+    value beside each one that changed: pain by time of day, range of motion, Oxford grade.
+  - One draft at a time per patient. Signing writes a timeline entry.
+- **Five steps:**
+  1. **Complaint and present history:** complaint, onset (number plus days/weeks/months/years), mode of
+     onset, mechanism (narrative), and course.
+  2. **Pain (SOCRATES):**
+     - The form's drawing, traced to vector (front, right side, left side, back) as
+       `his-emr/public/physio/*.svg`.
+     - Clicking places a numbered circle that is named by its body region and can be resized; from the
+       keyboard, Enter places one and the arrow keys move it.
+     - Each circle carries its onset, character, NPRS morning / during activity / at night (read as the VAS
+       level — none, very mild … intolerable), and what makes it worse or better.
+     - Radiation and associated symptoms are recorded once. The overall severity sits on a VAS line.
+       «Not applicable» removes the tool.
+  3. **History:**
+     - Past history: TB, asthma, blood pressure, diabetes, cardiac / injuries / surgeries with an
+       explanation only behind a Yes.
+     - Family history, smoking (number a day + since), alcohol.
+     - Social: occupation from the catalog, floor, stairs, marital status, children, family support,
+       socioeconomic status.
+     - Functional history.
+     - Medications and allergies are **read from the chart**, not typed again.
+  4. **Objective examination:**
+     - Posture and skin findings, palpation.
+     - Range of motion against its AAOS normal (with % of normal), Oxford 0–5 strength, reflexes (deep
+       tendon 0–4, superficial and pathological ±), sensation.
+     - Special tests, suggested from the regions that hurt.
+     - Gait pattern, step and stride length, true and apparent limb length.
+     - Vital signs, Berg and Ashworth are **read from their own records**, with a «Record» shortcut.
+  5. **Analysis and plan:**
+     - Summary and ICF in its five categories.
+     - Short- and long-term goals; a goal can be **made a care plan** in one click and stays linked.
+     - Interventions with frequency, and a home programme (exercise, sets, reps, times a day).
+- **Structured data:**
+  - The content is one versioned `jsonb` document (`PhysiotherapyAssessmentContent`, schema 1), checked on
+    every save:
+    - ranges (NPRS 0–10, Oxford 0–5, reflex grades);
+    - the fixed lists in `PhysiotherapyReference` (29 movements with normals, 22 muscle groups, 11 reflexes,
+      body regions);
+    - every coded id an active item of its own catalog;
+    - a goal's care plan belongs to the patient.
+  - New admin-managed bilingual catalogs: `pain-character`, `pain-aggravating-factor`, `pain-easing-factor`,
+    `pain-associated-symptom`, `posture-finding`, `skin-finding`, `special-test` (the code's prefix is the
+    region, which drives the suggestions), `physio-intervention`, `home-exercise`.
+  - Free text only for narrative.
+- **Migrations:**
+  - `PhysiotherapyAssessmentRecords`, then the routine squash to `Baseline9` (link 9). The folder had crossed
+    the 500,000-line trigger; after the squash it is 168,280 lines across 4 files.
+  - `deploy.yml` runs `migrate-baseline-8-idempotent.sql` and `adopt-baseline-9.sql`.
+- **Verified:**
+  - Domain tests: 18 (lifecycle, every content rule, reference lists).
+  - Application tests: 7 (start from the visit's complaint, one draft at a time, reassessment from the last
+    signed one, catalog and range refusals, care plan of another patient refused, discard and withdraw,
+    timeline). Guard tests pass.
+  - Migration-chain tests on Postgres: 37, none skipped. No pending model changes.
+  - his-emr specs: the section and the client rules (region mapping, VAS levels, suggestions).
+  - Lint, tests and build.
+  - API smoke test on a fresh database from Baseline9:
+    - start, save (enum strings and catalog ids bind), unknown region refused (400), sign, change after
+      signing refused (409);
+    - reassessment copies the signed content; content read back with nulls saves again; discard; the
+      timeline row is written.
+  - Screenshots, Arabic and English, desktop and 390 px, with no horizontal overflow. They showed the ROM
+    table clipped beside the MMT card, so ROM and MMT now stack at full width. Knee extension was missing
+    from the ROM list, so `KNEE-EXT` was added (normal 0°; a lag is recorded negative, with no percentage).
+
 ## 2026-10-26 — MMSE and Modified Ashworth Scale added to the outcome measures
 
 The product owner asked for the MMSE and the Modified Ashworth Scale, each score shown with its description for

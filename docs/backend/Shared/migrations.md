@@ -1,8 +1,8 @@
-# Database migrations — the squashed baselines (HIS-060, HIS-134, HIS-141, HIS-173, HIS-229, links 6–8)
+# Database migrations — the squashed baselines (HIS-060, HIS-134, HIS-141, HIS-173, HIS-229, links 6–9)
 
 `backend/src/Infrastructure/GreenLand.Persistence/Migrations/` holds **one baseline migration**
-(`20261023053244_Baseline8`, its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs`) plus
-whatever has been added after it. Everything before it has been squashed into it, in **eight links**:
+(`20261026171859_Baseline9`, its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs`) plus
+whatever has been added after it. Everything before it has been squashed into it, in **nine links**:
 
 | Link | Retired by | What it retired |
 |---|---|---|
@@ -14,6 +14,7 @@ whatever has been added after it. Everything before it has been squashed into it
 | 6 | PR #94 | that baseline plus the seven migrations after it, ending at `20261004140236_BillingFinancialCoreDomainModel`, into `20261004141324_Baseline6`. **Due on both counts:** PR #94 took the folder to 912,027 lines across 34 files, past the 500,000 trigger *and* the 600,000 budget. Its nine `20260927*` migrations were also unusable: written before `main`'s `20260930` billing migrations, they re-created `SalesReturns` and failed on a production-shaped database with `relation "SalesReturns" already exists`. They were replaced by one migration generated from `main`'s snapshot (the last id retired here, carrying their two data backfills), verified on a database built from `main`'s chain and on an empty one, then squashed. After: **~160,000 lines across 4 files.** |
 | 7 | PR #130 follow-up | that baseline plus the nine migrations after it, ending at `20261005185800_NotificationMessageKeys`, into `20261006074411_Baseline7`. **The routine kind: no schema change and no defect fixed.** PR #130 took the folder to 689,025 lines across 22 files, past the 500,000 trigger and the 600,000 budget. None of the nine carries raw SQL; only the six `pg_trgm` indexes were carried again. After: **162,237 lines across 4 files.** |
 | 8 | PR #145 follow-up | that baseline plus the seven migrations after it, ending at `20261023043423_RehabOutcomeMeasures`, into `20261023053244_Baseline8`. **The routine kind: no schema change and no defect fixed.** The rehabilitation outcome measures took the folder to 582,494 lines across 18 files, past the 500,000 trigger and one migration short of the 600,000 budget (the trigger was already red on `main` at ~522,000). None of the seven carries raw SQL; only the six `pg_trgm` indexes were carried again. After: **166,737 lines across 4 files.** |
+| 9 | Physiotherapy assessment | that baseline plus the seven migrations after it, ending at `20261026171632_PhysiotherapyAssessmentRecords`, into `20261026171859_Baseline9`. **The routine kind: no schema change and no defect fixed.** The physiotherapy assessment took the folder past the 500,000 trigger (~532,000 lines across 16 files). Of the seven, only `BillingPatientChargeBridge` carries raw SQL — two `UPDATE`s backfilling new columns from existing rows, nothing a new database needs; only the six `pg_trgm` indexes were carried again. After: **168,280 lines across 4 files.** |
 
 Each link leaves behind the same three artefacts, and **they stay in the repository forever**:
 together they are the only path from an old database to the current one, and the only record of what
@@ -45,9 +46,12 @@ the retired migrations did.
 | `deploy/baseline-7-migration-ids.txt` | 8 | the 8 retired ids (`Baseline7` + the seven after it), in order |
 | `deploy/migrate-baseline-7-idempotent.sql` | 8 | the same script over those 8, generated before they were deleted |
 | `deploy/adopt-baseline-8.sql` | 8 | swaps those 8 history rows for the single `Baseline8` row |
+| `deploy/baseline-8-migration-ids.txt` | 9 | the 8 retired ids (`Baseline8` + the seven after it), in order |
+| `deploy/migrate-baseline-8-idempotent.sql` | 9 | the same script over those 8, generated before they were deleted |
+| `deploy/adopt-baseline-9.sql` | 9 | swaps those 8 history rows for the single `Baseline9` row |
 
 **A link costs two files in the deploy chain, not one** — an idempotent script and an adopt script,
-alternating. That is why the chain is now **sixteen** scripts rather than four, and it is the number to
+alternating. That is why the chain is now **eighteen** scripts rather than four, and it is the number to
 check against `deploy.yml` whenever a link is added.
 
 ## Why

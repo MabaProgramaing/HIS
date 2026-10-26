@@ -191,7 +191,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
-          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql,backend/deploy/migrate-baseline-1-idempotent.sql,backend/deploy/adopt-baseline-2.sql,backend/deploy/migrate-baseline-2-idempotent.sql,backend/deploy/adopt-baseline-3.sql,backend/deploy/migrate-baseline-3-idempotent.sql,backend/deploy/adopt-baseline-4.sql,backend/deploy/migrate-baseline-4-idempotent.sql,backend/deploy/adopt-baseline-5.sql,backend/deploy/migrate-baseline-5-idempotent.sql,backend/deploy/adopt-baseline-6.sql,backend/deploy/migrate-baseline-6-idempotent.sql,backend/deploy/adopt-baseline-7.sql,backend/deploy/migrate-baseline-7-idempotent.sql,backend/deploy/adopt-baseline-8.sql"
+          source: "backend/deploy/migrate-legacy-idempotent.sql,backend/deploy/adopt-baseline.sql,backend/deploy/migrate-baseline-1-idempotent.sql,backend/deploy/adopt-baseline-2.sql,backend/deploy/migrate-baseline-2-idempotent.sql,backend/deploy/adopt-baseline-3.sql,backend/deploy/migrate-baseline-3-idempotent.sql,backend/deploy/adopt-baseline-4.sql,backend/deploy/migrate-baseline-4-idempotent.sql,backend/deploy/adopt-baseline-5.sql,backend/deploy/migrate-baseline-5-idempotent.sql,backend/deploy/adopt-baseline-6.sql,backend/deploy/migrate-baseline-6-idempotent.sql,backend/deploy/adopt-baseline-7.sql,backend/deploy/migrate-baseline-7-idempotent.sql,backend/deploy/adopt-baseline-8.sql,backend/deploy/migrate-baseline-8-idempotent.sql,backend/deploy/adopt-baseline-9.sql"
           strip_components: 2
           target: "${{ env.APP_DIR }}/deploy"
           rm: false
@@ -359,6 +359,11 @@ jobs:
             # and no defect fixed, run because the rehabilitation outcome measures took the folder past
             # the 500,000-line trigger, one migration short of the 600,000-line compile budget.
             run_link deploy/migrate-baseline-7-idempotent.sql deploy/adopt-baseline-8.sql
+
+            # Link 9: Baseline8 and the 7 after it -> Baseline9. The routine squash: no schema change
+            # and no defect fixed, run because the physiotherapy assessment took the folder past the
+            # 500,000-line trigger.
+            run_link deploy/migrate-baseline-8-idempotent.sql deploy/adopt-baseline-9.sql
             after_count="$(migration_count)"
             after_last="$(last_migration)"
             echo "MIGRATIONS AFTER: count=${after_count} last=${after_last:-none}"

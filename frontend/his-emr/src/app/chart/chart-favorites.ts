@@ -15,9 +15,9 @@ export const GENERAL_FAVORITES: readonly ChartTab[] = ['problems', 'medications'
 
 const DEPARTMENT_FAVORITES: Readonly<Record<string, readonly ChartTab[]>> = {
   // Rehabilitation is a course of treatment: the plan, the repeated measure and the next session.
-  PHYSIO: ['outcomeMeasures', 'carePlans', 'followUps', 'assessments', 'anatomicalMap', 'appointments'],
+  PHYSIO: ['physioAssessment', 'outcomeMeasures', 'carePlans', 'followUps', 'anatomicalMap', 'appointments'],
   ORTHO: ['imaging', 'anatomicalMap', 'procedures', 'surgery', 'carePlans', 'followUps'],
-  NEURO: ['assessments', 'outcomeMeasures', 'imaging', 'carePlans', 'followUps'],
+  NEURO: ['physioAssessment', 'assessments', 'outcomeMeasures', 'imaging', 'carePlans', 'followUps'],
   CARDIO: ['vitals', 'orders', 'labResults', 'imaging', 'medications', 'procedures'],
   PEDS: ['growth', 'immunizations', 'vitals', 'medications', 'followUps'],
   OBGYN: ['pregnancy', 'imaging', 'labResults', 'procedures', 'followUps'],
