@@ -1,11 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService, type DataTableColumn,
-} from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -15,7 +13,7 @@ import { DisciplinaryCaseService } from './disciplinary-cases.service';
 @Component({
   selector: 'his-hr-disciplinary-cases-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DataTableComponent, DynamicFormComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -29,45 +27,10 @@ import { DisciplinaryCaseService } from './disciplinary-cases.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'disciplinaryCases.list.reportCase' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="disciplinary-employee-id">
-                {{ 'disciplinaryCases.list.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="disciplinary-employee-id"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'disciplinaryCases.list.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'disciplinaryCases.list.reportedBy' | translate" formControlName="reportedBy" [required]="true" />
-              <gl-input
-                type="date"
-                [label]="'disciplinaryCases.list.incidentDate' | translate"
-                formControlName="incidentDate"
-                [required]="true"
-                [placeholder]="'disciplinaryCases.list.datePlaceholder' | translate"
-              />
-              <gl-input [label]="'disciplinaryCases.list.description' | translate" formControlName="description" [required]="true" />
-
-              <label class="master-data-page__field" for="disciplinary-severity">
-                {{ 'disciplinaryCases.list.severity' | translate }}
-                <p-select
-                  inputId="disciplinary-severity"
-                  formControlName="severity"
-                  [options]="severities()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">
                   {{ 'disciplinaryCases.list.reportCase' | translate }}
                 </gl-button>
               </div>
@@ -94,15 +57,15 @@ export class DisciplinaryCasesPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly severities = computed(() => {
     this.translate.currentLang();
     return DISCIPLINARY_SEVERITIES.map((s) => ({ value: s.value, label: this.translate.instant(`disciplinaryCases.severities.${s.translationKey}`) }));
   });
+  protected readonly severityFieldOptions = computed<readonly FieldOption[]>(() => this.severities().map((s) => ({ id: String(s.value), label: s.label })));
   protected readonly employees = signal<Employee[]>([]);
-  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
   protected readonly cases = signal<DisciplinaryCase[]>([]);
   protected readonly creating = signal(false);
 
@@ -116,15 +79,33 @@ export class DisciplinaryCasesPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    reportedBy: ['', Validators.required],
-    incidentDate: ['', Validators.required],
-    description: ['', Validators.required],
-    severity: [0],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'reportedBy', fieldType: 'text', required: true },
+    { key: 'incidentDate', fieldType: 'date', required: true },
+    { key: 'description', fieldType: 'text', required: true },
+    { key: 'severity', fieldType: 'select' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'disciplinary-case', fields: DisciplinaryCasesPage.FIELDS }, { severity: '0' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'disciplinary-case',
+      fields: [
+        { ...DisciplinaryCasesPage.FIELDS[0], label: this.translate.instant('disciplinaryCases.list.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('disciplinaryCases.list.selectEmployee') } },
+        { ...DisciplinaryCasesPage.FIELDS[1], label: this.translate.instant('disciplinaryCases.list.reportedBy') },
+        { ...DisciplinaryCasesPage.FIELDS[2], label: this.translate.instant('disciplinaryCases.list.incidentDate'), props: { placeholder: this.translate.instant('disciplinaryCases.list.datePlaceholder') } },
+        { ...DisciplinaryCasesPage.FIELDS[3], label: this.translate.instant('disciplinaryCases.list.description') },
+        { ...DisciplinaryCasesPage.FIELDS[4], label: this.translate.instant('disciplinaryCases.list.severity'), props: { options: this.severityFieldOptions() } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadCases();
   }
@@ -159,7 +140,7 @@ export class DisciplinaryCasesPage {
           reportedBy: value.reportedBy,
           incidentDate: value.incidentDate,
           description: value.description,
-          severity: value.severity,
+          severity: Number(value.severity),
         },
         crypto.randomUUID(),
       )
