@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   InputComponent, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TabsModule } from 'primeng/tabs';
@@ -31,7 +33,7 @@ type RowActionKind = 'complete' | 'cancel';
     DataTableComponent,
     DataTableFiltersDirective,
     InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     SelectModule,
     TabsModule,
@@ -51,44 +53,10 @@ type RowActionKind = 'complete' | 'cancel';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'occupationalHealth.form.title' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="schedule()" class="master-data-page__form">
-              <label class="master-data-page__field" for="occ-health-employee-id">
-                {{ 'occupationalHealth.form.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="occ-health-employee-id"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'occupationalHealth.form.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="occ-health-assessment-type">
-                {{ 'occupationalHealth.form.assessmentType' | translate }}
-                <p-select
-                  inputId="occ-health-assessment-type"
-                  formControlName="assessmentType"
-                  [options]="assessmentTypes()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
-              <gl-input
-                type="date"
-                [label]="'occupationalHealth.form.scheduledDate' | translate"
-                formControlName="scheduledDate"
-                [required]="true"
-                placeholder="YYYY-MM-DD"
-              />
-              <gl-input [label]="'occupationalHealth.form.notes' | translate" formControlName="notes" [placeholder]="'occupationalHealth.optionalPlaceholder' | translate" />
-
+            <form (ngSubmit)="schedule()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="scheduling()" [disabled]="form.invalid" (pressed)="schedule()">{{ 'occupationalHealth.form.submit' | translate }}</gl-button>
+                <gl-button [loading]="scheduling()" [disabled]="!formState.valid()" (pressed)="schedule()">{{ 'occupationalHealth.form.submit' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -205,7 +173,6 @@ export class OccupationalHealthPage {
   private readonly occupationalHealthService = inject(OccupationalHealthService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly assessmentTypes = computed(() => {
@@ -216,8 +183,10 @@ export class OccupationalHealthPage {
     this.translate.currentLang();
     return FITNESS_FOR_WORK_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`occupationalHealth.fitnessStatuses.${s.translationKey}`) }));
   });
+  protected readonly assessmentTypeFieldOptions = computed<readonly FieldOption[]>(() => this.assessmentTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
   protected readonly assessments = signal<OccupationalHealthAssessment[]>([]);
   protected readonly scheduling = signal(false);
   protected readonly activeTab = signal<OccupationalHealthTab>('all');
@@ -255,14 +224,31 @@ export class OccupationalHealthPage {
   protected nextAssessmentDueDateInput = '';
   protected cancellationReasonInput = '';
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    assessmentType: [0],
-    scheduledDate: ['', Validators.required],
-    notes: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'assessmentType', fieldType: 'select' },
+    { key: 'scheduledDate', fieldType: 'date', required: true },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'occupational-health', fields: OccupationalHealthPage.FIELDS }, { assessmentType: '0' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'occupational-health',
+      fields: [
+        { ...OccupationalHealthPage.FIELDS[0], label: this.translate.instant('occupationalHealth.form.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('occupationalHealth.form.selectEmployee') } },
+        { ...OccupationalHealthPage.FIELDS[1], label: this.translate.instant('occupationalHealth.form.assessmentType'), props: { options: this.assessmentTypeFieldOptions() } },
+        { ...OccupationalHealthPage.FIELDS[2], label: this.translate.instant('occupationalHealth.form.scheduledDate') },
+        { ...OccupationalHealthPage.FIELDS[3], label: this.translate.instant('occupationalHealth.form.notes'), props: { placeholder: this.translate.instant('occupationalHealth.optionalPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadAssessments();
   }
@@ -312,13 +298,13 @@ export class OccupationalHealthPage {
 
     this.occupationalHealthService
       .schedule(
-        { employeeId: value.employeeId, assessmentType: value.assessmentType, scheduledDate: value.scheduledDate, notes: value.notes || null },
+        { employeeId: value.employeeId, assessmentType: Number(value.assessmentType), scheduledDate: value.scheduledDate, notes: value.notes || null },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('occupationalHealth.toast.scheduled'));
-          this.form.reset({ assessmentType: 0 });
+          this.form.reset({ assessmentType: '0' });
           this.scheduling.set(false);
           this.loadAssessments();
         },
