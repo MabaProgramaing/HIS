@@ -258,7 +258,12 @@ export class EncountersTabComponent implements OnInit {
         continue;
       }
       const band = bandByCode(instrument, measure.bandCode);
-      const value = instrument.kind === 'Timed' ? `${measure.total} s` : `${measure.total} / ${instrument.max}`;
+      const value =
+        measure.total === null
+          ? this.translate.instant('emr.om.gradedCount', { count: measure.responses.length })
+          : instrument.kind === 'Timed'
+            ? `${measure.total} s`
+            : `${measure.total} / ${instrument.max}`;
       const chips = byVisit.get(measure.encounterId) ?? [];
       chips.push({ id: measure.id, label: `${instrument.shortName} \u2066${value}\u2069`, band: band ? bilingual(arabic, band.labelEn, band.labelAr) : '' });
       byVisit.set(measure.encounterId, chips);

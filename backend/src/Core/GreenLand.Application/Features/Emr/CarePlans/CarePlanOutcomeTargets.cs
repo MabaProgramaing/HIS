@@ -105,7 +105,7 @@ public static class CarePlanOutcomeTarget
                     OutcomeTarget = new CarePlanOutcomeTargetDto(
                         instrument.Code, instrument.ShortName, score, target.OutcomeTargetDate, instrument.HigherIsBetter,
                         baseline?.Total, baseline?.AssessedAt, latest?.Total, latest?.AssessedAt,
-                        latest is not null && CarePlan.Meets(instrument, latest.Total, score)),
+                        latest?.Total is { } latestTotal && CarePlan.Meets(instrument, latestTotal, score)),
                 };
             }),
         ];

@@ -13,6 +13,8 @@ export interface OutcomeOption {
   value: number;
   labelEn: string;
   labelAr: string;
+  /** How the score is written when it is not the number itself (Ashworth 1+ is stored as 1.5). */
+  display?: string | null;
 }
 
 export interface OutcomeMode {
@@ -61,7 +63,8 @@ export interface OutcomeInstrument {
   nameEn: string;
   nameAr: string;
   shortName: string;
-  kind: 'Scored' | 'Timed';
+  /** Profile: each item graded on its own (Modified Ashworth), only the items examined, and no total. */
+  kind: 'Scored' | 'Timed' | 'Profile';
   min: number;
   max: number;
   higherIsBetter: boolean;
@@ -95,7 +98,8 @@ export interface OutcomeMeasure {
   instrumentCode: string;
   instrumentVersion: number;
   timepoint: OutcomeTimepoint;
-  total: number;
+  /** Null for a profile instrument, which has no total. */
+  total: number | null;
   subscores: Record<string, number>;
   bandCode: string | null;
   contextCode: string | null;
@@ -137,8 +141,33 @@ export function bandByCode(instrument: OutcomeInstrument, code: string | null): 
   return code ? (instrument.bands.find((band) => band.code === code) ?? null) : null;
 }
 
+/** A score as the instrument writes it: "1+" for Ashworth's 1.5, otherwise the number. */
+export function gradeText(instrument: OutcomeInstrument, itemCode: string, value: number): string {
+  const option = itemsOf(instrument)
+    .find((item) => item.code === itemCode)
+    ?.options.find((o) => o.value === value);
+  return option?.display ?? String(value);
+}
+
+export interface OutcomeGrade {
+  code: string;
+  name: string;
+  grade: string;
+  value: number;
+}
+
+/** The items a profile measure graded, in the instrument's order (Ashworth: each muscle group and side examined). */
+export function gradesOf(instrument: OutcomeInstrument, measure: OutcomeMeasure, arabic: boolean): OutcomeGrade[] {
+  return itemsOf(instrument).flatMap((item) => {
+    const response = measure.responses.find((r) => r.itemCode === item.code);
+    return response
+      ? [{ code: item.code, name: bilingual(arabic, item.nameEn, item.nameAr), grade: gradeText(instrument, item.code, response.value), value: response.value }]
+      : [];
+  });
+}
+
 export interface OutcomePreview {
-  /** Every item (or, for a timed test, at least one trial and the aid) is answered. */
+  /** Every item (a timed test: at least one trial and the aid; a profile: at least one item) is answered. */
   complete: boolean;
   answered: number;
   required: number;
@@ -149,7 +178,8 @@ export interface OutcomePreview {
 
 /**
  * The live score while the form is filled in, with the server's rules: a scored instrument sums every item
- * (and needs each item's mode where it has one); a timed test is the mean of its trials, to 0.1 s.
+ * (and needs each item's mode where it has one); a timed test is the mean of its trials, to 0.1 s; a profile
+ * grades only the items examined and has no total.
  */
 export function previewScore(
   instrument: OutcomeInstrument,
@@ -172,6 +202,11 @@ export function previewScore(
     };
   }
 
+  if (instrument.kind === 'Profile') {
+    const graded = items.filter((item) => values[item.code] !== undefined).length;
+    return { complete: graded > 0, answered: graded, required: items.length, total: null, subscores: {}, band: null };
+  }
+
   const answered = items.filter((item) => values[item.code] !== undefined && (!item.modes?.length || !!modes[item.code]));
   const complete = answered.length === items.length;
   const sum = (codes: string[]) => codes.reduce((total, code) => total + (values[code] ?? 0), 0);
@@ -190,7 +225,8 @@ export function previewScore(
 export interface OutcomeComparison {
   baseline: OutcomeMeasure;
   latest: OutcomeMeasure;
-  change: number;
+  /** Null for a profile instrument, which is compared item by item. */
+  change: number | null;
   /** True when the change is clinically in the right direction (up for most scales, down for timed tests). */
   improved: boolean | null;
 }
@@ -219,11 +255,11 @@ export function compare(instrument: OutcomeInstrument, measures: OutcomeMeasure[
     return null;
   }
 
-  const change = Math.round((latest.total - baseline.total) * 10) / 10;
+  const change = latest.total !== null && baseline.total !== null ? Math.round((latest.total - baseline.total) * 10) / 10 : null;
   return {
     baseline,
     latest,
     change,
-    improved: change === 0 ? null : instrument.higherIsBetter ? change > 0 : change < 0,
+    improved: change === null || change === 0 ? null : instrument.higherIsBetter ? change > 0 : change < 0,
   };
 }

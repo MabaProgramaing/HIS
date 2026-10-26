@@ -2959,7 +2959,8 @@
       "triageRecorded": "تم تسجيل الفرز (مستوى الحدة {{acuity}})",
       "vitalSignsRecorded": "تم تسجيل العلامات الحيوية",
       "woundAssessmentRecorded": "تم تسجيل تقييم جرح: {{location}}",
-      "outcomeMeasureRecorded": "سُجّل {{instrument}}: {{total}}"
+      "outcomeMeasureRecorded": "سُجّل {{instrument}}: {{total}}",
+      "outcomeProfileRecorded": "سُجّل {{instrument}}: {{count}} مُقيَّمة"
     },
     "ins": {
       "title": "التأمين الصحي",
@@ -3195,7 +3196,9 @@
       "openVisit": "مفتوحة",
       "inThisVisit": "مقاييس التأهيل في هذه الزيارة",
       "noneInVisit": "لم يُسجَّل أي مقياس في هذه الزيارة",
-      "openOutcomes": "مقاييس التأهيل"
+      "openOutcomes": "مقاييس التأهيل",
+      "gradedCount": "{{count}} مُقيَّمة",
+      "wasGrade": "(كانت {{grade}})"
     },
     "chart": {
       "sections": "الأقسام",

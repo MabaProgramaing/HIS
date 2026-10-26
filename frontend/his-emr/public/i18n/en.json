@@ -2959,7 +2959,8 @@
       "triageRecorded": "Triage recorded (acuity {{acuity}})",
       "vitalSignsRecorded": "Vital signs recorded",
       "woundAssessmentRecorded": "Wound assessment recorded: {{location}}",
-      "outcomeMeasureRecorded": "{{instrument}} recorded: {{total}}"
+      "outcomeMeasureRecorded": "{{instrument}} recorded: {{total}}",
+      "outcomeProfileRecorded": "{{instrument}} recorded: {{count}} graded"
     },
     "ins": {
       "title": "Health insurance",
@@ -3195,7 +3196,9 @@
       "openVisit": "open",
       "inThisVisit": "Outcome measures in this visit",
       "noneInVisit": "None recorded in this visit",
-      "openOutcomes": "Rehab outcomes"
+      "openOutcomes": "Rehab outcomes",
+      "gradedCount": "{{count}} graded",
+      "wasGrade": "(was {{grade}})"
     },
     "chart": {
       "sections": "Sections",

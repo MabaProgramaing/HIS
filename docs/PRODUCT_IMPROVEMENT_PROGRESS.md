@@ -90,6 +90,44 @@ Open questions for the architect / owner (the map flags each affected room):
   from beside its stamp, and the B1 east stair was numbered 304.
 * Floor height is assumed to be 3.6 m, because no sections were supplied.
 
+## 2026-10-26 — MMSE and Modified Ashworth Scale added to the outcome measures
+
+The product owner asked for the MMSE and the Modified Ashworth Scale, each score shown with its description for
+the therapist, as Berg and the others already are. The Barthel Index was already in place. Decisions taken
+with the product owner:
+- **Ashworth:** a fixed list of muscle groups, each side graded separately.
+- **MMSE:** off by default, like FIM, because of its licence.
+
+- **MMSE** (`OutcomeInstruments.MmseInstrument`, scored, 0–30, `RequiresLicence`):
+  - Eleven tasks: orientation to time /5 and place /5, registration /3, attention /5 (serial 7s or WORLD
+    backwards, better task), recall /3, naming /2, repetition /1, three-stage command /3, reading /1,
+    writing /1, copying /1.
+  - Each task carries its instructions as a hint, and each score its description ("3 of 5 correct").
+  - Bands: ≤ 9 severe, 10–17 moderate, 18–23 mild cognitive impairment, 24–30 normal.
+  - Starts switched off; the administrator turns it on in the outcome-instrument settings once the PAR
+    licence is in place.
+- **Modified Ashworth Scale** (`MasInstrument`), a new instrument kind, **Profile**:
+  - Seven muscle groups, right and left: elbow flexors, wrist flexors, finger flexors, hip adductors, knee
+    extensors, knee flexors, ankle plantar flexors.
+  - Grades 0, 1, 1+, 2, 3, 4, each with its published description. 1+ is stored as 1.5 and written "1+"
+    (`OutcomeOption.Display`).
+  - Only the muscles examined are graded; picking a grade again clears it. There is **no total**: grades of
+    different muscles are not added. `OutcomeMeasure.Total` is now nullable (migration
+    `OutcomeProfileInstruments`).
+  - The card lists each muscle's latest grade with the grade it had the previous time (green when lower). The
+    history compares item by item with ↓ / = / ↑. The visit chips and the overview show "n graded"; the
+    timeline says "MAS recorded: n graded".
+  - It cannot be a care-plan goal: the domain refuses it, and the goal picker leaves it out.
+- **Phones:** each score's description now stays beside it, one option per line (it was hidden below 640 px).
+- **Verified:**
+  - Domain tests: MMSE item maxima, total 30, bands at every boundary, licence; Ashworth grades and 1+,
+    partial grading, no total, refusals, no care-plan goal.
+  - Application tests: instrument list and defaults, recording Ashworth through the command, the care-plan
+    refusal, the timeline text.
+  - his-emr specs for the Ashworth form and card; his-emr lint, 99 tests and build.
+  - Screenshots in Arabic of the cards, the Ashworth form and history, the MMSE form, and the MMSE form on a
+    phone.
+
 ## 2026-10-23 — simpler patient chart: pinned banner, section menu, favourites (phase 1)
 
 The product owner found the whole patient chart too complex: a tall patient card, ten group tabs, a row of

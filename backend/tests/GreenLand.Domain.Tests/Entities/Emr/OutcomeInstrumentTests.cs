@@ -3,7 +3,7 @@ using GreenLand.Domain.Entities.Emr;
 namespace GreenLand.Domain.Tests.Entities.Emr;
 
 /// <summary>
-/// The four rehabilitation instruments score exactly as published: every item, its allowed scores, the
+/// The rehabilitation instruments score exactly as published: every item, its allowed scores, the
 /// subtotals and the interpretation bands at their boundaries. An incomplete or out-of-range set of answers is
 /// refused rather than scored.
 /// </summary>
@@ -131,6 +131,87 @@ public class OutcomeInstrumentTests
         Assert.Throws<ArgumentException>(() => OutcomeInstruments.Score(tug, [], "NONE"));
         Assert.Throws<ArgumentException>(() => OutcomeInstruments.Score(tug, [new("T1", 9m)], null));
         Assert.Throws<ArgumentException>(() => OutcomeInstruments.Score(tug, [new("T1", 0m)], "NONE"));
+    }
+
+    [Fact]
+    public void Mmse_Has11Tasks_WorthThirtyPoints_AndStartsOffForItsLicence()
+    {
+        var mmse = OutcomeInstruments.MmseInstrument;
+
+        Assert.Equal(11, mmse.Items().Count());
+        Assert.Equal(30, mmse.Items().Sum(i => i.Options.Max(o => o.Value)));
+        Assert.All(mmse.Items(), i => Assert.Equal(0, i.Options.Min(o => o.Value)));
+        Assert.Equal(
+            new Dictionary<string, decimal>
+            {
+                ["ORIENT-TIME"] = 5, ["ORIENT-PLACE"] = 5, ["REGISTRATION"] = 3, ["ATTENTION"] = 5, ["RECALL"] = 3,
+                ["NAMING"] = 2, ["REPETITION"] = 1, ["COMMAND"] = 3, ["READING"] = 1, ["WRITING"] = 1, ["COPYING"] = 1,
+            },
+            mmse.Items().ToDictionary(i => i.Code, i => i.Options.Max(o => o.Value)));
+        Assert.True(mmse.RequiresLicence);
+        Assert.False(mmse.DefaultActive);
+
+        Assert.Equal(30, OutcomeInstruments.Score(mmse, All(mmse, i => i.Options.Max(o => o.Value)), null).Total);
+        Assert.Throws<ArgumentException>(() => OutcomeInstruments.Score(mmse, All(mmse, _ => 4), null));
+    }
+
+    [Theory]
+    [InlineData(0, "SEVERE-COGNITIVE")]
+    [InlineData(9, "SEVERE-COGNITIVE")]
+    [InlineData(10, "MODERATE-COGNITIVE")]
+    [InlineData(17, "MODERATE-COGNITIVE")]
+    [InlineData(18, "MILD-COGNITIVE")]
+    [InlineData(23, "MILD-COGNITIVE")]
+    [InlineData(24, "NORMAL-COGNITION")]
+    [InlineData(30, "NORMAL-COGNITION")]
+    public void Mmse_Bands(int total, string band)
+    {
+        Assert.Equal(band, OutcomeInstruments.MmseInstrument.BandFor(total)?.Code);
+    }
+
+    [Fact]
+    public void Ashworth_GradesEachMuscleGroupPerSide_WithOnePlus_AndHasNoTotal()
+    {
+        var mas = OutcomeInstruments.MasInstrument;
+
+        Assert.Equal(OutcomeInstrumentKind.Profile, mas.Kind);
+        Assert.False(mas.HasTotal);
+        Assert.True(mas.DefaultActive);
+        Assert.Equal(14, mas.Items().Count());
+        Assert.All(mas.Items(), i => Assert.Equal([0m, 1m, 1.5m, 2m, 3m, 4m], i.Options.Select(o => o.Value)));
+        Assert.Equal("1+", mas.Items().First().Options.Single(o => o.Value == 1.5m).Display);
+
+        // Only the muscle groups examined are graded.
+        var result = OutcomeInstruments.Score(mas, [new("ELBOW-FLEX-R", 2m), new("ANKLE-PF-R", 1.5m)], null);
+        Assert.Null(result.Total);
+        Assert.Null(result.Band);
+        Assert.Empty(result.Subscores);
+    }
+
+    [Fact]
+    public void Ashworth_NeedsAGrade_AndOnlyItsOwnGrades()
+    {
+        var mas = OutcomeInstruments.MasInstrument;
+
+        Assert.Throws<ArgumentException>(() => OutcomeInstruments.Score(mas, [], null));
+        Assert.Throws<ArgumentException>(() => OutcomeInstruments.Score(mas, [new("ELBOW-FLEX-R", 2.5m)], null));
+        Assert.Throws<ArgumentException>(() => OutcomeInstruments.Score(mas, [new("ELBOW-FLEX-R", 2m, "X")], null));
+        Assert.Throws<ArgumentException>(() => OutcomeInstruments.Score(mas, [new("NECK", 2m)], null));
+    }
+
+    [Fact]
+    public void Ashworth_RecordsWithoutATotal_AndCannotBeACarePlanGoal()
+    {
+        var mas = OutcomeInstruments.MasInstrument;
+        var measure = OutcomeMeasure.Record(
+            Guid.NewGuid(), mas, OutcomeTimepoint.Admission, [new("KNEE-EXT-L", 3m)], Guid.NewGuid(), DateTimeOffset.UtcNow);
+
+        Assert.Null(measure.Total);
+        Assert.Null(measure.BandCode);
+        Assert.Single(measure.Responses);
+
+        var plan = CarePlan.Create(Guid.NewGuid(), "Spasticity", "Reduce tone", "Stretching", Guid.NewGuid());
+        Assert.Throws<ArgumentException>(() => plan.SetOutcomeTarget(mas, 1m, null));
     }
 
     [Fact]
