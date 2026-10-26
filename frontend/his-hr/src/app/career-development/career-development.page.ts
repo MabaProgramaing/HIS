@@ -1,11 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
-} from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, statusBadgeTone, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -17,7 +15,7 @@ import { CareerDevelopmentService } from './career-development.service';
 @Component({
   selector: 'his-hr-career-development-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, DataTableComponent, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, DataTableComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -31,42 +29,10 @@ import { CareerDevelopmentService } from './career-development.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'careerDevelopment.list.newPlanTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="career-employee-id">
-                {{ 'careerDevelopment.list.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="career-employee-id"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'careerDevelopment.list.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'careerDevelopment.list.careerGoal' | translate" formControlName="careerGoal" [required]="true" />
-
-              <label class="master-data-page__field" for="career-target-position-id">
-                {{ 'careerDevelopment.list.targetPositionOptional' | translate }}
-                <p-select
-                  inputId="career-target-position-id"
-                  formControlName="targetPositionId"
-                  [options]="positionOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'careerDevelopment.list.noneOption' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'careerDevelopment.list.notes' | translate" formControlName="notes" [placeholder]="'careerDevelopment.list.optionalPlaceholder' | translate" />
-
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'careerDevelopment.list.createPlan' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'careerDevelopment.list.createPlan' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -94,22 +60,37 @@ export class CareerDevelopmentPage {
   private readonly positionService = inject(PositionService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
-  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
   protected readonly positions = signal<Position[]>([]);
-  protected readonly positionOptions = computed(() => this.positions().map((x) => ({ label: `${x.code} — ${x.jobName}`, value: x.id })));
+  protected readonly positionFieldOptions = computed<readonly FieldOption[]>(() => this.positions().map((x) => ({ id: x.id, label: `${x.code} — ${x.jobName}` })));
   protected readonly plans = signal<CareerDevelopmentPlan[]>([]);
   protected readonly creating = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    careerGoal: ['', Validators.required],
-    targetPositionId: [null as string | null],
-    notes: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'careerGoal', fieldType: 'text', required: true },
+    { key: 'targetPositionId', fieldType: 'select' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'career-development', fields: CareerDevelopmentPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'career-development',
+      fields: [
+        { ...CareerDevelopmentPage.FIELDS[0], label: this.translate.instant('careerDevelopment.list.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('careerDevelopment.list.selectEmployee') } },
+        { ...CareerDevelopmentPage.FIELDS[1], label: this.translate.instant('careerDevelopment.list.careerGoal') },
+        { ...CareerDevelopmentPage.FIELDS[2], label: this.translate.instant('careerDevelopment.list.targetPositionOptional'), props: { options: this.positionFieldOptions(), filter: true, showClear: true, placeholder: this.translate.instant('careerDevelopment.list.noneOption') } },
+        { ...CareerDevelopmentPage.FIELDS[3], label: this.translate.instant('careerDevelopment.list.notes'), props: { placeholder: this.translate.instant('careerDevelopment.list.optionalPlaceholder') } },
+      ],
+    };
   });
 
   protected readonly columns = computed<DataTableColumn<CareerDevelopmentPlan>[]>(() => {
@@ -122,6 +103,7 @@ export class CareerDevelopmentPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.positionService.list(null, null, null, null, false, 1, 200).subscribe((page) => this.positions.set([...page.items]));
     this.loadPlans();
