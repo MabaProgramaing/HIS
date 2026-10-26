@@ -89,23 +89,27 @@ describe('ShortageBoardPage (cover columns, HIS-052)', () => {
     expect(component.rows().map((r) => r.coverStatus)).toEqual(['Covered', 'Covered', 'Short', 'Unknown']);
   });
 
-  it('sorts cover shortest first and keeps rows without a figure last either way', () => {
+  function sortedIds(key: string, direction: 'asc' | 'desc'): string[] {
     const fixture = TestBed.createComponent(ShortageBoardPage);
     const component = fixture.componentInstance as unknown as {
-      sortRows: (event: { field?: string; order?: number; data?: ShortageBoardRow[] }) => void;
+      onSortChange: (change: { key: string; direction: 'asc' | 'desc' }) => void;
+      rows: () => ShortageBoardRow[];
     };
 
-    const ascending = rows.map((r) => ({ ...r }));
-    component.sortRows({ field: 'coverDays', order: 1, data: ascending });
-    expect(ascending.map((r) => r.shortage.id)).toEqual(['c', 'd', 'a', 'b']);
+    component.onSortChange({ key, direction });
+    return component.rows().map((r) => r.shortage.id);
+  }
 
-    const descending = rows.map((r) => ({ ...r }));
-    component.sortRows({ field: 'coverDays', order: -1, data: descending });
-    expect(descending.map((r) => r.shortage.id)).toEqual(['a', 'd', 'c', 'b']);
+  it('sorts cover shortest first, missing figures last', () => {
+    expect(sortedIds('cover', 'asc')).toEqual(['c', 'd', 'a', 'b']);
+  });
 
-    const byLeadTime = rows.map((r) => ({ ...r }));
-    component.sortRows({ field: 'supplierLeadTimeDays', order: 1, data: byLeadTime });
-    expect(byLeadTime.map((r) => r.shortage.id)).toEqual(['c', 'a', 'b', 'd']);
+  it('sorts cover descending with missing figures still last', () => {
+    expect(sortedIds('cover', 'desc')).toEqual(['a', 'd', 'c', 'b']);
+  });
+
+  it('sorts lead time shortest first, missing figures last', () => {
+    expect(sortedIds('leadTime', 'asc')).toEqual(['c', 'a', 'b', 'd']);
   });
 
   it('maps the status onto the traffic light and orders missing figures last', () => {
