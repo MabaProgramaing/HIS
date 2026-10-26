@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent,
   ConfirmDialogService,
@@ -11,6 +11,8 @@ import {
   type DataTableColumn,
   type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -36,8 +38,6 @@ import { SupplierPaymentService } from './supplier-payment.service';
 import { Branch } from '../branches/branch.models';
 import { BranchService } from '../branches/branch.service';
 
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
 function today(): string {
   return localDateKey();
 }
@@ -61,8 +61,8 @@ interface AllocationRow {
     DataTableComponent,
     DecimalPipe,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -89,7 +89,7 @@ interface AllocationRow {
 
         <p-card [header]="'supplierPayments.contextTitle' | translate">
           <p class="spay-page__subtitle">{{ 'supplierPayments.contextHint' | translate }}</p>
-          <div [formGroup]="form" class="spay-page__form">
+          <div class="spay-page__form">
             <div class="spay-page__row">
               <label class="spay-page__field">
                 {{ 'common.supplier' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
@@ -99,23 +99,13 @@ interface AllocationRow {
                 {{ 'supplierPayments.fiscalYear' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
                 <p-select [options]="fiscalYears()" optionLabel="name" optionValue="id" [placeholder]="'supplierPayments.selectFiscalYear' | translate" [ngModel]="selectedFiscalYearId()" (ngModelChange)="onFiscalYearChange($event)" [ngModelOptions]="{ standalone: true }" />
               </label>
-              <label class="spay-page__field">
-                {{ 'supplierPayments.fiscalPeriod' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'supplierPayments.selectPeriod' | translate" />
-              </label>
-              <label class="spay-page__field">
-                {{ 'supplierPayments.cashBankAccount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'supplierPayments.selectAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
             </div>
+            <pf-dynamic-form [definition]="contextDefinition()" [form]="contextForm" />
           </div>
         </p-card>
 
         <p-dialog [header]="'supplierPayments.recordPayment' | translate" [modal]="true" [(visible)]="saveDialogOpen" [style]="{ width: 'min(64rem, 95vw)' }">
-          <form [formGroup]="form" (ngSubmit)="save()" class="spay-page__form">
+          <form (ngSubmit)="save()" class="spay-page__form">
 
             @if (selectedSupplierId() !== null) {
               @if (allocationRows().length === 0) {
@@ -148,37 +138,20 @@ interface AllocationRow {
               }
             }
 
-            <div class="spay-page__row">
-              <label class="spay-page__field">
-                {{ 'supplierPayments.paymentDate' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="paymentDate" placeholder="YYYY-MM-DD" />
-              </label>
-            </div>
+            <pf-dynamic-form [definition]="paymentDateDefinition()" [form]="paymentForm" />
             @if (foreignCurrency(); as currency) {
-              <label class="spay-page__field">
-                {{ 'supplierPayments.exchangeRateLabel' | translate: { from: currency, to: baseCurrencyCode() } }}
-                <input pInputText type="number" min="0" step="any" formControlName="exchangeRate" [placeholder]="'supplierPayments.recordedRatePlaceholder' | translate" />
-                <span class="spay-page__hint">{{ 'supplierPayments.exchangeRateHint' | translate }}</span>
-              </label>
+              <p class="spay-page__hint">{{ 'supplierPayments.exchangeRateHint' | translate }}</p>
+              <pf-dynamic-form [definition]="exchangeRateDefinition(currency)" [form]="paymentForm" />
             }
-            <label class="spay-page__field">
-              {{ 'supplierPayments.referenceLabel' | translate }}
-              <input pInputText formControlName="paymentReference" maxlength="64" />
-              <span class="spay-page__hint">{{ 'supplierPayments.referenceHint' | translate }}</span>
-            </label>
+            <pf-dynamic-form [definition]="paymentReferenceDefinition()" [form]="paymentForm" />
+            <p class="spay-page__hint">{{ 'supplierPayments.referenceHint' | translate }}</p>
             @if (branches().length > 0) {
-              <label class="spay-page__field">
-                {{ 'common.branch' | translate }}
-                <p-select formControlName="branchId" [options]="branches()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'supplierPayments.noBranch' | translate" />
-              </label>
+              <pf-dynamic-form [definition]="branchDefinition()" [form]="paymentForm" />
             }
-            <label class="spay-page__field">
-              {{ 'common.description' | translate }}
-              <input pInputText formControlName="description" />
-            </label>
+            <pf-dynamic-form [definition]="paymentDescriptionDefinition()" [form]="paymentForm" />
             <div class="spay-page__form-actions">
               <span class="spay-page__total">{{ 'supplierPayments.totalLabel' | translate: { total: (selectedTotal() | number: '1.2-2') } }}</span>
-              <p-button type="submit" [loading]="recording()" [disabled]="form.invalid || selectedTotal() === 0" [label]="'supplierPayments.recordPayment' | translate" />
+              <p-button type="submit" [loading]="recording()" [disabled]="!paymentFormState.valid() || !contextFormState.valid() || selectedTotal() === 0" [label]="'supplierPayments.recordPayment' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -189,37 +162,14 @@ interface AllocationRow {
           </div>
           <p-dialog [header]="'supplierPayments.recordAdvanceTitle' | translate" [modal]="true" [(visible)]="saveAdvanceDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="spay-page__subtitle">{{ 'supplierPayments.advanceHint' | translate }}</p>
-            <form [formGroup]="advanceForm" (ngSubmit)="saveAdvance()" class="spay-page__form">
-              <div class="spay-page__row">
-                @if (activeCompanies().length > 0) {
-                  <label class="spay-page__field">
-                    {{ 'supplierPayments.company' | translate }}
-                    <p-select formControlName="companyId" [options]="activeCompanies()" optionLabel="code" optionValue="id" [showClear]="true" [placeholder]="'supplierPayments.noCompany' | translate" />
-                  </label>
-                }
-                <label class="spay-page__field">
-                  {{ 'supplierPayments.advanceAccount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="advanceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'supplierPayments.selectAccount' | translate">
-                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="spay-page__field">
-                  {{ 'common.amount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                </label>
-              </div>
-              <label class="spay-page__field">
-                {{ 'supplierPayments.referenceLabel' | translate }}
-                <input pInputText formControlName="paymentReference" maxlength="64" />
-              </label>
-              <label class="spay-page__field">
-                {{ 'common.description' | translate }}
-                <input pInputText formControlName="description" />
-              </label>
+            <form (ngSubmit)="saveAdvance()" class="spay-page__form">
+              @if (activeCompanies().length > 0) {
+                <pf-dynamic-form [definition]="advanceCompanyDefinition()" [form]="advanceForm" />
+              }
+              <pf-dynamic-form [definition]="advanceDefinition()" [form]="advanceForm" />
               <div class="spay-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="recordingAdvance()" [disabled]="advanceForm.invalid || form.get('fiscalPeriodId')!.invalid || form.get('cashAccountId')!.invalid" [label]="'supplierPayments.recordAdvance' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="recordingAdvance()" [disabled]="!advanceFormState.valid() || !contextFormState.valid()" [label]="'supplierPayments.recordAdvance' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -231,27 +181,11 @@ interface AllocationRow {
           </div>
           <p-dialog [header]="'supplierPayments.applyCreditTitle' | translate" [modal]="true" [(visible)]="saveCreditDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="spay-page__subtitle">{{ 'supplierPayments.applyCreditHint' | translate }}</p>
-            <form [formGroup]="creditForm" (ngSubmit)="saveCredit()" class="spay-page__form">
-              <div class="spay-page__row">
-                <label class="spay-page__field">
-                  {{ 'supplierPayments.sourceAdvance' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="sourcePaymentId" [options]="creditPayments()" optionLabel="number" optionValue="id" [placeholder]="'supplierPayments.selectAdvance' | translate">
-                    <ng-template #selectedItem let-selected>{{ creditPaymentLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ creditPaymentLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="spay-page__field">
-                  {{ 'supplierPayments.invoice' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="purchaseInvoiceId" [options]="eligibleInvoices()" optionLabel="number" optionValue="id" [placeholder]="'supplierPayments.selectInvoice' | translate" />
-                </label>
-                <label class="spay-page__field">
-                  {{ 'common.amount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                </label>
-              </div>
+            <form (ngSubmit)="saveCredit()" class="spay-page__form">
+              <pf-dynamic-form [definition]="creditDefinition()" [form]="creditForm" />
               <div class="spay-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="applyingCredit()" [disabled]="creditForm.invalid" [label]="'supplierPayments.applyCredit' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="applyingCredit()" [disabled]="!creditFormState.valid()" [label]="'supplierPayments.applyCredit' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -261,30 +195,11 @@ interface AllocationRow {
           </div>
           <p-dialog [header]="'supplierPayments.refundCredit' | translate" [modal]="true" [(visible)]="saveRefundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="spay-page__subtitle">{{ 'supplierPayments.refundCreditHint' | translate }}</p>
-            <form [formGroup]="refundForm" (ngSubmit)="saveRefund()" class="spay-page__form">
-              <div class="spay-page__row">
-                <label class="spay-page__field">
-                  {{ 'supplierPayments.sourceAdvance' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="sourcePaymentId" [options]="creditPayments()" optionLabel="number" optionValue="id" [placeholder]="'supplierPayments.selectAdvance' | translate">
-                    <ng-template #selectedItem let-selected>{{ creditPaymentLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ creditPaymentLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="spay-page__field">
-                  {{ 'supplierPayments.cashBankAccount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="cashAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'supplierPayments.selectAccount' | translate">
-                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
-                <label class="spay-page__field">
-                  {{ 'common.amount' | translate }} <span class="spay-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                </label>
-              </div>
+            <form (ngSubmit)="saveRefund()" class="spay-page__form">
+              <pf-dynamic-form [definition]="refundDefinition()" [form]="refundForm" />
               <div class="spay-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="refundingCredit()" [disabled]="refundForm.invalid" [label]="'supplierPayments.refundCredit' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="refundingCredit()" [disabled]="!refundFormState.valid()" [label]="'supplierPayments.refundCredit' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -330,7 +245,6 @@ export class SupplierPaymentListPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly saveDialogOpen = signal(false);
@@ -354,24 +268,116 @@ export class SupplierPaymentListPage {
       .reduce((sum, r) => sum + r.amount, 0),
   );
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    fiscalPeriodId: [null as string | null, Validators.required],
-    paymentDate: [today(), [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
-    cashAccountId: [null as string | null, Validators.required],
-    exchangeRate: [null as number | null],
-    branchId: [null as string | null],
-    paymentReference: [''],
-    description: [''],
+  protected readonly postingAccountOptions = computed<readonly FieldOption[]>(() => this.postingAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly fiscalPeriodOptions = computed<readonly FieldOption[]>(() => this.fiscalPeriods().map((p) => ({ id: p.id, label: p.name })));
+  protected readonly branchOptions = computed<readonly FieldOption[]>(() => this.branches().map((b) => ({ id: b.id, label: b.code })));
+  protected readonly activeCompanyOptions = computed<readonly FieldOption[]>(() => this.activeCompanies().map((c) => ({ id: c.id, label: c.code })));
+  protected readonly creditPaymentOptions = computed<readonly FieldOption[]>(() => this.creditPayments().map((p) => ({ id: p.id, label: this.creditPaymentLabel(p) })));
+  protected readonly eligibleInvoiceOptions = computed<readonly FieldOption[]>(() => this.eligibleInvoices().map((i) => ({ id: i.id, label: i.number })));
+
+  private static readonly CONTEXT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'cashAccountId', fieldType: 'select', required: true },
+  ];
+
+  protected readonly contextForm = buildFormGroup({ id: 'supplier-payment-context', fields: SupplierPaymentListPage.CONTEXT_FIELDS });
+  protected readonly contextFormState = trackFormInstanceState(this.contextForm);
+
+  protected readonly contextDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'supplier-payment-context',
+      fields: [
+        { ...SupplierPaymentListPage.CONTEXT_FIELDS[0], label: this.translate.instant('supplierPayments.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('supplierPayments.selectPeriod') } },
+        { ...SupplierPaymentListPage.CONTEXT_FIELDS[1], label: this.translate.instant('supplierPayments.cashBankAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('supplierPayments.selectAccount') } },
+      ],
+    };
+  });
+
+  private static readonly PAYMENT_DATE_FIELD: FieldDefinition = { key: 'paymentDate', fieldType: 'date', required: true };
+  private static readonly EXCHANGE_RATE_FIELD: FieldDefinition = { key: 'exchangeRate', fieldType: 'number' };
+  private static readonly PAYMENT_REFERENCE_FIELD: FieldDefinition = { key: 'paymentReference', fieldType: 'text', props: { maxLength: 64 } };
+  private static readonly BRANCH_FIELD: FieldDefinition = { key: 'branchId', fieldType: 'select' };
+  private static readonly PAYMENT_DESCRIPTION_FIELD: FieldDefinition = { key: 'description', fieldType: 'text' };
+
+  protected readonly paymentForm = buildFormGroup(
+    {
+      id: 'supplier-payment',
+      fields: [
+        SupplierPaymentListPage.PAYMENT_DATE_FIELD,
+        SupplierPaymentListPage.EXCHANGE_RATE_FIELD,
+        SupplierPaymentListPage.PAYMENT_REFERENCE_FIELD,
+        SupplierPaymentListPage.BRANCH_FIELD,
+        SupplierPaymentListPage.PAYMENT_DESCRIPTION_FIELD,
+      ],
+    },
+    { paymentDate: today() },
+  );
+  protected readonly paymentFormState = trackFormInstanceState(this.paymentForm);
+
+  protected readonly paymentDateDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'supplier-payment-date', fields: [{ ...SupplierPaymentListPage.PAYMENT_DATE_FIELD, label: this.translate.instant('supplierPayments.paymentDate') }] };
+  });
+
+  protected exchangeRateDefinition(currency: string): FormDefinition {
+    this.translate.currentLang();
+    return {
+      id: 'supplier-payment-exchange-rate',
+      fields: [{ ...SupplierPaymentListPage.EXCHANGE_RATE_FIELD, label: this.translate.instant('supplierPayments.exchangeRateLabel', { from: currency, to: this.baseCurrencyCode() }), props: { placeholder: this.translate.instant('supplierPayments.recordedRatePlaceholder') } }],
+    };
+  }
+
+  protected readonly paymentReferenceDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'supplier-payment-reference', fields: [{ ...SupplierPaymentListPage.PAYMENT_REFERENCE_FIELD, label: this.translate.instant('supplierPayments.referenceLabel') }] };
+  });
+
+  protected readonly branchDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'supplier-payment-branch',
+      fields: [{ ...SupplierPaymentListPage.BRANCH_FIELD, label: this.translate.instant('common.branch'), props: { options: this.branchOptions(), showClear: true, placeholder: this.translate.instant('supplierPayments.noBranch') } }],
+    };
+  });
+
+  protected readonly paymentDescriptionDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'supplier-payment-description', fields: [{ ...SupplierPaymentListPage.PAYMENT_DESCRIPTION_FIELD, label: this.translate.instant('common.description') }] };
   });
 
   protected readonly recordingAdvance = signal(false);
 
-  protected readonly advanceForm = this.formBuilder.nonNullable.group({
-    advanceAccountId: [null as string | null, Validators.required],
-    companyId: [null as string | null],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    paymentReference: [''],
-    description: [''],
+  private static readonly ADVANCE_COMPANY_FIELD: FieldDefinition = { key: 'companyId', fieldType: 'select' };
+  private static readonly ADVANCE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'advanceAccountId', fieldType: 'select', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'paymentReference', fieldType: 'text', props: { maxLength: 64 } },
+    { key: 'description', fieldType: 'text' },
+  ];
+
+  protected readonly advanceForm = buildFormGroup({ id: 'supplier-payment-advance', fields: [SupplierPaymentListPage.ADVANCE_COMPANY_FIELD, ...SupplierPaymentListPage.ADVANCE_FIELDS] });
+  protected readonly advanceFormState = trackFormInstanceState(this.advanceForm);
+
+  protected readonly advanceCompanyDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'supplier-payment-advance-company',
+      fields: [{ ...SupplierPaymentListPage.ADVANCE_COMPANY_FIELD, label: this.translate.instant('supplierPayments.company'), props: { options: this.activeCompanyOptions(), showClear: true, placeholder: this.translate.instant('supplierPayments.noCompany') } }],
+    };
+  });
+
+  protected readonly advanceDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'supplier-payment-advance',
+      fields: [
+        { ...SupplierPaymentListPage.ADVANCE_FIELDS[0], label: this.translate.instant('supplierPayments.advanceAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('supplierPayments.selectAccount') } },
+        { ...SupplierPaymentListPage.ADVANCE_FIELDS[1], label: this.translate.instant('common.amount'), props: { min: 0.01, step: 0.01 } },
+        { ...SupplierPaymentListPage.ADVANCE_FIELDS[2], label: this.translate.instant('supplierPayments.referenceLabel') },
+        { ...SupplierPaymentListPage.ADVANCE_FIELDS[3], label: this.translate.instant('common.description') },
+      ],
+    };
   });
 
   protected readonly applyingCredit = signal(false);
@@ -380,21 +386,52 @@ export class SupplierPaymentListPage {
     this.payments().filter((p) => p.supplierId === this.selectedSupplierId() && p.status === 'Posted' && p.remainingCredit > 0),
   );
 
-  protected readonly creditForm = this.formBuilder.nonNullable.group({
-    sourcePaymentId: [null as string | null, Validators.required],
-    purchaseInvoiceId: [null as string | null, Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+  private static readonly CREDIT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'sourcePaymentId', fieldType: 'select', required: true },
+    { key: 'purchaseInvoiceId', fieldType: 'select', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+  ];
+
+  protected readonly creditForm = buildFormGroup({ id: 'supplier-payment-credit', fields: SupplierPaymentListPage.CREDIT_FIELDS });
+  protected readonly creditFormState = trackFormInstanceState(this.creditForm);
+
+  protected readonly creditDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'supplier-payment-credit',
+      fields: [
+        { ...SupplierPaymentListPage.CREDIT_FIELDS[0], label: this.translate.instant('supplierPayments.sourceAdvance'), props: { options: this.creditPaymentOptions(), placeholder: this.translate.instant('supplierPayments.selectAdvance') } },
+        { ...SupplierPaymentListPage.CREDIT_FIELDS[1], label: this.translate.instant('supplierPayments.invoice'), props: { options: this.eligibleInvoiceOptions(), placeholder: this.translate.instant('supplierPayments.selectInvoice') } },
+        { ...SupplierPaymentListPage.CREDIT_FIELDS[2], label: this.translate.instant('common.amount'), props: { min: 0.01, step: 0.01 } },
+      ],
+    };
   });
 
   protected readonly refundingCredit = signal(false);
 
-  protected readonly refundForm = this.formBuilder.nonNullable.group({
-    sourcePaymentId: [null as string | null, Validators.required],
-    cashAccountId: [null as string | null, Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+  private static readonly REFUND_FIELDS: readonly FieldDefinition[] = [
+    { key: 'sourcePaymentId', fieldType: 'select', required: true },
+    { key: 'cashAccountId', fieldType: 'select', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+  ];
+
+  protected readonly refundForm = buildFormGroup({ id: 'supplier-payment-refund', fields: SupplierPaymentListPage.REFUND_FIELDS });
+  protected readonly refundFormState = trackFormInstanceState(this.refundForm);
+
+  protected readonly refundDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'supplier-payment-refund',
+      fields: [
+        { ...SupplierPaymentListPage.REFUND_FIELDS[0], label: this.translate.instant('supplierPayments.sourceAdvance'), props: { options: this.creditPaymentOptions(), placeholder: this.translate.instant('supplierPayments.selectAdvance') } },
+        { ...SupplierPaymentListPage.REFUND_FIELDS[1], label: this.translate.instant('supplierPayments.cashBankAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('supplierPayments.selectAccount') } },
+        { ...SupplierPaymentListPage.REFUND_FIELDS[2], label: this.translate.instant('common.amount'), props: { min: 0.01, step: 0.01 } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     inject(BranchService).list().subscribe((branches) => this.branches.set(branches));
     this.loadPayments();
     this.currencyService.list(false).subscribe((currencies) => this.currencies.set(currencies));
@@ -509,7 +546,7 @@ export class SupplierPaymentListPage {
 
   protected onFiscalYearChange(fiscalYearId: string | null): void {
     this.selectedFiscalYearId.set(fiscalYearId);
-    this.form.patchValue({ fiscalPeriodId: null });
+    this.contextForm.patchValue({ fiscalPeriodId: null });
 
     if (fiscalYearId) {
       this.fiscalYearService.listPeriods(fiscalYearId).subscribe((periods) => this.fiscalPeriods.set(periods));
@@ -530,13 +567,14 @@ export class SupplierPaymentListPage {
     const supplierId = this.selectedSupplierId();
     const selected = this.allocationRows().filter((r) => r.selected && r.amount > 0);
 
-    if (this.form.invalid || supplierId === null || selected.length === 0) {
+    if (this.contextForm.invalid || this.paymentForm.invalid || supplierId === null || selected.length === 0) {
       return;
     }
 
-    const value = this.form.getRawValue();
+    const context = this.contextForm.getRawValue();
+    const value = this.paymentForm.getRawValue();
 
-    if (value.fiscalPeriodId === null || value.cashAccountId === null) {
+    if (context.fiscalPeriodId === null || context.cashAccountId === null) {
       return;
     }
 
@@ -546,9 +584,9 @@ export class SupplierPaymentListPage {
       .record(
         {
           supplierId,
-          fiscalPeriodId: value.fiscalPeriodId,
+          fiscalPeriodId: context.fiscalPeriodId,
           paymentDate: value.paymentDate,
-          cashAccountId: value.cashAccountId,
+          cashAccountId: context.cashAccountId,
           description: value.description || null,
           allocations: selected.map((r) => ({ purchaseInvoiceId: r.invoice.id, amount: r.amount })),
           paymentReference: value.paymentReference || null,
@@ -561,7 +599,7 @@ export class SupplierPaymentListPage {
         next: () => {
           this.saveDialogOpen.set(false);
           this.toastService.success(this.translate.instant('supplierPayments.toast.recorded'));
-          this.form.patchValue({ description: '', paymentReference: '', exchangeRate: null });
+          this.paymentForm.patchValue({ description: '', paymentReference: '', exchangeRate: null });
           this.recording.set(false);
           this.loadPayments();
           this.onSupplierChange(supplierId);
@@ -575,8 +613,8 @@ export class SupplierPaymentListPage {
 
   protected saveAdvance(): void {
     const supplierId = this.selectedSupplierId();
-    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
-    const cashAccountId = this.form.getRawValue().cashAccountId;
+    const fiscalPeriodId = this.contextForm.getRawValue().fiscalPeriodId;
+    const cashAccountId = this.contextForm.getRawValue().cashAccountId;
 
     if (this.advanceForm.invalid || supplierId === null || fiscalPeriodId === null || cashAccountId === null) {
       return;
@@ -595,7 +633,7 @@ export class SupplierPaymentListPage {
         {
           supplierId,
           fiscalPeriodId,
-          paymentDate: this.form.getRawValue().paymentDate,
+          paymentDate: this.paymentForm.getRawValue().paymentDate,
           cashAccountId,
           advanceAccountId: value.advanceAccountId,
           companyId: value.companyId,
@@ -621,7 +659,7 @@ export class SupplierPaymentListPage {
   }
 
   protected saveCredit(): void {
-    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+    const fiscalPeriodId = this.contextForm.getRawValue().fiscalPeriodId;
 
     if (this.creditForm.invalid || fiscalPeriodId === null) {
       return;
@@ -662,7 +700,7 @@ export class SupplierPaymentListPage {
   }
 
   protected saveRefund(): void {
-    const fiscalPeriodId = this.form.getRawValue().fiscalPeriodId;
+    const fiscalPeriodId = this.contextForm.getRawValue().fiscalPeriodId;
 
     if (this.refundForm.invalid || fiscalPeriodId === null) {
       return;
