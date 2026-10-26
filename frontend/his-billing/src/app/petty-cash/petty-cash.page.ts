@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent,
   ConfirmDialogService,
@@ -11,11 +11,12 @@ import {
   type DataTableColumn,
   type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { Account } from '../accounts/account.models';
@@ -40,12 +41,11 @@ function today(): string {
     DataTableCellDirective,
     DataTableComponent,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
-    InputTextModule,
     SelectModule,
     TagModule,
     TranslatePipe,
@@ -66,37 +66,11 @@ function today(): string {
         </header>
 
         <p-dialog [header]="'pettyCash.newFund' | translate" [modal]="true" [(visible)]="createFundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="createForm" (ngSubmit)="createFund()" class="pcf-page__form">
-            <div class="pcf-page__row">
-              <label class="pcf-page__field">
-                {{ 'common.code' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" placeholder="PCF1" />
-              </label>
-              <label class="pcf-page__field">
-                {{ 'common.name' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" [placeholder]="'pettyCash.form.namePlaceholder' | translate" />
-              </label>
-              <label class="pcf-page__field">
-                {{ 'pettyCash.form.custodian' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="custodianName" />
-              </label>
-            </div>
-            <div class="pcf-page__row">
-              <label class="pcf-page__field">
-                {{ 'pettyCash.form.glAccount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                <p-select formControlName="fundAccountId" [options]="cashAccounts()" optionLabel="code" optionValue="id" [placeholder]="'pettyCash.form.selectCashAccount' | translate">
-                  <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                  <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                </p-select>
-              </label>
-              <label class="pcf-page__field">
-                {{ 'pettyCash.form.imprestAmount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0" step="0.01" formControlName="imprestAmount" />
-              </label>
-            </div>
+          <form (ngSubmit)="createFund()" class="pcf-page__form">
+            <pf-dynamic-form [definition]="createFundDefinition()" [form]="createForm" />
             <div class="pcf-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'pettyCash.form.create' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!createFormState.valid()" [label]="'pettyCash.form.create' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -143,31 +117,11 @@ function today(): string {
               <p-button [label]="'pettyCash.fundTopUp' | translate" icon="pi pi-plus" (onClick)="fundDialogOpen.set(true)" />
             </div>
             <p-dialog [header]="'pettyCash.fundTopUp' | translate" [modal]="true" [(visible)]="fundDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-              <form [formGroup]="fundForm" (ngSubmit)="fund()" class="pcf-page__form">
-                <div class="pcf-page__row">
-                  <label class="pcf-page__field">
-                    {{ 'pettyCash.form.fiscalPeriod' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'pettyCash.form.selectPeriod' | translate" />
-                  </label>
-                  <label class="pcf-page__field">
-                    {{ 'common.date' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
-                  </label>
-                  <label class="pcf-page__field">
-                    {{ 'common.amount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                  </label>
-                </div>
-                <label class="pcf-page__field">
-                  {{ 'pettyCash.form.sourceAccount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                  <p-select formControlName="sourceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'pettyCash.form.selectAccount' | translate">
-                    <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                    <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                  </p-select>
-                </label>
+              <form (ngSubmit)="fund()" class="pcf-page__form">
+                <pf-dynamic-form [definition]="fundDefinition()" [form]="fundForm" />
                 <div class="pcf-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="funding()" [disabled]="fundForm.invalid" [label]="'pettyCash.fund' | translate" />
+                  <p-button type="submit" [loading]="funding()" [disabled]="!fundFormState.valid()" [label]="'pettyCash.fund' | translate" />
                 </div>
               </form>
             </p-dialog>
@@ -177,31 +131,11 @@ function today(): string {
             </div>
             <p-dialog [header]="'pettyCash.recordExpenseVoucher' | translate" [modal]="true" [(visible)]="recordExpenseDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="pcf-page__subtitle">{{ 'pettyCash.expenseHint' | translate }}</p>
-              <form [formGroup]="expenseForm" (ngSubmit)="recordExpense()" class="pcf-page__form">
-                <div class="pcf-page__row">
-                  <label class="pcf-page__field">
-                    {{ 'common.date' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
-                  </label>
-                  <label class="pcf-page__field">
-                    {{ 'common.amount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <input pInputText type="number" min="0.01" step="0.01" formControlName="amount" />
-                  </label>
-                  <label class="pcf-page__field">
-                    {{ 'pettyCash.form.expenseAccount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="expenseAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'pettyCash.form.selectAccount' | translate">
-                      <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                      <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                    </p-select>
-                  </label>
-                </div>
-                <label class="pcf-page__field">
-                  {{ 'common.description' | translate }}
-                  <input pInputText formControlName="description" />
-                </label>
+              <form (ngSubmit)="recordExpense()" class="pcf-page__form">
+                <pf-dynamic-form [definition]="expenseDefinition()" [form]="expenseForm" />
                 <div class="pcf-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="recordingExpense()" [disabled]="expenseForm.invalid" [label]="'pettyCash.recordExpense' | translate" severity="secondary" />
+                  <p-button type="submit" [loading]="recordingExpense()" [disabled]="!expenseFormState.valid()" [label]="'pettyCash.recordExpense' | translate" severity="secondary" />
                 </div>
               </form>
             </p-dialog>
@@ -211,27 +145,11 @@ function today(): string {
             </div>
             <p-dialog [header]="'pettyCash.replenish' | translate" [modal]="true" [(visible)]="replenishDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="pcf-page__subtitle">{{ 'pettyCash.replenishHint' | translate }}</p>
-              <form [formGroup]="replenishForm" (ngSubmit)="replenish()" class="pcf-page__form">
-                <div class="pcf-page__row">
-                  <label class="pcf-page__field">
-                    {{ 'pettyCash.form.fiscalPeriod' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'pettyCash.form.selectPeriod' | translate" />
-                  </label>
-                  <label class="pcf-page__field">
-                    {{ 'common.date' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="transactionDate" placeholder="YYYY-MM-DD" />
-                  </label>
-                  <label class="pcf-page__field">
-                    {{ 'pettyCash.form.sourceAccount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="sourceAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'pettyCash.form.selectAccount' | translate">
-                      <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                      <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                    </p-select>
-                  </label>
-                </div>
+              <form (ngSubmit)="replenish()" class="pcf-page__form">
+                <pf-dynamic-form [definition]="replenishDefinition()" [form]="replenishForm" />
                 <div class="pcf-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="replenishing()" [disabled]="replenishForm.invalid" [label]="'pettyCash.replenish' | translate" severity="secondary" />
+                  <p-button type="submit" [loading]="replenishing()" [disabled]="!replenishFormState.valid()" [label]="'pettyCash.replenish' | translate" severity="secondary" />
                 </div>
               </form>
             </p-dialog>
@@ -241,27 +159,11 @@ function today(): string {
             </div>
             <p-dialog [header]="'pettyCash.settleTitle' | translate" [modal]="true" [(visible)]="settleDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="pcf-page__subtitle">{{ 'pettyCash.settleHint' | translate }}</p>
-              <form [formGroup]="settleForm" (ngSubmit)="settle()" class="pcf-page__form">
-                <div class="pcf-page__row">
-                  <label class="pcf-page__field">
-                    {{ 'pettyCash.form.fiscalPeriod' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="fiscalPeriodId" [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'pettyCash.form.selectPeriod' | translate" />
-                  </label>
-                  <label class="pcf-page__field">
-                    {{ 'common.date' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <input pInputText formControlName="settlementDate" placeholder="YYYY-MM-DD" />
-                  </label>
-                  <label class="pcf-page__field">
-                    {{ 'pettyCash.form.destinationAccount' | translate }} <span class="pcf-page__required" aria-hidden="true">*</span>
-                    <p-select formControlName="destinationAccountId" [options]="postingAccounts()" optionLabel="code" optionValue="id" [placeholder]="'pettyCash.form.selectAccount' | translate">
-                      <ng-template #selectedItem let-selected>{{ accountLabel(selected) }}</ng-template>
-                      <ng-template #item let-option>{{ accountLabel(option) }}</ng-template>
-                    </p-select>
-                  </label>
-                </div>
+              <form (ngSubmit)="settle()" class="pcf-page__form">
+                <pf-dynamic-form [definition]="settleDefinition()" [form]="settleForm" />
                 <div class="pcf-page__form-actions">
                   <span></span>
-                  <p-button type="submit" [loading]="settling()" [disabled]="settleForm.invalid" [label]="'pettyCash.settleFund' | translate" severity="danger" />
+                  <p-button type="submit" [loading]="settling()" [disabled]="!settleFormState.valid()" [label]="'pettyCash.settleFund' | translate" severity="danger" />
                 </div>
               </form>
             </p-dialog>
@@ -308,7 +210,6 @@ export class PettyCashPage {
   private readonly fiscalYearService = inject(FiscalYearService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly decimalPipe = inject(DecimalPipe);
 
@@ -328,42 +229,125 @@ export class PettyCashPage {
 
   protected readonly cashAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount && a.isActive && a.isCashAccount));
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
+  protected readonly cashAccountOptions = computed<readonly FieldOption[]>(() => this.cashAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly postingAccountOptions = computed<readonly FieldOption[]>(() => this.postingAccounts().map((a) => ({ id: a.id, label: this.accountLabel(a) })));
+  protected readonly fiscalPeriodOptions = computed<readonly FieldOption[]>(() => this.fiscalPeriods().map((p) => ({ id: p.id, label: p.name })));
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    custodianName: ['', Validators.required],
-    fundAccountId: [null as string | null, Validators.required],
-    imprestAmount: [null as number | null, [Validators.required, Validators.min(0)]],
+  private static readonly CREATE_FUND_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'custodianName', fieldType: 'text', required: true },
+    { key: 'fundAccountId', fieldType: 'select', required: true },
+    { key: 'imprestAmount', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+  ];
+
+  protected readonly createForm = buildFormGroup({ id: 'petty-cash-create-fund', fields: PettyCashPage.CREATE_FUND_FIELDS });
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+
+  protected readonly createFundDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'petty-cash-create-fund',
+      fields: [
+        { ...PettyCashPage.CREATE_FUND_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'PCF1' } },
+        { ...PettyCashPage.CREATE_FUND_FIELDS[1], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('pettyCash.form.namePlaceholder') } },
+        { ...PettyCashPage.CREATE_FUND_FIELDS[2], label: this.translate.instant('pettyCash.form.custodian') },
+        { ...PettyCashPage.CREATE_FUND_FIELDS[3], label: this.translate.instant('pettyCash.form.glAccount'), props: { options: this.cashAccountOptions(), placeholder: this.translate.instant('pettyCash.form.selectCashAccount') } },
+        { ...PettyCashPage.CREATE_FUND_FIELDS[4], label: this.translate.instant('pettyCash.form.imprestAmount'), props: { min: 0, step: 0.01 } },
+      ],
+    };
   });
 
-  protected readonly fundForm = this.formBuilder.nonNullable.group({
-    fiscalPeriodId: [null as string | null, Validators.required],
-    transactionDate: [today(), Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    sourceAccountId: [null as string | null, Validators.required],
+  private static readonly FUND_FIELDS: readonly FieldDefinition[] = [
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'transactionDate', fieldType: 'date', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'sourceAccountId', fieldType: 'select', required: true },
+  ];
+
+  protected readonly fundForm = buildFormGroup({ id: 'petty-cash-fund', fields: PettyCashPage.FUND_FIELDS }, { transactionDate: today() });
+  protected readonly fundFormState = trackFormInstanceState(this.fundForm);
+
+  protected readonly fundDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'petty-cash-fund',
+      fields: [
+        { ...PettyCashPage.FUND_FIELDS[0], label: this.translate.instant('pettyCash.form.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('pettyCash.form.selectPeriod') } },
+        { ...PettyCashPage.FUND_FIELDS[1], label: this.translate.instant('common.date') },
+        { ...PettyCashPage.FUND_FIELDS[2], label: this.translate.instant('common.amount'), props: { min: 0.01, step: 0.01 } },
+        { ...PettyCashPage.FUND_FIELDS[3], label: this.translate.instant('pettyCash.form.sourceAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('pettyCash.form.selectAccount') } },
+      ],
+    };
   });
 
-  protected readonly expenseForm = this.formBuilder.nonNullable.group({
-    transactionDate: [today(), Validators.required],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    expenseAccountId: [null as string | null, Validators.required],
-    description: [''],
+  private static readonly EXPENSE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'transactionDate', fieldType: 'date', required: true },
+    { key: 'amount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'expenseAccountId', fieldType: 'select', required: true },
+    { key: 'description', fieldType: 'text' },
+  ];
+
+  protected readonly expenseForm = buildFormGroup({ id: 'petty-cash-expense', fields: PettyCashPage.EXPENSE_FIELDS }, { transactionDate: today() });
+  protected readonly expenseFormState = trackFormInstanceState(this.expenseForm);
+
+  protected readonly expenseDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'petty-cash-expense',
+      fields: [
+        { ...PettyCashPage.EXPENSE_FIELDS[0], label: this.translate.instant('common.date') },
+        { ...PettyCashPage.EXPENSE_FIELDS[1], label: this.translate.instant('common.amount'), props: { min: 0.01, step: 0.01 } },
+        { ...PettyCashPage.EXPENSE_FIELDS[2], label: this.translate.instant('pettyCash.form.expenseAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('pettyCash.form.selectAccount') } },
+        { ...PettyCashPage.EXPENSE_FIELDS[3], label: this.translate.instant('common.description') },
+      ],
+    };
   });
 
-  protected readonly replenishForm = this.formBuilder.nonNullable.group({
-    fiscalPeriodId: [null as string | null, Validators.required],
-    transactionDate: [today(), Validators.required],
-    sourceAccountId: [null as string | null, Validators.required],
+  private static readonly REPLENISH_FIELDS: readonly FieldDefinition[] = [
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'transactionDate', fieldType: 'date', required: true },
+    { key: 'sourceAccountId', fieldType: 'select', required: true },
+  ];
+
+  protected readonly replenishForm = buildFormGroup({ id: 'petty-cash-replenish', fields: PettyCashPage.REPLENISH_FIELDS }, { transactionDate: today() });
+  protected readonly replenishFormState = trackFormInstanceState(this.replenishForm);
+
+  protected readonly replenishDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'petty-cash-replenish',
+      fields: [
+        { ...PettyCashPage.REPLENISH_FIELDS[0], label: this.translate.instant('pettyCash.form.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('pettyCash.form.selectPeriod') } },
+        { ...PettyCashPage.REPLENISH_FIELDS[1], label: this.translate.instant('common.date') },
+        { ...PettyCashPage.REPLENISH_FIELDS[2], label: this.translate.instant('pettyCash.form.sourceAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('pettyCash.form.selectAccount') } },
+      ],
+    };
   });
 
-  protected readonly settleForm = this.formBuilder.nonNullable.group({
-    fiscalPeriodId: [null as string | null, Validators.required],
-    settlementDate: [today(), Validators.required],
-    destinationAccountId: [null as string | null, Validators.required],
+  private static readonly SETTLE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'settlementDate', fieldType: 'date', required: true },
+    { key: 'destinationAccountId', fieldType: 'select', required: true },
+  ];
+
+  protected readonly settleForm = buildFormGroup({ id: 'petty-cash-settle', fields: PettyCashPage.SETTLE_FIELDS }, { settlementDate: today() });
+  protected readonly settleFormState = trackFormInstanceState(this.settleForm);
+
+  protected readonly settleDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'petty-cash-settle',
+      fields: [
+        { ...PettyCashPage.SETTLE_FIELDS[0], label: this.translate.instant('pettyCash.form.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('pettyCash.form.selectPeriod') } },
+        { ...PettyCashPage.SETTLE_FIELDS[1], label: this.translate.instant('common.date') },
+        { ...PettyCashPage.SETTLE_FIELDS[2], label: this.translate.instant('pettyCash.form.destinationAccount'), props: { options: this.postingAccountOptions(), placeholder: this.translate.instant('pettyCash.form.selectAccount') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.companyService.list(true).subscribe((companies) => this.companies.set(companies));
     this.loadFunds();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
