@@ -2,7 +2,16 @@ import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -11,14 +20,12 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
 import { createStatusTotals } from '../shared/status-totals';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -50,13 +57,13 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
   selector: 'his-inventory-return-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryFormDialogComponent,
     InventoryListPageComponent,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     CheckboxModule,
     IconFieldModule,
@@ -64,11 +71,12 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DecimalPipe is also injected directly for the table's `columns()` cell callback.
+  providers: [DecimalPipe],
   template: `
     <his-inventory-page [title]="'nav.returns' | translate"
       [subtitle]="'returns.subtitle' | translate"
@@ -148,69 +156,29 @@ const DISPOSITION_SEVERITY: Record<ReturnDisposition, TagSeverity> = {
             />
         </ng-container>
 
-          <p-table [value]="returns()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'returns.type' | translate }}</th>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'common.quantity' | translate }}</th>
-                <th>{{ 'returns.condition' | translate }}</th>
-                <th>{{ 'returns.disposition' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table
+            [items]="returns()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="openDetail($event)"
+            [rowActions]="rowActions()"
+          >
+            <ng-template glCell="item" let-row>
+              {{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}
             </ng-template>
-            <ng-template #body let-row>
-              <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="return-list__row">
-                <td>{{ row.number }}</td>
-                <td>{{ 'returns.typeValue.' + row.returnType | translate }}</td>
-                <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                <td>{{ row.quantity | number: '1.0-4' }}</td>
-                <td>{{ 'returns.conditionValue.' + row.condition | translate }}</td>
-                <td>
-                  <p-tag
-                    [severity]="dispositionSeverity(row.disposition)"
-                    [value]="'returns.dispositionValue.' + row.disposition | translate"
-                  />
-                </td>
-                <td>
-                  <p-tag [severity]="statusSeverity(row.status)" [value]="'returns.statusValue.' + row.status | translate" />
-                </td>
-                <td class="return-list__row-actions" (click)="$event.stopPropagation()">
-                  @if (row.status === 'Draft') {
-                    @if (permissionService.hasPermission('inventory:returns:post')) {
-                      <p-button
-                        [text]="true"
-                        [loading]="actingId() === row.id"
-                        [label]="'returns.post' | translate"
-                        (onClick)="post(row)"
-                      />
-                    }
-                    @if (permissionService.hasPermission('inventory:returns:write')) {
-                      <p-button
-                        severity="danger"
-                        [text]="true"
-                        [label]="'common.cancel' | translate"
-                        (onClick)="cancel(row)"
-                      />
-                    }
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="disposition" let-row>
+              <p-tag
+                [severity]="dispositionSeverity(row.disposition)"
+                [value]="'returns.dispositionValue.' + row.disposition | translate"
+              />
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="8">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-undo" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'returns.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'returns.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
+            <ng-template glCell="status" let-row>
+              <p-tag [severity]="statusSeverity(row.status)" [value]="'returns.statusValue.' + row.status | translate" />
             </ng-template>
-          </p-table>
+          </gl-data-table>
       </his-inventory-list-page>
 
       </his-inventory-page>
@@ -323,6 +291,7 @@ export class ReturnListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly returns = signal<ReturnTransaction[]>([]);
@@ -426,6 +395,43 @@ export class ReturnListPage {
     name: 'returns',
     params: { search: this.search() || undefined, returnType: this.typeFilter() ?? undefined, status: this.statusFilter() ?? undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<ReturnTransaction>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'returnType', header: this.translate.instant('returns.type'), cell: (row) => this.translate.instant('returns.typeValue.' + row.returnType) },
+      { key: 'item', header: this.translate.instant('common.item') },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => this.decimalPipe.transform(row.quantity, '1.0-4') ?? '' },
+      { key: 'condition', header: this.translate.instant('returns.condition'), cell: (row) => this.translate.instant('returns.conditionValue.' + row.condition) },
+      { key: 'disposition', header: this.translate.instant('returns.disposition') },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<ReturnTransaction>[]>(() => {
+    this.translate.currentLang();
+
+    const canPost = this.permissionService.hasPermission('inventory:returns:post');
+    const canWrite = this.permissionService.hasPermission('inventory:returns:write');
+
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('returns.post'),
+        visible: (row) => row.status === 'Draft' && canPost,
+        loading: (row) => this.actingId() === row.id,
+        onClick: (row) => this.post(row),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('common.cancel'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Draft' && canWrite,
+        onClick: (row) => this.cancel(row),
+      },
+    ];
+  });
 
   constructor() {
     this.load(true);

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import {LocalizedNamePipe} from '@greenland/his-shared';
+import { DataTableCellDirective, DataTableComponent, LocalizedNamePipe, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -10,12 +10,10 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { StockTransferStatus, StockTransferSummary, TRANSFER_STATUSES } from './distribution.models';
 import { StockTransferService } from './distribution.service';
 
@@ -39,23 +37,23 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
   selector: 'his-inventory-transfer-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     FormsModule,
     InventoryPageComponent,
     InventoryListPageComponent,
-    DatePipe,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     CheckboxModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe/DecimalPipe are also injected directly for the table's `columns()` cell callbacks.
+  providers: [DatePipe, DecimalPipe],
   template: `
     <his-inventory-page [title]="'nav.stockTransfers' | translate"
       [subtitle]="'transfers58.subtitle' | translate"
@@ -105,49 +103,32 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
             </label>
         </ng-container>
 
-          <p-table [value]="transfers()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'transfers58.source' | translate }}</th>
-                <th>{{ 'transfers58.destination' | translate }}</th>
-                <th>{{ 'transfers58.dispatched' | translate }}</th>
-                <th>{{ 'transfers58.variance' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'common.created' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="transfers()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="open($event)"
+          >
+            <ng-template glCell="sourceWarehouseName" let-row>
+              {{ row.sourceWarehouseName | localizedName: row.sourceWarehouseArabicName }}
             </ng-template>
-            <ng-template #body let-row>
-              <tr (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)" class="transfer-list__row">
-                <td>{{ row.number }}</td>
-                <td>{{ row.sourceWarehouseName | localizedName: row.sourceWarehouseArabicName }}</td>
-                <td>{{ row.destinationWarehouseName | localizedName: row.destinationWarehouseArabicName }}</td>
-                <td>{{ row.totalDispatchedQuantity | number: '1.0-4' }}</td>
-                <td>
-                  @if (row.hasDiscrepancy) {
-                    <p-tag severity="danger" [value]="row.totalVarianceQuantity" />
-                  } @else {
-                    —
-                  }
-                </td>
-                <td>
-                  <p-tag [severity]="severity(row.status)" [value]="'transfers58.statusValue.' + row.status | translate" />
-                </td>
-                <td>{{ row.createdAt | date: 'short' }}</td>
-              </tr>
+            <ng-template glCell="destinationWarehouseName" let-row>
+              {{ row.destinationWarehouseName | localizedName: row.destinationWarehouseArabicName }}
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'transfers58.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'transfers58.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
+            <ng-template glCell="variance" let-row>
+              @if (row.hasDiscrepancy) {
+                <p-tag severity="danger" [value]="row.totalVarianceQuantity" />
+              } @else {
+                —
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="status" let-row>
+              <p-tag [severity]="severity(row.status)" [value]="'transfers58.statusValue.' + row.status | translate" />
+            </ng-template>
+          </gl-data-table>
       </his-inventory-list-page>
 
       </his-inventory-page>
@@ -158,6 +139,8 @@ export class TransferListPage {
   private readonly transferService = inject(StockTransferService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly transfers = signal<StockTransferSummary[]>([]);
   protected readonly search = signal('');
@@ -205,6 +188,23 @@ export class TransferListPage {
     name: 'stock-transfers',
     params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, withDiscrepanciesOnly: this.discrepanciesOnly() || undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<StockTransferSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'sourceWarehouseName', header: this.translate.instant('transfers58.source') },
+      { key: 'destinationWarehouseName', header: this.translate.instant('transfers58.destination') },
+      {
+        key: 'totalDispatchedQuantity',
+        header: this.translate.instant('transfers58.dispatched'),
+        cell: (row) => this.decimalPipe.transform(row.totalDispatchedQuantity, '1.0-4') ?? '',
+      },
+      { key: 'variance', header: this.translate.instant('transfers58.variance') },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'createdAt', header: this.translate.instant('common.created'), cell: (row) => this.datePipe.transform(row.createdAt, 'short') ?? '' },
+    ];
+  });
 
   constructor() {
     this.load(true);

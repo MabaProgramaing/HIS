@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import {LocalizedNamePipe, PermissionService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -10,12 +16,10 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { CycleCountStatus, CycleCountSummary } from './cycle-count.models';
@@ -39,22 +43,23 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
   selector: 'his-inventory-cycle-count-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
     InventoryListPageComponent,
-    DatePipe,
+    DataTableCellDirective,
+    DataTableComponent,
     FormsModule,
     ButtonModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe is also injected directly for the table's `columns()` cell callbacks.
+  providers: [DatePipe],
   template: `
     <his-inventory-page [title]="'nav.cycleCounts' | translate"
       [subtitle]="'cycleCounts.list.subtitle' | translate"
@@ -111,42 +116,22 @@ const STATUS_SEVERITY: Record<CycleCountStatus, 'info' | 'warn' | 'success' | 'd
             />
         </ng-container>
 
-          <p-table [value]="cycleCounts()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'cycleCounts.form.scheduledDate' | translate }}</th>
-                <th>{{ 'cycleCounts.list.columnLines' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'purchaseOrders.list.columnCreated' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="cycleCounts()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="open($event)"
+          >
+            <ng-template glCell="warehouseName" let-row>
+              {{ row.warehouseName | localizedName: row.warehouseArabicName }}
             </ng-template>
-            <ng-template #body let-cycleCount>
-              <tr (click)="open(cycleCount)" hisInventoryClickableRow (rowActivate)="open(cycleCount)" class="cycle-count-list__row">
-                <td>{{ cycleCount.number }}</td>
-                <td>{{ cycleCount.warehouseName | localizedName: cycleCount.warehouseArabicName }}</td>
-                <td>{{ cycleCount.scheduledDate | date: 'mediumDate' }}</td>
-                <td>{{ cycleCount.lineCount }}</td>
-                <td><p-tag [severity]="statusSeverity(cycleCount.status)" [value]="statusLabel(cycleCount.status)" /></td>
-                <td>{{ cycleCount.createdAt | date: 'short' }}</td>
-              </tr>
+            <ng-template glCell="status" let-row>
+              <p-tag [severity]="statusSeverity(row.status)" [value]="statusLabel(row.status)" />
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-list-check" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'cycleCounts.list.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'cycleCounts.list.emptySubtitle' | translate }}</p>
-                    @if (permissionService.hasPermission('inventory:cycle-counts:write')) {
-                      <p-button icon="pi pi-plus" [label]="'cycleCounts.form.createButton' | translate" routerLink="/cycle-counts/new" />
-                    }
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
       </his-inventory-list-page>
 
       </his-inventory-page>
@@ -158,6 +143,7 @@ export class CycleCountListPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly statusOptions = STATUS_KEYS.map((option) => ({
@@ -216,6 +202,26 @@ export class CycleCountListPage {
     name: 'cycle-counts',
     params: { warehouseId: this.warehouseId() ?? undefined, status: this.status() ?? undefined, search: this.search() || undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<CycleCountSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'warehouseName', header: this.translate.instant('common.warehouse') },
+      {
+        key: 'scheduledDate',
+        header: this.translate.instant('cycleCounts.form.scheduledDate'),
+        cell: (row) => this.datePipe.transform(row.scheduledDate, 'mediumDate') ?? '',
+      },
+      { key: 'lineCount', header: this.translate.instant('cycleCounts.list.columnLines'), cell: (row) => String(row.lineCount) },
+      { key: 'status', header: this.translate.instant('common.status') },
+      {
+        key: 'createdAt',
+        header: this.translate.instant('purchaseOrders.list.columnCreated'),
+        cell: (row) => this.datePipe.transform(row.createdAt, 'short') ?? '',
+      },
+    ];
+  });
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));

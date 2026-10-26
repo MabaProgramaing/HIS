@@ -1,7 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -10,7 +18,6 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
@@ -30,13 +37,14 @@ import { SupplierService } from './supplier.service';
     InventoryListPageComponent,
     InventoryFormDialogComponent,
     InventoryRowActionsComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     CardModule,
     CheckboxModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -123,51 +131,31 @@ import { SupplierService } from './supplier.service';
           </label>
         </ng-container>
 
-        <p-table [value]="suppliers()" [loading]="loading()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'common.name' | translate }}</th>
-              <th>{{ 'suppliers.list.email' | translate }}</th>
-              <th>{{ 'suppliers.list.phone' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th></th>
-            </tr>
+        <gl-data-table
+          [items]="suppliers()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+        >
+          <ng-template glCell="name" let-row>
+            <div class="inventory-identity">
+              <span class="inventory-identity__primary">{{ row.code }}</span>
+              <span class="inventory-identity__secondary">{{ row.name | localizedName: row.arabicName }}</span>
+            </div>
           </ng-template>
-          <ng-template #body let-supplier>
-            <tr>
-              <td>
-                <div class="inventory-identity">
-                  <span class="inventory-identity__primary">{{ supplier.code }}</span>
-                  <span class="inventory-identity__secondary">{{ supplier.name | localizedName: supplier.arabicName }}</span>
-                </div>
-              </td>
-              <td>{{ supplier.contactEmail || '&mdash;' }}</td>
-              <td>{{ supplier.contactPhone || '&mdash;' }}</td>
-              <td>
-                <p-tag
-                  [severity]="supplier.isActive ? 'success' : 'secondary'"
-                  [value]="supplier.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
-                />
-              </td>
-              <td>
-                <!-- Four text buttons per row put more chrome in the table than data. They are all
-                     one-per-row actions, which is what the shared kebab is for. -->
-                <his-inventory-row-actions [items]="rowActions(supplier)" />
-              </td>
-            </tr>
+          <ng-template glCell="status" let-row>
+            <p-tag
+              [severity]="row.isActive ? 'success' : 'secondary'"
+              [value]="row.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+            />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="5">
-                <div class="inventory-empty">
-                  <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-                  <p class="inventory-empty__title">{{ 'suppliers.list.emptyTitle' | translate }}</p>
-                  <p class="inventory-empty__subtitle">{{ 'suppliers.list.emptySubtitle' | translate }}</p>
-                </div>
-              </td>
-            </tr>
+          <ng-template glCell="actions" let-row>
+            <!-- Four text buttons per row put more chrome in the table than data. They are all
+                 one-per-row actions, which is what the shared kebab is for. -->
+            <his-inventory-row-actions [items]="rowActions(row)" />
           </ng-template>
-        </p-table>
+        </gl-data-table>
       </his-inventory-list-page>
     </his-inventory-page>
   `,
@@ -339,6 +327,17 @@ export class SupplierListPage {
     }
 
     return chips;
+  });
+
+  protected readonly columns = computed<DataTableColumn<Supplier>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'name', header: this.translate.instant('common.name'), alwaysVisible: true },
+      { key: 'contactEmail', header: this.translate.instant('suppliers.list.email'), cell: (row) => row.contactEmail || '—' },
+      { key: 'contactPhone', header: this.translate.instant('suppliers.list.phone'), cell: (row) => row.contactPhone || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'actions', header: '', alwaysVisible: true, exportable: false },
+    ];
   });
 
   /**

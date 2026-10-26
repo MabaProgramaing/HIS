@@ -2,7 +2,16 @@ import { Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -11,14 +20,12 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
 import { createStatusTotals } from '../shared/status-totals';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -52,13 +59,13 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
   selector: 'his-inventory-disposal-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryFormDialogComponent,
     InventoryListPageComponent,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     CheckboxModule,
     IconFieldModule,
@@ -66,11 +73,12 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DecimalPipe is also injected directly for the table's `columns()` cell callback.
+  providers: [DecimalPipe],
   template: `
     <his-inventory-page [title]="'nav.disposals' | translate"
       [subtitle]="'disposals.subtitle' | translate"
@@ -150,85 +158,23 @@ const STATUS_SEVERITY: Record<DisposalRequestStatus, TagSeverity> = {
             />
         </ng-container>
 
-          <p-table [value]="disposals()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'common.quantity' | translate }}</th>
-                <th>{{ 'disposals.reason' | translate }}</th>
-                <th>{{ 'disposals.method' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table
+            [items]="disposals()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="openDetail($event)"
+            [rowActions]="rowActions()"
+          >
+            <ng-template glCell="item" let-row>
+              {{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}
             </ng-template>
-            <ng-template #body let-row>
-              <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="disposal-list__row">
-                <td>{{ row.number }}</td>
-                <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                <td>{{ row.quantity | number: '1.0-4' }}</td>
-                <td>{{ 'disposals.reasonValue.' + row.reason | translate }}</td>
-                <td>{{ 'disposals.methodValue.' + row.method | translate }}</td>
-                <td>
-                  <p-tag
-                    [severity]="statusSeverity(row.status)"
-                    [value]="'disposals.statusValue.' + row.status | translate"
-                  />
-                </td>
-                <td class="disposal-list__row-actions" (click)="$event.stopPropagation()">
-                  @if (row.status === 'Draft' && permissionService.hasPermission('inventory:disposals:write')) {
-                    <p-button [text]="true" [label]="'disposals.submit' | translate" (onClick)="submit(row)" />
-                  }
-
-                  @if (
-                    (row.status === 'Submitted' || row.status === 'PendingExternalApproval') &&
-                    permissionService.hasPermission('inventory:disposals:approve')
-                  ) {
-                    <p-button [text]="true" [label]="'disposals.approve' | translate" (onClick)="approve(row)" />
-                    <p-button
-                      severity="danger"
-                      [text]="true"
-                      [label]="'disposals.reject' | translate"
-                      (onClick)="reject(row)"
-                    />
-                  }
-
-                  @if (row.status === 'Approved' && permissionService.hasPermission('inventory:disposals:dispose')) {
-                    <p-button
-                      severity="danger"
-                      [text]="true"
-                      [label]="'disposals.recordDestruction' | translate"
-                      (onClick)="openDispose(row)"
-                    />
-                  }
-
-                  @if (
-                    row.status !== 'Disposed' &&
-                    row.status !== 'Cancelled' &&
-                    permissionService.hasPermission('inventory:disposals:write')
-                  ) {
-                    <p-button
-                      severity="secondary"
-                      [text]="true"
-                      [label]="'common.cancel' | translate"
-                      (onClick)="cancel(row)"
-                    />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="status" let-row>
+              <p-tag [severity]="statusSeverity(row.status)" [value]="'disposals.statusValue.' + row.status | translate" />
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-trash" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'disposals.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'disposals.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
       </his-inventory-list-page>
 
       </his-inventory-page>
@@ -367,6 +313,7 @@ export class DisposalListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly disposals = signal<DisposalRequest[]>([]);
@@ -492,6 +439,62 @@ export class DisposalListPage {
     name: 'disposals',
     params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, reason: this.reasonFilter() ?? undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<DisposalRequest>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'item', header: this.translate.instant('common.item') },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => this.decimalPipe.transform(row.quantity, '1.0-4') ?? '' },
+      { key: 'reason', header: this.translate.instant('disposals.reason'), cell: (row) => this.translate.instant('disposals.reasonValue.' + row.reason) },
+      { key: 'method', header: this.translate.instant('disposals.method'), cell: (row) => this.translate.instant('disposals.methodValue.' + row.method) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<DisposalRequest>[]>(() => {
+    this.translate.currentLang();
+
+    const canWrite = this.permissionService.hasPermission('inventory:disposals:write');
+    const canApprove = this.permissionService.hasPermission('inventory:disposals:approve');
+    const canDispose = this.permissionService.hasPermission('inventory:disposals:dispose');
+
+    return [
+      {
+        icon: 'pi pi-send',
+        label: this.translate.instant('disposals.submit'),
+        visible: (row) => row.status === 'Draft' && canWrite,
+        onClick: (row) => this.submit(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('disposals.approve'),
+        visible: (row) => (row.status === 'Submitted' || row.status === 'PendingExternalApproval') && canApprove,
+        onClick: (row) => this.approve(row),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('disposals.reject'),
+        severity: 'danger',
+        visible: (row) => (row.status === 'Submitted' || row.status === 'PendingExternalApproval') && canApprove,
+        onClick: (row) => this.reject(row),
+      },
+      {
+        icon: 'pi pi-trash',
+        label: this.translate.instant('disposals.recordDestruction'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Approved' && canDispose,
+        onClick: (row) => this.openDispose(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('common.cancel'),
+        severity: 'secondary',
+        visible: (row) => row.status !== 'Disposed' && row.status !== 'Cancelled' && canWrite,
+        onClick: (row) => this.cancel(row),
+      },
+    ];
+  });
 
   constructor() {
     this.load(true);

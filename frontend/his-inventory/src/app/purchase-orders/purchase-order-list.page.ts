@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {LocalizedNamePipe, PermissionService} from '@greenland/his-shared';
+import { DataTableCellDirective, DataTableComponent, LocalizedNamePipe, PermissionService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -10,12 +10,10 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PURCHASE_ORDER_STATUS_SEVERITY, PurchaseOrderStatus, PurchaseOrderSummary, TagSeverity } from './purchase-order.models';
 import { PurchaseOrderService } from './purchase-order.service';
 
@@ -38,22 +36,23 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
   selector: 'his-inventory-purchase-order-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
     InventoryListPageComponent,
-    DatePipe,
+    DataTableCellDirective,
+    DataTableComponent,
     FormsModule,
     ButtonModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe is also injected directly for the table's `columns()` cell callback.
+  providers: [DatePipe],
   template: `
     <his-inventory-page
       [title]="'purchaseOrders.list.title' | translate"
@@ -130,44 +129,25 @@ const STATUS_KEYS: { key: string; value: PurchaseOrderStatus | null }[] = [
           </div>
         </ng-container>
 
-        <p-table [value]="orders()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-              <th>{{ 'common.supplier' | translate }}</th>
-              <th>{{ 'common.warehouse' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'purchaseOrders.list.columnCreated' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="orders()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [clickableRows]="true"
+          (rowClick)="open($event)"
+        >
+          <ng-template glCell="supplierName" let-row>
+            {{ row.supplierName | localizedName: row.supplierArabicName }}
           </ng-template>
-          <ng-template #body let-order>
-            <tr (click)="open(order)" hisInventoryClickableRow (rowActivate)="open(order)" class="purchase-order-list__row">
-              <td>{{ order.number }}</td>
-              <td>{{ order.supplierName | localizedName: order.supplierArabicName }}</td>
-              <td>{{ order.warehouseName | localizedName: order.warehouseArabicName }}</td>
-              <td><p-tag [severity]="severity(order.status)" [value]="statusLabel(order.status)" /></td>
-              <td>{{ order.createdAt | date: 'short' }}</td>
-            </tr>
+          <ng-template glCell="warehouseName" let-row>
+            {{ row.warehouseName | localizedName: row.warehouseArabicName }}
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="5">
-                <div class="inventory-empty">
-                  <span class="inventory-empty__icon"><i class="pi pi-file" aria-hidden="true"></i></span>
-                  <p class="inventory-empty__title">{{ 'purchaseOrders.list.emptyTitle' | translate }}</p>
-                  <p class="inventory-empty__subtitle">{{ 'purchaseOrders.list.emptySubtitle' | translate }}</p>
-                  @if (permissionService.hasPermission('inventory:purchase-orders:write')) {
-                    <p-button
-                      icon="pi pi-plus"
-                      [label]="'purchaseOrders.list.createButton' | translate"
-                      routerLink="/purchase-orders/new"
-                    />
-                  }
-                </div>
-              </td>
-            </tr>
+          <ng-template glCell="status" let-row>
+            <p-tag [severity]="severity(row.status)" [value]="statusLabel(row.status)" />
           </ng-template>
-        </p-table>
+        </gl-data-table>
       </his-inventory-list-page>
     </his-inventory-page>
   `,
@@ -177,6 +157,7 @@ export class PurchaseOrderListPage {
   private readonly purchaseOrderService = inject(PurchaseOrderService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly statusOptions = STATUS_KEYS.map((option) => ({
@@ -321,6 +302,17 @@ export class PurchaseOrderListPage {
     name: 'purchase-orders',
     params: { status: this.status() ?? undefined, search: this.search() || undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<PurchaseOrderSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'supplierName', header: this.translate.instant('common.supplier') },
+      { key: 'warehouseName', header: this.translate.instant('common.warehouse') },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabel(row.status) },
+      { key: 'createdAt', header: this.translate.instant('purchaseOrders.list.columnCreated'), cell: (row) => this.datePipe.transform(row.createdAt, 'short') ?? '' },
+    ];
+  });
 
   constructor() {
     // A dashboard tile (HIS-061) arrives with the filter it promised in the URL.
