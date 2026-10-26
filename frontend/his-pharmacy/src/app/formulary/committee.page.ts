@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -8,7 +16,6 @@ import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { FormularyStatus } from '../medications/medication.models';
@@ -41,13 +48,14 @@ const STATUSES: FormularyStatus[] = ['Formulary', 'Restricted', 'NonFormulary', 
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     DialogModule,
     FormsModule,
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -98,56 +106,38 @@ const STATUSES: FormularyStatus[] = ['Formulary', 'Restricted', 'NonFormulary', 
               </div>
             </header>
 
-            <p-table [value]="meeting.agenda" dataKey="id" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'committee.item' | translate }}</th>
-                  <th>{{ 'committee.requested' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'committee.decision' | translate }}</th>
-                  <th>{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="meeting.agenda"
+              [columns]="agendaColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [rowActions]="agendaActions()"
+            >
+              <ng-template glCell="item" let-item>
+                {{ item.title }}
+                @if (item.rationaleNote) {
+                  <div class="committee__meta">{{ item.rationaleNote }}</div>
+                }
               </ng-template>
-              <ng-template #body let-item>
-                <tr>
-                  <td>
-                    {{ item.title }}
-                    @if (item.rationaleNote) {
-                      <div class="committee__meta">{{ item.rationaleNote }}</div>
-                    }
-                  </td>
-                  <td>
-                    @if (item.requestedFormularyStatus) {
-                      {{ 'formulary.statuses.' + item.requestedFormularyStatus | translate }}
-                    } @else {
-                      —
-                    }
-                  </td>
-                  <td>
-                    <p-tag [severity]="itemTone(item.status)" [value]="'committee.itemStatuses.' + item.status | translate" />
-                  </td>
-                  <td>
-                    @if (item.decisionOutcome) {
-                      <p-tag [severity]="outcomeTone(item.decisionOutcome)" [value]="'committee.outcomes.' + item.decisionOutcome | translate" />
-                      <div class="committee__meta">{{ item.decisionSummary }}</div>
-                    } @else {
-                      —
-                    }
-                  </td>
-                  <td>
-                    @if (item.status === 'Pending' && canGovern()) {
-                      <p-button [text]="true" [label]="'committee.decide' | translate" (onClick)="openDecision(item)" />
-                      <p-button [text]="true" severity="secondary" [label]="'committee.withdraw' | translate" (onClick)="withdraw(item)" />
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="requested" let-item>
+                @if (item.requestedFormularyStatus) {
+                  {{ 'formulary.statuses.' + item.requestedFormularyStatus | translate }}
+                } @else {
+                  —
+                }
               </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="5" class="committee__empty">{{ 'committee.noItems' | translate }}</td>
-                </tr>
+              <ng-template glCell="status" let-item>
+                <p-tag [severity]="itemTone(item.status)" [value]="'committee.itemStatuses.' + item.status | translate" />
               </ng-template>
-            </p-table>
+              <ng-template glCell="decision" let-item>
+                @if (item.decisionOutcome) {
+                  <p-tag [severity]="outcomeTone(item.decisionOutcome)" [value]="'committee.outcomes.' + item.decisionOutcome | translate" />
+                  <div class="committee__meta">{{ item.decisionSummary }}</div>
+                } @else {
+                  —
+                }
+              </ng-template>
+            </gl-data-table>
           </section>
         } @empty {
           <p class="committee__empty">{{ 'committee.none' | translate }}</p>
@@ -270,6 +260,32 @@ export class FormularyCommitteePage {
   protected readonly writesFormulary = computed(() =>
     this.outcome() === 'Approved' || this.outcome() === 'ConditionallyApproved',
   );
+
+  protected readonly agendaColumns = computed<DataTableColumn<FormularyAgendaItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('committee.item'), alwaysVisible: true },
+      { key: 'requested', header: this.translate.instant('committee.requested') },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'decision', header: this.translate.instant('committee.decision') },
+    ];
+  });
+
+  protected readonly agendaActions = computed<DataTableRowAction<FormularyAgendaItem>[]>(() => [
+    {
+      icon: 'pi pi-gavel',
+      label: this.translate.instant('committee.decide'),
+      visible: (item) => item.status === 'Pending' && this.canGovern(),
+      onClick: (item) => this.openDecision(item),
+    },
+    {
+      icon: 'pi pi-times',
+      label: this.translate.instant('committee.withdraw'),
+      severity: 'secondary',
+      visible: (item) => item.status === 'Pending' && this.canGovern(),
+      onClick: (item) => this.withdraw(item),
+    },
+  ]);
 
   constructor() {
     this.load();

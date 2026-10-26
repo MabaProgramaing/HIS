@@ -2,14 +2,20 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import { DischargeLine, DischargePlan, hoursWaiting, progressLabel, statusTone } from './discharge.models';
@@ -30,6 +36,8 @@ import { DischargeService } from './discharge.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     FormsModule,
     InputNumberModule,
@@ -37,7 +45,6 @@ import { DischargeService } from './discharge.service';
     MessageModule,
     PharmacyNavComponent,
     RouterLink,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -95,66 +102,45 @@ import { DischargeService } from './discharge.service';
               <p-message severity="warn" [closable]="false">{{ 'discharge.notStartedHint' | translate }}</p-message>
             }
 
-            <p-table [value]="plan.lines" dataKey="id" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'discharge.medication' | translate }}</th>
-                  <th>{{ 'discharge.quantity' | translate }}</th>
-                  <th>{{ 'discharge.daysSupply' | translate }}</th>
-                  <th>{{ 'discharge.handover' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="plan.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'">
+              <ng-template glCell="medication" let-line>
+                {{ line.medicationDisplay }}
+                @if (line.pharmacyOrderId) {
+                  <p-button
+                    size="small"
+                    [text]="true"
+                    icon="pi pi-external-link"
+                    [routerLink]="['/queue', line.pharmacyOrderId]"
+                    [label]="'profile.pending.openInQueue' | translate"
+                  />
+                }
               </ng-template>
-
-              <ng-template #body let-line>
-                <tr>
-                  <td>
-                    {{ line.medicationDisplay }}
-                    @if (line.pharmacyOrderId) {
-                      <p-button
-                        size="small"
-                        [text]="true"
-                        icon="pi pi-external-link"
-                        [routerLink]="['/queue', line.pharmacyOrderId]"
-                        [label]="'profile.pending.openInQueue' | translate"
-                      />
-                    }
-                  </td>
-                  <td>{{ line.quantityToSupply }}</td>
-                  <td>{{ line.daysSupply ?? '—' }}</td>
-                  <td>
-                    @if (line.isSupplied) {
-                      <p-tag severity="success" [value]="'discharge.supplied' | translate" />
-                      <span class="discharge__meta">{{ line.suppliedAt | date: 'short' }}</span>
-                      @if (line.labelPrintedAt) {
-                        <p-tag severity="secondary" [value]="'discharge.labelled' | translate" />
-                      }
-                    } @else if (canRecord()) {
-                      <p-button
-                        size="small"
-                        [label]="'discharge.markSupplied' | translate"
-                        (onClick)="supply(line)"
-                      />
-                      <p-button
-                        size="small"
-                        severity="danger"
-                        [text]="true"
-                        icon="pi pi-trash"
-                        [label]="'common.remove' | translate"
-                        (onClick)="removeLine(line)"
-                      />
-                    } @else {
-                      <span class="discharge__meta">{{ 'discharge.notSupplied' | translate }}</span>
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="handover" let-line>
+                @if (line.isSupplied) {
+                  <p-tag severity="success" [value]="'discharge.supplied' | translate" />
+                  <span class="discharge__meta">{{ line.suppliedAt | date: 'short' }}</span>
+                  @if (line.labelPrintedAt) {
+                    <p-tag severity="secondary" [value]="'discharge.labelled' | translate" />
+                  }
+                } @else if (canRecord()) {
+                  <p-button
+                    size="small"
+                    [label]="'discharge.markSupplied' | translate"
+                    (onClick)="supply(line)"
+                  />
+                  <p-button
+                    size="small"
+                    severity="danger"
+                    [text]="true"
+                    icon="pi pi-trash"
+                    [label]="'common.remove' | translate"
+                    (onClick)="removeLine(line)"
+                  />
+                } @else {
+                  <span class="discharge__meta">{{ 'discharge.notSupplied' | translate }}</span>
+                }
               </ng-template>
-
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="4">{{ 'discharge.noLines' | translate }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
 
             @if (canRecord()) {
               <div class="discharge__add">
@@ -213,6 +199,16 @@ export class DischargePage {
   protected readonly toneOf = statusTone;
   protected readonly progressOf = progressLabel;
   protected readonly hoursOf = (plan: DischargePlan) => hoursWaiting(plan.startedAt);
+
+  protected readonly lineColumns = computed<DataTableColumn<DischargeLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('discharge.medication'), alwaysVisible: true },
+      { key: 'quantityToSupply', header: this.translate.instant('discharge.quantity'), cell: (row) => String(row.quantityToSupply) },
+      { key: 'daysSupply', header: this.translate.instant('discharge.daysSupply'), cell: (row) => (row.daysSupply ?? '—').toString() },
+      { key: 'handover', header: this.translate.instant('discharge.handover'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();

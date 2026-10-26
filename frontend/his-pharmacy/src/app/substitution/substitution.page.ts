@@ -1,13 +1,22 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, AuthService, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  AuthService,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { MedicationAlternativeType } from '../formulary/formulary.models';
@@ -41,13 +50,14 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
   imports: [
     AppShellLayoutComponent,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     DatePipe,
     FormsModule,
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -138,142 +148,92 @@ const ALTERNATIVE_TYPES: MedicationAlternativeType[] = ['Generic', 'Brand', 'The
 
         <h2>{{ 'substitution.rules' | translate }}</h2>
 
-        <p-table [value]="rules()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'substitution.scope' | translate }}</th>
-              <th>{{ 'substitution.kind' | translate }}</th>
-              <th>{{ 'substitution.decision' | translate }}</th>
-              <th>{{ 'substitution.effective' | translate }}</th>
-              <th>{{ 'substitution.approvedBy' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="rules()"
+          [columns]="ruleColumns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [rowActions]="ruleActions()"
+        >
+          <ng-template glCell="scope" let-rule>
+            {{ 'substitution.scopes.' + rule.scope | translate }}
+            @if (rule.scopeName) {
+              <div class="substitution__meta">{{ rule.scopeName }}</div>
+            }
+            @if (rule.facilityId) {
+              <p-tag severity="secondary" [value]="'substitution.facilityRule' | translate" />
+            }
           </ng-template>
-
-          <ng-template #body let-rule>
-            <tr>
-              <td>
-                {{ 'substitution.scopes.' + rule.scope | translate }}
-                @if (rule.scopeName) {
-                  <div class="substitution__meta">{{ rule.scopeName }}</div>
-                }
-                @if (rule.facilityId) {
-                  <p-tag severity="secondary" [value]="'substitution.facilityRule' | translate" />
-                }
-              </td>
-              <td>
-                {{ rule.alternativeType ? ('alternatives.types.' + rule.alternativeType | translate) : ('substitution.anyKind' | translate) }}
-              </td>
-              <td>
-                <p-tag [severity]="toneOf(rule.decision)" [value]="'substitution.decisions.' + rule.decision | translate" />
-              </td>
-              <td>
-                {{ rule.effectiveFrom }}
-                @if (rule.effectiveTo) {
-                  → {{ rule.effectiveTo }}
-                }
-              </td>
-              <td>
-                {{ rule.approvedByName ?? '—' }}
-                @if (rule.approvedAt) {
-                  <div class="substitution__meta">{{ rule.approvedAt | date: 'short' }}</div>
-                }
-              </td>
-              <td>
-                @if (canGovern()) {
-                  <p-button
-                    severity="danger"
-                    [text]="true"
-                    [label]="'substitution.withdraw' | translate"
-                    (onClick)="withdraw(rule)"
-                  />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="kind" let-rule>
+            {{ rule.alternativeType ? ('alternatives.types.' + rule.alternativeType | translate) : ('substitution.anyKind' | translate) }}
           </ng-template>
-
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="6">{{ 'substitution.noRules' | translate }}</td>
-            </tr>
+          <ng-template glCell="decision" let-rule>
+            <p-tag [severity]="toneOf(rule.decision)" [value]="'substitution.decisions.' + rule.decision | translate" />
           </ng-template>
-        </p-table>
+          <ng-template glCell="effective" let-rule>
+            {{ rule.effectiveFrom }}
+            @if (rule.effectiveTo) {
+              → {{ rule.effectiveTo }}
+            }
+          </ng-template>
+          <ng-template glCell="approvedBy" let-rule>
+            {{ rule.approvedByName ?? '—' }}
+            @if (rule.approvedAt) {
+              <div class="substitution__meta">{{ rule.approvedAt | date: 'short' }}</div>
+            }
+          </ng-template>
+        </gl-data-table>
 
         <h2>{{ 'substitution.waiting' | translate }}</h2>
 
-        <p-table [value]="acknowledgements()" dataKey="id" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'queue.patient' | translate }}</th>
-              <th>{{ 'substitution.ordered' | translate }}</th>
-              <th>{{ 'substitution.proposed' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              @if (canAcknowledge()) {
-                <th>{{ 'substitution.prescriberAnswer' | translate }}</th>
+        <gl-data-table [items]="acknowledgements()" [columns]="acknowledgementColumns()" [lazy]="false" [rowKey]="'id'">
+          <ng-template glCell="proposed" let-item>
+            {{ item.proposedName }}
+            <div class="substitution__meta">{{ 'alternatives.types.' + item.alternativeType | translate }}</div>
+          </ng-template>
+          <ng-template glCell="status" let-item>
+            <p-tag
+              [severity]="item.status === 'Acknowledged' ? 'success' : item.status === 'Declined' ? 'danger' : 'warn'"
+              [value]="'substitution.statuses.' + item.status | translate"
+            />
+            @if (item.decisionNote) {
+              <div class="substitution__meta">{{ item.decisionNote }}</div>
+            }
+          </ng-template>
+          <ng-template glCell="prescriberAnswer" let-item>
+            @if (item.status === 'Pending') {
+              @if (isOwnRequest(item)) {
+                <span class="substitution__meta">{{ 'substitution.ownRequest' | translate }}</span>
+              } @else if (decliningId() === item.id) {
+                <div class="substitution__decline">
+                  <textarea
+                    pTextarea
+                    rows="2"
+                    maxlength="1000"
+                    [attr.aria-label]="'substitution.declineReason' | translate"
+                    [placeholder]="'substitution.declineReason' | translate"
+                    [ngModel]="declineNote()"
+                    (ngModelChange)="declineNote.set($event)"
+                  ></textarea>
+                  <div class="substitution__decline-actions">
+                    <p-button size="small" [text]="true" [label]="'common.cancel' | translate" (onClick)="decliningId.set(null)" />
+                    <p-button
+                      size="small"
+                      severity="danger"
+                      [label]="'substitution.decline' | translate"
+                      [disabled]="!declineNote().trim() || deciding()"
+                      (onClick)="decide(item, false)"
+                    />
+                  </div>
+                </div>
+              } @else {
+                <p-button size="small" icon="pi pi-check" [label]="'substitution.acknowledge' | translate" [disabled]="deciding()" (onClick)="decide(item, true)" />
+                <p-button size="small" icon="pi pi-times" severity="danger" [text]="true" [label]="'substitution.decline' | translate" (onClick)="startDecline(item)" />
               }
-            </tr>
+            }
           </ng-template>
-
-          <ng-template #body let-item>
-            <tr>
-              <td>{{ item.patientName }}</td>
-              <td>{{ item.orderedName }}</td>
-              <td>
-                {{ item.proposedName }}
-                <div class="substitution__meta">{{ 'alternatives.types.' + item.alternativeType | translate }}</div>
-              </td>
-              <td>
-                <p-tag
-                  [severity]="item.status === 'Acknowledged' ? 'success' : item.status === 'Declined' ? 'danger' : 'warn'"
-                  [value]="'substitution.statuses.' + item.status | translate"
-                />
-                @if (item.decisionNote) {
-                  <div class="substitution__meta">{{ item.decisionNote }}</div>
-                }
-              </td>
-              @if (canAcknowledge()) {
-                <td>
-                  @if (item.status === 'Pending') {
-                    @if (isOwnRequest(item)) {
-                      <span class="substitution__meta">{{ 'substitution.ownRequest' | translate }}</span>
-                    } @else if (decliningId() === item.id) {
-                      <div class="substitution__decline">
-                        <textarea
-                          pTextarea
-                          rows="2"
-                          maxlength="1000"
-                          [attr.aria-label]="'substitution.declineReason' | translate"
-                          [placeholder]="'substitution.declineReason' | translate"
-                          [ngModel]="declineNote()"
-                          (ngModelChange)="declineNote.set($event)"
-                        ></textarea>
-                        <div class="substitution__decline-actions">
-                          <p-button size="small" [text]="true" [label]="'common.cancel' | translate" (onClick)="decliningId.set(null)" />
-                          <p-button
-                            size="small"
-                            severity="danger"
-                            [label]="'substitution.decline' | translate"
-                            [disabled]="!declineNote().trim() || deciding()"
-                            (onClick)="decide(item, false)"
-                          />
-                        </div>
-                      </div>
-                    } @else {
-                      <p-button size="small" icon="pi pi-check" [label]="'substitution.acknowledge' | translate" [disabled]="deciding()" (onClick)="decide(item, true)" />
-                      <p-button size="small" icon="pi pi-times" severity="danger" [text]="true" [label]="'substitution.decline' | translate" (onClick)="startDecline(item)" />
-                    }
-                  }
-                </td>
-              }
-            </tr>
-          </ng-template>
-
-          <ng-template #emptymessage>
-            <tr>
-              <td [attr.colspan]="canAcknowledge() ? 5 : 4">{{ 'substitution.noneWaiting' | translate }}</td>
-            </tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
       </div>
     </gl-app-shell-layout>
   `,
@@ -323,6 +283,43 @@ export class SubstitutionPage {
     label: this.translate.instant('alternatives.types.' + value),
     value,
   }));
+
+  protected readonly ruleColumns = computed<DataTableColumn<SubstitutionRule>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'scope', header: this.translate.instant('substitution.scope'), alwaysVisible: true },
+      { key: 'kind', header: this.translate.instant('substitution.kind') },
+      { key: 'decision', header: this.translate.instant('substitution.decision') },
+      { key: 'effective', header: this.translate.instant('substitution.effective') },
+      { key: 'approvedBy', header: this.translate.instant('substitution.approvedBy') },
+    ];
+  });
+
+  protected readonly ruleActions = computed<DataTableRowAction<SubstitutionRule>[]>(() => [
+    {
+      icon: 'pi pi-times',
+      label: this.translate.instant('substitution.withdraw'),
+      severity: 'danger',
+      visible: () => this.canGovern(),
+      onClick: (rule) => this.withdraw(rule),
+    },
+  ]);
+
+  protected readonly acknowledgementColumns = computed<DataTableColumn<SubstitutionAcknowledgement>[]>(() => {
+    this.translate.currentLang();
+    const columns: DataTableColumn<SubstitutionAcknowledgement>[] = [
+      { key: 'patientName', header: this.translate.instant('queue.patient'), alwaysVisible: true },
+      { key: 'orderedName', header: this.translate.instant('substitution.ordered') },
+      { key: 'proposed', header: this.translate.instant('substitution.proposed') },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+
+    if (this.canAcknowledge()) {
+      columns.push({ key: 'prescriberAnswer', header: this.translate.instant('substitution.prescriberAnswer'), exportable: false });
+    }
+
+    return columns;
+  });
 
   constructor() {
     this.load();

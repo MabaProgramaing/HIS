@@ -1,7 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -9,7 +17,6 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { PharmacyLocation } from '../locations/location.models';
@@ -43,6 +50,8 @@ import { PickupService } from './pickup.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     DialogModule,
     FormsModule,
@@ -52,7 +61,6 @@ import { PickupService } from './pickup.service';
     HandoverScanCheckComponent,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -97,70 +105,37 @@ import { PickupService } from './pickup.service';
         @if (!locationId()) {
           <p-message severity="info" [closable]="false">{{ 'pickup.pickLocationHint' | translate }}</p-message>
         } @else {
-          <p-table [value]="rows()" dataKey="pharmacyOrderId" [loading]="loading()" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'pickup.ticket' | translate }}</th>
-                <th>{{ 'queue.patient' | translate }}</th>
-                <th>{{ 'queue.medication' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'pickup.waiting' | translate }}</th>
-                <th>{{ 'pickup.counseling' | translate }}</th>
-                <th>{{ 'common.actions' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="rows()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'pharmacyOrderId'"
+            [rowActions]="rowActions()"
+          >
+            <ng-template glCell="patient" let-row>
+              {{ row.patientName }}
+              <span class="pickup__meta">{{ row.patientMrn }}</span>
             </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td class="pickup__ticket">{{ row.ticketNumber || '—' }}</td>
-                <td>
-                  {{ row.patientName }}
-                  <span class="pickup__meta">{{ row.patientMrn }}</span>
-                </td>
-                <td>{{ row.medicationDisplay }}</td>
-                <td>
-                  <p-tag
-                    [severity]="row.isCollectable ? 'success' : 'secondary'"
-                    [value]="'queue.statuses.' + row.status | translate"
-                  />
-                  @if (row.isHandedOver) {
-                    <p-tag severity="info" [value]="'pickup.collected' | translate" />
-                  }
-                </td>
-                <td>{{ row.waitingMinutes }} {{ 'board.minutesShort' | translate }}</td>
-                <td>
-                  @if (row.counselingRecorded) {
-                    <p-tag severity="success" [value]="'pickup.counselingDone' | translate" />
-                  } @else if (row.counselingRequired) {
-                    <p-tag severity="warn" [value]="'pickup.counselingRequired' | translate" />
-                  } @else {
-                    —
-                  }
-                </td>
-                <td class="pickup__row-actions">
-                  @if (!row.ticketNumber && canManage()) {
-                    <p-button icon="pi pi-ticket" [text]="true" size="small" [label]="'pickup.issueTicket' | translate" (onClick)="issueTicket(row)" />
-                  }
-                  @if (row.pickupTicketId && canManage() && !row.isHandedOver) {
-                    <p-button icon="pi pi-megaphone" [text]="true" size="small" [label]="'pickup.call' | translate" (onClick)="callTicket(row)" />
-                  }
-                  @if (row.dispenseId) {
-                    <p-button icon="pi pi-print" [text]="true" size="small" [label]="'pickup.instructions' | translate" (onClick)="openInstructions(row)" />
-                    @if (canCounsel() && !row.counselingRecorded) {
-                      <p-button icon="pi pi-comments" [text]="true" size="small" [label]="'pickup.counsel' | translate" (onClick)="openCounseling(row)" />
-                    }
-                    @if (canHandover() && !row.isHandedOver) {
-                      <p-button icon="pi pi-check" [text]="true" size="small" [label]="'pickup.handover' | translate" (onClick)="openHandover(row)" />
-                    }
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="status" let-row>
+              <p-tag
+                [severity]="row.isCollectable ? 'success' : 'secondary'"
+                [value]="'queue.statuses.' + row.status | translate"
+              />
+              @if (row.isHandedOver) {
+                <p-tag severity="info" [value]="'pickup.collected' | translate" />
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">{{ 'pickup.empty' | translate }}</td>
-              </tr>
+            <ng-template glCell="counseling" let-row>
+              @if (row.counselingRecorded) {
+                <p-tag severity="success" [value]="'pickup.counselingDone' | translate" />
+              } @else if (row.counselingRequired) {
+                <p-tag severity="warn" [value]="'pickup.counselingRequired' | translate" />
+              } @else {
+                —
+              }
             </ng-template>
-          </p-table>
+          </gl-data-table>
         }
       </div>
     </gl-app-shell-layout>
@@ -450,6 +425,55 @@ export class PickupPage {
     { label: 'Representative', value: 'Representative' },
     { label: 'Courier', value: 'Courier' },
   ];
+
+  protected readonly columns = computed<DataTableColumn<PickupQueueItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'ticketNumber', header: this.translate.instant('pickup.ticket'), alwaysVisible: true, cell: (row) => row.ticketNumber || '—' },
+      { key: 'patient', header: this.translate.instant('queue.patient') },
+      { key: 'medicationDisplay', header: this.translate.instant('queue.medication') },
+      { key: 'status', header: this.translate.instant('common.status') },
+      {
+        key: 'waitingMinutes',
+        header: this.translate.instant('pickup.waiting'),
+        cell: (row) => `${row.waitingMinutes} ${this.translate.instant('board.minutesShort')}`,
+      },
+      { key: 'counseling', header: this.translate.instant('pickup.counseling') },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<PickupQueueItem>[]>(() => [
+    {
+      icon: 'pi pi-ticket',
+      label: this.translate.instant('pickup.issueTicket'),
+      visible: (row) => !row.ticketNumber && this.canManage(),
+      onClick: (row) => this.issueTicket(row),
+    },
+    {
+      icon: 'pi pi-megaphone',
+      label: this.translate.instant('pickup.call'),
+      visible: (row) => !!row.pickupTicketId && this.canManage() && !row.isHandedOver,
+      onClick: (row) => this.callTicket(row),
+    },
+    {
+      icon: 'pi pi-print',
+      label: this.translate.instant('pickup.instructions'),
+      visible: (row) => !!row.dispenseId,
+      onClick: (row) => this.openInstructions(row),
+    },
+    {
+      icon: 'pi pi-comments',
+      label: this.translate.instant('pickup.counsel'),
+      visible: (row) => !!row.dispenseId && this.canCounsel() && !row.counselingRecorded,
+      onClick: (row) => this.openCounseling(row),
+    },
+    {
+      icon: 'pi pi-check',
+      label: this.translate.instant('pickup.handover'),
+      visible: (row) => !!row.dispenseId && this.canHandover() && !row.isHandedOver,
+      onClick: (row) => this.openHandover(row),
+    },
+  ]);
 
   constructor() {
     this.locationService.list({ isActive: true }).subscribe({

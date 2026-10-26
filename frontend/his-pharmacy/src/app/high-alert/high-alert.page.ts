@@ -1,7 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ConfirmDialogService, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -10,7 +19,6 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { MedicationConceptLookup } from '../medications/medication.models';
@@ -34,6 +42,8 @@ import { HighAlertService } from './high-alert.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     DatePipe,
     DialogModule,
@@ -43,7 +53,6 @@ import { HighAlertService } from './high-alert.service';
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -71,42 +80,32 @@ import { HighAlertService } from './high-alert.service';
           <h2>{{ 'highAlert.controls' | translate }}</h2>
           <p class="high-alert__meta">{{ 'highAlert.controlsHint' | translate }}</p>
 
-          <p-table [value]="policies()" dataKey="medicationClass" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'highAlert.class' | translate }}</th>
-                <th>{{ 'highAlert.control' | translate }}</th>
-                <th>{{ 'highAlert.allowOverride' | translate }}</th>
-                <th>{{ 'highAlert.source' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="policies()" [columns]="policyColumns()" [lazy]="false" [rowKey]="'medicationClass'">
+            <ng-template glCell="class" let-row>{{ 'highAlert.classes.' + row.medicationClass | translate }}</ng-template>
+            <ng-template glCell="control" let-row>
+              <p-select
+                [options]="controlsFor(row.medicationClass)"
+                [ngModel]="row.control"
+                (ngModelChange)="onControlChange(row, $event)"
+                [disabled]="!canGovern()"
+                optionLabel="label"
+                optionValue="value"
+              />
             </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>{{ 'highAlert.classes.' + row.medicationClass | translate }}</td>
-                <td>
-                  <p-select
-                    [options]="controlsFor(row.medicationClass)"
-                    [ngModel]="row.control"
-                    (ngModelChange)="onControlChange(row, $event)"
-                    [disabled]="!canGovern()"
-                    optionLabel="label"
-                    optionValue="value"
-                  />
-                </td>
-                <td>
-                  <p-checkbox
-                    [binary]="true"
-                    [ngModel]="row.allowOverride"
-                    (ngModelChange)="onAllowOverrideChange(row, $event)"
-                    [disabled]="!canGovern()"
-                    [inputId]="'override-' + row.medicationClass"
-                    [ariaLabel]="'highAlert.allowOverride' | translate"
-                  />
-                </td>
-                <td><p-tag severity="secondary" [value]="row.source" /></td>
-              </tr>
+            <ng-template glCell="allowOverride" let-row>
+              <p-checkbox
+                [binary]="true"
+                [ngModel]="row.allowOverride"
+                (ngModelChange)="onAllowOverrideChange(row, $event)"
+                [disabled]="!canGovern()"
+                [inputId]="'override-' + row.medicationClass"
+                [ariaLabel]="'highAlert.allowOverride' | translate"
+              />
             </ng-template>
-          </p-table>
+            <ng-template glCell="source" let-row>
+              <p-tag severity="secondary" [value]="row.source" />
+            </ng-template>
+          </gl-data-table>
         </section>
 
         <section class="high-alert__section">
@@ -197,40 +196,17 @@ import { HighAlertService } from './high-alert.service';
           <h2>{{ 'highAlert.overrides' | translate }}</h2>
           <p class="high-alert__meta">{{ 'highAlert.overridesHint' | translate }}</p>
 
-          <p-table [value]="overrides()" dataKey="id" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'highAlert.when' | translate }}</th>
-                <th>{{ 'queue.medication' | translate }}</th>
-                <th>{{ 'highAlert.class' | translate }}</th>
-                <th>{{ 'highAlert.control' | translate }}</th>
-                <th>{{ 'pickup.reason' | translate }}</th>
-                <th>{{ 'highAlert.by' | translate }}</th>
-                <th>{{ 'locations.title' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="overrides()" [columns]="overrideColumns()" [lazy]="false" [rowKey]="'id'">
+            <ng-template glCell="overriddenAt" let-row>{{ row.overriddenAt | date: 'short' }}</ng-template>
+            <ng-template glCell="medicationClass" let-row>{{ 'highAlert.classes.' + row.medicationClass | translate }}</ng-template>
+            <ng-template glCell="control" let-row>{{ 'highAlert.controls_.' + row.control | translate }}</ng-template>
+            <ng-template glCell="reason" let-row>
+              {{ row.reasonName || '—' }}
+              @if (row.comment) {
+                <span class="high-alert__meta">{{ row.comment }}</span>
+              }
             </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>{{ row.overriddenAt | date: 'short' }}</td>
-                <td>{{ row.medicationGenericName }}</td>
-                <td>{{ 'highAlert.classes.' + row.medicationClass | translate }}</td>
-                <td>{{ 'highAlert.controls_.' + row.control | translate }}</td>
-                <td>
-                  {{ row.reasonName || '—' }}
-                  @if (row.comment) {
-                    <span class="high-alert__meta">{{ row.comment }}</span>
-                  }
-                </td>
-                <td>{{ row.overriddenByName }}</td>
-                <td>{{ row.pharmacyLocationName }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">{{ 'highAlert.noOverrides' | translate }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
         </section>
       </div>
 
@@ -378,6 +354,29 @@ export class HighAlertPage {
     { label: 'Workflow approval', value: 'WorkflowApproval' },
     { label: 'Explicit confirmation', value: 'ExplicitConfirmation' },
   ];
+
+  protected readonly policyColumns = computed<DataTableColumn<HighAlertPolicy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'class', header: this.translate.instant('highAlert.class'), alwaysVisible: true },
+      { key: 'control', header: this.translate.instant('highAlert.control') },
+      { key: 'allowOverride', header: this.translate.instant('highAlert.allowOverride') },
+      { key: 'source', header: this.translate.instant('highAlert.source') },
+    ];
+  });
+
+  protected readonly overrideColumns = computed<DataTableColumn<HighAlertOverride>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'overriddenAt', header: this.translate.instant('highAlert.when'), alwaysVisible: true },
+      { key: 'medicationGenericName', header: this.translate.instant('queue.medication') },
+      { key: 'medicationClass', header: this.translate.instant('highAlert.class') },
+      { key: 'control', header: this.translate.instant('highAlert.control') },
+      { key: 'reason', header: this.translate.instant('pickup.reason') },
+      { key: 'overriddenByName', header: this.translate.instant('highAlert.by') },
+      { key: 'pharmacyLocationName', header: this.translate.instant('locations.title') },
+    ];
+  });
 
   constructor() {
     this.load();

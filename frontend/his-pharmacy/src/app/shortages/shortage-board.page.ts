@@ -1,7 +1,16 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+  type SortChange,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -9,7 +18,6 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { SortIcon, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { PharmacyLocation } from '../locations/location.models';
@@ -22,6 +30,7 @@ import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
   MedicationShortage,
   ProjectedShortage,
+  ProjectedShortageRow,
   SHORTAGE_SEVERITIES,
   ShortageBoardRow,
   ShortageSeverity,
@@ -60,6 +69,8 @@ import { ShortageService } from './shortage.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     FormsModule,
     MedicationPickerComponent,
@@ -71,8 +82,6 @@ import { ShortageService } from './shortage.service';
     InputTextModule,
     MessageModule,
     SelectModule,
-    SortIcon,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -97,123 +106,91 @@ import { ShortageService } from './shortage.service';
           </div>
         </header>
 
-        <p-table
-          [value]="rows()"
-          dataKey="shortage.id"
-          [rowHover]="true"
+        <gl-data-table
+          [items]="rows()"
+          [columns]="shortageColumns()"
           [loading]="loading()"
-          [customSort]="true"
-          (sortFunction)="sortRows($event)"
-          styleClass="pharmacy-table"
+          [lazy]="true"
+          [pageSize]="10000"
+          [sortKey]="sortKey()"
+          [sortDirection]="sortDirection()"
+          (sortChange)="onSortChange($event)"
+          [rowKey]="'shortage.id'"
+          [rowActions]="shortageActions()"
         >
-          <ng-template #header>
-            <tr>
-              <th>{{ 'products.medication' | translate }}</th>
-              <th>{{ 'shortages.severity' | translate }}</th>
-              <th>{{ 'shortages.onHand' | translate }}</th>
-              <th pSortableColumn="coverDays">
-                {{ 'shortages.cover' | translate }}
-                <p-sort-icon field="coverDays" />
-              </th>
-              <th pSortableColumn="supplierLeadTimeDays">
-                {{ 'shortages.leadTime' | translate }}
-                <p-sort-icon field="supplierLeadTimeDays" />
-              </th>
-              <th>{{ 'shortages.openOrders' | translate }}</th>
-              <th>{{ 'shortages.alternatives' | translate }}</th>
-              <th>{{ 'shortages.reason' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+          <ng-template glCell="medication" let-row>
+            {{ row.shortage.medicationName }}
+            <div class="shortages__meta">
+              {{ row.shortage.medicationCode }}
+              @if (row.shortage.productBrandName) {
+                · {{ row.shortage.productBrandName }}
+              }
+              @if (row.shortage.pharmacyLocationName) {
+                · {{ row.shortage.pharmacyLocationName }}
+              }
+            </div>
           </ng-template>
-          <ng-template #body let-row>
-            <tr>
-              <td>
-                {{ row.shortage.medicationName }}
-                <div class="shortages__meta">
-                  {{ row.shortage.medicationCode }}
-                  @if (row.shortage.productBrandName) {
-                    · {{ row.shortage.productBrandName }}
-                  }
-                  @if (row.shortage.pharmacyLocationName) {
-                    · {{ row.shortage.pharmacyLocationName }}
+          <ng-template glCell="severity" let-row>
+            <p-tag
+              [severity]="severityTone(row.shortage.severity)"
+              [value]="'shortages.severities.' + row.shortage.severity | translate"
+            />
+          </ng-template>
+          <ng-template glCell="cover" let-row>
+            @if (row.coverDays !== null) {
+              <p-tag
+                [severity]="coverTone(row.coverStatus)"
+                [value]="'shortages.coverDays' | translate: { days: row.coverDays | number: '1.0-1' }"
+              />
+              <div class="shortages__meta">{{ 'shortages.coverStatus.' + row.coverStatus | translate }}</div>
+            } @else {
+              <span [title]="'shortages.coverNoUse' | translate">—</span>
+            }
+          </ng-template>
+          <ng-template glCell="leadTime" let-row>
+            @if (row.supplierLeadTimeDays !== null) {
+              {{ 'shortages.leadTimeDays' | translate: { days: row.supplierLeadTimeDays } }}
+            } @else {
+              <span class="shortages__meta">{{ 'shortages.noLeadTime' | translate }}</span>
+            }
+          </ng-template>
+          <ng-template glCell="openOrders" let-row>
+            {{ row.openOrderCount }}
+            <div class="shortages__meta">
+              {{ row.affectedPatientCount }} {{ 'shortages.patients' | translate }}
+            </div>
+          </ng-template>
+          <ng-template glCell="alternatives" let-row>
+            @if (unresolvedReasonOf(row); as reason) {
+              <p-tag severity="danger" [value]="'shortages.unresolved.' + reason | translate" />
+            }
+
+            @if (row.shortage.alternatives.length === 0) {
+              <p-tag severity="danger" [value]="'shortages.noAlternative' | translate" />
+            } @else {
+              @for (alternative of row.shortage.alternatives; track alternative.alternativeConceptId) {
+                <div class="shortages__alternative">
+                  {{ alternative.alternativeName }}
+                  @if (alternative.isAlsoShort) {
+                    <p-tag severity="danger" [value]="'shortages.alsoShort' | translate" />
+                  } @else if (alternative.requiresPrescriberApproval) {
+                    <p-tag severity="warn" [value]="'shortages.needsPrescriber' | translate" />
                   }
                 </div>
-              </td>
-              <td>
-                <p-tag
-                  [severity]="severityTone(row.shortage.severity)"
-                  [value]="'shortages.severities.' + row.shortage.severity | translate"
-                />
-              </td>
-              <td>{{ row.onHandQuantity }}</td>
-              <td>
-                @if (row.coverDays !== null) {
-                  <p-tag
-                    [severity]="coverTone(row.coverStatus)"
-                    [value]="'shortages.coverDays' | translate: { days: row.coverDays | number: '1.0-1' }"
-                  />
-                  <div class="shortages__meta">{{ 'shortages.coverStatus.' + row.coverStatus | translate }}</div>
-                } @else {
-                  <span [title]="'shortages.coverNoUse' | translate">—</span>
-                }
-              </td>
-              <td>
-                @if (row.supplierLeadTimeDays !== null) {
-                  {{ 'shortages.leadTimeDays' | translate: { days: row.supplierLeadTimeDays } }}
-                } @else {
-                  <span class="shortages__meta">{{ 'shortages.noLeadTime' | translate }}</span>
-                }
-              </td>
-              <td>
-                {{ row.openOrderCount }}
-                <div class="shortages__meta">
-                  {{ row.affectedPatientCount }} {{ 'shortages.patients' | translate }}
-                </div>
-              </td>
-              <td>
-                @if (unresolvedReasonOf(row); as reason) {
-                  <p-tag severity="danger" [value]="'shortages.unresolved.' + reason | translate" />
-                }
+              }
 
-                @if (row.shortage.alternatives.length === 0) {
-                  <p-tag severity="danger" [value]="'shortages.noAlternative' | translate" />
-                } @else {
-                  @for (alternative of row.shortage.alternatives; track alternative.alternativeConceptId) {
-                    <div class="shortages__alternative">
-                      {{ alternative.alternativeName }}
-                      @if (alternative.isAlsoShort) {
-                        <p-tag severity="danger" [value]="'shortages.alsoShort' | translate" />
-                      } @else if (alternative.requiresPrescriberApproval) {
-                        <p-tag severity="warn" [value]="'shortages.needsPrescriber' | translate" />
-                      }
-                    </div>
-                  }
-
-                  <div class="shortages__meta">
-                    {{ 'shortages.eligible' | translate: { count: row.eligibleAlternativeCount } }}
-                  </div>
-                }
-              </td>
-              <td>
-                {{ row.shortage.reasonName }}
-                @if (row.shortage.guidance) {
-                  <div class="shortages__meta">{{ row.shortage.guidance }}</div>
-                }
-              </td>
-              <td>
-                @if (canManage()) {
-                  <p-button [text]="true" [label]="'shortages.edit' | translate" (onClick)="openEdit(row)" />
-                  <p-button [text]="true" [label]="'shortages.resolve' | translate" (onClick)="openResolve(row)" />
-                }
-              </td>
-            </tr>
+              <div class="shortages__meta">
+                {{ 'shortages.eligible' | translate: { count: row.eligibleAlternativeCount } }}
+              </div>
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="9" class="shortages__empty">{{ 'shortages.empty' | translate }}</td>
-            </tr>
+          <ng-template glCell="reason" let-row>
+            {{ row.shortage.reasonName }}
+            @if (row.shortage.guidance) {
+              <div class="shortages__meta">{{ row.shortage.guidance }}</div>
+            }
           </ng-template>
-        </p-table>
+        </gl-data-table>
 
         <!-- The projection: a second table, never a column on the one above. See the class comment. -->
         <section class="shortages__projection">
@@ -249,56 +226,35 @@ import { ShortageService } from './shortage.service';
               {{ 'projection.unknown' | translate }} <strong>{{ report.unknownCount }}</strong>
             </p>
 
-            <p-table [value]="report.rows" dataKey="inventoryItemId" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'products.medication' | translate }}</th>
-                  <th class="shortages__num">{{ 'projection.supply' | translate }}</th>
-                  <th class="shortages__num">{{ 'projection.dailyUse' | translate }}</th>
-                  <th class="shortages__num">{{ 'projection.daysLeft' | translate }}</th>
-                  <th>{{ 'projection.grade' | translate }}</th>
-                  <th>{{ 'projection.reading' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="report.rows" [columns]="projectionColumns()" [lazy]="false" [rowKey]="'inventoryItemId'">
+              <ng-template glCell="medication" let-row>
+                {{ row.medicationName }}
+                <!-- Declared AND projected is worth seeing at a glance: the row above and the row
+                     here are about the same medicine for different reasons. -->
+                @if (row.hasDeclaredShortage) {
+                  <p-tag severity="danger" [value]="'projection.alsoDeclared' | translate" />
+                }
               </ng-template>
-              <ng-template #body let-row>
-                <tr>
-                  <td>
-                    {{ row.medicationName }}
-                    <!-- Declared AND projected is worth seeing at a glance: the row above and the row
-                         here are about the same medicine for different reasons. -->
-                    @if (row.hasDeclaredShortage) {
-                      <p-tag severity="danger" [value]="'projection.alsoDeclared' | translate" />
-                    }
-                  </td>
-                  <td class="shortages__num">
-                    {{ row.projectedSupply | number: '1.0-2' }}
-                    <div class="shortages__meta">
-                      {{ 'projection.onHand' | translate }} {{ row.availableQuantity | number: '1.0-2' }} ·
-                      {{ 'projection.inbound' | translate }} {{ row.openInboundQuantity | number: '1.0-2' }}
-                    </div>
-                  </td>
-                  <td class="shortages__num">{{ row.averageDailyConsumption | number: '1.0-2' }}</td>
-                  <td class="shortages__num">
-                    <!-- Null is printed as "no rate", never as a big number: a sort by time-to-shortage
-                         would otherwise bury a real risk under an item nobody has touched. -->
-                    @if (row.daysUntilShortage === null) {
-                      <span class="shortages__meta">{{ 'projection.noRate' | translate }}</span>
-                    } @else {
-                      {{ row.daysUntilShortage | number: '1.0-1' }}
-                    }
-                  </td>
-                  <td>
-                    <p-tag [severity]="projectionToneOf(row.grade)" [value]="'projection.grades.' + row.grade | translate" />
-                  </td>
-                  <td class="shortages__meta">{{ row.explanation }}</td>
-                </tr>
+              <ng-template glCell="supply" let-row>
+                {{ row.projectedSupply | number: '1.0-2' }}
+                <div class="shortages__meta">
+                  {{ 'projection.onHand' | translate }} {{ row.availableQuantity | number: '1.0-2' }} ·
+                  {{ 'projection.inbound' | translate }} {{ row.openInboundQuantity | number: '1.0-2' }}
+                </div>
               </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="6" class="shortages__empty">{{ 'projection.empty' | translate }}</td>
-                </tr>
+              <ng-template glCell="daysLeft" let-row>
+                <!-- Null is printed as "no rate", never as a big number: a sort by time-to-shortage
+                     would otherwise bury a real risk under an item nobody has touched. -->
+                @if (row.daysUntilShortage === null) {
+                  <span class="shortages__meta">{{ 'projection.noRate' | translate }}</span>
+                } @else {
+                  {{ row.daysUntilShortage | number: '1.0-1' }}
+                }
               </ng-template>
-            </p-table>
+              <ng-template glCell="grade" let-row>
+                <p-tag [severity]="projectionToneOf(row.grade)" [value]="'projection.grades.' + row.grade | translate" />
+              </ng-template>
+            </gl-data-table>
           }
         </section>
 
@@ -407,10 +363,13 @@ import { ShortageService } from './shortage.service';
       </div>
     </gl-app-shell-layout>
   `,
+  // DecimalPipe is also used from the projection columns' cell callback (not only the template).
+  providers: [DecimalPipe],
   styleUrl: './shortage-board.page.scss',
 })
 export class ShortageBoardPage {
   private readonly shortageService = inject(ShortageService);
+  private readonly decimalPipe = inject(DecimalPipe);
   private readonly locationService = inject(LocationService);
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
@@ -490,32 +449,79 @@ export class ShortageBoardPage {
 
   protected readonly coverTone = coverTone;
 
+  /** gl-data-table is lazy here purely to get sortChange events for an already-loaded array -- see onSortChange. */
+  protected readonly sortKey = signal<string | null>(null);
+  protected readonly sortDirection = signal<'asc' | 'desc' | null>(null);
+
   /**
    * Cover and lead time sort on their numbers, with the rows that have no figure last -- a shelf
    * nobody draws from, or a supplier never measured, is not what the board is for.
    */
-  protected sortRows(event: { field?: string; order?: number; data?: ShortageBoardRow[] }): void {
-    const rows = event.data;
-    if (!rows || !event.field) {
-      return;
-    }
+  protected onSortChange(change: SortChange): void {
+    this.sortKey.set(change.key);
+    this.sortDirection.set(change.direction);
 
-    const direction = event.order ?? 1;
+    const direction = change.direction === 'desc' ? -1 : 1;
     const value = (row: ShortageBoardRow): number =>
-      event.field === 'coverDays'
-        ? coverSortValue(row.coverDays)
-        : (row.supplierLeadTimeDays ?? Number.MAX_SAFE_INTEGER);
+      change.key === 'cover' ? coverSortValue(row.coverDays) : (row.supplierLeadTimeDays ?? Number.MAX_SAFE_INTEGER);
 
-    rows.sort((a, b) => {
-      const av = value(a);
-      const bv = value(b);
-      // A missing figure stays last whichever way the column is sorted.
-      if (av === Number.MAX_SAFE_INTEGER || bv === Number.MAX_SAFE_INTEGER) {
-        return av === bv ? 0 : av === Number.MAX_SAFE_INTEGER ? 1 : -1;
-      }
-      return (av - bv) * direction;
-    });
+    this.rows.update((rows) =>
+      [...rows].sort((a, b) => {
+        const av = value(a);
+        const bv = value(b);
+        // A missing figure stays last whichever way the column is sorted.
+        if (av === Number.MAX_SAFE_INTEGER || bv === Number.MAX_SAFE_INTEGER) {
+          return av === bv ? 0 : av === Number.MAX_SAFE_INTEGER ? 1 : -1;
+        }
+        return (av - bv) * direction;
+      }),
+    );
   }
+
+  protected readonly shortageColumns = computed<DataTableColumn<ShortageBoardRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true },
+      { key: 'severity', header: this.translate.instant('shortages.severity') },
+      { key: 'onHandQuantity', header: this.translate.instant('shortages.onHand'), cell: (row) => String(row.onHandQuantity) },
+      { key: 'cover', header: this.translate.instant('shortages.cover'), sortable: true },
+      { key: 'leadTime', header: this.translate.instant('shortages.leadTime'), sortable: true },
+      { key: 'openOrders', header: this.translate.instant('shortages.openOrders') },
+      { key: 'alternatives', header: this.translate.instant('shortages.alternatives') },
+      { key: 'reason', header: this.translate.instant('shortages.reason') },
+    ];
+  });
+
+  protected readonly shortageActions = computed<DataTableRowAction<ShortageBoardRow>[]>(() => [
+    {
+      icon: 'pi pi-pencil',
+      label: this.translate.instant('shortages.edit'),
+      visible: () => this.canManage(),
+      onClick: (row) => this.openEdit(row),
+    },
+    {
+      icon: 'pi pi-check',
+      label: this.translate.instant('shortages.resolve'),
+      visible: () => this.canManage(),
+      onClick: (row) => this.openResolve(row),
+    },
+  ]);
+
+  protected readonly projectionColumns = computed<DataTableColumn<ProjectedShortageRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true },
+      { key: 'supply', header: this.translate.instant('projection.supply') },
+      {
+        key: 'dailyUse',
+        header: this.translate.instant('projection.dailyUse'),
+        cell: (row) => this.decimalPipe.transform(row.averageDailyConsumption, '1.0-2') ?? '',
+      },
+      { key: 'daysLeft', header: this.translate.instant('projection.daysLeft') },
+      { key: 'grade', header: this.translate.instant('projection.grade') },
+      { key: 'reading', header: this.translate.instant('projection.reading'), cell: (row) => row.explanation },
+    ];
+  });
 
   protected severityTone(severity: ShortageSeverity): 'danger' | 'warn' | 'info' {
     switch (severity) {

@@ -1,15 +1,22 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { Router } from '@angular/router';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
@@ -17,6 +24,7 @@ import {
   AntimicrobialPolicy,
   AntimicrobialRestrictionLevel,
   AntimicrobialStopReason,
+  StewardshipAgentUse,
   StewardshipDashboard,
   StewardshipWorklistRow,
   flagTone,
@@ -40,14 +48,14 @@ import { StewardshipService } from './stewardship.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     FormsModule,
     InputNumberModule,
     MessageModule,
     PharmacyNavComponent,
-    RouterLink,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
@@ -80,72 +88,40 @@ import { StewardshipService } from './stewardship.service';
 
           <p-tabpanels>
             <p-tabpanel value="worklist">
-              <p-table [value]="rows()" dataKey="courseId" [loading]="loading()" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'stewardship.patient' | translate }}</th>
-                    <th>{{ 'stewardship.ward' | translate }}</th>
-                    <th>{{ 'stewardship.agent' | translate }}</th>
-                    <th>{{ 'stewardship.dot' | translate }}</th>
-                    <th>{{ 'stewardship.reviewDue' | translate }}</th>
-                    <th>{{ 'stewardship.indication' | translate }}</th>
-                    <th>{{ 'stewardship.flag' | translate }}</th>
-                    <th></th>
-                  </tr>
+              <gl-data-table
+                [items]="rows()"
+                [columns]="worklistColumns()"
+                [loading]="loading()"
+                [lazy]="false"
+                [rowKey]="'courseId'"
+                [rowActions]="worklistActions()"
+              >
+                <ng-template glCell="patient" let-row>
+                  {{ row.patientName }}
+                  @if (row.mrn) {
+                    <span class="stewardship__meta">{{ row.mrn }}</span>
+                  }
                 </ng-template>
-                <ng-template #body let-row>
-                  <tr>
-                    <td>
-                      {{ row.patientName }}
-                      @if (row.mrn) {
-                        <span class="stewardship__meta">{{ row.mrn }}</span>
-                      }
-                    </td>
-                    <td>{{ row.wardName || '—' }}</td>
-                    <td>
-                      {{ row.medicationDisplay }}
-                      <span class="stewardship__meta">
-                        {{ 'stewardship.levels.' + row.antimicrobialLevel | translate }} · {{ row.route }}
-                      </span>
-                    </td>
-                    <td>{{ row.daysOfTherapy }}</td>
-                    <td>
-                      {{ row.reviewDueDate | date: 'yyyy-MM-dd' }}
-                      @if (row.reviewDue) {
-                        <p-tag severity="warn" [value]="'stewardship.due' | translate" />
-                      }
-                    </td>
-                    <td>{{ row.indicationName || ('stewardship.noIndication' | translate) }}</td>
-                    <td>
-                      @if (flagOf(row); as flag) {
-                        <p-tag [severity]="toneOf(flag)" [value]="'stewardship.flags.' + flag | translate" />
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td>
-                      <p-button
-                        icon="pi pi-external-link"
-                        [text]="true"
-                        [label]="'stewardship.openOrder' | translate"
-                        [routerLink]="['/queue', row.pharmacyOrderId]"
-                      />
-                      <p-button
-                        icon="pi pi-stop-circle"
-                        [text]="true"
-                        [label]="'stewardship.stop' | translate"
-                        [disabled]="!canRecord()"
-                        (onClick)="stop(row)"
-                      />
-                    </td>
-                  </tr>
+                <ng-template glCell="agent" let-row>
+                  {{ row.medicationDisplay }}
+                  <span class="stewardship__meta">
+                    {{ 'stewardship.levels.' + row.antimicrobialLevel | translate }} · {{ row.route }}
+                  </span>
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="8">{{ 'stewardship.noCourses' | translate }}</td>
-                  </tr>
+                <ng-template glCell="reviewDue" let-row>
+                  {{ row.reviewDueDate | date: 'yyyy-MM-dd' }}
+                  @if (row.reviewDue) {
+                    <p-tag severity="warn" [value]="'stewardship.due' | translate" />
+                  }
                 </ng-template>
-              </p-table>
+                <ng-template glCell="flag" let-row>
+                  @if (flagOf(row); as flag) {
+                    <p-tag [severity]="toneOf(flag)" [value]="'stewardship.flags.' + flag | translate" />
+                  } @else {
+                    —
+                  }
+                </ng-template>
+              </gl-data-table>
 
               <div class="stewardship__stop">
                 <label for="stop-reason">{{ 'stewardship.stopReason' | translate }}</label>
@@ -204,24 +180,11 @@ import { StewardshipService } from './stewardship.service';
                   </div>
                 </div>
 
-                <p-table [value]="board.byAgent" dataKey="medicationDisplay" styleClass="pharmacy-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'stewardship.agent' | translate }}</th>
-                      <th>{{ 'stewardship.level' | translate }}</th>
-                      <th>{{ 'stewardship.dot' | translate }}</th>
-                      <th>{{ 'stewardship.dotPerThousand' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="board.byAgent" [columns]="byAgentColumns()" [lazy]="false" [rowKey]="'medicationDisplay'">
+                  <ng-template glCell="level" let-agent>
+                    {{ 'stewardship.levels.' + agent.antimicrobialLevel | translate }}
                   </ng-template>
-                  <ng-template #body let-agent>
-                    <tr>
-                      <td>{{ agent.medicationDisplay }}</td>
-                      <td>{{ 'stewardship.levels.' + agent.antimicrobialLevel | translate }}</td>
-                      <td>{{ agent.daysOfTherapy }}</td>
-                      <td>{{ agent.perThousandPatientDays }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                </gl-data-table>
               } @else {
                 <p class="stewardship__meta">{{ 'stewardship.noDashboard' | translate }}</p>
               }
@@ -288,6 +251,7 @@ export class StewardshipPage {
   private readonly permissions = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
 
   protected readonly rows = signal<StewardshipWorklistRow[]>([]);
   protected readonly dashboard = signal<StewardshipDashboard | null>(null);
@@ -318,6 +282,47 @@ export class StewardshipPage {
     { label: 'Restricted and above', value: 'Restricted' },
     { label: 'Approval-required only', value: 'ApprovalRequired' },
   ];
+
+  protected readonly worklistColumns = computed<DataTableColumn<StewardshipWorklistRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'patient', header: this.translate.instant('stewardship.patient'), alwaysVisible: true },
+      { key: 'wardName', header: this.translate.instant('stewardship.ward'), cell: (row) => row.wardName || '—' },
+      { key: 'agent', header: this.translate.instant('stewardship.agent') },
+      { key: 'daysOfTherapy', header: this.translate.instant('stewardship.dot'), cell: (row) => String(row.daysOfTherapy) },
+      { key: 'reviewDue', header: this.translate.instant('stewardship.reviewDue') },
+      {
+        key: 'indicationName',
+        header: this.translate.instant('stewardship.indication'),
+        cell: (row) => row.indicationName || this.translate.instant('stewardship.noIndication'),
+      },
+      { key: 'flag', header: this.translate.instant('stewardship.flag') },
+    ];
+  });
+
+  protected readonly worklistActions = computed<DataTableRowAction<StewardshipWorklistRow>[]>(() => [
+    {
+      icon: 'pi pi-external-link',
+      label: this.translate.instant('stewardship.openOrder'),
+      onClick: (row) => void this.router.navigate(['/queue', row.pharmacyOrderId]),
+    },
+    {
+      icon: 'pi pi-stop-circle',
+      label: this.translate.instant('stewardship.stop'),
+      disabled: () => !this.canRecord(),
+      onClick: (row) => this.stop(row),
+    },
+  ]);
+
+  protected readonly byAgentColumns = computed<DataTableColumn<StewardshipAgentUse>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medicationDisplay', header: this.translate.instant('stewardship.agent'), alwaysVisible: true },
+      { key: 'level', header: this.translate.instant('stewardship.level') },
+      { key: 'daysOfTherapy', header: this.translate.instant('stewardship.dot'), cell: (row) => String(row.daysOfTherapy) },
+      { key: 'perThousandPatientDays', header: this.translate.instant('stewardship.dotPerThousand'), cell: (row) => String(row.perThousandPatientDays) },
+    ];
+  });
 
   constructor() {
     this.load();

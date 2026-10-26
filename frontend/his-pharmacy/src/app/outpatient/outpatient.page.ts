@@ -1,7 +1,15 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -10,12 +18,11 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyQueueItem } from '../queue/queue.models';
 import { QueueService } from '../queue/queue.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
-import { OutpatientPrescription, OutpatientPrescriptionStatus, RefillEligibility } from './outpatient.models';
+import { OutpatientPrescription, OutpatientPrescriptionFill, OutpatientPrescriptionStatus, RefillEligibility } from './outpatient.models';
 import { OutpatientPrescriptionService } from './outpatient.service';
 
 /** One patient the pharmacy holds outpatient orders for. */
@@ -42,6 +49,8 @@ interface PatientOption {
     AppShellLayoutComponent,
     AutoCompleteModule,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     DecimalPipe,
     DialogModule,
@@ -51,7 +60,6 @@ interface PatientOption {
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -113,32 +121,18 @@ interface PatientOption {
               <h2>{{ 'outpatient.newFromOrder' | translate }}</h2>
               <p class="outpatient__meta">{{ 'outpatient.newFromOrderHint' | translate }}</p>
 
-              <p-table [value]="unprescribedOrders()" dataKey="id" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'queue.medication' | translate }}</th>
-                    <th>{{ 'queue.doseRoute' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th>{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table
+                [items]="unprescribedOrders()"
+                [columns]="unprescribedColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [rowActions]="unprescribedActions()"
+              >
+                <ng-template glCell="doseRoute" let-order>{{ order.doseDisplay || '—' }} · {{ order.route }}</ng-template>
+                <ng-template glCell="status" let-order>
+                  <p-tag severity="secondary" [value]="'queue.statuses.' + order.status | translate" />
                 </ng-template>
-                <ng-template #body let-order>
-                  <tr>
-                    <td>{{ order.medicationDisplay }}</td>
-                    <td>{{ order.doseDisplay || '—' }} · {{ order.route }}</td>
-                    <td><p-tag severity="secondary" [value]="'queue.statuses.' + order.status | translate" /></td>
-                    <td>
-                      <p-button
-                        icon="pi pi-plus"
-                        [text]="true"
-                        size="small"
-                        [label]="'outpatient.prescribe' | translate"
-                        (onClick)="openCreate(order)"
-                      />
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           }
 
@@ -243,37 +237,18 @@ interface PatientOption {
                 </div>
 
                 @if (prescription.fills.length > 0) {
-                  <p-table [value]="prescription.fills" dataKey="id" styleClass="pharmacy-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'outpatient.fill' | translate }}</th>
-                        <th>{{ 'outpatient.filledAt' | translate }}</th>
-                        <th>{{ 'outpatient.quantity' | translate }}</th>
-                        <th>{{ 'outpatient.daysSupply' | translate }}</th>
-                        <th>{{ 'outpatient.dispense' | translate }}</th>
-                        <th>{{ 'outpatient.filledBy' | translate }}</th>
-                        <th>{{ 'outpatient.override' | translate }}</th>
-                      </tr>
+                  <gl-data-table [items]="prescription.fills" [columns]="fillColumns()" [lazy]="false" [rowKey]="'id'">
+                    <ng-template glCell="filledAt" let-fill>{{ fill.filledAt | date: 'short' }}</ng-template>
+                    <ng-template glCell="quantity" let-fill>{{ fill.quantity | number: '1.0-2' }}</ng-template>
+                    <ng-template glCell="override" let-fill>
+                      @if (fill.overriddenBlock) {
+                        <p-tag severity="warn" [value]="'outpatient.blocks.' + fill.overriddenBlock | translate" />
+                        <span class="outpatient__meta">{{ fill.overrideReasonName }}</span>
+                      } @else {
+                        —
+                      }
                     </ng-template>
-                    <ng-template #body let-fill>
-                      <tr>
-                        <td>{{ fill.fillNumber }}</td>
-                        <td>{{ fill.filledAt | date: 'short' }}</td>
-                        <td>{{ fill.quantity | number: '1.0-2' }}</td>
-                        <td>{{ fill.daysSupply ?? '—' }}</td>
-                        <td>{{ fill.dispenseNumber }}</td>
-                        <td>{{ fill.filledByName }}</td>
-                        <td>
-                          @if (fill.overriddenBlock) {
-                            <p-tag severity="warn" [value]="'outpatient.blocks.' + fill.overriddenBlock | translate" />
-                            <span class="outpatient__meta">{{ fill.overrideReasonName }}</span>
-                          } @else {
-                            —
-                          }
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
+                  </gl-data-table>
                 }
               </article>
             }
@@ -446,6 +421,36 @@ export class OutpatientPage {
     const prescribed = new Set(this.prescriptions().map((p) => p.pharmacyOrderId));
 
     return this.orders().filter((order) => order.patientId === patientId && !prescribed.has(order.id));
+  });
+
+  protected readonly unprescribedColumns = computed<DataTableColumn<PharmacyQueueItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medicationDisplay', header: this.translate.instant('queue.medication'), alwaysVisible: true },
+      { key: 'doseRoute', header: this.translate.instant('queue.doseRoute') },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly unprescribedActions = computed<DataTableRowAction<PharmacyQueueItem>[]>(() => [
+    {
+      icon: 'pi pi-plus',
+      label: this.translate.instant('outpatient.prescribe'),
+      onClick: (order) => this.openCreate(order),
+    },
+  ]);
+
+  protected readonly fillColumns = computed<DataTableColumn<OutpatientPrescriptionFill>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'fillNumber', header: this.translate.instant('outpatient.fill'), alwaysVisible: true, cell: (row) => String(row.fillNumber) },
+      { key: 'filledAt', header: this.translate.instant('outpatient.filledAt') },
+      { key: 'quantity', header: this.translate.instant('outpatient.quantity') },
+      { key: 'daysSupply', header: this.translate.instant('outpatient.daysSupply'), cell: (row) => (row.daysSupply ?? '—').toString() },
+      { key: 'dispenseNumber', header: this.translate.instant('outpatient.dispense') },
+      { key: 'filledByName', header: this.translate.instant('outpatient.filledBy') },
+      { key: 'override', header: this.translate.instant('outpatient.override') },
+    ];
   });
 
   constructor() {

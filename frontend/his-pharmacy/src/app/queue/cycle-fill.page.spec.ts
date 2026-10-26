@@ -86,7 +86,7 @@ type PageInternals = {
   errorMessage: () => string | null;
   propose: () => void;
   fill: () => void;
-  toggle: (row: CycleFillRow, selected: boolean) => void;
+  onSelectionChange: (selection: CycleFillRow[]) => void;
   setQuantity: (row: CycleFillRow, quantity: number | null) => void;
 };
 
@@ -158,7 +158,7 @@ describe('CycleFillPage (HIS-054)', () => {
 
     const [amox, , para] = page.rows();
     page.setQuantity(amox, 3);
-    page.toggle(para, true);
+    page.onSelectionChange([...page.rows().filter((r) => r.selected), para]);
     page.setQuantity(para, 1);
 
     expect(page.fillable().map((r) => r.pharmacyOrderId)).toEqual(['o1', 'o3']);

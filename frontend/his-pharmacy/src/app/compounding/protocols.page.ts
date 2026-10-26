@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -58,6 +66,8 @@ interface DayRow {
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     FormsModule,
     InputNumberModule,
@@ -132,71 +142,48 @@ interface DayRow {
               }
             </header>
 
-            <p-table [value]="protocol.versions" dataKey="id" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'protocols.version' | translate }}</th>
-                  <th>{{ 'protocols.cycle' | translate }}</th>
-                  <th>{{ 'protocols.days' | translate }}</th>
-                  <th>{{ 'common.status' | translate }}</th>
-                  <th>{{ 'common.actions' | translate }}</th>
-                </tr>
+            <gl-data-table
+              [items]="protocol.versions"
+              [columns]="versionColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [rowActions]="versionActionsFor(protocol)"
+            >
+              <ng-template glCell="version" let-version>
+                v{{ version.version }}
+                @if (version.reference) {
+                  <div class="protocols__meta">{{ version.reference }}</div>
+                }
               </ng-template>
-              <ng-template #body let-version>
-                <tr>
-                  <td>
-                    v{{ version.version }}
-                    @if (version.reference) {
-                      <div class="protocols__meta">{{ version.reference }}</div>
-                    }
-                  </td>
-                  <td>
-                    {{ version.cycleLengthDays }} {{ 'protocols.dayUnit' | translate }}
-                    <div class="protocols__meta">
-                      @if (version.numberOfCycles !== null) {
-                        {{ version.numberOfCycles }} {{ 'protocols.cycles' | translate }}
-                      } @else {
-                        {{ 'protocols.untilProgression' | translate }}
-                      }
-                    </div>
-                  </td>
-                  <td>
-                    @for (day of version.days; track day.id) {
-                      <div class="protocols__meta">
-                        {{ 'protocols.day' | translate }} {{ day.dayNumber }}:
-                        @for (band of day.bands; track band.id) {
-                          {{ band.medicationName }}
-                          {{ band.plannedDose }}{{ band.doseUnitCode ? ' ' + band.doseUnitCode : '' }}{{ basisSuffix(band.basis) }}
-                          ({{ band.minimumDose ?? '—' }}–{{ band.maximumDose ?? '—' }})
-                        }
-                      </div>
-                    }
-                  </td>
-                  <td>
-                    <p-tag [severity]="statusTone(version.status)" [value]="'compounding.versionStatuses.' + version.status | translate" />
-                    @if (version.publishedByName) {
-                      <div class="protocols__meta">{{ version.publishedByName }}</div>
-                    }
-                  </td>
-                  <td>
-                    @if (version.status === 'Draft' && canAuthor()) {
-                      <p-button [text]="true" [label]="'common.edit' | translate" (onClick)="openVersion(protocol, version)" />
-                    }
-                    @if (version.status === 'Draft' && canPublish()) {
-                      <p-button [text]="true" [label]="'protocols.publish' | translate" (onClick)="publish(version)" />
-                    }
-                    @if (version.status === 'Published' && canPublish()) {
-                      <p-button [text]="true" severity="danger" [label]="'protocols.retire' | translate" (onClick)="retire(version)" />
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="cycle" let-version>
+                {{ version.cycleLengthDays }} {{ 'protocols.dayUnit' | translate }}
+                <div class="protocols__meta">
+                  @if (version.numberOfCycles !== null) {
+                    {{ version.numberOfCycles }} {{ 'protocols.cycles' | translate }}
+                  } @else {
+                    {{ 'protocols.untilProgression' | translate }}
+                  }
+                </div>
               </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="5" class="protocols__empty">{{ 'protocols.noVersions' | translate }}</td>
-                </tr>
+              <ng-template glCell="days" let-version>
+                @for (day of version.days; track day.id) {
+                  <div class="protocols__meta">
+                    {{ 'protocols.day' | translate }} {{ day.dayNumber }}:
+                    @for (band of day.bands; track band.id) {
+                      {{ band.medicationName }}
+                      {{ band.plannedDose }}{{ band.doseUnitCode ? ' ' + band.doseUnitCode : '' }}{{ basisSuffix(band.basis) }}
+                      ({{ band.minimumDose ?? '—' }}–{{ band.maximumDose ?? '—' }})
+                    }
+                  </div>
+                }
               </ng-template>
-            </p-table>
+              <ng-template glCell="status" let-version>
+                <p-tag [severity]="statusTone(version.status)" [value]="'compounding.versionStatuses.' + version.status | translate" />
+                @if (version.publishedByName) {
+                  <div class="protocols__meta">{{ version.publishedByName }}</div>
+                }
+              </ng-template>
+            </gl-data-table>
           </section>
         } @empty {
           <p class="protocols__empty">{{ 'protocols.none' | translate }}</p>
@@ -411,6 +398,41 @@ export class OncologyProtocolsPage {
   protected readonly dayRows = computed(() =>
     this.days().flatMap((day) => day.bands.map((band) => ({ dayNumber: day.dayNumber, band }))),
   );
+
+  protected readonly versionColumns = computed<DataTableColumn<OncologyProtocolVersion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'version', header: this.translate.instant('protocols.version'), alwaysVisible: true },
+      { key: 'cycle', header: this.translate.instant('protocols.cycle') },
+      { key: 'days', header: this.translate.instant('protocols.days') },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  /** Each card's actions close over that card's own protocol, since a version by itself does not carry it. */
+  protected versionActionsFor(protocol: OncologyProtocol): DataTableRowAction<OncologyProtocolVersion>[] {
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('common.edit'),
+        visible: (version) => version.status === 'Draft' && this.canAuthor(),
+        onClick: (version) => this.openVersion(protocol, version),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('protocols.publish'),
+        visible: (version) => version.status === 'Draft' && this.canPublish(),
+        onClick: (version) => this.publish(version),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('protocols.retire'),
+        severity: 'danger',
+        visible: (version) => version.status === 'Published' && this.canPublish(),
+        onClick: (version) => this.retire(version),
+      },
+    ];
+  }
 
   constructor() {
     this.load();
