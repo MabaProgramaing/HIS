@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
   SkeletonComponent, statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PIP_OBJECTIVE_STATUSES, PIP_OUTCOMES, PipObjective, PerformanceImprovementPlan } from './performance-improvement-plans.models';
@@ -16,7 +18,7 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
   selector: 'his-hr-performance-improvement-plan-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, ReactiveFormsModule, FormsModule,
+    AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, DynamicFormComponent, FormsModule,
     DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
   ],
   template: `
@@ -80,13 +82,10 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
           @if (isOpen(p)) {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'performanceImprovementPlans.detail.addObjective' | translate }}</div>
-              <form [formGroup]="objectiveForm" (ngSubmit)="addObjective(p)" class="master-data-page__form">
-                <div class="contract-form__row">
-                  <gl-input [label]="'performanceImprovementPlans.detail.description' | translate" formControlName="description" [required]="true" />
-                  <gl-input type="date" [label]="'performanceImprovementPlans.detail.targetDate' | translate" formControlName="targetDate" [required]="true" placeholder="YYYY-MM-DD" />
-                </div>
+              <form (ngSubmit)="addObjective(p)" class="master-data-page__form">
+                <pf-dynamic-form [definition]="objectiveDefinition()" [form]="objectiveForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="addingObjective()" [disabled]="objectiveForm.invalid" (pressed)="addObjective(p)">{{ 'performanceImprovementPlans.detail.addObjective' | translate }}</gl-button>
+                  <gl-button [loading]="addingObjective()" [disabled]="!objectiveFormState.valid()" (pressed)="addObjective(p)">{{ 'performanceImprovementPlans.detail.addObjective' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -129,7 +128,6 @@ export class PerformanceImprovementPlanDetailPage {
   private readonly planService = inject(PerformanceImprovementPlanService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly plan = signal<PerformanceImprovementPlan | null>(null);
@@ -153,14 +151,29 @@ export class PerformanceImprovementPlanDetailPage {
   protected newEndDateInput = '';
   protected closureNotesInput = '';
 
-  protected readonly objectiveForm = this.formBuilder.nonNullable.group({
-    description: ['', Validators.required],
-    targetDate: ['', Validators.required],
+  private static readonly OBJECTIVE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'description', fieldType: 'text', required: true },
+    { key: 'targetDate', fieldType: 'date', required: true },
+  ];
+
+  protected readonly objectiveForm = buildFormGroup({ id: 'pip-objective', fields: PerformanceImprovementPlanDetailPage.OBJECTIVE_FIELDS });
+  protected readonly objectiveFormState = trackFormInstanceState(this.objectiveForm);
+
+  protected readonly objectiveDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'pip-objective',
+      fields: [
+        { ...PerformanceImprovementPlanDetailPage.OBJECTIVE_FIELDS[0], label: this.translate.instant('performanceImprovementPlans.detail.description') },
+        { ...PerformanceImprovementPlanDetailPage.OBJECTIVE_FIELDS[1], label: this.translate.instant('performanceImprovementPlans.detail.targetDate') },
+      ],
+    };
   });
 
   private planId!: string;
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
 
