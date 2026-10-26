@@ -1,0 +1,388 @@
+@let a = assessment();
+
+<div class="pa">
+  <!-- 1. Subjective Examination -->
+  <details class="pa__section" open>
+    <summary><h3>1. {{ 'emr.pa.subjective' | translate }}</h3></summary>
+    <div class="pa__body">
+      <ng-content select="[paChiefComplaint]" />
+
+      <h4>1.1 {{ 'emr.pa.presentHistory' | translate }}</h4>
+      <div class="pa__grid">
+        <his-emr-pa-duration label="emr.pa.dateOfOnset" [(value)]="a.subjective.presentHistory.dateOfOnset" />
+        <his-emr-pa-choice label="emr.pa.modeOfOnsetLabel" [options]="modesOfOnset" [(value)]="a.subjective.presentHistory.modeOfOnset" />
+        <his-emr-pa-choice label="emr.pa.conditionLabel" [options]="conditions" [(value)]="a.subjective.presentHistory.condition" />
+        <his-emr-pa-text label="emr.pa.mechanismOfInjury" [wide]="true" [(value)]="a.subjective.presentHistory.mechanismOfInjury" />
+      </div>
+
+      <h4>1.2 {{ 'emr.pa.painAssessment' | translate }}</h4>
+      <label class="pa__check">
+        <input type="checkbox" [(ngModel)]="a.subjective.pain.notApplicable" />
+        {{ 'emr.pa.notApplicable' | translate }}
+      </label>
+
+      @if (!a.subjective.pain.notApplicable) {
+        <div class="pa__socrate">
+          <h5>{{ 'emr.pa.socrate' | translate }}</h5>
+
+          <h6>{{ 'emr.pa.site' | translate }}</h6>
+          <his-emr-pain-site-diagram [(sites)]="a.subjective.pain.sites" [create]="createSite" />
+
+          @for (site of a.subjective.pain.sites; track $index; let i = $index) {
+            <fieldset class="pa__pain">
+              <legend>{{ 'emr.pa.painN' | translate: { n: i + 1 } }} · {{ 'emr.pa.view.' + site.view | translate }}</legend>
+
+              <div class="pa__grid">
+                <his-emr-pa-duration label="emr.pa.onset" [(value)]="site.onset" />
+                <his-emr-pa-checks label="emr.pa.characterLabel" [options]="characters" [(value)]="site.character" />
+              </div>
+
+              <div class="pa__time">
+                <span class="pa__label">{{ 'emr.pa.timeLabel' | translate }}</span>
+                @for (time of painTimes; track time.key) {
+                  <div class="pa__time-row">
+                    <label [for]="'pa-time-' + i + '-' + time.key">{{ time.labelKey | translate }}</label>
+                    <select
+                      class="pa__select"
+                      [id]="'pa-time-' + i + '-' + time.key"
+                      [value]="site[time.key] ?? ''"
+                      (change)="setTime(site, time.key, $any($event.target).value)"
+                    >
+                      <option value="">{{ 'emr.pa.nprs' | translate }}</option>
+                      @for (n of timeNprs; track n) {
+                        <option [value]="n">{{ n }}</option>
+                      }
+                    </select>
+                    @if (vasLevel(site[time.key]); as level) {
+                      <span class="pa__level">{{ 'emr.pa.vas.' + level | translate }}</span>
+                    }
+                  </div>
+                }
+              </div>
+
+              <his-emr-pa-text label="emr.pa.exacerbatingRelieving" [wide]="true" [(value)]="site.exacerbatingRelievingFactor" />
+
+              <div class="pa__severity">
+                <span class="pa__label">{{ 'emr.pa.severity' | translate }}</span>
+                <img class="pa__vas" [src]="vasScale" [alt]="'emr.pa.vasScale' | translate" />
+                <div class="pa__time-row">
+                  <label [for]="'pa-severity-' + i">{{ 'emr.pa.nprs' | translate }}</label>
+                  <select
+                    class="pa__select"
+                    [id]="'pa-severity-' + i"
+                    [value]="site.severityNprs ?? ''"
+                    (change)="site.severityNprs = toNumber($any($event.target).value)"
+                  >
+                    <option value="">{{ 'emr.pa.nprs' | translate }}</option>
+                    @for (n of severityNprs; track n) {
+                      <option [value]="n">{{ n }}</option>
+                    }
+                  </select>
+                  @if (vasLevel(site.severityNprs); as level) {
+                    <span class="pa__level">{{ 'emr.pa.vas.' + level | translate }}</span>
+                  }
+                </div>
+              </div>
+            </fieldset>
+          }
+
+          <div class="pa__grid">
+            <his-emr-pa-choice label="emr.pa.radiation" [options]="yesNo" [(value)]="a.subjective.pain.radiation" />
+            <his-emr-pa-text label="emr.pa.associatedSymptoms" [wide]="true" [(value)]="a.subjective.pain.associatedSymptoms" />
+          </div>
+        </div>
+      }
+    </div>
+  </details>
+
+  <!-- 2. Past History -->
+  <details class="pa__section" open>
+    <summary><h3>2. {{ 'emr.pa.pastHistory' | translate }}</h3></summary>
+    <div class="pa__body pa__grid">
+      <his-emr-pa-choice label="emr.pa.tuberculosis" [options]="yesNo" [(value)]="a.pastHistory.tuberculosis" />
+      <his-emr-pa-choice label="emr.pa.bronchialAsthma" [options]="yesNo" [(value)]="a.pastHistory.bronchialAsthma" />
+      <his-emr-pa-choice label="emr.pa.bloodPressureLabel" [options]="bloodPressure" [(value)]="a.pastHistory.bloodPressure" />
+      <his-emr-pa-choice label="emr.pa.diabetesLabel" [options]="diabetes" [(value)]="a.pastHistory.diabetes" />
+      <his-emr-pa-yes-no-explain label="emr.pa.cardiacProblems" [(value)]="a.pastHistory.cardiacProblems" />
+      <his-emr-pa-yes-no-explain label="emr.pa.previousInjuries" [(value)]="a.pastHistory.previousInjuriesFractures" />
+      <his-emr-pa-yes-no-explain label="emr.pa.surgeries" [(value)]="a.pastHistory.surgeries" />
+    </div>
+  </details>
+
+  <!-- 3. Family History -->
+  <details class="pa__section" open>
+    <summary><h3>3. {{ 'emr.pa.familyHistory' | translate }}</h3></summary>
+    <div class="pa__body pa__grid">
+      <his-emr-pa-yes-no-explain label="emr.pa.hereditary" [(value)]="a.familyHistory.hereditary" />
+      <his-emr-pa-choice label="emr.pa.consanguinity" [options]="yesNo" [(value)]="a.familyHistory.consanguinity" />
+    </div>
+  </details>
+
+  <!-- 4. Personal History -->
+  <details class="pa__section" open>
+    <summary><h3>4. {{ 'emr.pa.personalHistory' | translate }}</h3></summary>
+    <div class="pa__body">
+      <h4>{{ 'emr.pa.cigarettes' | translate }}</h4>
+      <div class="pa__grid">
+        <his-emr-pa-number label="emr.pa.numberPerDay" [(value)]="a.personalHistory.cigarettesPerDay" />
+        <his-emr-pa-month-year label="emr.pa.since" [(value)]="a.personalHistory.cigarettesSince" />
+      </div>
+      <h4>{{ 'emr.pa.alcoholic' | translate }}</h4>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.amount" [rows]="1" [(value)]="a.personalHistory.alcoholAmount" />
+        <his-emr-pa-choice label="emr.pa.alcoholPatternLabel" [options]="alcoholPatterns" [(value)]="a.personalHistory.alcoholPattern" />
+        <his-emr-pa-month-year label="emr.pa.since" [(value)]="a.personalHistory.alcoholSince" />
+      </div>
+    </div>
+  </details>
+
+  <!-- 5. Medical History -->
+  <details class="pa__section" open>
+    <summary><h3>5. {{ 'emr.pa.medicalHistory' | translate }}</h3></summary>
+    <div class="pa__body pa__grid">
+      <his-emr-pa-text label="emr.pa.currentMedication" [(value)]="a.medicalHistory.currentMedication" />
+      <his-emr-pa-text label="emr.pa.longTermMedication" [(value)]="a.medicalHistory.longTermMedicationUse" />
+      <his-emr-pa-choice label="emr.pa.allergies" [options]="allergyAnswers" [(value)]="a.medicalHistory.allergies" />
+      @if (a.medicalHistory.allergies === 'Yes') {
+        <his-emr-pa-text label="emr.pa.allergyCause" [(value)]="a.medicalHistory.allergyCause" />
+      }
+    </div>
+  </details>
+
+  <!-- 6. Social History -->
+  <details class="pa__section" open>
+    <summary><h3>6. {{ 'emr.pa.socialHistory' | translate }}</h3></summary>
+    <div class="pa__body pa__grid">
+      <his-emr-pa-text label="emr.pa.occupation" [rows]="1" [(value)]="a.socialHistory.occupation" />
+      <his-emr-pa-text label="emr.pa.hobbies" [(value)]="a.socialHistory.hobbiesSportsRecreation" />
+      <div class="pa__group">
+        <span class="pa__label">{{ 'emr.pa.homeEnvironment' | translate }}</span>
+        <div class="pa__grid">
+          <his-emr-pa-number label="emr.pa.floorNumber" [(value)]="a.socialHistory.homeFloorNumber" />
+          <his-emr-pa-number label="emr.pa.numberOfStairs" [(value)]="a.socialHistory.homeStairs" />
+        </div>
+      </div>
+      <his-emr-pa-choice label="emr.pa.maritalStatus" [options]="maritalStatuses" [(value)]="a.socialHistory.maritalStatus" />
+      <his-emr-pa-number label="emr.pa.sons" [(value)]="a.socialHistory.sons" />
+      <his-emr-pa-number label="emr.pa.daughters" [(value)]="a.socialHistory.daughters" />
+      <his-emr-pa-choice label="emr.pa.familyLabel" [options]="familySupport" [(value)]="a.socialHistory.family" />
+      <his-emr-pa-choice label="emr.pa.socioeconomicStatus" [options]="socioeconomic" [(value)]="a.socialHistory.socioeconomicStatus" />
+    </div>
+  </details>
+
+  <!-- 7. Functional History -->
+  <details class="pa__section" open>
+    <summary><h3>7. {{ 'emr.pa.functionalHistory' | translate }}</h3></summary>
+    <div class="pa__body pa__grid">
+      <his-emr-pa-text label="emr.pa.functionalHistory" [rows]="3" [wide]="true" [(value)]="a.functionalHistory" />
+    </div>
+  </details>
+
+  <!-- 8. Objective Examination -->
+  <details class="pa__section" open>
+    <summary><h3>8. {{ 'emr.pa.objective' | translate }}</h3></summary>
+    <div class="pa__body">
+      @let o = a.objective;
+
+      <h4>8.1 {{ 'emr.pa.observation' | translate }}</h4>
+      <h5>{{ 'emr.pa.generalObservation' | translate }}</h5>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.anteriorView" [(value)]="o.observation.general.anteriorView" />
+        <his-emr-pa-text label="emr.pa.lateralView" [(value)]="o.observation.general.lateralView" />
+        <his-emr-pa-text label="emr.pa.posteriorView" [(value)]="o.observation.general.posteriorView" />
+        <his-emr-pa-checks label="emr.pa.postureLabel" [options]="posture" [(value)]="o.observation.general.posture" />
+        <his-emr-pa-checks label="emr.pa.symmetryLabel" [options]="symmetry" [(value)]="o.observation.general.symmetry" />
+        <div class="pa__group">
+          <span class="pa__label">{{ 'emr.pa.observationOfMovement' | translate }}</span>
+          <label class="pa__check">
+            <input type="checkbox" [ngModel]="o.observation.general.abnormalGait === true"
+              (ngModelChange)="o.observation.general.abnormalGait = $event ? true : null" />
+            {{ 'emr.pa.abnormalGait' | translate }}
+          </label>
+        </div>
+      </div>
+      <h5>{{ 'emr.pa.localObservation' | translate }}</h5>
+      <div class="pa__grid">
+        <his-emr-pa-checks label="emr.pa.skinSoftTissue" [options]="skin" [(value)]="o.observation.local.skinSoftTissue" />
+        <div class="pa__group pa__group--wide">
+          <span class="pa__label">{{ 'emr.pa.attitudeOfLimbs' | translate }}</span>
+          <div class="pa__grid">
+            <his-emr-pa-text label="emr.pa.supine" [(value)]="o.observation.local.attitudeSupine" />
+            <his-emr-pa-text label="emr.pa.sitting" [(value)]="o.observation.local.attitudeSitting" />
+            <his-emr-pa-text label="emr.pa.standing" [(value)]="o.observation.local.attitudeStanding" />
+          </div>
+        </div>
+        <his-emr-pa-text label="emr.pa.deformities" [wide]="true" [(value)]="o.observation.local.deformities" />
+      </div>
+
+      <h4>8.2 {{ 'emr.pa.palpation' | translate }}</h4>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.temperature" [(value)]="o.palpation.temperature" />
+        <his-emr-pa-text label="emr.pa.tenderness" [(value)]="o.palpation.tenderness" />
+        <his-emr-pa-text label="emr.pa.temperatureVariation" [(value)]="o.palpation.temperatureVariationOfSkin" />
+        <his-emr-pa-text label="emr.pa.spasm" [(value)]="o.palpation.spasm" />
+        <his-emr-pa-choice label="emr.pa.scarLabel" [options]="scar" [(value)]="o.palpation.scar" />
+        <his-emr-pa-choice label="emr.pa.swellingLabel" [options]="swelling" [(value)]="o.palpation.swelling" />
+        <his-emr-pa-text label="emr.pa.crepitus" [(value)]="o.palpation.crepitusAbnormalSounds" />
+        <his-emr-pa-text label="emr.pa.adhesion" [(value)]="o.palpation.adhesion" />
+      </div>
+
+      <h4>8.3 {{ 'emr.pa.vitalSigns' | translate }}</h4>
+      <div class="pa__grid">
+        <div class="pa__group">
+          <span class="pa__label">{{ 'emr.pa.bloodPressureVital' | translate }}</span>
+          <div class="pa__inline">
+            <his-emr-pa-number label="emr.pa.systolic" [max]="400" [(value)]="o.vitalSigns.systolicBp" />
+            <his-emr-pa-number label="emr.pa.diastolic" [max]="300" [(value)]="o.vitalSigns.diastolicBp" />
+          </div>
+        </div>
+        <his-emr-pa-number label="emr.pa.heartRate" [max]="400" [(value)]="o.vitalSigns.heartRate" />
+        <his-emr-pa-number label="emr.pa.respiratoryRate" [max]="200" [(value)]="o.vitalSigns.respiratoryRate" />
+        <his-emr-pa-number label="emr.pa.temperatureVital" [min]="20" [max]="50" [step]="0.1" [(value)]="o.vitalSigns.temperature" />
+        <his-emr-pa-number label="emr.pa.spo2" [max]="100" [(value)]="o.vitalSigns.spO2" />
+      </div>
+
+      <h4>8.4 {{ 'emr.pa.rom' | translate }}</h4>
+      <p class="pa__note">{{ 'emr.pa.usesGoniometer' | translate }}</p>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.active" [(value)]="o.rangeOfMotion.active" />
+        <his-emr-pa-text label="emr.pa.passive" [(value)]="o.rangeOfMotion.passive" />
+      </div>
+
+      <h4>8.5 {{ 'emr.pa.endFeelLabel' | translate }}</h4>
+      <div class="pa__grid">
+        <his-emr-pa-choice label="emr.pa.endFeelLabel" [options]="endFeel" [(value)]="o.endFeel" />
+      </div>
+
+      <h4>8.6 {{ 'emr.pa.mmt' | translate }}</h4>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.mmt" hint="emr.pa.usesOxford" [wide]="true" [(value)]="o.manualMuscleTesting" />
+      </div>
+
+      <h4>8.7 {{ 'emr.pa.sensory' | translate }}</h4>
+      <h5>{{ 'emr.pa.superficialSensations' | translate }}</h5>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.sensPain" [(value)]="o.sensory.pain" />
+        <his-emr-pa-text label="emr.pa.sensTemperature" [(value)]="o.sensory.temperature" />
+        <his-emr-pa-text label="emr.pa.lightTouch" [(value)]="o.sensory.lightTouch" />
+        <his-emr-pa-text label="emr.pa.pressure" [(value)]="o.sensory.pressure" />
+      </div>
+      <h5>{{ 'emr.pa.deepSensations' | translate }}</h5>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.movementSense" [(value)]="o.sensory.movementSense" />
+        <his-emr-pa-text label="emr.pa.positionSense" [(value)]="o.sensory.positionSense" />
+      </div>
+      <h5>{{ 'emr.pa.combinedSensations' | translate }}</h5>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.stereognosis" [(value)]="o.sensory.stereognosis" />
+        <his-emr-pa-text label="emr.pa.tactileLocalization" [(value)]="o.sensory.tactileLocalization" />
+        <his-emr-pa-text label="emr.pa.twoPoint" [(value)]="o.sensory.twoPointDiscrimination" />
+      </div>
+
+      <h4>8.8 {{ 'emr.pa.reflexes' | translate }}</h4>
+      <h5>{{ 'emr.pa.deepTendonReflexes' | translate }}</h5>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.biceps" [(value)]="o.reflexes.biceps" />
+        <his-emr-pa-text label="emr.pa.triceps" [(value)]="o.reflexes.triceps" />
+        <his-emr-pa-text label="emr.pa.patellar" [(value)]="o.reflexes.patellar" />
+        <his-emr-pa-text label="emr.pa.achilles" [(value)]="o.reflexes.achilles" />
+      </div>
+      <h5>{{ 'emr.pa.superficialReflexes' | translate }}</h5>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.abdominal" [(value)]="o.reflexes.abdominal" />
+        <his-emr-pa-text label="emr.pa.plantar" [(value)]="o.reflexes.plantar" />
+        <his-emr-pa-text label="emr.pa.cremasteric" [(value)]="o.reflexes.cremasteric" />
+      </div>
+      <h5>{{ 'emr.pa.pathologicalReflexes' | translate }}</h5>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.babinski" [(value)]="o.reflexes.babinski" />
+        <his-emr-pa-text label="emr.pa.hoffman" [(value)]="o.reflexes.hoffman" />
+        <his-emr-pa-text label="emr.pa.clonus" [(value)]="o.reflexes.clonus" />
+      </div>
+
+      <h4>8.9 {{ 'emr.pa.dermatomesMyotomes' | translate }}</h4>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.dermatomesMyotomes" [wide]="true" [(value)]="o.dermatomesMyotomes" />
+      </div>
+
+      <h4>8.10 {{ 'emr.pa.limbLength' | translate }}</h4>
+      <p class="pa__note">{{ 'emr.pa.usesTape' | translate }}</p>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.apparentLength" [(value)]="o.limbLength.apparent" />
+        <his-emr-pa-text label="emr.pa.trueLength" [(value)]="o.limbLength.true" />
+      </div>
+
+      <h4>8.11 {{ 'emr.pa.gait' | translate }}</h4>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.typeOfGait" [(value)]="o.gait.typeOfGait" />
+        <his-emr-pa-text label="emr.pa.strideLength" [(value)]="o.gait.strideLength" />
+        <his-emr-pa-text label="emr.pa.stepLength" [(value)]="o.gait.stepLength" />
+      </div>
+
+      <h4>8.12 {{ 'emr.pa.adl' | translate }}</h4>
+      <div class="pa__grid"><his-emr-pa-text label="emr.pa.adl" [wide]="true" [(value)]="o.adl" /></div>
+
+      <h4>8.13 {{ 'emr.pa.specialTests' | translate }}</h4>
+      <div class="pa__grid"><his-emr-pa-text label="emr.pa.specialTests" [wide]="true" [(value)]="o.specialTests" /></div>
+
+      <h4>8.14 {{ 'emr.pa.xrayMriEmg' | translate }}</h4>
+      <div class="pa__grid"><his-emr-pa-text label="emr.pa.xrayMriEmg" [wide]="true" [(value)]="o.xrayMriEmg" /></div>
+
+      <h4>8.15 {{ 'emr.pa.balance' | translate }}</h4>
+      <div class="pa__grid"><his-emr-pa-text label="emr.pa.balance" [wide]="true" [(value)]="o.balance" /></div>
+
+      <h4>8.16 {{ 'emr.pa.musclesTone' | translate }}</h4>
+      <div class="pa__grid">
+        <his-emr-pa-text label="emr.pa.musclesTone" hint="emr.pa.usesAshworth" [wide]="true" [(value)]="o.musclesTone" />
+      </div>
+
+      <h4>8.17 {{ 'emr.pa.coordination' | translate }}</h4>
+      <div class="pa__grid"><his-emr-pa-text label="emr.pa.coordination" [wide]="true" [(value)]="o.coordination" /></div>
+    </div>
+  </details>
+
+  <!-- 9. Summary and Main Problem -->
+  <details class="pa__section" open>
+    <summary><h3>9. {{ 'emr.pa.summaryMainProblem' | translate }}</h3></summary>
+    <div class="pa__body pa__grid">
+      <his-emr-pa-text label="emr.pa.summaryMainProblem" [rows]="3" [wide]="true" [(value)]="a.summaryMainProblem" />
+    </div>
+  </details>
+
+  <!-- 10. Condition analysis according to the ICF -->
+  <details class="pa__section" open>
+    <summary><h3>10. {{ 'emr.pa.icf' | translate }}</h3></summary>
+    <div class="pa__body pa__grid">
+      <his-emr-pa-text label="emr.pa.icfBody" [(value)]="a.icf.bodyStructureFunction" />
+      <his-emr-pa-text label="emr.pa.icfActivity" [(value)]="a.icf.activityLimitations" />
+      <his-emr-pa-text label="emr.pa.icfParticipation" [(value)]="a.icf.participationRestrictions" />
+      <his-emr-pa-text label="emr.pa.icfEnvironmental" [(value)]="a.icf.environmentalFactors" />
+      <his-emr-pa-text label="emr.pa.icfPersonal" [(value)]="a.icf.personalFactors" />
+    </div>
+  </details>
+
+  <!-- 11. Goals -->
+  <details class="pa__section" open>
+    <summary><h3>11. {{ 'emr.pa.goals' | translate }}</h3></summary>
+    <div class="pa__body pa__grid">
+      <his-emr-pa-text label="emr.pa.shortTerm" [(value)]="a.goals.shortTerm" />
+      <his-emr-pa-text label="emr.pa.longTerm" [(value)]="a.goals.longTerm" />
+    </div>
+  </details>
+
+  <!-- 12. Treatment Plan -->
+  <details class="pa__section" open>
+    <summary><h3>12. {{ 'emr.pa.treatmentPlan' | translate }}</h3></summary>
+    <div class="pa__body pa__grid">
+      <his-emr-pa-text label="emr.pa.treatmentPlan" [rows]="3" [wide]="true" [(value)]="a.treatmentPlan" />
+    </div>
+  </details>
+
+  <!-- 13. Home Programme -->
+  <details class="pa__section" open>
+    <summary><h3>13. {{ 'emr.pa.homeProgramme' | translate }}</h3></summary>
+    <div class="pa__body pa__grid">
+      <his-emr-pa-text label="emr.pa.homeProgramme" [rows]="3" [wide]="true" [(value)]="a.homeProgramme" />
+    </div>
+  </details>
+</div>
