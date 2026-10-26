@@ -1,10 +1,12 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, ToastService,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
@@ -30,8 +32,8 @@ import { SalespersonService } from './salesperson.service';
     AppShellLayoutComponent,
     DecimalPipe,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -50,28 +52,11 @@ import { SalespersonService } from './salesperson.service';
 
       <div class="sp-page">
         <p-dialog [header]="'salespeople.newSalesperson' | translate" [modal]="true" [(visible)]="createSalespersonDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-          <form [formGroup]="createForm" (ngSubmit)="createSalesperson()" class="sp-page__form">
-            <div class="sp-page__row">
-              <label class="sp-page__field">
-                {{ 'common.code' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" placeholder="SP1" />
-              </label>
-              <label class="sp-page__field">
-                {{ 'common.name' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" />
-              </label>
-              <label class="sp-page__field">
-                {{ 'salespeople.email' | translate }}
-                <input pInputText formControlName="email" />
-              </label>
-              <label class="sp-page__field">
-                {{ 'salespeople.commissionPercent' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
-                <input pInputText type="number" min="0" max="100" step="0.5" formControlName="commissionPercentage" />
-              </label>
-            </div>
+          <form class="sp-page__form" (ngSubmit)="createSalesperson()">
+            <pf-dynamic-form [definition]="createDefinition()" [form]="createForm" />
             <div class="sp-page__form-actions">
               <span></span>
-              <p-button type="submit" [loading]="creating()" [disabled]="createForm.invalid" [label]="'salespeople.createSalesperson' | translate" />
+              <p-button type="submit" [loading]="creating()" [disabled]="!createFormState.valid()" [label]="'salespeople.createSalesperson' | translate" />
             </div>
           </form>
         </p-dialog>
@@ -143,20 +128,11 @@ import { SalespersonService } from './salesperson.service';
           </div>
           <p-dialog [header]="'salespeople.addCommissionRuleFor' | translate: { code: selectedSalesperson()!.code }" [modal]="true" [(visible)]="createCommissionRuleDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
             <p class="sp-page__subtitle">{{ 'salespeople.commissionRuleHint' | translate }}</p>
-            <form [formGroup]="commissionRuleForm" (ngSubmit)="createCommissionRule()" class="sp-page__form">
-              <div class="sp-page__row">
-                <label class="sp-page__field">
-                  {{ 'salespeople.minimumRevenue' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0" step="0.01" formControlName="minimumRevenue" />
-                </label>
-                <label class="sp-page__field">
-                  {{ 'salespeople.commissionPercent' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0" max="100" step="0.5" formControlName="commissionPercentage" />
-                </label>
-              </div>
+            <form class="sp-page__form" (ngSubmit)="createCommissionRule()">
+              <pf-dynamic-form [definition]="commissionRuleDefinition()" [form]="commissionRuleForm" />
               <div class="sp-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="creatingCommissionRule()" [disabled]="commissionRuleForm.invalid" [label]="'salespeople.addRule' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="creatingCommissionRule()" [disabled]="!commissionRuleFormState.valid()" [label]="'salespeople.addRule' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -173,20 +149,11 @@ import { SalespersonService } from './salesperson.service';
             <p-button [label]="'salespeople.setSalesTargetFor' | translate: { code: selectedSalesperson()!.code }" icon="pi pi-plus" (onClick)="createTargetDialogOpen.set(true)" />
           </div>
           <p-dialog [header]="'salespeople.setSalesTargetFor' | translate: { code: selectedSalesperson()!.code }" [modal]="true" [(visible)]="createTargetDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="targetForm" (ngSubmit)="createTarget()" class="sp-page__form">
-              <div class="sp-page__row">
-                <label class="sp-page__field">
-                  {{ 'salespeople.fiscalPeriod' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
-                  <p-select [options]="fiscalPeriods()" optionLabel="name" optionValue="id" [placeholder]="'salespeople.selectPeriod' | translate" formControlName="fiscalPeriodId" />
-                </label>
-                <label class="sp-page__field">
-                  {{ 'salespeople.targetAmount' | translate }} <span class="sp-page__required" aria-hidden="true">*</span>
-                  <input pInputText type="number" min="0.01" step="0.01" formControlName="targetAmount" />
-                </label>
-              </div>
+            <form class="sp-page__form" (ngSubmit)="createTarget()">
+              <pf-dynamic-form [definition]="targetDefinition()" [form]="targetForm" />
               <div class="sp-page__form-actions">
                 <span></span>
-                <p-button type="submit" [loading]="creatingTarget()" [disabled]="targetForm.invalid" [label]="'salespeople.setTarget' | translate" severity="secondary" />
+                <p-button type="submit" [loading]="creatingTarget()" [disabled]="!targetFormState.valid()" [label]="'salespeople.setTarget' | translate" severity="secondary" />
               </div>
             </form>
           </p-dialog>
@@ -237,7 +204,6 @@ export class SalespersonListPage {
   private readonly salesTerritoryService = inject(SalesTerritoryService);
   private readonly salesTeamService = inject(SalesTeamService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly decimalPipe = inject(DecimalPipe);
 
@@ -303,24 +269,70 @@ export class SalespersonListPage {
     ];
   });
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    email: [''],
-    commissionPercentage: [null as number | null, [Validators.required, Validators.min(0), Validators.max(100)]],
+  protected readonly fiscalPeriodOptions = computed<readonly FieldOption[]>(() => this.fiscalPeriods().map((p) => ({ id: p.id, label: p.name })));
+
+  private static readonly CREATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'email', fieldType: 'text' },
+    { key: 'commissionPercentage', fieldType: 'number', required: true, validators: [Validators.min(0), Validators.max(100)] },
+  ];
+
+  private static readonly TARGET_FIELDS: readonly FieldDefinition[] = [
+    { key: 'fiscalPeriodId', fieldType: 'select', required: true },
+    { key: 'targetAmount', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+  ];
+
+  private static readonly COMMISSION_RULE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'minimumRevenue', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'commissionPercentage', fieldType: 'number', required: true, validators: [Validators.min(0), Validators.max(100)] },
+  ];
+
+  protected readonly createForm = buildFormGroup({ id: 'salesperson-create', fields: SalespersonListPage.CREATE_FIELDS });
+  protected readonly targetForm = buildFormGroup({ id: 'salesperson-target', fields: SalespersonListPage.TARGET_FIELDS });
+  protected readonly commissionRuleForm = buildFormGroup({ id: 'salesperson-commission-rule', fields: SalespersonListPage.COMMISSION_RULE_FIELDS });
+
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+  protected readonly targetFormState = trackFormInstanceState(this.targetForm);
+  protected readonly commissionRuleFormState = trackFormInstanceState(this.commissionRuleForm);
+
+  protected readonly createDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'salesperson-create',
+      fields: [
+        { ...SalespersonListPage.CREATE_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'SP1' } },
+        { ...SalespersonListPage.CREATE_FIELDS[1], label: this.translate.instant('common.name') },
+        { ...SalespersonListPage.CREATE_FIELDS[2], label: this.translate.instant('salespeople.email') },
+        { ...SalespersonListPage.CREATE_FIELDS[3], label: this.translate.instant('salespeople.commissionPercent') },
+      ],
+    };
   });
 
-  protected readonly targetForm = this.formBuilder.nonNullable.group({
-    fiscalPeriodId: [null as string | null, Validators.required],
-    targetAmount: [null as number | null, [Validators.required, Validators.min(0.01)]],
+  protected readonly targetDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'salesperson-target',
+      fields: [
+        { ...SalespersonListPage.TARGET_FIELDS[0], label: this.translate.instant('salespeople.fiscalPeriod'), props: { options: this.fiscalPeriodOptions(), placeholder: this.translate.instant('salespeople.selectPeriod') } },
+        { ...SalespersonListPage.TARGET_FIELDS[1], label: this.translate.instant('salespeople.targetAmount') },
+      ],
+    };
   });
 
-  protected readonly commissionRuleForm = this.formBuilder.nonNullable.group({
-    minimumRevenue: [null as number | null, [Validators.required, Validators.min(0)]],
-    commissionPercentage: [null as number | null, [Validators.required, Validators.min(0), Validators.max(100)]],
+  protected readonly commissionRuleDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'salesperson-commission-rule',
+      fields: [
+        { ...SalespersonListPage.COMMISSION_RULE_FIELDS[0], label: this.translate.instant('salespeople.minimumRevenue') },
+        { ...SalespersonListPage.COMMISSION_RULE_FIELDS[1], label: this.translate.instant('salespeople.commissionPercent') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadSalespeople();
     this.salesTerritoryService.list().subscribe((territories) => this.territories.set(territories));
     this.salesTeamService.list().subscribe((teams) => this.teams.set(teams));

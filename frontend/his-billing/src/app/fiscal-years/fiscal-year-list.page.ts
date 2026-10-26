@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
   AppShellLayoutComponent, ConfirmDialogService, DataTableCellDirective, DataTableComponent, ToastService, localDateKey,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DialogModule } from 'primeng/dialog';
@@ -17,8 +19,6 @@ import { BillingNavComponent } from '../shared/billing-nav.component';
 import { FiscalPeriod, FiscalYear } from './fiscal-year.models';
 import { FiscalYearService } from './fiscal-year.service';
 
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
 function today(): string {
   return localDateKey();
 }
@@ -29,8 +29,8 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     DialogModule,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     BillingNavComponent,
     ButtonModule,
     CardModule,
@@ -50,25 +50,10 @@ function today(): string {
       <div class="fiscal-page">
         <div class="fiscal-page__grid">
           <p-dialog [header]="'fiscalYears.newFiscalYear' | translate" [modal]="true" [(visible)]="saveYearDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
-            <form [formGroup]="yearForm" (ngSubmit)="saveYear()" class="fiscal-page__form">
-              <label class="fiscal-page__field">
-                {{ 'common.code' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="code" placeholder="FY2026" />
-              </label>
-              <label class="fiscal-page__field">
-                {{ 'common.name' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="name" [placeholder]="'fiscalYears.yearNamePlaceholder' | translate" />
-              </label>
-              <label class="fiscal-page__field">
-                {{ 'fiscalYears.startDate' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="startDate" placeholder="YYYY-MM-DD" />
-              </label>
-              <label class="fiscal-page__field">
-                {{ 'fiscalYears.endDate' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
-                <input pInputText formControlName="endDate" placeholder="YYYY-MM-DD" />
-              </label>
+            <form class="fiscal-page__form" (ngSubmit)="saveYear()">
+              <pf-dynamic-form [definition]="yearDefinition()" [form]="yearForm" />
               <div class="fiscal-page__form-actions">
-                <p-button type="submit" [loading]="creatingYear()" [disabled]="yearForm.invalid" [label]="'fiscalYears.addFiscalYear' | translate" />
+                <p-button type="submit" [loading]="creatingYear()" [disabled]="!yearFormState.valid()" [label]="'fiscalYears.addFiscalYear' | translate" />
               </div>
             </form>
           </p-dialog>
@@ -108,21 +93,10 @@ function today(): string {
             </div>
             <p-dialog [header]="'fiscalYears.newFiscalPeriod' | translate" [modal]="true" [(visible)]="savePeriodDialogOpen" [style]="{ width: 'min(40rem, 95vw)' }">
               <p class="fiscal-page__hint">{{ 'fiscalYears.periodsWithin' | translate: { name: year.name } }}</p>
-              <form [formGroup]="periodForm" (ngSubmit)="savePeriod(year.id)" class="fiscal-page__form">
-                <label class="fiscal-page__field">
-                  {{ 'common.name' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="name" [placeholder]="'fiscalYears.periodNamePlaceholder' | translate" />
-                </label>
-                <label class="fiscal-page__field">
-                  {{ 'fiscalYears.startDate' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="startDate" placeholder="YYYY-MM-DD" />
-                </label>
-                <label class="fiscal-page__field">
-                  {{ 'fiscalYears.endDate' | translate }} <span class="fiscal-page__required" aria-hidden="true">*</span>
-                  <input pInputText formControlName="endDate" placeholder="YYYY-MM-DD" />
-                </label>
+              <form class="fiscal-page__form" (ngSubmit)="savePeriod(year.id)">
+                <pf-dynamic-form [definition]="periodDefinition()" [form]="periodForm" />
                 <div class="fiscal-page__form-actions">
-                  <p-button type="submit" [loading]="creatingPeriod()" [disabled]="periodForm.invalid" [label]="'fiscalYears.addPeriod' | translate" />
+                  <p-button type="submit" [loading]="creatingPeriod()" [disabled]="!periodFormState.valid()" [label]="'fiscalYears.addPeriod' | translate" />
                 </div>
               </form>
             </p-dialog>
@@ -179,7 +153,6 @@ export class FiscalYearListPage {
   private readonly accountService = inject(AccountService);
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly saveYearDialogOpen = signal(false);
@@ -193,20 +166,52 @@ export class FiscalYearListPage {
   protected readonly postingAccounts = computed(() => this.accounts().filter((a) => a.isPostingAccount));
   protected readonly retainedEarningsAccountId = signal<string | null>(null);
 
-  protected readonly yearForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    startDate: ['', [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
-    endDate: ['', [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
+  private static readonly YEAR_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'endDate', fieldType: 'date', required: true },
+  ];
+
+  private static readonly PERIOD_FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'endDate', fieldType: 'date', required: true },
+  ];
+
+  protected readonly yearForm = buildFormGroup({ id: 'fiscal-year', fields: FiscalYearListPage.YEAR_FIELDS });
+  protected readonly periodForm = buildFormGroup({ id: 'fiscal-period', fields: FiscalYearListPage.PERIOD_FIELDS });
+
+  protected readonly yearFormState = trackFormInstanceState(this.yearForm);
+  protected readonly periodFormState = trackFormInstanceState(this.periodForm);
+
+  protected readonly yearDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'fiscal-year',
+      fields: [
+        { ...FiscalYearListPage.YEAR_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'FY2026' } },
+        { ...FiscalYearListPage.YEAR_FIELDS[1], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('fiscalYears.yearNamePlaceholder') } },
+        { ...FiscalYearListPage.YEAR_FIELDS[2], label: this.translate.instant('fiscalYears.startDate') },
+        { ...FiscalYearListPage.YEAR_FIELDS[3], label: this.translate.instant('fiscalYears.endDate') },
+      ],
+    };
   });
 
-  protected readonly periodForm = this.formBuilder.nonNullable.group({
-    name: ['', Validators.required],
-    startDate: ['', [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
-    endDate: ['', [Validators.required, Validators.pattern(ISO_DATE_PATTERN)]],
+  protected readonly periodDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'fiscal-period',
+      fields: [
+        { ...FiscalYearListPage.PERIOD_FIELDS[0], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('fiscalYears.periodNamePlaceholder') } },
+        { ...FiscalYearListPage.PERIOD_FIELDS[1], label: this.translate.instant('fiscalYears.startDate') },
+        { ...FiscalYearListPage.PERIOD_FIELDS[2], label: this.translate.instant('fiscalYears.endDate') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadYears();
     this.accountService.list(false).subscribe((accounts) => this.accounts.set(accounts));
   }
