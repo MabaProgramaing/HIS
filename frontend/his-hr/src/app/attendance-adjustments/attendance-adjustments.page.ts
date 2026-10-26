@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent,
   statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -17,7 +17,7 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
   selector: 'his-hr-attendance-adjustments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    AppShellLayoutComponent, ButtonComponent, DynamicFormComponent,
     DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
   ],
   template: `
@@ -31,47 +31,10 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'attendanceAdjustments.form.title' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="adjustment-employee">
-                {{ 'attendanceAdjustments.form.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="adjustment-employee"
-                  formControlName="employeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'attendanceAdjustments.form.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'attendanceAdjustments.form.attendanceDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="attendanceDate" [required]="true" />
-              <label class="master-data-page__field" for="adjustment-type">
-                {{ 'attendanceAdjustments.form.adjustmentType' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="adjustment-type"
-                  formControlName="adjustmentType"
-                  [options]="adjustmentTypes()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-              <gl-input
-                [label]="'attendanceAdjustments.form.requestedCheckIn' | translate"
-                type="text"
-                [placeholder]="'attendanceAdjustments.form.requestedCheckInPlaceholder' | translate"
-                formControlName="requestedCheckInAt"
-              />
-              <gl-input
-                [label]="'attendanceAdjustments.form.requestedCheckOut' | translate"
-                type="text"
-                [placeholder]="'attendanceAdjustments.form.requestedCheckOutPlaceholder' | translate"
-                formControlName="requestedCheckOutAt"
-              />
-              <gl-input [label]="'attendanceAdjustments.form.reason' | translate" formControlName="reason" [required]="true" />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'attendanceAdjustments.form.createRequest' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'attendanceAdjustments.form.createRequest' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -103,7 +66,6 @@ export class AttendanceAdjustmentsPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   private readonly statusTranslationKeys: Record<string, string> = { Pending: 'pending', Applied: 'applied', Rejected: 'rejected' };
@@ -113,8 +75,10 @@ export class AttendanceAdjustmentsPage {
     this.translate.currentLang();
     return ADJUSTMENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`attendanceAdjustments.types.${t.translationKey}`) }));
   });
+  protected readonly adjustmentTypeFieldOptions = computed<readonly FieldOption[]>(() => this.adjustmentTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly requests = signal<AttendanceAdjustmentRequest[]>([]);
   protected readonly creating = signal(false);
 
@@ -129,16 +93,35 @@ export class AttendanceAdjustmentsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    attendanceDate: ['', Validators.required],
-    adjustmentType: [1, Validators.required],
-    requestedCheckInAt: [null as string | null],
-    requestedCheckOutAt: [null as string | null],
-    reason: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'attendanceDate', fieldType: 'date', required: true },
+    { key: 'adjustmentType', fieldType: 'select', required: true },
+    { key: 'requestedCheckInAt', fieldType: 'text' },
+    { key: 'requestedCheckOutAt', fieldType: 'text' },
+    { key: 'reason', fieldType: 'text', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'attendance-adjustment', fields: AttendanceAdjustmentsPage.FIELDS }, { adjustmentType: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'attendance-adjustment',
+      fields: [
+        { ...AttendanceAdjustmentsPage.FIELDS[0], label: this.translate.instant('attendanceAdjustments.form.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('attendanceAdjustments.form.selectEmployee') } },
+        { ...AttendanceAdjustmentsPage.FIELDS[1], label: this.translate.instant('attendanceAdjustments.form.attendanceDate') },
+        { ...AttendanceAdjustmentsPage.FIELDS[2], label: this.translate.instant('attendanceAdjustments.form.adjustmentType'), props: { options: this.adjustmentTypeFieldOptions() } },
+        { ...AttendanceAdjustmentsPage.FIELDS[3], label: this.translate.instant('attendanceAdjustments.form.requestedCheckIn'), props: { placeholder: this.translate.instant('attendanceAdjustments.form.requestedCheckInPlaceholder') } },
+        { ...AttendanceAdjustmentsPage.FIELDS[4], label: this.translate.instant('attendanceAdjustments.form.requestedCheckOut'), props: { placeholder: this.translate.instant('attendanceAdjustments.form.requestedCheckOutPlaceholder') } },
+        { ...AttendanceAdjustmentsPage.FIELDS[5], label: this.translate.instant('attendanceAdjustments.form.reason') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadRequests();
 
@@ -189,7 +172,7 @@ export class AttendanceAdjustmentsPage {
         {
           employeeId: value.employeeId,
           attendanceDate: value.attendanceDate,
-          adjustmentType: value.adjustmentType,
+          adjustmentType: Number(value.adjustmentType),
           requestedCheckInAt: value.requestedCheckInAt,
           requestedCheckOutAt: value.requestedCheckOutAt,
           reason: value.reason,
