@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -12,7 +13,7 @@ import { CallBackService } from './call-back.service';
 @Component({
   selector: 'his-hr-call-back-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -26,43 +27,10 @@ import { CallBackService } from './call-back.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'callBack.form.title' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="call-back-employee">
-                {{ 'callBack.form.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="call-back-employee"
-                  formControlName="employeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'callBack.form.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <label class="master-data-page__field" for="call-back-called-by">
-                {{ 'callBack.calledBy' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="call-back-called-by"
-                  formControlName="calledByEmployeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'callBack.form.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <gl-input
-                [label]="'callBack.form.callTime' | translate"
-                type="text"
-                [placeholder]="'callBack.dateTimePlaceholder' | translate"
-                formControlName="callTime"
-                [required]="true"
-              />
-              <gl-input [label]="'callBack.reason' | translate" formControlName="reason" [required]="true" />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'callBack.form.submit' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'callBack.form.submit' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -145,11 +113,11 @@ export class CallBackPage {
   private readonly callBackService = inject(CallBackService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly events = signal<CallBackEvent[]>([]);
   protected readonly creating = signal(false);
   protected readonly expandedId = signal<string | null>(null);
@@ -159,14 +127,31 @@ export class CallBackPage {
   protected workedHoursInput: number | null = null;
   protected compensationInput: number | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    calledByEmployeeId: [null as string | null, Validators.required],
-    callTime: ['', Validators.required],
-    reason: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'calledByEmployeeId', fieldType: 'select', required: true },
+    { key: 'callTime', fieldType: 'text', required: true },
+    { key: 'reason', fieldType: 'text', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'call-back', fields: CallBackPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'call-back',
+      fields: [
+        { ...CallBackPage.FIELDS[0], label: this.translate.instant('callBack.form.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('callBack.form.selectEmployee') } },
+        { ...CallBackPage.FIELDS[1], label: this.translate.instant('callBack.calledBy'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('callBack.form.selectEmployee') } },
+        { ...CallBackPage.FIELDS[2], label: this.translate.instant('callBack.form.callTime'), props: { placeholder: this.translate.instant('callBack.dateTimePlaceholder') } },
+        { ...CallBackPage.FIELDS[3], label: this.translate.instant('callBack.reason') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadEvents();
   }
