@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  FormDialogComponent, InputComponent, SelectComponent, ToastService, type DataTableColumn,
+  FormDialogComponent, SelectComponent, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
@@ -21,11 +23,10 @@ const PAGE_SIZE = 20;
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     SelectComponent,
     FormDialogComponent,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     DataTableCellDirective,
     DataTableComponent,
     DataTableFiltersDirective,
@@ -86,13 +87,13 @@ const PAGE_SIZE = 20;
         (visibleChange)="showDialog.set($event)"
         [header]="(isEditMode() ? 'costCenters.form.editTitle' : 'costCenters.form.newTitle') | translate"
         [saving]="saving()"
-        [saveDisabled]="form.invalid"
+        [saveDisabled]="!formState.valid()"
         [saveLabel]="'common.save' | translate"
         [cancelLabel]="'common.cancel' | translate"
         (save)="save()"
         (cancelled)="showDialog.set(false)"
       >
-        <form [formGroup]="form" class="cost-center-list__dialog-form">
+        <form class="cost-center-list__dialog-form">
           @if (isEditMode()) {
             <div class="cost-center-list__dialog-status">
               <p-tag [severity]="isActive() ? 'success' : 'secondary'" [value]="(isActive() ? 'common.active' : 'common.inactive') | translate" />
@@ -102,25 +103,7 @@ const PAGE_SIZE = 20;
             </div>
           }
 
-          @if (!isEditMode()) {
-            <div class="cost-center-list__dialog-row">
-              <gl-select
-                [label]="'common.facility' | translate"
-                formControlName="facilityId"
-                [required]="true"
-                [options]="facilities()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'costCenters.form.selectFacility' | translate"
-              />
-              <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. CC-ICU" />
-            </div>
-          }
-
-          <div class="cost-center-list__dialog-row">
-            <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="ICU Cost Center" />
-            <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="مركز تكلفة العناية المركزة" />
-          </div>
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
         </form>
       </gl-form-dialog>
     </gl-app-shell-layout>
@@ -131,7 +114,6 @@ export class CostCenterListPage {
   private readonly costCenterService = inject(CostCenterService);
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly costCenters = signal<CostCenter[]>([]);
@@ -170,14 +152,39 @@ export class CostCenterListPage {
   private editingId: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null, Validators.required],
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    arabicName: [''],
+  private static readonly FACILITY_FIELD: FieldDefinition = { key: 'facilityId', fieldType: 'select', required: true };
+  private static readonly CODE_FIELD: FieldDefinition = { key: 'code', fieldType: 'text', required: true };
+  private static readonly NAME_FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'arabicName', fieldType: 'text', props: { dir: 'rtl' } },
+  ];
+
+  protected readonly facilityOptionsField = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
+
+  protected readonly form = buildFormGroup({ id: 'cost-center', fields: [CostCenterListPage.FACILITY_FIELD, CostCenterListPage.CODE_FIELD, ...CostCenterListPage.NAME_FIELDS] });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [];
+
+    if (!this.isEditMode()) {
+      fields.push(
+        { ...CostCenterListPage.FACILITY_FIELD, label: this.translate.instant('common.facility'), props: { options: this.facilityOptionsField(), placeholder: this.translate.instant('costCenters.form.selectFacility') } },
+        { ...CostCenterListPage.CODE_FIELD, label: this.translate.instant('common.code'), props: { placeholder: 'e.g. CC-ICU' } },
+      );
+    }
+
+    fields.push(
+      { ...CostCenterListPage.NAME_FIELDS[0], label: this.translate.instant('common.nameEnglish'), props: { placeholder: 'ICU Cost Center' } },
+      { ...CostCenterListPage.NAME_FIELDS[1], label: this.translate.instant('common.nameArabic'), props: { dir: 'rtl', placeholder: 'مركز تكلفة العناية المركزة' } },
+    );
+
+    return { id: 'cost-center', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.load();
   }
@@ -206,8 +213,8 @@ export class CostCenterListPage {
     this.editingId = null;
     this.isEditMode.set(false);
     this.form.reset({ facilityId: null, code: '', name: '', arabicName: '' });
-    this.form.controls.facilityId.enable();
-    this.form.controls.code.enable();
+    this.form.controls['facilityId'].enable();
+    this.form.controls['code'].enable();
     this.showDialog.set(true);
   }
 
@@ -221,8 +228,8 @@ export class CostCenterListPage {
       name: costCenter.name,
       arabicName: costCenter.arabicName ?? '',
     });
-    this.form.controls.facilityId.disable();
-    this.form.controls.code.disable();
+    this.form.controls['facilityId'].disable();
+    this.form.controls['code'].disable();
     this.showDialog.set(true);
   }
 
