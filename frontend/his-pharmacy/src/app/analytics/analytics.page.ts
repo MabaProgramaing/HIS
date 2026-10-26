@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -9,7 +16,6 @@ import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyLocation } from '../locations/location.models';
 import { LocationService } from '../locations/location.service';
@@ -20,14 +26,19 @@ import {
   ConsumptionByDimension,
   ConsumptionDimension,
   ConsumptionDrill,
+  ConsumptionDrillRow,
   ConsumptionGroupRow,
   ConsumptionReport,
+  ConsumptionRow,
   Movers,
   OutpatientTurnaroundReport,
   RecallExposure,
+  RecallExposureRow,
   StockOutExposure,
+  StockOutRow,
   TurnaroundPercentileReport,
   TurnaroundReport,
+  TurnaroundStep,
   WorkloadRow,
   turnaroundStepKey,
 } from './analytics.models';
@@ -46,6 +57,8 @@ import { AnalyticsService } from './analytics.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     AppShellLayoutComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     FormsModule,
     PharmacyNavComponent,
     AutoCompleteModule,
@@ -55,7 +68,6 @@ import { AnalyticsService } from './analytics.service';
     MessageModule,
     DialogModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -150,42 +162,14 @@ import { AnalyticsService } from './analytics.service';
             />
           </label>
 
-          <p-table [value]="report.steps" dataKey="step" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'analytics.step' | translate }}</th>
-                <!-- The volume sits next to the percentiles, not in a tooltip: a p99 over four orders is
-                     a different claim from a p99 over four thousand. -->
-                <th class="analytics__num">{{ 'analytics.measured' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.mean' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.p50' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.p90' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.p99' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.withinTarget' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="report.steps" [columns]="turnaroundColumns()" [lazy]="false" [rowKey]="'step'">
+            <ng-template glCell="withinTarget" let-step>
+              {{ step.withinTargetCount }} / {{ step.count }}
+              <div class="analytics__hint">
+                &le; {{ step.targetMinutes }} {{ 'analytics.minutes' | translate }}
+              </div>
             </ng-template>
-            <ng-template #body let-step>
-              <tr>
-                <td>{{ stepLabel(step.step) | translate }}</td>
-                <td class="analytics__num">{{ step.count }}</td>
-                <td class="analytics__num">{{ minutes(step.meanMinutes) }}</td>
-                <td class="analytics__num">{{ minutes(step.p50Minutes) }}</td>
-                <td class="analytics__num">{{ minutes(step.p90Minutes) }}</td>
-                <td class="analytics__num">{{ minutes(step.p99Minutes) }}</td>
-                <td class="analytics__num">
-                  {{ step.withinTargetCount }} / {{ step.count }}
-                  <div class="analytics__hint">
-                    &le; {{ step.targetMinutes }} {{ 'analytics.minutes' | translate }}
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7" class="analytics__empty">{{ 'analytics.noTurnaround' | translate }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
 
           <p class="analytics__hint">
             {{ 'analytics.ordersReceived' | translate }}: {{ report.ordersReceived }} ·
@@ -213,40 +197,14 @@ import { AnalyticsService } from './analytics.service';
             </article>
           </div>
 
-          <p-table [value]="report.steps" dataKey="step" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'analytics.step' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.measured' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.mean' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.p50' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.p90' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.p99' | translate }}</th>
-                <th class="analytics__num">{{ 'analytics.withinTarget' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="report.steps" [columns]="turnaroundColumns()" [lazy]="false" [rowKey]="'step'">
+            <ng-template glCell="withinTarget" let-step>
+              {{ step.withinTargetCount }} / {{ step.count }}
+              <div class="analytics__hint">
+                &le; {{ step.targetMinutes }} {{ 'analytics.minutes' | translate }}
+              </div>
             </ng-template>
-            <ng-template #body let-step>
-              <tr>
-                <td>{{ stepLabel(step.step) | translate }}</td>
-                <td class="analytics__num">{{ step.count }}</td>
-                <td class="analytics__num">{{ minutes(step.meanMinutes) }}</td>
-                <td class="analytics__num">{{ minutes(step.p50Minutes) }}</td>
-                <td class="analytics__num">{{ minutes(step.p90Minutes) }}</td>
-                <td class="analytics__num">{{ minutes(step.p99Minutes) }}</td>
-                <td class="analytics__num">
-                  {{ step.withinTargetCount }} / {{ step.count }}
-                  <div class="analytics__hint">
-                    &le; {{ step.targetMinutes }} {{ 'analytics.minutes' | translate }}
-                  </div>
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7" class="analytics__empty">{{ 'analytics.noTurnaround' | translate }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
 
           <!-- The limitation, stated where the figure is read. A chart that silently means something
                narrower than its title is the same defect class as a comment nothing enforces. -->
@@ -266,42 +224,18 @@ import { AnalyticsService } from './analytics.service';
             {{ 'analytics.controlledOnly' | translate }}
           </label>
 
-          <p-table [value]="report.rows" dataKey="medicationConceptId" [rowHover]="true" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'products.medication' | translate }}</th>
-                <th>{{ 'analytics.dispensed' | translate }}</th>
-                <th>{{ 'analytics.returned' | translate }}</th>
-                <th>{{ 'analytics.wasted' | translate }}</th>
-                <th>{{ 'analytics.net' | translate }}</th>
-                <th>{{ 'analytics.patients' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="report.rows" [columns]="consumptionColumns()" [lazy]="false" [rowKey]="'medicationConceptId'">
+            <ng-template glCell="medication" let-row>
+              {{ row.medicationName }}
+              <div class="analytics__meta">{{ row.medicationCode }}</div>
+              @if (row.isControlled) {
+                <p-tag severity="danger" [value]="'analytics.controlled' | translate" />
+              }
+              @if (row.isHighAlert) {
+                <p-tag severity="warn" [value]="'analytics.highAlert' | translate" />
+              }
             </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>
-                  {{ row.medicationName }}
-                  <div class="analytics__meta">{{ row.medicationCode }}</div>
-                  @if (row.isControlled) {
-                    <p-tag severity="danger" [value]="'analytics.controlled' | translate" />
-                  }
-                  @if (row.isHighAlert) {
-                    <p-tag severity="warn" [value]="'analytics.highAlert' | translate" />
-                  }
-                </td>
-                <td>{{ row.quantityDispensed }}</td>
-                <td>{{ row.quantityReturned }}</td>
-                <td>{{ row.quantityWasted }}</td>
-                <td>{{ row.netQuantity }}</td>
-                <td>{{ row.patientCount }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6" class="analytics__empty">{{ 'analytics.noConsumption' | translate }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
         }
 
         <!-- The rest of §46.3 (HIS-121): the same numbers cut four ways, movers, and the drill. -->
@@ -321,47 +255,20 @@ import { AnalyticsService } from './analytics.service';
         </label>
 
         @if (grouped(); as report) {
-          <p-table [value]="report.rows" [rowHover]="true" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'analytics.group' | translate }}</th>
-                <th>{{ 'analytics.dispensed' | translate }}</th>
-                <th>{{ 'analytics.returned' | translate }}</th>
-                <th>{{ 'analytics.wasted' | translate }}</th>
-                <th>{{ 'analytics.net' | translate }}</th>
-                <th>{{ 'analytics.patients' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table
+            [items]="report.rows"
+            [columns]="groupedColumns()"
+            [lazy]="false"
+            [rowKey]="'groupId'"
+            [rowActions]="groupedActions()"
+          >
+            <ng-template glCell="group" let-row>
+              {{ row.groupName }}
+              @if (row.groupCode) {
+                <div class="analytics__meta">{{ row.groupCode }}</div>
+              }
             </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>
-                  {{ row.groupName }}
-                  @if (row.groupCode) {
-                    <div class="analytics__meta">{{ row.groupCode }}</div>
-                  }
-                </td>
-                <td>{{ row.quantityDispensed }}</td>
-                <td>{{ row.quantityReturned }}</td>
-                <td>{{ row.quantityWasted }}</td>
-                <td>{{ row.netQuantity }}</td>
-                <td>{{ row.patientCount }}</td>
-                <td>
-                  <p-button
-                    icon="pi pi-search"
-                    [text]="true"
-                    [label]="'analytics.drill' | translate"
-                    (onClick)="openDrill(row)"
-                  />
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7" class="analytics__empty">{{ 'analytics.noConsumption' | translate }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          </gl-data-table>
         }
 
         <h2 class="analytics__section">{{ 'analytics.movers' | translate }}</h2>
@@ -403,59 +310,13 @@ import { AnalyticsService } from './analytics.service';
                overwrites its detection time when it reopens, so episode history is not retained. -->
           <p class="analytics__hint">{{ 'analytics.stockOutsHint' | translate }}</p>
 
-          <p-table [value]="report.rows" [rowHover]="true" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'products.medication' | translate }}</th>
-                <th>{{ 'analytics.location' | translate }}</th>
-                <th>{{ 'analytics.openDays' | translate }}</th>
-                <th>{{ 'analytics.unmetDemand' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>{{ row.medicationName }}</td>
-                <td>{{ row.locationName }}</td>
-                <td>{{ row.openDays }}</td>
-                <td>{{ row.openDemandQuantity }} ({{ row.openDemandCount }})</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="4" class="analytics__empty">{{ 'analytics.noStockOuts' | translate }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <gl-data-table [items]="report.rows" [columns]="stockOutColumns()" [lazy]="false" />
         }
 
         <h2 class="analytics__section">{{ 'analytics.recallExposure' | translate }}</h2>
 
         @if (recallExposure(); as report) {
-          <p-table [value]="report.rows" [rowHover]="true" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'analytics.exposureKind' | translate }}</th>
-                <th>{{ 'analytics.quantity' | translate }}</th>
-                <th>{{ 'analytics.retrieved' | translate }}</th>
-                <th>{{ 'analytics.outstanding' | translate }}</th>
-                <th>{{ 'analytics.patients' | translate }}</th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>{{ 'analytics.exposureKinds.' + row.exposureKind | translate }}</td>
-                <td>{{ row.quantity }}</td>
-                <td>{{ row.retrievedQuantity }}</td>
-                <td>{{ row.outstandingQuantity }}</td>
-                <td>{{ row.patientCount }}</td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="5" class="analytics__empty">{{ 'analytics.noRecallExposure' | translate }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <gl-data-table [items]="report.rows" [columns]="recallExposureColumns()" [lazy]="false" />
         }
 
         <p-dialog
@@ -470,32 +331,16 @@ import { AnalyticsService } from './analytics.service';
               {{ detail.lineCount }} {{ 'analytics.lines' | translate }} · {{ detail.totalQuantity }}
             </p>
 
-            <p-table [value]="detail.rows" [rowHover]="true" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'analytics.dispense' | translate }}</th>
-                  <th>{{ 'analytics.patient' | translate }}</th>
-                  <th>{{ 'products.medication' | translate }}</th>
-                  <th>{{ 'analytics.location' | translate }}</th>
-                  <th>{{ 'analytics.quantity' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="detail.rows" [columns]="drillColumns()" [lazy]="false" [rowKey]="'dispenseId'">
+              <ng-template glCell="patient" let-row>
+                {{ row.patientName }}
+                <div class="analytics__meta">{{ row.patientMrn }}</div>
               </ng-template>
-              <ng-template #body let-row>
-                <tr>
-                  <td>{{ row.dispenseNumber }}</td>
-                  <td>
-                    {{ row.patientName }}
-                    <div class="analytics__meta">{{ row.patientMrn }}</div>
-                  </td>
-                  <td>
-                    {{ row.productName }}
-                    <div class="analytics__meta">{{ row.departmentName }}</div>
-                  </td>
-                  <td>{{ row.locationName }}</td>
-                  <td>{{ row.quantity }}</td>
-                </tr>
+              <ng-template glCell="medication" let-row>
+                {{ row.productName }}
+                <div class="analytics__meta">{{ row.departmentName }}</div>
               </ng-template>
-            </p-table>
+            </gl-data-table>
           }
         </p-dialog>
 
@@ -544,31 +389,7 @@ import { AnalyticsService } from './analytics.service';
           </label>
         </div>
 
-        <p-table [value]="workload()" [rowHover]="true" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ byStaff() ? ('analytics.staff' | translate) : ('locations.title' | translate) }}</th>
-              <th>{{ 'analytics.verifications' | translate }}</th>
-              <th>{{ 'analytics.dispenses' | translate }}</th>
-              <th>{{ 'analytics.preparations' | translate }}</th>
-              <th>{{ 'analytics.interventions' | translate }}</th>
-            </tr>
-          </ng-template>
-          <ng-template #body let-row>
-            <tr>
-              <td>{{ byStaff() ? row.userName : row.pharmacyLocationName }}</td>
-              <td>{{ row.verificationCount }}</td>
-              <td>{{ row.dispenseCount }}</td>
-              <td>{{ row.preparationCount }}</td>
-              <td>{{ row.interventionCount }}</td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="5" class="analytics__empty">{{ 'analytics.noWorkload' | translate }}</td>
-            </tr>
-          </ng-template>
-        </p-table>
+        <gl-data-table [items]="workload()" [columns]="workloadColumns()" [lazy]="false" />
 
         @if (!byStaff()) {
           <p class="analytics__hint">{{ 'analytics.interventionScopeHint' | translate }}</p>
@@ -622,6 +443,110 @@ export class PharmacyAnalyticsPage {
     fromDate: toIsoDate(this.fromDate()) ?? undefined,
     toDate: toIsoDate(this.toDate()) ?? undefined,
   }));
+
+  /** Shared by both the order-level and the outpatient turnaround tables -- same step shape, same labels. */
+  protected readonly turnaroundColumns = computed<DataTableColumn<TurnaroundStep>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'step', header: this.translate.instant('analytics.step'), alwaysVisible: true, cell: (row) => this.translate.instant(this.stepLabel(row.step)) },
+      { key: 'count', header: this.translate.instant('analytics.measured') },
+      { key: 'meanMinutes', header: this.translate.instant('analytics.mean'), cell: (row) => this.minutes(row.meanMinutes) },
+      { key: 'p50Minutes', header: this.translate.instant('analytics.p50'), cell: (row) => this.minutes(row.p50Minutes) },
+      { key: 'p90Minutes', header: this.translate.instant('analytics.p90'), cell: (row) => this.minutes(row.p90Minutes) },
+      { key: 'p99Minutes', header: this.translate.instant('analytics.p99'), cell: (row) => this.minutes(row.p99Minutes) },
+      { key: 'withinTarget', header: this.translate.instant('analytics.withinTarget'), exportable: false },
+    ];
+  });
+
+  protected readonly consumptionColumns = computed<DataTableColumn<ConsumptionRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true, exportable: false },
+      { key: 'quantityDispensed', header: this.translate.instant('analytics.dispensed') },
+      { key: 'quantityReturned', header: this.translate.instant('analytics.returned') },
+      { key: 'quantityWasted', header: this.translate.instant('analytics.wasted') },
+      { key: 'netQuantity', header: this.translate.instant('analytics.net') },
+      { key: 'patientCount', header: this.translate.instant('analytics.patients') },
+    ];
+  });
+
+  protected readonly groupedColumns = computed<DataTableColumn<ConsumptionGroupRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'group', header: this.translate.instant('analytics.group'), alwaysVisible: true, exportable: false },
+      { key: 'quantityDispensed', header: this.translate.instant('analytics.dispensed') },
+      { key: 'quantityReturned', header: this.translate.instant('analytics.returned') },
+      { key: 'quantityWasted', header: this.translate.instant('analytics.wasted') },
+      { key: 'netQuantity', header: this.translate.instant('analytics.net') },
+      { key: 'patientCount', header: this.translate.instant('analytics.patients') },
+    ];
+  });
+
+  protected readonly groupedActions = computed<DataTableRowAction<ConsumptionGroupRow>[]>(() => {
+    this.translate.currentLang();
+    return [{ icon: 'pi pi-search', label: this.translate.instant('analytics.drill'), onClick: (row) => this.openDrill(row) }];
+  });
+
+  protected readonly stockOutColumns = computed<DataTableColumn<StockOutRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medicationName', header: this.translate.instant('products.medication'), alwaysVisible: true },
+      { key: 'locationName', header: this.translate.instant('analytics.location') },
+      { key: 'openDays', header: this.translate.instant('analytics.openDays') },
+      {
+        key: 'unmetDemand',
+        header: this.translate.instant('analytics.unmetDemand'),
+        exportable: false,
+        cell: (row) => `${row.openDemandQuantity} (${row.openDemandCount})`,
+      },
+    ];
+  });
+
+  protected readonly recallExposureColumns = computed<DataTableColumn<RecallExposureRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'exposureKind',
+        header: this.translate.instant('analytics.exposureKind'),
+        alwaysVisible: true,
+        cell: (row) => this.translate.instant('analytics.exposureKinds.' + row.exposureKind),
+      },
+      { key: 'quantity', header: this.translate.instant('analytics.quantity') },
+      { key: 'retrievedQuantity', header: this.translate.instant('analytics.retrieved') },
+      { key: 'outstandingQuantity', header: this.translate.instant('analytics.outstanding') },
+      { key: 'patientCount', header: this.translate.instant('analytics.patients') },
+    ];
+  });
+
+  protected readonly drillColumns = computed<DataTableColumn<ConsumptionDrillRow>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'dispenseNumber', header: this.translate.instant('analytics.dispense'), alwaysVisible: true },
+      { key: 'patient', header: this.translate.instant('analytics.patient'), exportable: false },
+      { key: 'medication', header: this.translate.instant('products.medication'), exportable: false },
+      { key: 'locationName', header: this.translate.instant('analytics.location') },
+      { key: 'quantity', header: this.translate.instant('analytics.quantity') },
+    ];
+  });
+
+  /** The lead column's header and cell both flip with `byStaff` -- a location table and a staff table reusing one shape. */
+  protected readonly workloadColumns = computed<DataTableColumn<WorkloadRow>[]>(() => {
+    this.translate.currentLang();
+    const byStaff = this.byStaff();
+    return [
+      {
+        key: 'entity',
+        header: byStaff ? this.translate.instant('analytics.staff') : this.translate.instant('locations.title'),
+        alwaysVisible: true,
+        exportable: false,
+        cell: (row) => (byStaff ? row.userName : row.pharmacyLocationName),
+      },
+      { key: 'verificationCount', header: this.translate.instant('analytics.verifications') },
+      { key: 'dispenseCount', header: this.translate.instant('analytics.dispenses') },
+      { key: 'preparationCount', header: this.translate.instant('analytics.preparations') },
+      { key: 'interventionCount', header: this.translate.instant('analytics.interventions') },
+    ];
+  });
 
   constructor() {
     this.load();
