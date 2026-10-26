@@ -1,13 +1,12 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { ApiClient, AppShellLayoutComponent, SimpleChartComponent, SimpleChartDatum, localDateKey } from '@greenland/his-shared';
+import { Router, RouterLink } from '@angular/router';
+import { ApiClient, AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, SimpleChartComponent, SimpleChartDatum, localDateKey, type DataTableColumn } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { BillingNavComponent } from '../shared/billing-nav.component';
 
@@ -109,12 +108,13 @@ interface TrendChart {
     BillingNavComponent,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     FormsModule,
     InputTextModule,
     RouterLink,
     SimpleChartComponent,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -193,28 +193,14 @@ interface TrendChart {
           <section class="fin-dash__grid" [attr.aria-label]="'dashboard.aging' | translate">
             @for (aging of agings(); track aging.label) {
               <p-card [header]="aging.label">
-                <p-table [value]="[aging.buckets]" styleClass="billing-table">
-                  <ng-template #header>
-                    <tr>
-                      <th class="fin-dash__num">{{ 'dashboard.current' | translate }}</th>
-                      <th class="fin-dash__num">1-30</th>
-                      <th class="fin-dash__num">31-60</th>
-                      <th class="fin-dash__num">61-90</th>
-                      <th class="fin-dash__num">90+</th>
-                      <th class="fin-dash__num">{{ 'common.total' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-b>
-                    <tr class="fin-dash__row" [routerLink]="aging.link">
-                      <td class="fin-dash__num">{{ b.current | number: '1.0-0' }}</td>
-                      <td class="fin-dash__num">{{ b.days1To30 | number: '1.0-0' }}</td>
-                      <td class="fin-dash__num">{{ b.days31To60 | number: '1.0-0' }}</td>
-                      <td class="fin-dash__num">{{ b.days61To90 | number: '1.0-0' }}</td>
-                      <td class="fin-dash__num">{{ b.over90 | number: '1.0-0' }}</td>
-                      <td class="fin-dash__num">{{ b.total | number: '1.0-0' }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                <gl-data-table [items]="[aging.buckets]" [columns]="agingColumns()" [lazy]="false" [rowKey]="'current'" [clickableRows]="true" (rowClick)="goTo(aging.link)">
+                  <ng-template glCell="current" let-b>{{ b.current | number: '1.0-0' }}</ng-template>
+                  <ng-template glCell="days1To30" let-b>{{ b.days1To30 | number: '1.0-0' }}</ng-template>
+                  <ng-template glCell="days31To60" let-b>{{ b.days31To60 | number: '1.0-0' }}</ng-template>
+                  <ng-template glCell="days61To90" let-b>{{ b.days61To90 | number: '1.0-0' }}</ng-template>
+                  <ng-template glCell="over90" let-b>{{ b.over90 | number: '1.0-0' }}</ng-template>
+                  <ng-template glCell="total" let-b>{{ b.total | number: '1.0-0' }}</ng-template>
+                </gl-data-table>
               </p-card>
             }
           </section>
@@ -225,14 +211,10 @@ interface TrendChart {
                 @if (list.rows.length === 0) {
                   <p class="fin-dash__restricted-note">{{ 'dashboard.nothingInvoiced' | translate }}</p>
                 } @else {
-                  <p-table [value]="list.rows" styleClass="billing-table">
-                    <ng-template #body let-row>
-                      <tr class="fin-dash__row" [routerLink]="list.link" [queryParams]="list.query(row)">
-                        <td><span class="fin-dash__code">{{ row.code }}</span> {{ row.name }}</td>
-                        <td class="fin-dash__num">{{ row.amount | number: '1.0-0' }}</td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
+                  <gl-data-table [items]="list.rows" [columns]="partyColumns()" [lazy]="false" [rowKey]="'id'" [clickableRows]="true" (rowClick)="goToParty(list, $event)">
+                    <ng-template glCell="party" let-row><span class="fin-dash__code">{{ row.code }}</span> {{ row.name }}</ng-template>
+                    <ng-template glCell="amount" let-row>{{ row.amount | number: '1.0-0' }}</ng-template>
+                  </gl-data-table>
                 }
               </p-card>
             }
@@ -241,14 +223,10 @@ interface TrendChart {
               @if (d.topProducts.length === 0) {
                 <p class="fin-dash__restricted-note">{{ 'dashboard.noItemLines' | translate }}</p>
               } @else {
-                <p-table [value]="d.topProducts" styleClass="billing-table">
-                  <ng-template #body let-row>
-                    <tr>
-                      <td><span class="fin-dash__code">{{ row.code }}</span> {{ row.name }}</td>
-                      <td class="fin-dash__num">{{ row.amount | number: '1.0-0' }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                <gl-data-table [items]="d.topProducts" [columns]="partyColumns()" [lazy]="false" [rowKey]="'id'">
+                  <ng-template glCell="party" let-row><span class="fin-dash__code">{{ row.code }}</span> {{ row.name }}</ng-template>
+                  <ng-template glCell="amount" let-row>{{ row.amount | number: '1.0-0' }}</ng-template>
+                </gl-data-table>
               }
             </p-card>
           </section>
@@ -259,14 +237,10 @@ interface TrendChart {
                 @if (cut.rows.length === 0) {
                   <p class="fin-dash__restricted-note">{{ 'dashboard.noRevenue' | translate }}</p>
                 } @else {
-                  <p-table [value]="cut.rows" styleClass="billing-table">
-                    <ng-template #body let-row>
-                      <tr>
-                        <td>{{ row.code ? row.code + ' — ' + row.name : ('dashboard.unassigned' | translate) }}</td>
-                        <td class="fin-dash__num">{{ row.revenue | number: '1.0-0' }}</td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
+                  <gl-data-table [items]="cut.rows" [columns]="dimensionCutColumns()" [lazy]="false" [rowKey]="'name'">
+                    <ng-template glCell="name" let-row>{{ row.code ? row.code + ' — ' + row.name : ('dashboard.unassigned' | translate) }}</ng-template>
+                    <ng-template glCell="revenue" let-row>{{ row.revenue | number: '1.0-0' }}</ng-template>
+                  </gl-data-table>
                 }
               </p-card>
             }
@@ -275,20 +249,16 @@ interface TrendChart {
           @if (d.inventoryKpis; as kpis) {
             <section class="fin-dash__grid" [attr.aria-label]="'dashboard.inventoryKpis' | translate">
               <p-card [header]="'dashboard.inventoryKpis' | translate">
-                <p-table [value]="kpis" styleClass="billing-table">
-                  <ng-template #body let-kpi>
-                    <tr>
-                      <td>{{ ('dashboard.kpi.' + kpi.key) | translate }}</td>
-                      <td class="fin-dash__num">
-                        @if (kpi.value === null) {
-                          —
-                        } @else {
-                          {{ kpi.value | number: '1.0-2' }}{{ kpi.unit === 'value' ? '' : (('dashboard.kpiUnit.' + kpi.unit) | translate) }}
-                        }
-                      </td>
-                    </tr>
+                <gl-data-table [items]="kpis" [columns]="inventoryKpiColumns()" [lazy]="false" [rowKey]="'key'">
+                  <ng-template glCell="key" let-kpi>{{ ('dashboard.kpi.' + kpi.key) | translate }}</ng-template>
+                  <ng-template glCell="value" let-kpi>
+                    @if (kpi.value === null) {
+                      —
+                    } @else {
+                      {{ kpi.value | number: '1.0-2' }}{{ kpi.unit === 'value' ? '' : (('dashboard.kpiUnit.' + kpi.unit) | translate) }}
+                    }
                   </ng-template>
-                </p-table>
+                </gl-data-table>
               </p-card>
             </section>
           }
@@ -303,6 +273,7 @@ interface TrendChart {
 export class FinancialDashboardPage {
   private readonly api = inject(ApiClient);
   private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
 
   protected readonly asOf = signal(localDateKey());
   protected readonly dashboard = signal<FinancialDashboard | null>(null);
@@ -402,6 +373,42 @@ export class FinancialDashboardPage {
       : [];
   });
 
+  protected readonly agingColumns = computed<DataTableColumn<AgingBuckets>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'current', header: this.translate.instant('dashboard.current'), alwaysVisible: true, exportable: false },
+      { key: 'days1To30', header: '1-30', exportable: false },
+      { key: 'days31To60', header: '31-60', exportable: false },
+      { key: 'days61To90', header: '61-90', exportable: false },
+      { key: 'over90', header: '90+', exportable: false },
+      { key: 'total', header: this.translate.instant('common.total'), exportable: false },
+    ];
+  });
+
+  protected readonly partyColumns = computed<DataTableColumn<DashboardParty>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'party', header: '', alwaysVisible: true, exportable: false },
+      { key: 'amount', header: this.translate.instant('common.amount'), exportable: false },
+    ];
+  });
+
+  protected readonly dimensionCutColumns = computed<DataTableColumn<DimensionCut>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'name', header: '', alwaysVisible: true, exportable: false },
+      { key: 'revenue', header: this.translate.instant('common.amount'), exportable: false },
+    ];
+  });
+
+  protected readonly inventoryKpiColumns = computed<DataTableColumn<InventoryKpi>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'key', header: '', alwaysVisible: true, exportable: false },
+      { key: 'value', header: this.translate.instant('common.amount'), exportable: false },
+    ];
+  });
+
   constructor() {
     this.load();
   }
@@ -411,6 +418,14 @@ export class FinancialDashboardPage {
       this.asOf.set(value);
       this.load();
     }
+  }
+
+  protected goTo(link: string): void {
+    this.router.navigate([link]);
+  }
+
+  protected goToParty(list: { link: string; query: (row: DashboardParty) => Record<string, string> }, row: DashboardParty): void {
+    this.router.navigate([list.link], { queryParams: list.query(row) });
   }
 
   private load(): void {
