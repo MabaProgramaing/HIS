@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, FormDialogComponent,
-  InputComponent, ToastService, type DataTableColumn,
+  ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { TagModule } from 'primeng/tag';
@@ -19,10 +21,9 @@ const PAGE_SIZE = 20;
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     FormDialogComponent,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     DataTableCellDirective,
     DataTableComponent,
     TagModule,
@@ -67,13 +68,13 @@ const PAGE_SIZE = 20;
         (visibleChange)="showDialog.set($event)"
         [header]="(isEditMode() ? 'orgs.form.editTitle' : 'orgs.form.newTitle') | translate"
         [saving]="saving()"
-        [saveDisabled]="form.invalid"
+        [saveDisabled]="!formState.valid()"
         [saveLabel]="'common.save' | translate"
         [cancelLabel]="'common.cancel' | translate"
         (save)="save()"
         (cancelled)="showDialog.set(false)"
       >
-        <form [formGroup]="form" class="organization-list__dialog-form">
+        <form class="organization-list__dialog-form">
           @if (isEditMode()) {
             <div class="organization-list__dialog-status">
               <p-tag [severity]="isActive() ? 'success' : 'secondary'" [value]="(isActive() ? 'common.active' : 'common.inactive') | translate" />
@@ -83,19 +84,7 @@ const PAGE_SIZE = 20;
             </div>
           }
 
-          <div class="organization-list__dialog-row">
-            @if (!isEditMode()) {
-              <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. GLHG" />
-            }
-            <gl-input [label]="'orgs.form.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="GreenLand Healthcare Group" />
-          </div>
-
-          <div class="organization-list__dialog-row">
-            <gl-input [label]="'orgs.form.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="مجموعة جرين لاند الصحية" />
-            <gl-input [label]="'orgs.form.legalName' | translate" formControlName="legalName" [placeholder]="'orgs.form.legalNamePlaceholder' | translate" />
-          </div>
-
-          <gl-input [label]="'orgs.form.country' | translate" formControlName="country" placeholder="e.g. JO" />
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
         </form>
       </gl-form-dialog>
     </gl-app-shell-layout>
@@ -105,7 +94,6 @@ const PAGE_SIZE = 20;
 export class OrganizationListPage {
   private readonly organizationService = inject(OrganizationService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly organizations = signal<Organization[]>([]);
@@ -135,15 +123,37 @@ export class OrganizationListPage {
   private editingId: string | null = null;
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    arabicName: [''],
-    legalName: [''],
-    country: [''],
+  private static readonly CODE_FIELD: FieldDefinition = { key: 'code', fieldType: 'text', required: true };
+  private static readonly OTHER_FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'arabicName', fieldType: 'text', props: { dir: 'rtl' } },
+    { key: 'legalName', fieldType: 'text' },
+    { key: 'country', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'organization', fields: [OrganizationListPage.CODE_FIELD, ...OrganizationListPage.OTHER_FIELDS] });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [];
+
+    if (!this.isEditMode()) {
+      fields.push({ ...OrganizationListPage.CODE_FIELD, label: this.translate.instant('common.code'), props: { placeholder: 'e.g. GLHG' } });
+    }
+
+    fields.push(
+      { ...OrganizationListPage.OTHER_FIELDS[0], label: this.translate.instant('orgs.form.nameEnglish'), props: { placeholder: 'GreenLand Healthcare Group' } },
+      { ...OrganizationListPage.OTHER_FIELDS[1], label: this.translate.instant('orgs.form.nameArabic'), props: { dir: 'rtl', placeholder: 'مجموعة جرين لاند الصحية' } },
+      { ...OrganizationListPage.OTHER_FIELDS[2], label: this.translate.instant('orgs.form.legalName'), props: { placeholder: this.translate.instant('orgs.form.legalNamePlaceholder') } },
+      { ...OrganizationListPage.OTHER_FIELDS[3], label: this.translate.instant('orgs.form.country'), props: { placeholder: 'e.g. JO' } },
+    );
+
+    return { id: 'organization', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.load();
   }
 
@@ -165,7 +175,7 @@ export class OrganizationListPage {
     this.editingId = null;
     this.isEditMode.set(false);
     this.form.reset({ code: '', name: '', arabicName: '', legalName: '', country: '' });
-    this.form.controls.code.enable();
+    this.form.controls['code'].enable();
     this.showDialog.set(true);
   }
 
@@ -180,7 +190,7 @@ export class OrganizationListPage {
       legalName: org.legalName ?? '',
       country: org.country ?? '',
     });
-    this.form.controls.code.disable();
+    this.form.controls['code'].disable();
     this.showDialog.set(true);
   }
 
