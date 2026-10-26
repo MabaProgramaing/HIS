@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent,
   statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PayrollRun } from '../payroll-runs/payroll-runs.models';
 import { PayrollRunService } from '../payroll-runs/payroll-runs.service';
@@ -16,10 +16,7 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
 @Component({
   selector: 'his-hr-payroll-bank-payments-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
-    DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
-  ],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -33,23 +30,10 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'payrollBankPayments.list.generateBatch' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="generate()" class="master-data-page__form">
-              <label class="master-data-page__field" for="bank-payment-run">
-                {{ 'payrollBankPayments.list.payrollRunLocked' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="bank-payment-run"
-                  formControlName="payrollRunId"
-                  [options]="lockedRuns()"
-                  optionLabel="payrollRunNumber"
-                  optionValue="id"
-                  [placeholder]="'payrollBankPayments.list.selectPayrollRun' | translate"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'payrollBankPayments.list.batchNumber' | translate" formControlName="batchNumber" [required]="true" placeholder="e.g. BATCH-2026-08" />
-              <gl-input [label]="'payrollBankPayments.list.bankName' | translate" formControlName="bankName" placeholder="optional" />
+            <form (ngSubmit)="generate()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="generating()" [disabled]="form.invalid" (pressed)="generate()">{{ 'payrollBankPayments.list.generateBatch' | translate }}</gl-button>
+                <gl-button [loading]="generating()" [disabled]="!formState.valid()" (pressed)="generate()">{{ 'payrollBankPayments.list.generateBatch' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -80,11 +64,11 @@ export class PayrollBankPaymentsPage {
   private readonly runService = inject(PayrollRunService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
   protected readonly lockedRuns = signal<PayrollRun[]>([]);
+  protected readonly lockedRunFieldOptions = computed<readonly FieldOption[]>(() => this.lockedRuns().map((r) => ({ id: r.id, label: r.payrollRunNumber })));
   protected readonly batches = signal<PayrollBankBatch[]>([]);
   protected readonly generating = signal(false);
 
@@ -105,13 +89,29 @@ export class PayrollBankPaymentsPage {
     ) as Partial<Record<string, string>>;
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    payrollRunId: [null as string | null, Validators.required],
-    batchNumber: ['', Validators.required],
-    bankName: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'payrollRunId', fieldType: 'select', required: true },
+    { key: 'batchNumber', fieldType: 'text', required: true },
+    { key: 'bankName', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'payroll-bank-payment', fields: PayrollBankPaymentsPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'payroll-bank-payment',
+      fields: [
+        { ...PayrollBankPaymentsPage.FIELDS[0], label: this.translate.instant('payrollBankPayments.list.payrollRunLocked'), props: { options: this.lockedRunFieldOptions(), placeholder: this.translate.instant('payrollBankPayments.list.selectPayrollRun') } },
+        { ...PayrollBankPaymentsPage.FIELDS[1], label: this.translate.instant('payrollBankPayments.list.batchNumber'), props: { placeholder: 'e.g. BATCH-2026-08' } },
+        { ...PayrollBankPaymentsPage.FIELDS[2], label: this.translate.instant('payrollBankPayments.list.bankName'), props: { placeholder: 'optional' } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.runService.list(null, 'Locked').subscribe((runs) => this.lockedRuns.set([...runs]));
     this.loadBatches();
   }
