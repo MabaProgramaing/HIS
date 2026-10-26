@@ -1,14 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
@@ -27,12 +35,13 @@ import { ManufacturerService } from './manufacturer.service';
     InventoryPageComponent,
     InventoryListPageComponent,
     InventoryFormDialogComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     CheckboxModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -115,59 +124,27 @@ import { ManufacturerService } from './manufacturer.service';
           </label>
         </ng-container>
 
-        <p-table [value]="manufacturers()" [loading]="loading()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'common.name' | translate }}</th>
-              <th>{{ 'manufacturers.country' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th></th>
-            </tr>
+        <gl-data-table
+          [items]="manufacturers()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glCell="name" let-row>
+            <div class="inventory-identity">
+              <span class="inventory-identity__primary">{{ row.code }}</span>
+              <span class="inventory-identity__secondary">{{ row.name | localizedName: row.arabicName }}</span>
+            </div>
           </ng-template>
-          <ng-template #body let-m>
-            <tr>
-              <td>
-                <div class="inventory-identity">
-                  <span class="inventory-identity__primary">{{ m.code }}</span>
-                  <span class="inventory-identity__secondary">{{ m.name | localizedName: m.arabicName }}</span>
-                </div>
-              </td>
-              <td>{{ m.country || '&mdash;' }}</td>
-              <td>
-                <p-tag
-                  [severity]="m.isActive ? 'success' : 'secondary'"
-                  [value]="m.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
-                />
-              </td>
-              <td>
-                @if (permissionService.hasPermission('inventory:manufacturers:write')) {
-                  <p-button
-                    icon="pi pi-pencil"
-                    [text]="true"
-                    [ariaLabel]="'common.edit' | translate"
-                    (onClick)="startEdit(m)"
-                  />
-                  <p-button
-                    [text]="true"
-                    [label]="(m.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
-                    (onClick)="toggleActive(m)"
-                  />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="status" let-row>
+            <p-tag
+              [severity]="row.isActive ? 'success' : 'secondary'"
+              [value]="row.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+            />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="4">
-                <div class="inventory-empty">
-                  <span class="inventory-empty__icon"><i class="pi pi-building" aria-hidden="true"></i></span>
-                  <p class="inventory-empty__title">{{ 'manufacturers.emptyTitle' | translate }}</p>
-                  <p class="inventory-empty__subtitle">{{ 'manufacturers.emptySubtitle' | translate }}</p>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
       </his-inventory-list-page>
     </his-inventory-page>
   `,
@@ -244,6 +221,43 @@ export class ManufacturerListPage {
     }
 
     return chips;
+  });
+
+  protected readonly columns = computed<DataTableColumn<Manufacturer>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'name', header: this.translate.instant('common.name'), alwaysVisible: true },
+      { key: 'country', header: this.translate.instant('manufacturers.country'), cell: (row) => row.country || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<Manufacturer>[]>(() => {
+    this.translate.currentLang();
+
+    if (!this.permissionService.hasPermission('inventory:manufacturers:write')) {
+      return [];
+    }
+
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('common.edit'),
+        onClick: (row) => this.startEdit(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('items.form.deactivate'),
+        visible: (row) => row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+      {
+        icon: 'pi pi-check-circle',
+        label: this.translate.instant('items.form.activate'),
+        visible: (row) => !row.isActive,
+        onClick: (row) => this.toggleActive(row),
+      },
+    ];
   });
 
   protected clearFilters(): void {

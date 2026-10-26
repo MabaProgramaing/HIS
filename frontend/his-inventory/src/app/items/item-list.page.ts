@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import {LanguageService, LocalizedNamePipe, PermissionService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective,
+  DataTableComponent,
+  LanguageService,
+  LocalizedNamePipe,
+  PermissionService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { FormsModule } from '@angular/forms';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
@@ -8,12 +16,10 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { AdjustStockDrawerComponent } from '../shared/adjust-stock-drawer.component';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -24,18 +30,18 @@ import { ItemService } from './item.service';
   selector: 'his-inventory-item-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     AdjustStockDrawerComponent,
     FormsModule,
     RouterLink,
     InventoryPageComponent,
     InventoryListPageComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     InputTextModule,
     IconFieldModule,
     InputIconModule,
     MultiSelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -87,94 +93,53 @@ import { ItemService } from './item.service';
           </p-multiselect>
         </ng-container>
 
-        <p-table
-            [value]="items()"
+        <gl-data-table
+            [items]="items()"
+            [columns]="columns()"
             [loading]="loading()"
-            dataKey="id"
-            styleClass="inventory-table"
-            [rowHover]="true"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="open($event)"
+            [rowActions]="rowActions()"
           >
-            <ng-template #header>
-              <tr>
-                <th>{{ 'items.list.columnCode' | translate }}</th>
-                <th>{{ 'items.list.columnName' | translate }}</th>
-                <th>{{ 'items.list.columnCategory' | translate }}</th>
-                <th>{{ 'items.list.columnUom' | translate }}</th>
-                <th>{{ 'items.list.columnTags' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-item>
-              <tr (click)="open(item)" hisInventoryClickableRow (rowActivate)="open(item)" class="item-list__row">
-                <td class="item-list__code">{{ item.code }}</td>
-                <td>
-                  <div [class.gl-rtl-field]="isArabic()">{{ item.name | localizedName: item.arabicName }}</div>
-                  @if (item.barcode || secondaryName(item)) {
-                    <div class="item-list__meta">
-                      @if (item.barcode) {
-                        <span>{{ 'items.list.barcodeLabel' | translate }} {{ item.barcode }}</span>
-                      }
-                      @if (item.barcode && secondaryName(item)) {
-                        <span aria-hidden="true"> &middot; </span>
-                      }
-                      @if (secondaryName(item); as secondary) {
-                        <span [class.gl-rtl-field]="!isArabic()">{{ secondary }}</span>
-                      }
-                    </div>
+            <ng-template glCell="name" let-row>
+              <div [class.gl-rtl-field]="isArabic()">{{ row.name | localizedName: row.arabicName }}</div>
+              @if (row.barcode || secondaryName(row)) {
+                <div class="item-list__meta">
+                  @if (row.barcode) {
+                    <span>{{ 'items.list.barcodeLabel' | translate }} {{ row.barcode }}</span>
                   }
-                </td>
-                <td>{{ item.categoryName | localizedName: item.categoryArabicName }}</td>
-                <td>{{ item.baseUomCode }}</td>
-                <td>
-                  @if (item.tags.length > 0) {
-                    <div class="item-list__tags">
-                      @for (tag of item.tags; track tag.id) {
-                        <p-tag severity="info" [value]="tag.name | localizedName: tag.arabicName" />
-                      }
-                    </div>
-                  } @else {
-                    <span class="item-list__no-tags">{{ 'items.list.noTags' | translate }}</span>
+                  @if (row.barcode && secondaryName(row)) {
+                    <span aria-hidden="true"> &middot; </span>
                   }
-                </td>
-                <td>
-                  <p-tag
-                    [severity]="item.isActive ? 'success' : 'secondary'"
-                    [value]="item.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
-                  />
-                </td>
-                <td>
-                  <p-button
-                    severity="secondary"
-                    [text]="true"
-                    size="small"
-                    icon="pi pi-pencil"
-                    [label]="'items.list.edit' | translate"
-                    (onClick)="editFrom(item, $event)"
-                  />
-                  <p-button
-                    severity="secondary"
-                    [text]="true"
-                    size="small"
-                    icon="pi pi-sliders-h"
-                    [label]="'items.list.adjustStock' | translate"
-                    (onClick)="adjustStock(item, $event)"
-                  />
-                </td>
-              </tr>
+                  @if (secondaryName(row); as secondary) {
+                    <span [class.gl-rtl-field]="!isArabic()">{{ secondary }}</span>
+                  }
+                </div>
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'items.list.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'items.list.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
+            <ng-template glCell="category" let-row>
+              {{ row.categoryName | localizedName: row.categoryArabicName }}
             </ng-template>
-        </p-table>
+            <ng-template glCell="tags" let-row>
+              @if (row.tags.length > 0) {
+                <div class="item-list__tags">
+                  @for (tag of row.tags; track tag.id) {
+                    <p-tag severity="info" [value]="tag.name | localizedName: tag.arabicName" />
+                  }
+                </div>
+              } @else {
+                <span class="item-list__no-tags">{{ 'items.list.noTags' | translate }}</span>
+              }
+            </ng-template>
+            <ng-template glCell="status" let-row>
+              <p-tag
+                [severity]="row.isActive ? 'success' : 'secondary'"
+                [value]="row.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+              />
+            </ng-template>
+        </gl-data-table>
       </his-inventory-list-page>
     </his-inventory-page>
 
@@ -265,18 +230,12 @@ export class ItemListPage {
     this.router.navigate(['/items', item.id]);
   }
 
-  protected editFrom(item: Item, event: Event): void {
-    event.stopPropagation();
-    this.edit(item);
-  }
-
   /**
    * Opens the adjustment beside the list instead of navigating to /ledger. Stock corrections come
    * in runs -- someone walks a shelf fixing what they find -- and the old round trip threw away the
    * scroll position, the filters and the place in the list on every single one.
    */
-  protected adjustStock(item: Item, event: Event): void {
-    event.stopPropagation();
+  protected adjustStock(item: Item): void {
     this.adjustTarget.set({ id: item.id, code: item.code, name: item.name });
     this.adjustDrawerOpen.set(true);
   }
@@ -307,6 +266,34 @@ export class ItemListPage {
     }
 
     return chips;
+  });
+
+  protected readonly columns = computed<DataTableColumn<Item>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('items.list.columnCode'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('items.list.columnName') },
+      { key: 'category', header: this.translate.instant('items.list.columnCategory') },
+      { key: 'baseUomCode', header: this.translate.instant('items.list.columnUom'), cell: (row) => row.baseUomCode },
+      { key: 'tags', header: this.translate.instant('items.list.columnTags'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<Item>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('items.list.edit'),
+        onClick: (row) => this.edit(row),
+      },
+      {
+        icon: 'pi pi-sliders-h',
+        label: this.translate.instant('items.list.adjustStock'),
+        onClick: (row) => this.adjustStock(row),
+      },
+    ];
   });
 
   protected clearFilters(): void {

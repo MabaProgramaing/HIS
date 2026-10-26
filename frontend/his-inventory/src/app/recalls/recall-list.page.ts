@@ -2,7 +2,16 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -10,22 +19,22 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import {
   ProductRecall,
+  ProductRecallLot,
   ProductRecallStatus,
   RECALL_CLASSIFICATIONS,
   RECALL_SOURCES,
   RECALL_STATUSES,
+  RecallAffectedPatient,
   RecallClassification,
   RecallImpact,
   RecallSource,
@@ -52,26 +61,26 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
   selector: 'his-inventory-recall-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryFormDialogComponent,
     InventoryListPageComponent,
-    DatePipe,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe/DecimalPipe are also injected directly for the tables' `columns()` cell callbacks.
+  providers: [DatePipe, DecimalPipe],
   template: `
     <his-inventory-page [title]="'nav.recalls' | translate"
       [subtitle]="'recalls.subtitle' | translate"
@@ -159,72 +168,35 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             />
         </ng-container>
 
-          <p-table [value]="recalls()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'recalls.classification' | translate }}</th>
-                <th>{{ 'recalls.blocked' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table
+            [items]="recalls()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="openDetail($event)"
+            [rowActions]="rowActions()"
+          >
+            <ng-template glCell="number" let-row>
+              {{ row.number }}
+              @if (row.externalReference) {
+                <span class="recall-list__external">{{ row.externalReference }}</span>
+              }
             </ng-template>
-            <ng-template #body let-row>
-              <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="recall-list__row">
-                <td>
-                  {{ row.number }}
-                  @if (row.externalReference) {
-                    <span class="recall-list__external">{{ row.externalReference }}</span>
-                  }
-                </td>
-                <td>{{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}</td>
-                <td>
-                  <p-tag
-                    [severity]="classificationSeverity(row.classification)"
-                    [value]="'recalls.classificationValue.' + row.classification | translate"
-                  />
-                </td>
-                <td>{{ row.totalQuantityBlocked | number: '1.0-4' }}</td>
-                <td>
-                  <p-tag [severity]="statusSeverity(row.status)" [value]="'recalls.statusValue.' + row.status | translate" />
-                </td>
-                <td class="recall-list__row-actions" (click)="$event.stopPropagation()">
-                  <p-button [text]="true" [label]="'recalls.impact' | translate" (onClick)="openImpact(row)" />
-
-                  @if (row.status === 'Draft' && permissionService.hasPermission('inventory:recalls:activate')) {
-                    <p-button
-                      severity="danger"
-                      [text]="true"
-                      [label]="'recalls.activate' | translate"
-                      (onClick)="activate(row)"
-                    />
-                  }
-
-                  @if (row.status === 'Active' && permissionService.hasPermission('inventory:recalls:activate')) {
-                    <p-button [text]="true" [label]="'recalls.close' | translate" (onClick)="close(row)" />
-                    <p-button
-                      severity="secondary"
-                      [text]="true"
-                      [label]="'recalls.withdraw' | translate"
-                      (onClick)="cancel(row)"
-                    />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="item" let-row>
+              {{ row.itemCode }} — {{ row.itemName | localizedName: row.itemArabicName }}
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-megaphone" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'recalls.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'recalls.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
+            <ng-template glCell="classification" let-row>
+              <p-tag
+                [severity]="classificationSeverity(row.classification)"
+                [value]="'recalls.classificationValue.' + row.classification | translate"
+              />
             </ng-template>
-          </p-table>
+            <ng-template glCell="status" let-row>
+              <p-tag [severity]="statusSeverity(row.status)" [value]="'recalls.statusValue.' + row.status | translate" />
+            </ng-template>
+          </gl-data-table>
       </his-inventory-list-page>
 
       </his-inventory-page>
@@ -311,20 +283,7 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             </p-message>
 
             <h3>{{ 'recalls.blockedLots' | translate }}</h3>
-            <p-table [value]="report.blockedLots" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'recalls.lotNumber' | translate }}</th>
-                  <th>{{ 'recalls.blocked' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-lot>
-                <tr>
-                  <td class="inventory-identifier">{{ lot.lotNumber ?? '—' }}</td>
-                  <td>{{ lot.quantityBlocked | number: '1.0-4' }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table [items]="report.blockedLots" [columns]="blockedLotColumns()" [lazy]="false" [rowKey]="'id'" />
 
             <h3>
               {{ 'recalls.affectedPatients' | translate }}
@@ -334,24 +293,12 @@ const CLASSIFICATION_SEVERITY: Record<RecallClassification, TagSeverity> = {
             @if (report.affectedPatients.length === 0) {
               <p class="recall-list__none">{{ 'recalls.noAffectedPatients' | translate }}</p>
             } @else {
-              <p-table [value]="report.affectedPatients" styleClass="inventory-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'recalls.patientId' | translate }}</th>
-                    <th>{{ 'recalls.lotNumber' | translate }}</th>
-                    <th>{{ 'common.quantity' | translate }}</th>
-                    <th>{{ 'recalls.consumedAt' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-patient>
-                  <tr>
-                    <td>{{ patient.patientId }}</td>
-                    <td class="inventory-identifier">{{ patient.lotNumber ?? '—' }}</td>
-                    <td>{{ patient.quantity | number: '1.0-4' }}</td>
-                    <td>{{ patient.consumedAt | date: 'short' }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table
+                [items]="report.affectedPatients"
+                [columns]="affectedPatientColumns()"
+                [lazy]="false"
+                [rowKey]="'stockLotId'"
+              />
             }
           </div>
         }
@@ -367,6 +314,8 @@ export class RecallListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly datePipe = inject(DatePipe);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly recalls = signal<ProductRecall[]>([]);
@@ -456,6 +405,69 @@ export class RecallListPage {
     name: 'recalls',
     params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, classification: this.classificationFilter() ?? undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<ProductRecall>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'item', header: this.translate.instant('common.item') },
+      { key: 'classification', header: this.translate.instant('recalls.classification') },
+      { key: 'blocked', header: this.translate.instant('recalls.blocked'), cell: (row) => this.decimalPipe.transform(row.totalQuantityBlocked, '1.0-4') ?? '' },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly blockedLotColumns = computed<DataTableColumn<ProductRecallLot>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'lotNumber', header: this.translate.instant('recalls.lotNumber'), alwaysVisible: true, cell: (row) => row.lotNumber ?? '—' },
+      { key: 'quantityBlocked', header: this.translate.instant('recalls.blocked'), cell: (row) => this.decimalPipe.transform(row.quantityBlocked, '1.0-4') ?? '' },
+    ];
+  });
+
+  protected readonly affectedPatientColumns = computed<DataTableColumn<RecallAffectedPatient>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'patientId', header: this.translate.instant('recalls.patientId'), alwaysVisible: true, cell: (row) => row.patientId },
+      { key: 'lotNumber', header: this.translate.instant('recalls.lotNumber'), cell: (row) => row.lotNumber ?? '—' },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => this.decimalPipe.transform(row.quantity, '1.0-4') ?? '' },
+      { key: 'consumedAt', header: this.translate.instant('recalls.consumedAt'), cell: (row) => this.datePipe.transform(row.consumedAt, 'short') ?? '' },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<ProductRecall>[]>(() => {
+    this.translate.currentLang();
+
+    const canActivate = this.permissionService.hasPermission('inventory:recalls:activate');
+
+    return [
+      {
+        icon: 'pi pi-search',
+        label: this.translate.instant('recalls.impact'),
+        onClick: (row) => this.openImpact(row),
+      },
+      {
+        icon: 'pi pi-megaphone',
+        label: this.translate.instant('recalls.activate'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Draft' && canActivate,
+        onClick: (row) => this.activate(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('recalls.close'),
+        visible: (row) => row.status === 'Active' && canActivate,
+        onClick: (row) => this.close(row),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('recalls.withdraw'),
+        severity: 'secondary',
+        visible: (row) => row.status === 'Active' && canActivate,
+        onClick: (row) => this.cancel(row),
+      },
+    ];
+  });
 
   constructor() {
     // A dashboard tile (HIS-061) arrives with the filter it promised in the URL.

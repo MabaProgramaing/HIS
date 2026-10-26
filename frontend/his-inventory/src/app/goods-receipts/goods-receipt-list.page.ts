@@ -2,7 +2,17 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  PrintableDocumentComponent,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -10,12 +20,10 @@ import { InputIconModule } from 'primeng/inputicon';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { GoodsReceipt, GoodsReceiptStatus, GoodsReceiptSummary } from '../purchase-orders/goods-receipt.models';
 import { GoodsReceiptService } from '../purchase-orders/goods-receipt.service';
 
@@ -41,10 +49,11 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
   selector: 'his-inventory-goods-receipt-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     FormsModule,
     InventoryPageComponent,
     InventoryListPageComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     DecimalPipe,
     ButtonModule,
@@ -53,12 +62,13 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
     CheckboxModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     PrintableDocumentComponent,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe is also injected directly for the table's `columns()` cell callback.
+  providers: [DatePipe],
   template: `
     <his-inventory-page bare>
       <div class="goods-receipt-list no-print">
@@ -113,75 +123,33 @@ const STATUS_SEVERITY: Record<GoodsReceiptStatus, TagSeverity> = {
             </label>
         </ng-container>
 
-          <p-table [value]="receipts()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'goodsReceipts.list.purchaseOrder' | translate }}</th>
-                <th>{{ 'common.supplier' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'warehouseTransfers.detail.reference' | translate }}</th>
-                <th>{{ 'goodsReceipts.form.deliveryNoteNumber' | translate }}</th>
-                <th>{{ 'goodsReceipts.list.received' | translate }}</th>
-                <th>{{ 'goodsReceipts.list.batches' | translate }}</th>
-                <th>{{ 'goodsReceipts.list.openDiscrepancies' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table
+            [items]="receipts()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="open($event)"
+            [rowActions]="rowActions()"
+          >
+            <ng-template glCell="supplierName" let-row>
+              {{ row.supplierName | localizedName: row.supplierArabicName }}
             </ng-template>
-            <ng-template #body let-receipt>
-              <tr (click)="open(receipt)" hisInventoryClickableRow (rowActivate)="open(receipt)" class="goods-receipt-list__row">
-                <td class="inventory-identifier">{{ receipt.number }}</td>
-                <td>{{ receipt.purchaseOrderNumber }}</td>
-                <td>{{ receipt.supplierName | localizedName: receipt.supplierArabicName }}</td>
-                <td>{{ receipt.warehouseName | localizedName: receipt.warehouseArabicName }}</td>
-                <td>{{ receipt.referenceNumber || '—' }}</td>
-                <td>{{ receipt.deliveryNoteNumber || '—' }}</td>
-                <td>{{ receipt.receivedAt | date: 'short' }}</td>
-                <td>{{ receipt.lineCount }}</td>
-                <td>
-                  @if (receipt.openDiscrepancyCount > 0) {
-                    <p-tag severity="warn" [value]="receipt.openDiscrepancyCount" />
-                  } @else {
-                    —
-                  }
-                </td>
-                <td>
-                  <p-tag [severity]="severity(receipt.status)" [value]="'goodsReceipts.status.' + receipt.status | translate" />
-                </td>
-                <td (click)="$event.stopPropagation()">
-                  <p-button
-                    severity="secondary"
-                    [text]="true"
-                    icon="pi pi-print"
-                    [loading]="printingId() === receipt.id"
-                    [label]="'goodsReceipts.list.print' | translate"
-                    (onClick)="printReceipt(receipt)"
-                  />
-                  @if (canVoid(receipt) && permissionService.hasPermission('inventory:goods-receipts:write')) {
-                    <p-button
-                      severity="danger"
-                      [text]="true"
-                      [loading]="voidingId() === receipt.id"
-                      [label]="'warehouseTransfers.list.void' | translate"
-                      (onClick)="voidReceipt(receipt)"
-                    />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="warehouseName" let-row>
+              {{ row.warehouseName | localizedName: row.warehouseArabicName }}
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="11">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'goodsReceipts.list.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'goodsReceipts.list.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
+            <ng-template glCell="openDiscrepancyCount" let-row>
+              @if (row.openDiscrepancyCount > 0) {
+                <p-tag severity="warn" [value]="row.openDiscrepancyCount" />
+              } @else {
+                —
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="status" let-row>
+              <p-tag [severity]="severity(row.status)" [value]="'goodsReceipts.status.' + row.status | translate" />
+            </ng-template>
+          </gl-data-table>
       </his-inventory-list-page>
 
       </div>
@@ -242,6 +210,7 @@ export class GoodsReceiptListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly receipts = signal<GoodsReceiptSummary[]>([]);
@@ -293,6 +262,45 @@ export class GoodsReceiptListPage {
     name: 'goods-receipts',
     params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, withOpenDiscrepanciesOnly: this.openDiscrepanciesOnly() || undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<GoodsReceiptSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'purchaseOrderNumber', header: this.translate.instant('goodsReceipts.list.purchaseOrder'), cell: (row) => row.purchaseOrderNumber },
+      { key: 'supplierName', header: this.translate.instant('common.supplier') },
+      { key: 'warehouseName', header: this.translate.instant('common.warehouse') },
+      { key: 'referenceNumber', header: this.translate.instant('warehouseTransfers.detail.reference'), cell: (row) => row.referenceNumber || '—' },
+      { key: 'deliveryNoteNumber', header: this.translate.instant('goodsReceipts.form.deliveryNoteNumber'), cell: (row) => row.deliveryNoteNumber || '—' },
+      { key: 'receivedAt', header: this.translate.instant('goodsReceipts.list.received'), cell: (row) => this.datePipe.transform(row.receivedAt, 'short') ?? '' },
+      { key: 'lineCount', header: this.translate.instant('goodsReceipts.list.batches'), cell: (row) => String(row.lineCount) },
+      { key: 'openDiscrepancyCount', header: this.translate.instant('goodsReceipts.list.openDiscrepancies') },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<GoodsReceiptSummary>[]>(() => {
+    this.translate.currentLang();
+
+    const canWrite = this.permissionService.hasPermission('inventory:goods-receipts:write');
+
+    return [
+      {
+        icon: 'pi pi-print',
+        label: this.translate.instant('goodsReceipts.list.print'),
+        loading: (row) => this.printingId() === row.id,
+        onClick: (row) => this.printReceipt(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('warehouseTransfers.list.void'),
+        severity: 'danger',
+        visible: (row) => this.canVoid(row) && canWrite,
+        loading: (row) => this.voidingId() === row.id,
+        onClick: (row) => this.voidReceipt(row),
+      },
+    ];
+  });
 
   constructor() {
     this.load(true);

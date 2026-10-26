@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { PermissionService, ToastService } from '@greenland/his-shared';
+import { DataTableCellDirective, DataTableComponent, PermissionService, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -10,10 +10,8 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
@@ -28,24 +26,25 @@ import { asnStatusSeverity, toDateOnly } from './asn.shared';
   selector: 'his-inventory-asn-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryFormDialogComponent,
     InventoryListPageComponent,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     DatePickerModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
   ],
+  // DecimalPipe is also injected directly for the table's `columns()` cell callback.
+  providers: [DecimalPipe],
   template: `
     <his-inventory-page [title]="'nav.asns' | translate" [subtitle]="'asns.subtitle' | translate">
       @if (permissionService.hasPermission('inventory:asn:write')) {
@@ -84,45 +83,19 @@ import { asnStatusSeverity, toDateOnly } from './asn.shared';
           />
         </ng-container>
 
-        <p-table [value]="asns()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-              <th>{{ 'goodsReceipts.list.purchaseOrder' | translate }}</th>
-              <th>{{ 'common.supplier' | translate }}</th>
-              <th>{{ 'common.warehouse' | translate }}</th>
-              <th>{{ 'asns.expectedArrival' | translate }}</th>
-              <th class="inventory-numeric">{{ 'asns.lines' | translate }}</th>
-              <th class="inventory-numeric">{{ 'asns.announcedQuantity' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="asns()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [clickableRows]="true"
+          (rowClick)="openDetail($event)"
+        >
+          <ng-template glCell="status" let-row>
+            <p-tag [severity]="statusSeverity(row.status)" [value]="'asns.statusValue.' + row.status | translate" />
           </ng-template>
-          <ng-template #body let-row>
-            <tr (click)="openDetail(row)" hisInventoryClickableRow (rowActivate)="openDetail(row)" class="asn-list__row">
-              <td class="inventory-identifier">{{ row.number }}</td>
-              <td>{{ row.purchaseOrderNumber }}</td>
-              <td>{{ row.supplierName }}</td>
-              <td>{{ row.warehouseName }}</td>
-              <td>{{ row.expectedArrivalDate }}</td>
-              <td class="inventory-numeric">{{ row.lineCount }}</td>
-              <td class="inventory-numeric">{{ row.totalAnnouncedQuantity | number: '1.0-4' }}</td>
-              <td>
-                <p-tag [severity]="statusSeverity(row.status)" [value]="'asns.statusValue.' + row.status | translate" />
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="8">
-                <div class="inventory-empty">
-                  <span class="inventory-empty__icon"><i class="pi pi-truck" aria-hidden="true"></i></span>
-                  <p class="inventory-empty__title">{{ 'asns.emptyTitle' | translate }}</p>
-                  <p class="inventory-empty__subtitle">{{ 'asns.emptySubtitle' | translate }}</p>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
       </his-inventory-list-page>
     </his-inventory-page>
 
@@ -184,6 +157,7 @@ export class AsnListPage {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly asns = signal<AsnSummary[]>([]);
@@ -240,6 +214,24 @@ export class AsnListPage {
     name: 'asns',
     params: { status: this.statusFilter() ?? undefined, search: this.search() || undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<AsnSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'purchaseOrderNumber', header: this.translate.instant('goodsReceipts.list.purchaseOrder'), cell: (row) => row.purchaseOrderNumber },
+      { key: 'supplierName', header: this.translate.instant('common.supplier'), cell: (row) => row.supplierName },
+      { key: 'warehouseName', header: this.translate.instant('common.warehouse'), cell: (row) => row.warehouseName },
+      { key: 'expectedArrivalDate', header: this.translate.instant('asns.expectedArrival'), cell: (row) => row.expectedArrivalDate },
+      { key: 'lineCount', header: this.translate.instant('asns.lines'), cell: (row) => String(row.lineCount) },
+      {
+        key: 'totalAnnouncedQuantity',
+        header: this.translate.instant('asns.announcedQuantity'),
+        cell: (row) => this.decimalPipe.transform(row.totalAnnouncedQuantity, '1.0-4') ?? '',
+      },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
 
   constructor() {
     // A dashboard tile (HIS-061) arrives with the filter it promised in the URL.

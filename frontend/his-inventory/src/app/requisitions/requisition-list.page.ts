@@ -2,17 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import {PermissionService} from '@greenland/his-shared';
+import { DataTableCellDirective, DataTableComponent, PermissionService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { PurchaseRequisitionStatus, PurchaseRequisitionSummary } from './requisition.models';
 import { RequisitionService } from './requisition.service';
 
@@ -46,20 +44,20 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
   selector: 'his-inventory-requisition-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     InventoryPageComponent,
     InventoryListPageComponent,
     RouterLink,
-    DatePipe,
-    DecimalPipe,
     FormsModule,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
+  // DatePipe/DecimalPipe are also injected directly for the table's `columns()` cell callbacks.
+  providers: [DatePipe, DecimalPipe],
   template: `
     <his-inventory-page
       [title]="'requisitions.title' | translate"
@@ -108,43 +106,24 @@ const STATUS_OPTIONS: (PurchaseRequisitionStatus | null)[] = [
           </div>
         </ng-container>
 
-        <p-table [value]="requisitions()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'requisitions.number' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'requisitions.priority' | translate }}</th>
-              <th>{{ 'requisitions.controlled' | translate }}</th>
-              <th class="inventory-numeric">{{ 'requisitions.estimatedTotal' | translate }}</th>
-              <th>{{ 'common.createdAt' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="requisitions()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [clickableRows]="true"
+          (rowClick)="open($event)"
+        >
+          <ng-template glCell="status" let-row>
+            <p-tag [severity]="severity(row.status)" [value]="'requisitionStatus.' + row.status | translate" />
           </ng-template>
-          <ng-template #body let-r>
-            <tr class="requisitions__row" (click)="open(r)" hisInventoryClickableRow (rowActivate)="open(r)">
-              <td class="requisitions__code">{{ r.number }}</td>
-              <td><p-tag [severity]="severity(r.status)" [value]="'requisitionStatus.' + r.status | translate" /></td>
-              <td>{{ 'requisitionPriority.' + r.priority | translate }}</td>
-              <td>
-                @if (r.hasControlledItem) {
-                  <p-tag severity="warn" [value]="'requisitions.controlled' | translate" />
-                }
-              </td>
-              <td class="inventory-numeric">{{ r.estimatedTotal | number: '1.2-2' }}</td>
-              <td>{{ r.createdAt | date: 'medium' }}</td>
-            </tr>
+          <ng-template glCell="controlled" let-row>
+            @if (row.hasControlledItem) {
+              <p-tag severity="warn" [value]="'requisitions.controlled' | translate" />
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="6">
-                <div class="inventory-empty">
-                  <span class="inventory-empty__icon"><i class="pi pi-file-edit" aria-hidden="true"></i></span>
-                  <p class="inventory-empty__title">{{ 'requisitions.emptyTitle' | translate }}</p>
-                  <p class="inventory-empty__subtitle">{{ 'requisitions.emptySubtitle' | translate }}</p>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
       </his-inventory-list-page>
     </his-inventory-page>
   `,
@@ -154,6 +133,8 @@ export class RequisitionListPage {
   private readonly requisitionService = inject(RequisitionService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly requisitions = signal<PurchaseRequisitionSummary[]>([]);
@@ -190,6 +171,22 @@ export class RequisitionListPage {
     name: 'requisitions',
     params: { status: this.statusFilter() ?? undefined, mineOnly: this.mineOnly() || undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<PurchaseRequisitionSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('requisitions.number'), alwaysVisible: true },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'priority', header: this.translate.instant('requisitions.priority'), cell: (row) => this.translate.instant('requisitionPriority.' + row.priority) },
+      { key: 'controlled', header: this.translate.instant('requisitions.controlled'), exportable: false },
+      {
+        key: 'estimatedTotal',
+        header: this.translate.instant('requisitions.estimatedTotal'),
+        cell: (row) => this.decimalPipe.transform(row.estimatedTotal, '1.2-2') ?? '',
+      },
+      { key: 'createdAt', header: this.translate.instant('common.createdAt'), cell: (row) => this.datePipe.transform(row.createdAt, 'medium') ?? '' },
+    ];
+  });
 
   constructor() {
     this.load();

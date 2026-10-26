@@ -2,7 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -11,13 +18,11 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Item } from '../items/item.models';
 import { ItemService } from '../items/item.service';
 import { Warehouse } from '../warehouses/warehouse.models';
@@ -51,13 +56,13 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
   selector: 'his-inventory-requisition-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     FormsModule,
     ReactiveFormsModule,
     InventoryPageComponent,
     InventoryFormDialogComponent,
     InventoryListPageComponent,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     CheckboxModule,
     DatePickerModule,
@@ -65,11 +70,12 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
     InputIconModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DecimalPipe is also injected directly for the table's `columns()` cell callback.
+  providers: [DecimalPipe],
   template: `
     <his-inventory-page [title]="'nav.departmentRequisitions' | translate"
       [subtitle]="'requisitions58.subtitle' | translate"
@@ -123,51 +129,32 @@ const STATUS_SEVERITY: Record<DepartmentRequisitionStatus, TagSeverity> = {
             </label>
         </ng-container>
 
-          <p-table [value]="requisitions()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'requisitions58.requesting' | translate }}</th>
-                <th>{{ 'requisitions58.supplying' | translate }}</th>
-                <th>{{ 'requisitions58.priority' | translate }}</th>
-                <th>{{ 'requisitions58.neededBy' | translate }}</th>
-                <th>{{ 'requisitions58.requested' | translate }}</th>
-                <th>{{ 'requisitions58.outstanding' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="requisitions()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="open($event)"
+          >
+            <ng-template glCell="requestingWarehouseName" let-row>
+              {{ row.requestingWarehouseName | localizedName: row.requestingWarehouseArabicName }}
             </ng-template>
-            <ng-template #body let-row>
-              <tr (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)" class="requisition-list__row">
-                <td>{{ row.number }}</td>
-                <td>{{ row.requestingWarehouseName | localizedName: row.requestingWarehouseArabicName }}</td>
-                <td>{{ row.supplyingWarehouseName | localizedName: row.supplyingWarehouseArabicName }}</td>
-                <td>{{ 'requisitions58.priorityValue.' + row.priority | translate }}</td>
-                <td>{{ row.neededByDate || '—' }}</td>
-                <td>{{ row.totalRequestedQuantity | number: '1.0-4' }}</td>
-                <td>
-                  @if (row.hasBackorder) {
-                    <p-tag severity="warn" [value]="row.totalOutstandingQuantity" />
-                  } @else {
-                    —
-                  }
-                </td>
-                <td>
-                  <p-tag [severity]="severity(row.status)" [value]="'requisitions58.statusValue.' + row.status | translate" />
-                </td>
-              </tr>
+            <ng-template glCell="supplyingWarehouseName" let-row>
+              {{ row.supplyingWarehouseName | localizedName: row.supplyingWarehouseArabicName }}
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="8">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'requisitions58.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'requisitions58.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
+            <ng-template glCell="outstanding" let-row>
+              @if (row.hasBackorder) {
+                <p-tag severity="warn" [value]="row.totalOutstandingQuantity" />
+              } @else {
+                —
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="status" let-row>
+              <p-tag [severity]="severity(row.status)" [value]="'requisitions58.statusValue.' + row.status | translate" />
+            </ng-template>
+          </gl-data-table>
       </his-inventory-list-page>
 
       </his-inventory-page>
@@ -258,6 +245,7 @@ export class RequisitionListPage {
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly requisitions = signal<DepartmentRequisitionSummary[]>([]);
@@ -337,6 +325,24 @@ export class RequisitionListPage {
     name: 'department-requisitions',
     params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined, backorderedOnly: this.backorderedOnly() || undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<DepartmentRequisitionSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'requestingWarehouseName', header: this.translate.instant('requisitions58.requesting') },
+      { key: 'supplyingWarehouseName', header: this.translate.instant('requisitions58.supplying') },
+      { key: 'priority', header: this.translate.instant('requisitions58.priority'), cell: (row) => this.translate.instant('requisitions58.priorityValue.' + row.priority) },
+      { key: 'neededByDate', header: this.translate.instant('requisitions58.neededBy'), cell: (row) => row.neededByDate || '—' },
+      {
+        key: 'totalRequestedQuantity',
+        header: this.translate.instant('requisitions58.requested'),
+        cell: (row) => this.decimalPipe.transform(row.totalRequestedQuantity, '1.0-4') ?? '',
+      },
+      { key: 'outstanding', header: this.translate.instant('requisitions58.outstanding') },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
 
   constructor() {
     this.load(true);

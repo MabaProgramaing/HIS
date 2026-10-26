@@ -1,10 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -29,7 +37,8 @@ import { AlertRuleService } from './alert-rule.service';
     InventoryFormDialogComponent,
     ButtonModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     ToggleSwitchModule,
     TranslatePipe,
@@ -122,77 +131,46 @@ import { AlertRuleService } from './alert-rule.service';
           />
         </ng-container>
 
-        <p-table [value]="rules()" [loading]="loading()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'alertRules.event' | translate }}</th>
-              <th>{{ 'alertRules.module' | translate }}</th>
-              <th>{{ 'alertRules.facility' | translate }}</th>
-              <th>{{ 'alertRules.role' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th></th>
-            </tr>
+        <gl-data-table
+          [items]="rules()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [rowActions]="rowActions()"
+        >
+          <ng-template glCell="eventTitle" let-row>
+            <div class="inventory-identity">
+              <span class="inventory-identity__primary">{{ row.eventTitle }}</span>
+              <span class="inventory-identity__secondary inventory-identifier">{{ row.eventType }}</span>
+            </div>
           </ng-template>
-          <ng-template #body let-rule>
-            <tr>
-              <td>
-                <div class="inventory-identity">
-                  <span class="inventory-identity__primary">{{ rule.eventTitle }}</span>
-                  <span class="inventory-identity__secondary inventory-identifier">{{ rule.eventType }}</span>
-                </div>
-              </td>
-              <td>
-                <p-tag [severity]="rule.module === 'Pharmacy' ? 'warn' : 'info'" [value]="moduleLabel(rule.module)" />
-              </td>
-              <td>
-                @if (rule.facilityId) {
-                  {{ rule.facilityName | localizedName: rule.facilityArabicName }}
-                } @else {
-                  <p-tag severity="info" [value]="'alertRules.groupWide' | translate" />
-                }
-              </td>
-              <td>{{ rule.recipientRoleName }}</td>
-              <td>
-                @if (canManage) {
-                  <p-toggleswitch
-                    [ngModel]="rule.isActive"
-                    (ngModelChange)="setActive(rule, $event)"
-                    [disabled]="busyId() === rule.id"
-                    [attr.aria-label]="'alertRules.activeToggle' | translate"
-                  />
-                } @else {
-                  <p-tag
-                    [severity]="rule.isActive ? 'success' : 'secondary'"
-                    [value]="(rule.isActive ? 'common.active' : 'common.inactive') | translate"
-                  />
-                }
-              </td>
-              <td>
-                @if (canManage) {
-                  <p-button
-                    icon="pi pi-trash"
-                    severity="danger"
-                    [text]="true"
-                    [disabled]="busyId() === rule.id"
-                    [ariaLabel]="'common.delete' | translate"
-                    (onClick)="remove(rule)"
-                  />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="module" let-row>
+            <p-tag [severity]="row.module === 'Pharmacy' ? 'warn' : 'info'" [value]="moduleLabel(row.module)" />
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="5">
-                <div class="inventory-empty">
-                  <span class="inventory-empty__icon"><i class="pi pi-bell-slash" aria-hidden="true"></i></span>
-                  <p class="inventory-empty__title">{{ 'alertRules.emptyTitle' | translate }}</p>
-                  <p class="inventory-empty__subtitle">{{ 'alertRules.emptySubtitle' | translate }}</p>
-                </div>
-              </td>
-            </tr>
+          <ng-template glCell="facility" let-row>
+            @if (row.facilityId) {
+              {{ row.facilityName | localizedName: row.facilityArabicName }}
+            } @else {
+              <p-tag severity="info" [value]="'alertRules.groupWide' | translate" />
+            }
           </ng-template>
-        </p-table>
+          <ng-template glCell="status" let-row>
+            @if (canManage) {
+              <p-toggleswitch
+                [ngModel]="row.isActive"
+                (ngModelChange)="setActive(row, $event)"
+                [disabled]="busyId() === row.id"
+                [attr.aria-label]="'alertRules.activeToggle' | translate"
+              />
+            } @else {
+              <p-tag
+                [severity]="row.isActive ? 'success' : 'secondary'"
+                [value]="(row.isActive ? 'common.active' : 'common.inactive') | translate"
+              />
+            }
+          </ng-template>
+        </gl-data-table>
       </his-inventory-list-page>
     </his-inventory-page>
   `,
@@ -243,6 +221,35 @@ export class AlertRuleListPage {
     const eventType = this.eventFilter();
     const title = this.catalog()?.eventTypes.find((e) => e.eventType === eventType)?.title;
     return eventType ? [`${this.translate.instant('alertRules.event')}: ${title ?? eventType}`] : [];
+  });
+
+  protected readonly columns = computed<DataTableColumn<InventoryAlertRule>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'eventTitle', header: this.translate.instant('alertRules.event'), alwaysVisible: true },
+      { key: 'module', header: this.translate.instant('alertRules.module') },
+      { key: 'facility', header: this.translate.instant('alertRules.facility') },
+      { key: 'recipientRoleName', header: this.translate.instant('alertRules.role'), cell: (row) => row.recipientRoleName },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<InventoryAlertRule>[]>(() => {
+    this.translate.currentLang();
+
+    if (!this.canManage) {
+      return [];
+    }
+
+    return [
+      {
+        icon: 'pi pi-trash',
+        label: this.translate.instant('common.delete'),
+        severity: 'danger',
+        disabled: (row) => this.busyId() === row.id,
+        onClick: (row) => this.remove(row),
+      },
+    ];
   });
 
   constructor() {

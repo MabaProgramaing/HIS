@@ -2,13 +2,19 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import {LanguageService, LocalizedNamePipe, PermissionService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective,
+  DataTableComponent,
+  LanguageService,
+  LocalizedNamePipe,
+  PermissionService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
@@ -33,11 +39,14 @@ import { WarehouseService } from '../warehouses/warehouse.service';
     InventoryPageComponent,
     InventoryListPageComponent,
     InventoryDrawerComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     SelectModule,
-    TableModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe is also injected directly for the table's `columns()` cell callback (and used directly in a glCell template).
+  providers: [DatePipe],
   template: `
     <his-inventory-page [title]="'nav.issues' | translate"
       [subtitle]="'issuesList.subtitle' | translate"
@@ -156,57 +165,31 @@ import { WarehouseService } from '../warehouses/warehouse.service';
         </ng-container>
 
 
-          <p-table [value]="issues()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'auditLog.dateAndTime' | translate }}</th>
-                <th>{{ 'common.item' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
-                <th>{{ 'issues.form.department' | translate }}</th>
-                <th>{{ 'issuesList.lotExpiry' | translate }}</th>
-                <th>{{ 'issues.form.reason' | translate }}</th>
-                <th>{{ 'issuesList.executedBy' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="issues()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+          >
+            <ng-template glCell="item" let-row>
+              <span class="issues-list__code">{{ row.itemCode }}</span>
+              <span class="issues-list__item-name">{{ row.itemName | localizedName: row.itemArabicName }}</span>
             </ng-template>
-            <ng-template #body let-issue>
-              <tr>
-                <td>{{ issue.createdAt | date: 'medium' }}</td>
-                <td>
-                  <span class="issues-list__code">{{ issue.itemCode }}</span>
-                  <span class="issues-list__item-name">{{ issue.itemName | localizedName: issue.itemArabicName }}</span>
-                </td>
-                <td>{{ issue.warehouseCode }} — {{ issue.warehouseName | localizedName: issue.warehouseArabicName }}</td>
-                <td class="inventory-numeric">{{ issue.quantity }}</td>
-                <td>{{ destinationLabel(issue) }}</td>
-                <td>
-                  @if (issue.lotNumber || issue.expiryDate) {
-                    {{ issue.lotNumber || '—' }}
-                    @if (issue.expiryDate) {
-                      ({{ 'issuesList.expAbbrev' | translate }} {{ issue.expiryDate | date: 'yyyy-MM-dd' }})
-                    }
-                  } @else {
-                    —
-                  }
-                </td>
-                <td>{{ issue.reasonCode || '—' }}</td>
-                <td>{{ issue.createdBy || '—' }}</td>
-              </tr>
+            <ng-template glCell="warehouse" let-row>
+              {{ row.warehouseCode }} — {{ row.warehouseName | localizedName: row.warehouseArabicName }}
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="8">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-arrow-up-right" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'issuesList.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">
-                      {{ 'issuesList.emptySubtitle' | translate }}
-                    </p>
-                  </div>
-                </td>
-              </tr>
+            <ng-template glCell="lotExpiry" let-row>
+              @if (row.lotNumber || row.expiryDate) {
+                {{ row.lotNumber || '—' }}
+                @if (row.expiryDate) {
+                  ({{ 'issuesList.expAbbrev' | translate }} {{ row.expiryDate | date: 'yyyy-MM-dd' }})
+                }
+              } @else {
+                —
+              }
             </ng-template>
-          </p-table>
+          </gl-data-table>
       </his-inventory-list-page>
     </his-inventory-page>
   `,
@@ -218,6 +201,7 @@ export class IssuesListPage {
   private readonly warehouseService = inject(WarehouseService);
   private readonly translate = inject(TranslateService);
   private readonly languageService = inject(LanguageService);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly issues = signal<IssueLine[]>([]);
@@ -310,6 +294,25 @@ export class IssuesListPage {
     name: 'issues',
     params: { fromDate: this.toDateOnlyString(this.fromDate()) ?? undefined, toDate: this.toDateOnlyString(this.toDate()) ?? undefined, warehouseId: this.warehouseId() ?? undefined, itemId: this.itemId() ?? undefined, destinationWarehouseId: this.destinationWarehouseId() ?? undefined, executedBy: this.executedBy() || undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<IssueLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        key: 'createdAt',
+        header: this.translate.instant('auditLog.dateAndTime'),
+        alwaysVisible: true,
+        cell: (row) => this.datePipe.transform(row.createdAt, 'medium') ?? '',
+      },
+      { key: 'item', header: this.translate.instant('common.item') },
+      { key: 'warehouse', header: this.translate.instant('common.warehouse') },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => String(row.quantity) },
+      { key: 'department', header: this.translate.instant('issues.form.department'), cell: (row) => this.destinationLabel(row) },
+      { key: 'lotExpiry', header: this.translate.instant('issuesList.lotExpiry') },
+      { key: 'reasonCode', header: this.translate.instant('issues.form.reason'), cell: (row) => row.reasonCode || '—' },
+      { key: 'createdBy', header: this.translate.instant('issuesList.executedBy'), cell: (row) => row.createdBy || '—' },
+    ];
+  });
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {

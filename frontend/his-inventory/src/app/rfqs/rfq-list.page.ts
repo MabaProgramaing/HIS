@@ -2,16 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import {PermissionService} from '@greenland/his-shared';
+import { DataTableCellDirective, DataTableComponent, PermissionService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { RfqStatus, RfqSummary } from './rfq.models';
 import { RfqService } from './rfq.service';
 
@@ -30,18 +28,19 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
   selector: 'his-inventory-rfq-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
     InventoryListPageComponent,
-    DatePipe,
+    DataTableCellDirective,
+    DataTableComponent,
     FormsModule,
     ButtonModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
+  // DatePipe is also injected directly for the table's `columns()` cell callbacks.
+  providers: [DatePipe],
   template: `
     <his-inventory-page [title]="'rfqs.title' | translate"
       [subtitle]="'rfqs.subtitle' | translate"
@@ -75,41 +74,19 @@ const STATUS_OPTIONS: (RfqStatus | null)[] = [null, 'Draft', 'Sent', 'Closed', '
           </div>
         </ng-container>
 
-        <p-table [value]="rfqs()" dataKey="id" [rowHover]="true" styleClass="inventory-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'rfqs.number' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'rfqs.version' | translate }}</th>
-              <th>{{ 'rfqs.lineCount' | translate }}</th>
-              <th>{{ 'rfqs.responses' | translate }}</th>
-              <th>{{ 'rfqs.responseDue' | translate }}</th>
-              <th>{{ 'common.createdAt' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="rfqs()"
+          [columns]="columns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [clickableRows]="true"
+          (rowClick)="open($event)"
+        >
+          <ng-template glCell="status" let-row>
+            <p-tag [severity]="severity(row.status)" [value]="'rfqStatus.' + row.status | translate" />
           </ng-template>
-          <ng-template #body let-r>
-            <tr class="rfqs__row" (click)="open(r)" hisInventoryClickableRow (rowActivate)="open(r)">
-              <td class="rfqs__code">{{ r.number }}</td>
-              <td><p-tag [severity]="severity(r.status)" [value]="'rfqStatus.' + r.status | translate" /></td>
-              <td>v{{ r.version }}</td>
-              <td>{{ r.lineCount }}</td>
-              <td>{{ r.respondedCount }} / {{ r.invitedCount }}</td>
-              <td>{{ r.responseDueDate ? (r.responseDueDate | date: 'yyyy-MM-dd') : '—' }}</td>
-              <td>{{ r.createdAt | date: 'medium' }}</td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7">
-                <div class="inventory-empty">
-                  <span class="inventory-empty__icon"><i class="pi pi-send" aria-hidden="true"></i></span>
-                  <p class="inventory-empty__title">{{ 'rfqs.emptyTitle' | translate }}</p>
-                  <p class="inventory-empty__subtitle">{{ 'rfqs.emptySubtitle' | translate }}</p>
-                </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
       </his-inventory-list-page>
     </his-inventory-page>
   `,
@@ -119,6 +96,7 @@ export class RfqListPage {
   private readonly rfqService = inject(RfqService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly rfqs = signal<RfqSummary[]>([]);
@@ -148,6 +126,23 @@ export class RfqListPage {
     name: 'rfqs',
     params: { status: this.statusFilter() ?? undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<RfqSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('rfqs.number'), alwaysVisible: true },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'version', header: this.translate.instant('rfqs.version'), cell: (row) => `v${row.version}` },
+      { key: 'lineCount', header: this.translate.instant('rfqs.lineCount'), cell: (row) => String(row.lineCount) },
+      { key: 'responses', header: this.translate.instant('rfqs.responses'), cell: (row) => `${row.respondedCount} / ${row.invitedCount}` },
+      {
+        key: 'responseDueDate',
+        header: this.translate.instant('rfqs.responseDue'),
+        cell: (row) => (row.responseDueDate ? this.datePipe.transform(row.responseDueDate, 'yyyy-MM-dd') ?? '' : '—'),
+      },
+      { key: 'createdAt', header: this.translate.instant('common.createdAt'), cell: (row) => this.datePipe.transform(row.createdAt, 'medium') ?? '' },
+    ];
+  });
 
   constructor() {
     this.load();

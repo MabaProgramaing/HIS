@@ -2,7 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { Subject, debounceTime } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -10,12 +19,10 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import { WarehouseTransferSummary } from './warehouse-transfer.models';
@@ -25,22 +32,23 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
   selector: 'his-inventory-warehouse-transfer-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     RouterLink,
     InventoryPageComponent,
     InventoryListPageComponent,
-    DatePipe,
+    DataTableCellDirective,
+    DataTableComponent,
     FormsModule,
     ButtonModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe is also injected directly for the table's `columns()` cell callback.
+  providers: [DatePipe],
   template: `
     <his-inventory-page [title]="'nav.warehouseTransfers' | translate"
       [subtitle]="'warehouseTransfers.list.subtitle' | translate"
@@ -86,59 +94,29 @@ import { WarehouseTransferService } from './warehouse-transfer.service';
             />
         </ng-container>
 
-          <p-table [value]="transfers()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'warehouseTransfers.list.source' | translate }}</th>
-                <th>{{ 'warehouseTransfers.list.destination' | translate }}</th>
-                <th>{{ 'warehouseTransfers.detail.reference' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'purchaseOrders.list.columnCreated' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table
+            [items]="transfers()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="open($event)"
+            [rowActions]="rowActions()"
+          >
+            <ng-template glCell="sourceWarehouseName" let-row>
+              {{ row.sourceWarehouseName | localizedName: row.sourceWarehouseArabicName }}
             </ng-template>
-            <ng-template #body let-transfer>
-              <tr (click)="open(transfer)" hisInventoryClickableRow (rowActivate)="open(transfer)" class="warehouse-transfer-list__row">
-                <td>{{ transfer.number }}</td>
-                <td>{{ transfer.sourceWarehouseName | localizedName: transfer.sourceWarehouseArabicName }}</td>
-                <td>{{ transfer.destinationWarehouseName | localizedName: transfer.destinationWarehouseArabicName }}</td>
-                <td>{{ transfer.referenceNumber || '—' }}</td>
-                <td>
-                  <p-tag
-                    [severity]="transfer.status === 'Voided' ? 'danger' : 'success'"
-                    [value]="(transfer.status === 'Voided' ? 'warehouseTransfers.list.statusVoided' : 'warehouseTransfers.list.statusCompleted') | translate"
-                  />
-                </td>
-                <td>{{ transfer.createdAt | date: 'short' }}</td>
-                <td (click)="$event.stopPropagation()">
-                  @if (transfer.status === 'Completed' && permissionService.hasPermission('inventory:transfers:write')) {
-                    <p-button
-                      severity="danger"
-                      [text]="true"
-                      [loading]="voidingId() === transfer.id"
-                      [label]="'warehouseTransfers.list.void' | translate"
-                      (onClick)="voidTransfer(transfer)"
-                    />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="destinationWarehouseName" let-row>
+              {{ row.destinationWarehouseName | localizedName: row.destinationWarehouseArabicName }}
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'warehouseTransfers.list.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'warehouseTransfers.list.emptySubtitle' | translate }}</p>
-                    @if (permissionService.hasPermission('inventory:transfers:write')) {
-                      <p-button icon="pi pi-plus" [label]="'warehouseTransfers.list.createButton' | translate" routerLink="/warehouse-transfers/new" />
-                    }
-                  </div>
-                </td>
-              </tr>
+            <ng-template glCell="status" let-row>
+              <p-tag
+                [severity]="row.status === 'Voided' ? 'danger' : 'success'"
+                [value]="(row.status === 'Voided' ? 'warehouseTransfers.list.statusVoided' : 'warehouseTransfers.list.statusCompleted') | translate"
+              />
             </ng-template>
-          </p-table>
+          </gl-data-table>
       </his-inventory-list-page>
 
       </his-inventory-page>
@@ -152,6 +130,7 @@ export class WarehouseTransferListPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly transfers = signal<WarehouseTransferSummary[]>([]);
@@ -200,6 +179,35 @@ export class WarehouseTransferListPage {
     name: 'warehouse-transfers',
     params: { warehouseId: this.warehouseId() ?? undefined, search: this.search() || undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<WarehouseTransferSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'sourceWarehouseName', header: this.translate.instant('warehouseTransfers.list.source') },
+      { key: 'destinationWarehouseName', header: this.translate.instant('warehouseTransfers.list.destination') },
+      { key: 'referenceNumber', header: this.translate.instant('warehouseTransfers.detail.reference'), cell: (row) => row.referenceNumber || '—' },
+      { key: 'status', header: this.translate.instant('common.status') },
+      { key: 'createdAt', header: this.translate.instant('purchaseOrders.list.columnCreated'), cell: (row) => this.datePipe.transform(row.createdAt, 'short') ?? '' },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<WarehouseTransferSummary>[]>(() => {
+    this.translate.currentLang();
+
+    const canWrite = this.permissionService.hasPermission('inventory:transfers:write');
+
+    return [
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('warehouseTransfers.list.void'),
+        severity: 'danger',
+        visible: (row) => row.status === 'Completed' && canWrite,
+        loading: (row) => this.voidingId() === row.id,
+        onClick: (row) => this.voidTransfer(row),
+      },
+    ];
+  });
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses) => this.warehouses.set(warehouses));

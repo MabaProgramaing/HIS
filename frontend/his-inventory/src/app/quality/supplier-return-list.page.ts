@@ -2,19 +2,17 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import {LocalizedNamePipe} from '@greenland/his-shared';
+import { DataTableCellDirective, DataTableComponent, LocalizedNamePipe, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryListPageComponent } from '../shared/inventory-list-page.component';
 import { ListExportRequest } from '../shared/list-export.service';
-import { ClickableRowDirective } from '../shared/clickable-row.directive';
 import { SUPPLIER_RETURN_STATUSES, SupplierReturnStatus, SupplierReturnSummary } from './quality.models';
 import { SupplierReturnService } from './quality.service';
 
@@ -30,22 +28,22 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
   selector: 'his-inventory-supplier-return-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ClickableRowDirective,
     FormsModule,
     InventoryPageComponent,
     InventoryListPageComponent,
-    DatePipe,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     ButtonModule,
     IconFieldModule,
     InputIconModule,
     InputTextModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
   ],
+  // DatePipe/DecimalPipe are also injected directly for the table's `columns()` cell callbacks.
+  providers: [DatePipe, DecimalPipe],
   template: `
     <his-inventory-page [title]="'nav.supplierReturns' | translate"
       [subtitle]="'quality.supplierReturns.subtitle' | translate"
@@ -85,43 +83,25 @@ const STATUS_SEVERITY: Record<SupplierReturnStatus, TagSeverity> = {
             />
         </ng-container>
 
-          <p-table [value]="returns()" [loading]="loading()" dataKey="id" styleClass="inventory-table" [rowHover]="true">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                <th>{{ 'common.supplier' | translate }}</th>
-                <th>{{ 'common.warehouse' | translate }}</th>
-                <th>{{ 'quality.supplierReturns.reason' | translate }}</th>
-                <th>{{ 'common.quantity' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'quality.supplierReturns.completedAt' | translate }}</th>
-              </tr>
+          <gl-data-table
+            [items]="returns()"
+            [columns]="columns()"
+            [loading]="loading()"
+            [lazy]="false"
+            [rowKey]="'id'"
+            [clickableRows]="true"
+            (rowClick)="open($event)"
+          >
+            <ng-template glCell="supplierName" let-row>
+              {{ row.supplierName | localizedName: row.supplierArabicName }}
             </ng-template>
-            <ng-template #body let-row>
-              <tr (click)="open(row)" hisInventoryClickableRow (rowActivate)="open(row)" class="supplier-return-list__row">
-                <td>{{ row.number }}</td>
-                <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                <td>{{ 'quality.returnReason.' + row.reason | translate }}</td>
-                <td>{{ row.totalQuantity | number: '1.0-4' }}</td>
-                <td>
-                  <p-tag [severity]="severity(row.status)" [value]="'quality.returnStatus.' + row.status | translate" />
-                </td>
-                <td>{{ row.completedAt ? (row.completedAt | date: 'short') : '—' }}</td>
-              </tr>
+            <ng-template glCell="warehouseName" let-row>
+              {{ row.warehouseName | localizedName: row.warehouseArabicName }}
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7">
-                  <div class="inventory-empty">
-                    <span class="inventory-empty__icon"><i class="pi pi-replay" aria-hidden="true"></i></span>
-                    <p class="inventory-empty__title">{{ 'quality.supplierReturns.emptyTitle' | translate }}</p>
-                    <p class="inventory-empty__subtitle">{{ 'quality.supplierReturns.emptySubtitle' | translate }}</p>
-                  </div>
-                </td>
-              </tr>
+            <ng-template glCell="status" let-row>
+              <p-tag [severity]="severity(row.status)" [value]="'quality.returnStatus.' + row.status | translate" />
             </ng-template>
-          </p-table>
+          </gl-data-table>
       </his-inventory-list-page>
     </his-inventory-page>
   `,
@@ -131,6 +111,8 @@ export class SupplierReturnListPage {
   private readonly supplierReturnService = inject(SupplierReturnService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly returns = signal<SupplierReturnSummary[]>([]);
   protected readonly search = signal('');
@@ -183,6 +165,23 @@ export class SupplierReturnListPage {
     name: 'supplier-returns',
     params: { search: this.search() || undefined, status: this.statusFilter() ?? undefined },
   }));
+
+  protected readonly columns = computed<DataTableColumn<SupplierReturnSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'supplierName', header: this.translate.instant('common.supplier') },
+      { key: 'warehouseName', header: this.translate.instant('common.warehouse') },
+      { key: 'reason', header: this.translate.instant('quality.supplierReturns.reason'), cell: (row) => this.translate.instant('quality.returnReason.' + row.reason) },
+      { key: 'totalQuantity', header: this.translate.instant('common.quantity'), cell: (row) => this.decimalPipe.transform(row.totalQuantity, '1.0-4') ?? '' },
+      { key: 'status', header: this.translate.instant('common.status') },
+      {
+        key: 'completedAt',
+        header: this.translate.instant('quality.supplierReturns.completedAt'),
+        cell: (row) => (row.completedAt ? this.datePipe.transform(row.completedAt, 'short') ?? '' : '—'),
+      },
+    ];
+  });
 
   constructor() {
     this.load(true);
