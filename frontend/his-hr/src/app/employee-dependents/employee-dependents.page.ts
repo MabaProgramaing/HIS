@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, ToastService,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, ToastService,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
@@ -19,8 +21,7 @@ import { EmployeeDependentService } from './employee-dependents.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     SelectModule,
     DataTableCellDirective,
@@ -63,32 +64,10 @@ import { EmployeeDependentService } from './employee-dependents.service';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'employeeDependents.list.newDependentTitle' | translate }}</h2>
 
-              <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-                <gl-input [label]="'employeeDependents.list.fullName' | translate" formControlName="fullName" [required]="true" />
-                <label class="master-data-page__field" for="dependent-relationship">
-                  {{ 'employeeDependents.list.relationship' | translate }}
-                  <p-select
-                    inputId="dependent-relationship"
-                    formControlName="relationship"
-                    [options]="relationshipOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <gl-input
-                  [label]="'employeeDependents.list.dateOfBirth' | translate"
-                  type="date"
-                  placeholder="YYYY-MM-DD"
-                  formControlName="dateOfBirth"
-                />
-                <gl-input
-                  [label]="'employeeDependents.list.nationalId' | translate"
-                  formControlName="nationalId"
-                  [placeholder]="'employeeDependents.list.optionalPlaceholder' | translate"
-                />
+              <form (ngSubmit)="create()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                  <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">
                     {{ 'employeeDependents.list.addDependent' | translate }}
                   </gl-button>
                 </div>
@@ -118,13 +97,13 @@ export class EmployeeDependentsPage {
   private readonly dependentService = inject(EmployeeDependentService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly relationshipOptions = computed(() => {
     this.translate.currentLang();
     return DEPENDENT_RELATIONSHIPS.map((r) => ({ value: r.value, label: this.translate.instant(`employeeDependents.relationshipTypes.${r.translationKey}`) }));
   });
+  protected readonly relationshipFieldOptions = computed<readonly FieldOption[]>(() => this.relationshipOptions().map((r) => ({ id: String(r.value), label: r.label })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly dependents = signal<EmployeeDependent[]>([]);
@@ -161,14 +140,31 @@ export class EmployeeDependentsPage {
 
   protected selectedEmployeeIdInput: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    fullName: ['', Validators.required],
-    relationship: [0],
-    dateOfBirth: [''],
-    nationalId: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'fullName', fieldType: 'text', required: true },
+    { key: 'relationship', fieldType: 'select' },
+    { key: 'dateOfBirth', fieldType: 'date' },
+    { key: 'nationalId', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'employee-dependent', fields: EmployeeDependentsPage.FIELDS }, { relationship: '0' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'employee-dependent',
+      fields: [
+        { ...EmployeeDependentsPage.FIELDS[0], label: this.translate.instant('employeeDependents.list.fullName') },
+        { ...EmployeeDependentsPage.FIELDS[1], label: this.translate.instant('employeeDependents.list.relationship'), props: { options: this.relationshipFieldOptions() } },
+        { ...EmployeeDependentsPage.FIELDS[2], label: this.translate.instant('employeeDependents.list.dateOfBirth') },
+        { ...EmployeeDependentsPage.FIELDS[3], label: this.translate.instant('employeeDependents.list.nationalId'), props: { placeholder: this.translate.instant('employeeDependents.list.optionalPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
   }
 
@@ -196,7 +192,7 @@ export class EmployeeDependentsPage {
         {
           employeeId: this.selectedEmployeeIdInput,
           fullName: value.fullName,
-          relationship: value.relationship,
+          relationship: Number(value.relationship),
           dateOfBirth: value.dateOfBirth || null,
           nationalId: value.nationalId || null,
         },
@@ -205,7 +201,7 @@ export class EmployeeDependentsPage {
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('employeeDependents.toast.added'));
-          this.form.reset({ relationship: 0, dateOfBirth: '', nationalId: '' });
+          this.form.reset({ relationship: '0', dateOfBirth: '', nationalId: '' });
           this.creating.set(false);
           this.loadDependents();
         },
