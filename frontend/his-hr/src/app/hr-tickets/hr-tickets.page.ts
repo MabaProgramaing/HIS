@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -22,7 +24,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-hr-tickets-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -36,40 +38,10 @@ const PAGE_SIZE = 20;
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'hrTickets.list.logTicketTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field">
-                {{ 'hrTickets.list.employee' | translate }} <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">{{ 'hrTickets.list.selectEmployee' | translate }}</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="master-data-page__field">
-                {{ 'hrTickets.list.category' | translate }}
-                <select class="master-data-page__select" formControlName="category">
-                  @for (c of categoryOptions(); track c.value) {
-                    <option [ngValue]="c.value">{{ c.label }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="master-data-page__field">
-                {{ 'hrTickets.list.priority' | translate }}
-                <select class="master-data-page__select" formControlName="priority">
-                  @for (p of priorityOptions(); track p.value) {
-                    <option [ngValue]="p.value">{{ p.label }}</option>
-                  }
-                </select>
-              </label>
-
-              <gl-input [label]="'hrTickets.list.subject' | translate" formControlName="subject" [required]="true" />
-              <gl-input [label]="'hrTickets.list.description' | translate" formControlName="description" [required]="true" />
-
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'hrTickets.list.logTicket' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'hrTickets.list.logTicket' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -165,7 +137,6 @@ export class HrTicketsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly categoryOptions = computed(() => {
@@ -181,8 +152,11 @@ export class HrTicketsPage {
     return TICKET_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`hrTickets.statuses.${s.translationKey}`) }));
   });
 
+  protected readonly categoryFieldOptions = computed<readonly FieldOption[]>(() => this.categoryOptions().map((c) => ({ id: String(c.value), label: c.label })));
+  protected readonly priorityFieldOptions = computed<readonly FieldOption[]>(() => this.priorityOptions().map((p) => ({ id: String(p.value), label: p.label })));
   protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: `${e.employeeNumber} — ${e.fullName}` })));
   protected readonly tickets = signal<HrTicket[]>([]);
   protected readonly creating = signal(false);
   protected readonly loading = signal(false);
@@ -194,15 +168,33 @@ export class HrTicketsPage {
   protected readonly totalCount = signal(0);
   protected readonly totalPages = signal(1);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    category: [1],
-    priority: [2],
-    subject: ['', Validators.required],
-    description: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'category', fieldType: 'select' },
+    { key: 'priority', fieldType: 'select' },
+    { key: 'subject', fieldType: 'text', required: true },
+    { key: 'description', fieldType: 'text', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'hr-ticket', fields: HrTicketsPage.FIELDS }, { category: '1', priority: '2' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'hr-ticket',
+      fields: [
+        { ...HrTicketsPage.FIELDS[0], label: this.translate.instant('hrTickets.list.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('hrTickets.list.selectEmployee') } },
+        { ...HrTicketsPage.FIELDS[1], label: this.translate.instant('hrTickets.list.category'), props: { options: this.categoryFieldOptions() } },
+        { ...HrTicketsPage.FIELDS[2], label: this.translate.instant('hrTickets.list.priority'), props: { options: this.priorityFieldOptions() } },
+        { ...HrTicketsPage.FIELDS[3], label: this.translate.instant('hrTickets.list.subject') },
+        { ...HrTicketsPage.FIELDS[4], label: this.translate.instant('hrTickets.list.description') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.load();
   }
@@ -266,14 +258,14 @@ export class HrTicketsPage {
 
     this.ticketsService
       .create(
-        { employeeId: value.employeeId, category: value.category, priority: value.priority, subject: value.subject, description: value.description },
+        { employeeId: value.employeeId, category: Number(value.category), priority: Number(value.priority), subject: value.subject, description: value.description },
         crypto.randomUUID(),
       )
       .subscribe({
         next: (response) => {
           this.toastService.success(this.translate.instant('hrTickets.toast.logged'));
           this.creating.set(false);
-          this.form.reset({ category: 1, priority: 2 });
+          this.form.reset({ category: '1', priority: '2' });
           this.router.navigate(['/hr-tickets', response.id]);
         },
         error: () => {
