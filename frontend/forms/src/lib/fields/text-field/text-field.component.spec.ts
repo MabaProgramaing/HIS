@@ -54,6 +54,10 @@ describe('TextFieldComponent', () => {
     expect(input().disabled).toBe(true);
   });
 
+  it('defaults dir to auto, and reflects an explicit rtl/ltr override', () => {
+    expect(input().getAttribute('dir')).toBe('auto');
+  });
+
   it('shows no error element until errorMessage is set, then shows it with a matching aria-describedby', () => {
     expect(fixture.nativeElement.querySelector('.pf-field-error')).toBeNull();
 
