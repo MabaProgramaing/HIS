@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent,
   statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -30,7 +32,7 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
   selector: 'his-hr-roster-periods-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule,
+    AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, FormsModule, SelectModule,
     DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
   ],
   template: `
@@ -46,7 +48,7 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'rostering.periods.newTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
+            <form (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="period-facility">
                 {{ 'common.facility' | translate }}
                 <p-select
@@ -62,22 +64,9 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
                   fluid
                 />
               </label>
-              <label class="master-data-page__field" for="period-org-unit">
-                {{ 'rostering.periods.orgUnit' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="period-org-unit"
-                  formControlName="orgUnitId"
-                  [options]="orgUnits()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'rostering.periods.selectOrgUnitPlaceholder' | translate"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'rostering.periods.periodStart' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="periodStart" [required]="true" />
-              <gl-input [label]="'rostering.periods.periodEnd' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="periodEnd" [required]="true" />
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'rostering.periods.createButton' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'rostering.periods.createButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -109,13 +98,13 @@ export class RosterPeriodsPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly selectedFacilityId = signal<string | null>(null);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
+  protected readonly orgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.orgUnits().map((u) => ({ id: u.id, label: u.name })));
   protected readonly columns = computed<DataTableColumn<RosterPeriod>[]>(() => {
     this.translate.currentLang();
     return [
@@ -129,13 +118,29 @@ export class RosterPeriodsPage {
   protected readonly periods = signal<RosterPeriod[]>([]);
   protected readonly creating = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    orgUnitId: [null as string | null, Validators.required],
-    periodStart: ['', Validators.required],
-    periodEnd: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'orgUnitId', fieldType: 'select', required: true },
+    { key: 'periodStart', fieldType: 'date', required: true },
+    { key: 'periodEnd', fieldType: 'date', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'roster-period', fields: RosterPeriodsPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'roster-period',
+      fields: [
+        { ...RosterPeriodsPage.FIELDS[0], label: this.translate.instant('rostering.periods.orgUnit'), props: { options: this.orgUnitFieldOptions(), placeholder: this.translate.instant('rostering.periods.selectOrgUnitPlaceholder') } },
+        { ...RosterPeriodsPage.FIELDS[1], label: this.translate.instant('rostering.periods.periodStart') },
+        { ...RosterPeriodsPage.FIELDS[2], label: this.translate.instant('rostering.periods.periodEnd') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.loadPeriods();
   }
@@ -148,7 +153,7 @@ export class RosterPeriodsPage {
   protected onFacilityChange(facilityId: string | null | undefined): void {
     facilityId = facilityId ?? null;
     this.selectedFacilityId.set(facilityId);
-    this.form.controls.orgUnitId.setValue(null);
+    this.form.controls['orgUnitId'].setValue(null);
 
     if (facilityId) {
       this.orgUnitService.list(facilityId, null, false, 1, 200).subscribe((page) => this.orgUnits.set([...page.items]));
