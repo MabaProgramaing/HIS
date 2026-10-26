@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, type TemplateRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import type { FormControl, FormGroup } from '@angular/forms';
 import type { Subscription } from 'rxjs';
+import { isArrayFieldDefinition } from '../../../contracts/collection';
 import type { FieldDefinition, FormDefinition } from '../../../contracts/configuration';
 import type { FieldRegistryEntry } from '../../../contracts/registry';
 import type { FieldRule, FieldValueReaction } from '../../../contracts/rule';
@@ -67,6 +68,10 @@ export class DynamicFormComponent {
     const ruleStates = this.ruleStates();
 
     return normalized.fields
+      // Array fields get a real FormArray from buildFormGroup (collections/form-array) but aren't
+      // rendered by this engine yet -- that's a separate, not-yet-built repeatable-section
+      // component; skip them here rather than fail trying to resolve a non-existent `fieldType`.
+      .filter((field): field is FieldDefinition => !isArrayFieldDefinition(field))
       .filter((field) => ruleStates.get(field.key)?.visible !== false)
       .map((field) => ({
         key: field.key,

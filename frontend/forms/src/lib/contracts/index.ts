@@ -6,3 +6,6 @@ export * from './registry';
 export * from './state';
 export * from './presentation';
 export * from './rule';
+export * from './collection';
+export * from './action';
+export * from './submission';

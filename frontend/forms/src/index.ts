@@ -12,4 +12,7 @@ export * from './lib/dynamic-form/state/form-state';
 export * from './lib/dynamic-form/rules';
 export * from './lib/dynamic-form/validation';
 export * from './lib/dynamic-form/data-sources';
+export * from './lib/dynamic-form/collections';
+export * from './lib/dynamic-form/actions';
+export * from './lib/dynamic-form/submission';
 export * from './lib/public-api';

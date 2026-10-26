@@ -1,5 +1,6 @@
 import type { FormGroup } from '@angular/forms';
 import { Validators } from '@angular/forms';
+import { isArrayFieldDefinition } from '../../../contracts/collection';
 import type { FormDefinition } from '../../../contracts/configuration';
 import type { FormMode } from '../../../contracts/state';
 import type { ResolvedFieldRuleState } from '../rule-evaluation';
@@ -12,6 +13,10 @@ import type { ResolvedFieldRuleState } from '../rule-evaluation';
  * (disable() never clears a control's value), and excluding a hidden field from the *submission
  * payload* is a SEPARATE, explicit step -- see `buildActivePayload` -- not something this
  * function or Angular's own disabled-state does implicitly.
+ *
+ * An array field's `FormArray` is disabled/enabled the same as any other control (mode='view'
+ * correctly cascades to every row), but has no `required`/rule-driven required concept of its own
+ * in this phase -- `minItems`/`maxItems` are a `collections`-level concern, not this one.
  */
 export function applyResolvedFieldStates(
   form: FormGroup,
@@ -34,6 +39,10 @@ export function applyResolvedFieldStates(
       control.disable();
     } else if (!effectiveDisabled && control.disabled) {
       control.enable();
+    }
+
+    if (isArrayFieldDefinition(field)) {
+      continue;
     }
 
     const requiresValidator = field.required || !!state?.required;
