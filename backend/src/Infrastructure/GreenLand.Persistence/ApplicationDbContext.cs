@@ -918,6 +918,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     public DbSet<OutcomeMeasure> OutcomeMeasures => Set<OutcomeMeasure>();
 
+    public DbSet<PhysiotherapyAssessment> PhysiotherapyAssessments => Set<PhysiotherapyAssessment>();
+
     public DbSet<OutcomeMeasureResponse> OutcomeMeasureResponses => Set<OutcomeMeasureResponse>();
 
     public DbSet<OutcomeInstrumentSetting> OutcomeInstrumentSettings => Set<OutcomeInstrumentSetting>();
