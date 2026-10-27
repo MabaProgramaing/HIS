@@ -168,14 +168,9 @@
             (itemChange)="changeDepartment($event)"
           />
 
-          <his-emr-clinical-lookup
-            [source]="facilitySource"
-            [label]="'emr.s.facility' | translate"
-            [placeholder]="'emr.s.selectFacility' | translate"
-            [required]="true"
-            [item]="facility()"
-            (itemChange)="facility.set($event)"
-          />
+          @if (facilityMissing()) {
+            <p class="new-visit__hint new-visit__hint--blocking">{{ 'emr.s.facilityNotConfigured' | translate }}</p>
+          }
 
           <his-emr-clinical-lookup
             [source]="providerSource"
