@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -37,7 +39,7 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     SelectModule,
     TableModule,
@@ -69,60 +71,13 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ (editingCourseId() ? 'training.courses.editTitle' : 'training.courses.newTitle') | translate }}</h2>
 
-              <form [formGroup]="courseForm" (ngSubmit)="saveCourse()" class="master-data-page__form">
-                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. BLS-101" />
-                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
-                <label class="master-data-page__field" for="training-category">
-                  {{ 'training.courses.category' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="training-category"
-                    formControlName="category"
-                    [options]="categories()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <gl-input [label]="'training.courses.description' | translate" formControlName="description" [placeholder]="'training.optionalPlaceholder' | translate" />
-                <div class="eval-page__row">
-                  <gl-input [label]="'training.courses.durationHours' | translate" type="number" formControlName="durationHours" [placeholder]="'training.optionalPlaceholder' | translate" />
-                  <gl-input [label]="'training.courses.validityMonths' | translate" type="number" formControlName="validityMonths" [placeholder]="'training.optionalPlaceholder' | translate" />
-                </div>
-                <label class="master-data-page__toggle" for="training-is-mandatory">
-                  <p-checkbox inputId="training-is-mandatory" [binary]="true" formControlName="isMandatory" />
-                  {{ 'training.courses.mandatory' | translate }}
-                </label>
-                <label class="master-data-page__field" for="training-facility-id">
-                  {{ 'training.courses.facility' | translate }}
-                  <p-select
-                    inputId="training-facility-id"
-                    formControlName="facilityId"
-                    [options]="facilities()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'training.allFacilitiesPlaceholder' | translate"
-                    [showClear]="true"
-                    fluid
-                  />
-                </label>
-                <label class="master-data-page__field" for="training-org-unit-id">
-                  {{ 'training.courses.orgUnit' | translate }}
-                  <p-select
-                    inputId="training-org-unit-id"
-                    formControlName="orgUnitId"
-                    [options]="courseOrgUnits()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'training.allOrgUnitsPlaceholder' | translate"
-                    [showClear]="true"
-                    fluid
-                  />
-                </label>
+              <form (ngSubmit)="saveCourse()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="courseFormDefinition()" [form]="courseForm" />
                 <div class="master-data-page__form-actions">
                   @if (editingCourseId()) {
                     <gl-button variant="secondary" (pressed)="cancelEditCourse()">{{ 'common.cancel' | translate }}</gl-button>
                   }
-                  <gl-button [loading]="savingCourse()" [disabled]="courseForm.invalid" (pressed)="saveCourse()">
+                  <gl-button [loading]="savingCourse()" [disabled]="!courseFormState.valid()" (pressed)="saveCourse()">
                     {{ (editingCourseId() ? 'training.courses.updateButton' : 'training.courses.addButton') | translate }}
                   </gl-button>
                 </div>
@@ -179,43 +134,10 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'training.sessions.newTitle' | translate }}</h2>
 
-              <form [formGroup]="sessionForm" (ngSubmit)="createSession()" class="master-data-page__form">
-                <label class="master-data-page__field" for="training-course-id">
-                  {{ 'training.sessions.course' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="training-course-id"
-                    formControlName="courseId"
-                    [options]="courseOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'training.sessions.selectCoursePlaceholder' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
-                <label class="master-data-page__field" for="training-delivery-mode">
-                  {{ 'training.sessions.deliveryMode' | translate }}
-                  <p-select
-                    inputId="training-delivery-mode"
-                    formControlName="deliveryMode"
-                    [options]="deliveryModes()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <div class="eval-page__row">
-                  <gl-input type="date" [label]="'training.sessions.startDate' | translate" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
-                  <gl-input type="date" [label]="'training.sessions.endDate' | translate" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
-                </div>
-                <gl-input [label]="'training.sessions.location' | translate" formControlName="location" [placeholder]="'training.optionalPlaceholder' | translate" />
-                <gl-input [label]="'training.sessions.instructorName' | translate" formControlName="instructorName" [placeholder]="'training.optionalPlaceholder' | translate" />
-                <div class="eval-page__row">
-                  <gl-input [label]="'training.sessions.capacity' | translate" type="number" formControlName="capacity" [placeholder]="'training.optionalPlaceholder' | translate" />
-                  <gl-input [label]="'training.sessions.cost' | translate" type="number" formControlName="cost" [placeholder]="'training.optionalPlaceholder' | translate" />
-                </div>
+              <form (ngSubmit)="createSession()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="sessionFormDefinition()" [form]="sessionForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingSession()" [disabled]="sessionForm.invalid" (pressed)="createSession()">{{ 'training.sessions.createButton' | translate }}</gl-button>
+                  <gl-button [loading]="creatingSession()" [disabled]="!sessionFormState.valid()" (pressed)="createSession()">{{ 'training.sessions.createButton' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -257,22 +179,10 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
               @if (selectedSessionId()) {
                 <h3 class="master-data-page__card-title">{{ 'training.sessions.enrollmentsTitle' | translate }}</h3>
 
-                <form [formGroup]="enrollForm" (ngSubmit)="enrollEmployee()" class="master-data-page__form">
+                <form (ngSubmit)="enrollEmployee()" class="master-data-page__form">
                   <div class="eval-page__row">
-                    <label class="master-data-page__field" for="training-employee-id">
-                      {{ 'training.sessions.employee' | translate }} <span aria-hidden="true">*</span>
-                      <p-select
-                        inputId="training-employee-id"
-                        formControlName="employeeId"
-                        [options]="employeeOptions()"
-                        optionLabel="label"
-                        optionValue="value"
-                        [placeholder]="'training.sessions.selectEmployeePlaceholder' | translate"
-                        [filter]="true"
-                        fluid
-                      />
-                    </label>
-                    <gl-button [loading]="enrolling()" [disabled]="enrollForm.invalid" (pressed)="enrollEmployee()">{{ 'training.sessions.enrollButton' | translate }}</gl-button>
+                    <pf-dynamic-form [definition]="enrollFormDefinition()" [form]="enrollForm" />
+                    <gl-button [loading]="enrolling()" [disabled]="!enrollFormState.valid()" (pressed)="enrollEmployee()">{{ 'training.sessions.enrollButton' | translate }}</gl-button>
                   </div>
                 </form>
 
@@ -308,14 +218,11 @@ type TrainingTab = 'courses' | 'sessions' | 'compliance';
 
                 @if (selectedEnrollment(); as en) {
                   <h3 class="master-data-page__card-title">{{ translate.instant('training.sessions.outcomeTitle', { name: en.employeeName }) }}</h3>
-                  <form [formGroup]="enrollmentOutcomeForm" class="master-data-page__form">
-                    <gl-input type="date" [label]="'training.sessions.completionDate' | translate" formControlName="completionDate" [required]="true" placeholder="YYYY-MM-DD" />
-                    <gl-input [label]="'training.sessions.score' | translate" type="number" formControlName="score" [placeholder]="'training.optionalPlaceholder' | translate" />
-                    <gl-input [label]="'training.sessions.certificateReference' | translate" formControlName="certificateReference" [placeholder]="'training.optionalPlaceholder' | translate" />
-                    <gl-input [label]="'training.sessions.notesForFail' | translate" formControlName="notes" [placeholder]="'training.optionalPlaceholder' | translate" />
+                  <form class="master-data-page__form">
+                    <pf-dynamic-form [definition]="enrollmentOutcomeFormDefinition()" [form]="enrollmentOutcomeForm" />
                     <div class="master-data-page__form-actions">
-                      <gl-button [loading]="recordingOutcome()" [disabled]="enrollmentOutcomeForm.invalid" (pressed)="markCompleted(en)">{{ 'training.sessions.markCompletedButton' | translate }}</gl-button>
-                      <gl-button variant="danger" [loading]="recordingOutcome()" [disabled]="enrollmentOutcomeForm.invalid" (pressed)="markFailed(en)">{{ 'training.sessions.markFailedButton' | translate }}</gl-button>
+                      <gl-button [loading]="recordingOutcome()" [disabled]="!enrollmentOutcomeFormState.valid()" (pressed)="markCompleted(en)">{{ 'training.sessions.markCompletedButton' | translate }}</gl-button>
+                      <gl-button variant="danger" [loading]="recordingOutcome()" [disabled]="!enrollmentOutcomeFormState.valid()" (pressed)="markFailed(en)">{{ 'training.sessions.markFailedButton' | translate }}</gl-button>
                     </div>
                   </form>
                 }
@@ -428,7 +335,6 @@ export class TrainingPage {
   private readonly facilityService = inject(FacilityService);
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -444,10 +350,16 @@ export class TrainingPage {
 
   protected readonly courses = signal<TrainingCourse[]>([]);
   protected readonly courseOptions = computed(() => this.courses().map((x) => ({ label: `${x.code} — ${x.name}`, value: x.id })));
+  protected readonly courseFieldOptions = computed<readonly FieldOption[]>(() => this.courses().map((x) => ({ id: x.id, label: `${x.code} — ${x.name}` })));
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly courseOrgUnits = signal<OrgUnit[]>([]);
+  protected readonly courseOrgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.courseOrgUnits().map((u) => ({ id: u.id, label: u.name })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
+  protected readonly categoryFieldOptions = computed<readonly FieldOption[]>(() => this.categories().map((c) => ({ id: String(c.value), label: c.label })));
+  protected readonly deliveryModeFieldOptions = computed<readonly FieldOption[]>(() => this.deliveryModes().map((m) => ({ id: String(m.value), label: m.label })));
   protected readonly showInactiveCourses = signal(false);
   protected readonly savingCourse = signal(false);
   protected readonly editingCourseId = signal<string | null>(null);
@@ -467,46 +379,115 @@ export class TrainingPage {
   protected matrixFacilityId: string | null = null;
   protected matrixOrgUnitId: string | null = null;
 
-  protected readonly courseForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    category: [1, Validators.required],
-    description: [''],
-    durationHours: [null as number | null],
-    validityMonths: [null as number | null],
-    isMandatory: [false],
-    facilityId: [null as string | null],
-    orgUnitId: [null as string | null],
+  private static readonly COURSE_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'category', fieldType: 'select', required: true },
+    { key: 'description', fieldType: 'text' },
+    { key: 'durationHours', fieldType: 'number' },
+    { key: 'validityMonths', fieldType: 'number' },
+    { key: 'isMandatory', fieldType: 'checkbox' },
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'orgUnitId', fieldType: 'select' },
+  ];
+
+  protected readonly courseForm = buildFormGroup({ id: 'training-course', fields: TrainingPage.COURSE_FORM_FIELDS }, { category: '1', isMandatory: false });
+  protected readonly courseFormState = trackFormInstanceState(this.courseForm);
+
+  protected readonly courseFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'training-course',
+      fields: [
+        { ...TrainingPage.COURSE_FORM_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'e.g. BLS-101' } },
+        { ...TrainingPage.COURSE_FORM_FIELDS[1], label: this.translate.instant('common.name') },
+        { ...TrainingPage.COURSE_FORM_FIELDS[2], label: this.translate.instant('training.courses.category'), props: { options: this.categoryFieldOptions() } },
+        { ...TrainingPage.COURSE_FORM_FIELDS[3], label: this.translate.instant('training.courses.description'), props: { placeholder: this.translate.instant('training.optionalPlaceholder') } },
+        { ...TrainingPage.COURSE_FORM_FIELDS[4], label: this.translate.instant('training.courses.durationHours'), props: { placeholder: this.translate.instant('training.optionalPlaceholder') } },
+        { ...TrainingPage.COURSE_FORM_FIELDS[5], label: this.translate.instant('training.courses.validityMonths'), props: { placeholder: this.translate.instant('training.optionalPlaceholder') } },
+        { ...TrainingPage.COURSE_FORM_FIELDS[6], label: this.translate.instant('training.courses.mandatory') },
+        { ...TrainingPage.COURSE_FORM_FIELDS[7], label: this.translate.instant('training.courses.facility'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('training.allFacilitiesPlaceholder') } },
+        { ...TrainingPage.COURSE_FORM_FIELDS[8], label: this.translate.instant('training.courses.orgUnit'), props: { options: this.courseOrgUnitFieldOptions(), showClear: true, placeholder: this.translate.instant('training.allOrgUnitsPlaceholder') } },
+      ],
+    };
   });
 
-  protected readonly sessionForm = this.formBuilder.nonNullable.group({
-    courseId: [null as string | null, Validators.required],
-    deliveryMode: [0],
-    startDate: ['', Validators.required],
-    endDate: ['', Validators.required],
-    location: [''],
-    instructorName: [''],
-    capacity: [null as number | null],
-    cost: [null as number | null],
+  private static readonly SESSION_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'courseId', fieldType: 'select', required: true },
+    { key: 'deliveryMode', fieldType: 'select' },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'endDate', fieldType: 'date', required: true },
+    { key: 'location', fieldType: 'text' },
+    { key: 'instructorName', fieldType: 'text' },
+    { key: 'capacity', fieldType: 'number' },
+    { key: 'cost', fieldType: 'number' },
+  ];
+
+  protected readonly sessionForm = buildFormGroup({ id: 'training-session', fields: TrainingPage.SESSION_FORM_FIELDS }, { deliveryMode: '0' });
+  protected readonly sessionFormState = trackFormInstanceState(this.sessionForm);
+
+  protected readonly sessionFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'training-session',
+      fields: [
+        { ...TrainingPage.SESSION_FORM_FIELDS[0], label: this.translate.instant('training.sessions.course'), props: { options: this.courseFieldOptions(), filter: true, placeholder: this.translate.instant('training.sessions.selectCoursePlaceholder') } },
+        { ...TrainingPage.SESSION_FORM_FIELDS[1], label: this.translate.instant('training.sessions.deliveryMode'), props: { options: this.deliveryModeFieldOptions() } },
+        { ...TrainingPage.SESSION_FORM_FIELDS[2], label: this.translate.instant('training.sessions.startDate') },
+        { ...TrainingPage.SESSION_FORM_FIELDS[3], label: this.translate.instant('training.sessions.endDate') },
+        { ...TrainingPage.SESSION_FORM_FIELDS[4], label: this.translate.instant('training.sessions.location'), props: { placeholder: this.translate.instant('training.optionalPlaceholder') } },
+        { ...TrainingPage.SESSION_FORM_FIELDS[5], label: this.translate.instant('training.sessions.instructorName'), props: { placeholder: this.translate.instant('training.optionalPlaceholder') } },
+        { ...TrainingPage.SESSION_FORM_FIELDS[6], label: this.translate.instant('training.sessions.capacity'), props: { placeholder: this.translate.instant('training.optionalPlaceholder') } },
+        { ...TrainingPage.SESSION_FORM_FIELDS[7], label: this.translate.instant('training.sessions.cost'), props: { placeholder: this.translate.instant('training.optionalPlaceholder') } },
+      ],
+    };
   });
 
-  protected readonly enrollForm = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
+  private static readonly ENROLL_FORM_FIELDS: readonly FieldDefinition[] = [{ key: 'employeeId', fieldType: 'select', required: true }];
+
+  protected readonly enrollForm = buildFormGroup({ id: 'training-enroll', fields: TrainingPage.ENROLL_FORM_FIELDS }, {});
+  protected readonly enrollFormState = trackFormInstanceState(this.enrollForm);
+
+  protected readonly enrollFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'training-enroll',
+      fields: [
+        { ...TrainingPage.ENROLL_FORM_FIELDS[0], label: this.translate.instant('training.sessions.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('training.sessions.selectEmployeePlaceholder') } },
+      ],
+    };
   });
 
-  protected readonly enrollmentOutcomeForm = this.formBuilder.nonNullable.group({
-    completionDate: ['', Validators.required],
-    score: [null as number | null],
-    certificateReference: [''],
-    notes: [''],
+  private static readonly ENROLLMENT_OUTCOME_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'completionDate', fieldType: 'date', required: true },
+    { key: 'score', fieldType: 'number' },
+    { key: 'certificateReference', fieldType: 'text' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly enrollmentOutcomeForm = buildFormGroup({ id: 'training-enrollment-outcome', fields: TrainingPage.ENROLLMENT_OUTCOME_FORM_FIELDS }, {});
+  protected readonly enrollmentOutcomeFormState = trackFormInstanceState(this.enrollmentOutcomeForm);
+
+  protected readonly enrollmentOutcomeFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'training-enrollment-outcome',
+      fields: [
+        { ...TrainingPage.ENROLLMENT_OUTCOME_FORM_FIELDS[0], label: this.translate.instant('training.sessions.completionDate') },
+        { ...TrainingPage.ENROLLMENT_OUTCOME_FORM_FIELDS[1], label: this.translate.instant('training.sessions.score'), props: { placeholder: this.translate.instant('training.optionalPlaceholder') } },
+        { ...TrainingPage.ENROLLMENT_OUTCOME_FORM_FIELDS[2], label: this.translate.instant('training.sessions.certificateReference'), props: { placeholder: this.translate.instant('training.optionalPlaceholder') } },
+        { ...TrainingPage.ENROLLMENT_OUTCOME_FORM_FIELDS[3], label: this.translate.instant('training.sessions.notesForFail'), props: { placeholder: this.translate.instant('training.optionalPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
 
-    this.courseForm.controls.facilityId.valueChanges.subscribe((facilityId) => {
-      this.courseForm.controls.orgUnitId.setValue(null);
+    this.courseForm.controls['facilityId'].valueChanges.subscribe((facilityId) => {
+      this.courseForm.controls['orgUnitId'].setValue(null);
       this.courseOrgUnits.set([]);
 
       if (facilityId) {
@@ -549,7 +530,7 @@ export class TrainingPage {
     this.courseForm.reset({
       code: course.code,
       name: course.name,
-      category: this.categories().find((c) => c.name === course.category)?.value ?? 0,
+      category: String(this.categories().find((c) => c.name === course.category)?.value ?? 0),
       description: course.description ?? '',
       durationHours: course.durationHours,
       validityMonths: course.validityMonths,
@@ -557,13 +538,13 @@ export class TrainingPage {
       facilityId: course.facilityId,
       orgUnitId: course.orgUnitId,
     });
-    this.courseForm.controls.code.disable();
+    this.courseForm.controls['code'].disable();
   }
 
   protected cancelEditCourse(): void {
     this.editingCourseId.set(null);
-    this.courseForm.reset({ category: 1, isMandatory: false });
-    this.courseForm.controls.code.enable();
+    this.courseForm.reset({ category: '1', isMandatory: false });
+    this.courseForm.controls['code'].enable();
   }
 
   protected saveCourse(): void {
@@ -593,7 +574,7 @@ export class TrainingPage {
         .update({
           id: editingCourseId,
           name: value.name,
-          category: value.category,
+          category: Number(value.category),
           description: value.description || null,
           durationHours: value.durationHours,
           isMandatory: value.isMandatory,
@@ -610,7 +591,7 @@ export class TrainingPage {
           {
             code: value.code,
             name: value.name,
-            category: value.category,
+            category: Number(value.category),
             description: value.description || null,
             durationHours: value.durationHours,
             isMandatory: value.isMandatory,
@@ -666,10 +647,10 @@ export class TrainingPage {
 
     this.creatingSession.set(true);
 
-    this.sessionService.create({ ...value, courseId: value.courseId }, crypto.randomUUID()).subscribe({
+    this.sessionService.create({ ...value, courseId: value.courseId, deliveryMode: Number(value.deliveryMode) }, crypto.randomUUID()).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('training.sessions.toast.created'));
-        this.sessionForm.reset({ deliveryMode: 0 });
+        this.sessionForm.reset({ deliveryMode: '0' });
         this.creatingSession.set(false);
         this.loadSessions();
       },
