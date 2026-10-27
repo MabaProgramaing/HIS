@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, SelectComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
@@ -24,7 +26,7 @@ import { EmployeeService } from './employee.service';
     InputComponent,
     SelectComponent,
     SkeletonComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     RouterLink,
     HrNavComponent,
@@ -109,38 +111,10 @@ import { EmployeeService } from './employee.service';
             <section class="employee-detail__card">
               <h2 class="employee-detail__card-title">{{ 'employees.detail.personal.title' | translate }}</h2>
 
-              <div [formGroup]="personalForm" class="employee-detail__form">
-                <div class="employee-detail__row">
-                  <gl-input [label]="'employees.fields.firstName' | translate" formControlName="firstName" [required]="true" />
-                  <gl-input [label]="'employees.fields.lastName' | translate" formControlName="lastName" [required]="true" />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-input [label]="'employees.fields.middleName' | translate" formControlName="middleName" />
-                  <gl-input [label]="'employees.fields.arabicFullName' | translate" formControlName="arabicFullName" dir="rtl" />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-select [label]="'employees.fields.gender' | translate" formControlName="gender" [options]="genderOptions()" optionLabel="label" optionValue="value" />
-                  <gl-input
-                    type="date"
-                    [label]="'employees.fields.dateOfBirth' | translate"
-                    formControlName="dateOfBirth"
-                    [required]="true"
-                    placeholder="YYYY-MM-DD"
-                  />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-input [label]="'employees.fields.preferredName' | translate" formControlName="preferredName" />
-                  <gl-input [label]="'employees.fields.nationality' | translate" formControlName="nationality" />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-input [label]="'employees.fields.nationalId' | translate" formControlName="nationalId" />
-                  <gl-input [label]="'employees.fields.passportNumber' | translate" formControlName="passportNumber" />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-input [label]="'employees.fields.maritalStatus' | translate" formControlName="maritalStatus" />
-                </div>
+              <div class="employee-detail__form">
+                <pf-dynamic-form [definition]="personalFormDefinition()" [form]="personalForm" />
                 <div class="employee-detail__form-actions">
-                  <gl-button [loading]="savingPersonal()" [disabled]="personalForm.invalid" (pressed)="savePersonal()">
+                  <gl-button [loading]="savingPersonal()" [disabled]="!personalFormState.valid()" (pressed)="savePersonal()">
                     {{ 'employees.detail.personal.submit' | translate }}
                   </gl-button>
                 </div>
@@ -150,24 +124,10 @@ import { EmployeeService } from './employee.service';
             <section class="employee-detail__card">
               <h2 class="employee-detail__card-title">{{ 'employees.detail.contact.title' | translate }}</h2>
 
-              <div [formGroup]="contactForm" class="employee-detail__form">
-                <div class="employee-detail__row">
-                  <gl-input [label]="'employees.fields.phone' | translate" formControlName="phoneNumber" />
-                  <gl-input [label]="'employees.fields.mobile' | translate" formControlName="mobileNumber" />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-input [label]="'employees.fields.personalEmail' | translate" formControlName="personalEmail" type="email" />
-                  <gl-input [label]="'employees.fields.workEmail' | translate" formControlName="workEmail" type="email" />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-input [label]="'common.address' | translate" formControlName="addressLine" />
-                  <gl-input [label]="'common.city' | translate" formControlName="city" />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-input [label]="'common.country' | translate" formControlName="country" />
-                </div>
+              <div class="employee-detail__form">
+                <pf-dynamic-form [definition]="contactFormDefinition()" [form]="contactForm" />
                 <div class="employee-detail__form-actions">
-                  <gl-button [loading]="savingContact()" [disabled]="contactForm.invalid" (pressed)="saveContact()">
+                  <gl-button [loading]="savingContact()" [disabled]="!contactFormState.valid()" (pressed)="saveContact()">
                     {{ 'employees.detail.contact.submit' | translate }}
                   </gl-button>
                 </div>
@@ -179,74 +139,10 @@ import { EmployeeService } from './employee.service';
             <section class="employee-detail__card">
               <h2 class="employee-detail__card-title">{{ 'employees.detail.transfer.title' | translate }}</h2>
 
-              <div [formGroup]="transferForm" class="employee-detail__form">
-                <div class="employee-detail__row">
-                  <gl-select
-                    [label]="'common.facility' | translate"
-                    formControlName="facilityId"
-                    [options]="facilities()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'employees.placeholders.selectFacility' | translate"
-                  />
-                  <gl-select
-                    [label]="'employees.fields.orgUnit' | translate"
-                    formControlName="orgUnitId"
-                    [options]="orgUnits()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'employees.placeholders.selectOrgUnit' | translate"
-                  />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-select
-                    [label]="'employees.fields.newPosition' | translate"
-                    formControlName="newPositionId"
-                    [required]="true"
-                    [options]="positionOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'employees.placeholders.selectVacantPosition' | translate"
-                    [filter]="true"
-                  />
-                  <gl-select
-                    [label]="'employees.fields.newManager' | translate"
-                    formControlName="newManagerId"
-                    [options]="managers()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'employees.placeholders.noneOption' | translate"
-                    [showClear]="true"
-                  />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-input [label]="'employees.fields.fte' | translate" formControlName="fte" type="number" [required]="true" />
-                  <gl-input
-                    type="date"
-                    [label]="'employees.fields.effectiveDate' | translate"
-                    formControlName="effectiveDate"
-                    [required]="true"
-                    placeholder="YYYY-MM-DD"
-                  />
-                </div>
-                <div class="employee-detail__row">
-                  <gl-input
-                    [label]="'employees.fields.reason' | translate"
-                    formControlName="reason"
-                    placeholder="e.g. Promotion, Department transfer"
-                  />
-                  <gl-select
-                    [label]="'employees.fields.changeType' | translate"
-                    formControlName="changeType"
-                    [options]="changeTypeOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'employees.placeholders.unclassified' | translate"
-                    [showClear]="true"
-                  />
-                </div>
+              <div class="employee-detail__form">
+                <pf-dynamic-form [definition]="transferFormDefinition()" [form]="transferForm" />
                 <div class="employee-detail__form-actions">
-                  <gl-button [loading]="transferring()" [disabled]="transferForm.invalid" (pressed)="transfer()">
+                  <gl-button [loading]="transferring()" [disabled]="!transferFormState.valid()" (pressed)="transfer()">
                     {{ 'employees.detail.transfer.submit' | translate }}
                   </gl-button>
                 </div>
@@ -380,12 +276,11 @@ export class EmployeeDetailPage {
   private readonly accessManagementService = inject(AccessManagementService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
-  protected readonly genderOptions = computed(() => {
+  protected readonly genderFieldOptions = computed<readonly FieldOption[]>(() => {
     this.translate.currentLang();
-    return GENDERS.map((g) => ({ value: g.value, label: this.translate.instant(`employees.types.genders.${this.typeKey(g.name)}`) }));
+    return GENDERS.map((g) => ({ id: String(g.value), label: this.translate.instant(`employees.types.genders.${this.typeKey(g.name)}`) }));
   });
   protected readonly employmentStatusOptions = computed(() => {
     this.translate.currentLang();
@@ -394,10 +289,10 @@ export class EmployeeDetailPage {
       label: this.translate.instant(`employees.types.employmentStatuses.${s.translationKey}`),
     }));
   });
-  protected readonly changeTypeOptions = computed(() => {
+  protected readonly changeTypeFieldOptions = computed<readonly FieldOption[]>(() => {
     this.translate.currentLang();
     return TRANSFER_CHANGE_TYPES.map((c) => ({
-      value: c.value,
+      id: String(c.value),
       label: this.translate.instant(`employees.types.transferChangeTypes.${c.translationKey}`),
     }));
   });
@@ -405,12 +300,15 @@ export class EmployeeDetailPage {
   protected readonly employee = signal<Employee | null>(null);
   protected readonly duplicates = signal<DuplicateEmployee[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly orgUnits = signal<OrgUnit[]>([]);
+  protected readonly orgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.orgUnits().map((u) => ({ id: u.id, label: u.name })));
   protected readonly vacantPositions = signal<Position[]>([]);
-  protected readonly positionOptions = computed(() =>
-    this.vacantPositions().map((p) => ({ label: `${p.code} — ${p.jobName}`, value: p.id })),
+  protected readonly positionFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.vacantPositions().map((p) => ({ id: p.id, label: `${p.code} — ${p.jobName}` })),
   );
   protected readonly managers = signal<Employee[]>([]);
+  protected readonly managerFieldOptions = computed<readonly FieldOption[]>(() => this.managers().map((m) => ({ id: m.id, label: m.fullName })));
   protected readonly selectedStatus = signal(1);
   protected readonly userOptions = signal<{ label: string; value: string }[]>([]);
   protected readonly appUserId = signal<string | null>(null);
@@ -430,42 +328,105 @@ export class EmployeeDetailPage {
 
   private employeeId!: string;
 
-  protected readonly personalForm = this.formBuilder.nonNullable.group({
-    firstName: ['', Validators.required],
-    lastName: ['', Validators.required],
-    middleName: [''],
-    arabicFullName: [''],
-    gender: [1, Validators.required],
-    dateOfBirth: ['', Validators.required],
-    preferredName: [''],
-    nationality: [''],
-    nationalId: [''],
-    passportNumber: [''],
-    maritalStatus: [''],
+  private static readonly PERSONAL_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'firstName', fieldType: 'text', required: true },
+    { key: 'lastName', fieldType: 'text', required: true },
+    { key: 'middleName', fieldType: 'text' },
+    { key: 'arabicFullName', fieldType: 'text' },
+    { key: 'gender', fieldType: 'select', required: true },
+    { key: 'dateOfBirth', fieldType: 'date', required: true },
+    { key: 'preferredName', fieldType: 'text' },
+    { key: 'nationality', fieldType: 'text' },
+    { key: 'nationalId', fieldType: 'text' },
+    { key: 'passportNumber', fieldType: 'text' },
+    { key: 'maritalStatus', fieldType: 'text' },
+  ];
+
+  protected readonly personalForm = buildFormGroup({ id: 'employee-personal', fields: EmployeeDetailPage.PERSONAL_FORM_FIELDS }, { gender: '1' });
+  protected readonly personalFormState = trackFormInstanceState(this.personalForm);
+
+  protected readonly personalFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'employee-personal',
+      fields: [
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[0], label: this.translate.instant('employees.fields.firstName') },
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[1], label: this.translate.instant('employees.fields.lastName') },
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[2], label: this.translate.instant('employees.fields.middleName') },
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[3], label: this.translate.instant('employees.fields.arabicFullName') },
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[4], label: this.translate.instant('employees.fields.gender'), props: { options: this.genderFieldOptions() } },
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[5], label: this.translate.instant('employees.fields.dateOfBirth') },
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[6], label: this.translate.instant('employees.fields.preferredName') },
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[7], label: this.translate.instant('employees.fields.nationality') },
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[8], label: this.translate.instant('employees.fields.nationalId') },
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[9], label: this.translate.instant('employees.fields.passportNumber') },
+        { ...EmployeeDetailPage.PERSONAL_FORM_FIELDS[10], label: this.translate.instant('employees.fields.maritalStatus') },
+      ],
+    };
   });
 
-  protected readonly contactForm = this.formBuilder.nonNullable.group({
-    phoneNumber: [''],
-    mobileNumber: [''],
-    personalEmail: ['', Validators.email],
-    workEmail: ['', Validators.email],
-    addressLine: [''],
-    city: [''],
-    country: [''],
+  private static readonly CONTACT_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'phoneNumber', fieldType: 'text' },
+    { key: 'mobileNumber', fieldType: 'text' },
+    { key: 'personalEmail', fieldType: 'text', validators: [Validators.email] },
+    { key: 'workEmail', fieldType: 'text', validators: [Validators.email] },
+    { key: 'addressLine', fieldType: 'text' },
+    { key: 'city', fieldType: 'text' },
+    { key: 'country', fieldType: 'text' },
+  ];
+
+  protected readonly contactForm = buildFormGroup({ id: 'employee-contact', fields: EmployeeDetailPage.CONTACT_FORM_FIELDS }, {});
+  protected readonly contactFormState = trackFormInstanceState(this.contactForm);
+
+  protected readonly contactFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'employee-contact',
+      fields: [
+        { ...EmployeeDetailPage.CONTACT_FORM_FIELDS[0], label: this.translate.instant('employees.fields.phone') },
+        { ...EmployeeDetailPage.CONTACT_FORM_FIELDS[1], label: this.translate.instant('employees.fields.mobile') },
+        { ...EmployeeDetailPage.CONTACT_FORM_FIELDS[2], label: this.translate.instant('employees.fields.personalEmail') },
+        { ...EmployeeDetailPage.CONTACT_FORM_FIELDS[3], label: this.translate.instant('employees.fields.workEmail') },
+        { ...EmployeeDetailPage.CONTACT_FORM_FIELDS[4], label: this.translate.instant('common.address') },
+        { ...EmployeeDetailPage.CONTACT_FORM_FIELDS[5], label: this.translate.instant('common.city') },
+        { ...EmployeeDetailPage.CONTACT_FORM_FIELDS[6], label: this.translate.instant('common.country') },
+      ],
+    };
   });
 
-  protected readonly transferForm = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null],
-    orgUnitId: [null as string | null],
-    newPositionId: [null as string | null, Validators.required],
-    newManagerId: [null as string | null],
-    fte: [1.0, [Validators.required, Validators.min(0.01), Validators.max(1)]],
-    effectiveDate: ['', Validators.required],
-    reason: [''],
-    changeType: [null as number | null],
+  private static readonly TRANSFER_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'orgUnitId', fieldType: 'select' },
+    { key: 'newPositionId', fieldType: 'select', required: true },
+    { key: 'newManagerId', fieldType: 'select' },
+    { key: 'fte', fieldType: 'number', required: true, validators: [Validators.min(0.01), Validators.max(1)] },
+    { key: 'effectiveDate', fieldType: 'date', required: true },
+    { key: 'reason', fieldType: 'text' },
+    { key: 'changeType', fieldType: 'select' },
+  ];
+
+  protected readonly transferForm = buildFormGroup({ id: 'employee-transfer', fields: EmployeeDetailPage.TRANSFER_FORM_FIELDS }, { fte: 1.0 });
+  protected readonly transferFormState = trackFormInstanceState(this.transferForm);
+
+  protected readonly transferFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'employee-transfer',
+      fields: [
+        { ...EmployeeDetailPage.TRANSFER_FORM_FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), placeholder: this.translate.instant('employees.placeholders.selectFacility') } },
+        { ...EmployeeDetailPage.TRANSFER_FORM_FIELDS[1], label: this.translate.instant('employees.fields.orgUnit'), props: { options: this.orgUnitFieldOptions(), placeholder: this.translate.instant('employees.placeholders.selectOrgUnit') } },
+        { ...EmployeeDetailPage.TRANSFER_FORM_FIELDS[2], label: this.translate.instant('employees.fields.newPosition'), props: { options: this.positionFieldOptions(), filter: true, placeholder: this.translate.instant('employees.placeholders.selectVacantPosition') } },
+        { ...EmployeeDetailPage.TRANSFER_FORM_FIELDS[3], label: this.translate.instant('employees.fields.newManager'), props: { options: this.managerFieldOptions(), showClear: true, placeholder: this.translate.instant('employees.placeholders.noneOption') } },
+        { ...EmployeeDetailPage.TRANSFER_FORM_FIELDS[4], label: this.translate.instant('employees.fields.fte') },
+        { ...EmployeeDetailPage.TRANSFER_FORM_FIELDS[5], label: this.translate.instant('employees.fields.effectiveDate') },
+        { ...EmployeeDetailPage.TRANSFER_FORM_FIELDS[6], label: this.translate.instant('employees.fields.reason'), props: { placeholder: 'e.g. Promotion, Department transfer' } },
+        { ...EmployeeDetailPage.TRANSFER_FORM_FIELDS[7], label: this.translate.instant('employees.fields.changeType'), props: { options: this.changeTypeFieldOptions(), showClear: true, placeholder: this.translate.instant('employees.placeholders.unclassified') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeId = this.route.snapshot.paramMap.get('id') as string;
 
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
@@ -475,8 +436,8 @@ export class EmployeeDetailPage {
       error: () => undefined,
     });
 
-    this.transferForm.controls.facilityId.valueChanges.subscribe((facilityId) => this.onTransferFacilityChange(facilityId));
-    this.transferForm.controls.orgUnitId.valueChanges.subscribe((orgUnitId) => this.onTransferOrgUnitChange(orgUnitId));
+    this.transferForm.controls['facilityId'].valueChanges.subscribe((facilityId) => this.onTransferFacilityChange(facilityId));
+    this.transferForm.controls['orgUnitId'].valueChanges.subscribe((orgUnitId) => this.onTransferOrgUnitChange(orgUnitId));
 
     this.loadEmployee();
     this.loadAccessStatus();
@@ -598,7 +559,7 @@ export class EmployeeDetailPage {
         lastName: employee.lastName,
         middleName: employee.middleName ?? '',
         arabicFullName: employee.arabicFullName ?? '',
-        gender: GENDERS.find((g) => g.name === employee.gender)?.value ?? 1,
+        gender: String(GENDERS.find((g) => g.name === employee.gender)?.value ?? 1),
         dateOfBirth: employee.dateOfBirth,
         preferredName: employee.preferredName ?? '',
         nationality: employee.nationality ?? '',
@@ -622,7 +583,7 @@ export class EmployeeDetailPage {
   }
 
   private onTransferFacilityChange(facilityId: string | null): void {
-    this.transferForm.controls.orgUnitId.setValue(null);
+    this.transferForm.controls['orgUnitId'].setValue(null);
     this.orgUnits.set([]);
     this.vacantPositions.set([]);
 
@@ -632,10 +593,10 @@ export class EmployeeDetailPage {
   }
 
   private onTransferOrgUnitChange(orgUnitId: string | null): void {
-    this.transferForm.controls.newPositionId.setValue(null);
+    this.transferForm.controls['newPositionId'].setValue(null);
     this.vacantPositions.set([]);
 
-    const facilityId = this.transferForm.controls.facilityId.value;
+    const facilityId = this.transferForm.controls['facilityId'].value;
 
     if (orgUnitId && facilityId) {
       this.positionService.list(facilityId, orgUnitId, 'Vacant', null, false, 1, 200).subscribe((page) => {
@@ -658,7 +619,7 @@ export class EmployeeDetailPage {
         firstName: value.firstName,
         lastName: value.lastName,
         middleName: value.middleName || null,
-        gender: value.gender,
+        gender: Number(value.gender),
         dateOfBirth: value.dateOfBirth,
         arabicFullName: value.arabicFullName || null,
         preferredName: value.preferredName || null,
@@ -732,7 +693,7 @@ export class EmployeeDetailPage {
         fte: value.fte,
         effectiveDate: value.effectiveDate,
         reason: value.reason || null,
-        changeType: value.changeType,
+        changeType: value.changeType === null ? null : Number(value.changeType),
       })
       .subscribe({
         next: () => {
