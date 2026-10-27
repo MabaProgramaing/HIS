@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  InputComponent, statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
+  statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -33,8 +35,7 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
     SelectModule,
@@ -68,28 +69,10 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'competencies.catalog.newTitle' | translate }}</h2>
 
-              <form [formGroup]="catalogForm" (ngSubmit)="createCatalogEntry()" class="master-data-page__form">
-                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. VENT-MGMT" />
-                <gl-input
-                  [label]="'common.name' | translate"
-                  formControlName="name"
-                  [required]="true"
-                  placeholder="e.g. Ventilator management"
-                />
-                <label class="master-data-page__field" for="competency-type">
-                  {{ 'common.type' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="competency-type"
-                    formControlName="type"
-                    [options]="types()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <gl-input [label]="'competencies.catalog.description' | translate" formControlName="description" />
+              <form (ngSubmit)="createCatalogEntry()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="catalogFormDefinition()" [form]="catalogForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingCatalogEntry()" [disabled]="catalogForm.invalid" (pressed)="createCatalogEntry()">
+                  <gl-button [loading]="creatingCatalogEntry()" [disabled]="!catalogFormState.valid()" (pressed)="createCatalogEntry()">
                     {{ 'competencies.catalog.addButton' | translate }}
                   </gl-button>
                 </div>
@@ -226,79 +209,10 @@ type CompetenciesTab = 'catalog' | 'positions' | 'assessments';
               <section class="master-data-page__card">
                 <h2 class="master-data-page__card-title">{{ 'competencies.assessments.recordTitle' | translate }}</h2>
 
-                <form [formGroup]="assessmentForm" (ngSubmit)="recordAssessment()" class="master-data-page__form">
-                  <label class="master-data-page__field" for="assessment-competency">
-                    {{ 'competencies.fields.competency' | translate }} <span aria-hidden="true">*</span>
-                    <p-select
-                      inputId="assessment-competency"
-                      formControlName="competencyId"
-                      [options]="activeCatalog()"
-                      optionLabel="name"
-                      optionValue="id"
-                      [placeholder]="'competencies.fields.selectCompetencyPlaceholder' | translate"
-                      [filter]="true"
-                      fluid
-                    />
-                  </label>
-                  <label class="master-data-page__field" for="assessment-assessor">
-                    {{ 'competencies.assessments.assessorLabel' | translate }} <span aria-hidden="true">*</span>
-                    <p-select
-                      inputId="assessment-assessor"
-                      formControlName="assessorId"
-                      [options]="employees()"
-                      optionLabel="fullName"
-                      optionValue="id"
-                      [placeholder]="'competencies.assessments.selectAssessorPlaceholder' | translate"
-                      [filter]="true"
-                      fluid
-                    />
-                  </label>
-                  <gl-input
-                    [label]="'competencies.assessments.assessmentDate' | translate"
-                    type="date"
-                    placeholder="YYYY-MM-DD"
-                    formControlName="assessmentDate"
-                    [required]="true"
-                  />
-                  <gl-input [label]="'competencies.assessments.assessmentMethod' | translate" formControlName="assessmentMethod" />
-                  <gl-input [label]="'competencies.assessments.score' | translate" type="number" formControlName="score" />
-                  <label class="master-data-page__field" for="assessment-result">
-                    {{ 'competencies.assessments.resultLabel' | translate }} <span aria-hidden="true">*</span>
-                    <p-select
-                      inputId="assessment-result"
-                      formControlName="result"
-                      [options]="results()"
-                      optionLabel="label"
-                      optionValue="value"
-                      fluid
-                    />
-                  </label>
-                  <label class="master-data-page__field" for="assessment-level">
-                    {{ 'competencies.fields.level' | translate }} <span aria-hidden="true">*</span>
-                    <p-select
-                      inputId="assessment-level"
-                      formControlName="level"
-                      [options]="levels()"
-                      optionLabel="label"
-                      optionValue="value"
-                      fluid
-                    />
-                  </label>
-                  <gl-input [label]="'competencies.assessments.evidence' | translate" formControlName="evidence" />
-                  <gl-input
-                    [label]="'competencies.assessments.expiryDate' | translate"
-                    type="date"
-                    placeholder="YYYY-MM-DD"
-                    formControlName="expiryDate"
-                  />
-                  <gl-input
-                    [label]="'competencies.assessments.reassessmentDate' | translate"
-                    type="date"
-                    placeholder="YYYY-MM-DD"
-                    formControlName="reassessmentDate"
-                  />
+                <form (ngSubmit)="recordAssessment()" class="master-data-page__form">
+                  <pf-dynamic-form [definition]="assessmentFormDefinition()" [form]="assessmentForm" />
                   <div class="master-data-page__form-actions">
-                    <gl-button [loading]="recordingAssessment()" [disabled]="assessmentForm.invalid" (pressed)="recordAssessment()">
+                    <gl-button [loading]="recordingAssessment()" [disabled]="!assessmentFormState.valid()" (pressed)="recordAssessment()">
                       {{ 'competencies.assessments.recordButton' | translate }}
                     </gl-button>
                   </div>
@@ -331,13 +245,13 @@ export class CompetenciesPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly positionService = inject(PositionService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly types = computed(() => {
     this.translate.currentLang();
     return COMPETENCY_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`competencies.types.${t.translationKey}`) }));
   });
+  protected readonly typeFieldOptions = computed<readonly FieldOption[]>(() => this.types().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly results = computed(() => {
     this.translate.currentLang();
     return COMPETENCY_ASSESSMENT_RESULTS.map((r) => ({
@@ -345,17 +259,21 @@ export class CompetenciesPage {
       label: this.translate.instant(`careerDevelopment.competencyStatuses.${r.translationKey}`),
     }));
   });
+  protected readonly resultFieldOptions = computed<readonly FieldOption[]>(() => this.results().map((r) => ({ id: String(r.value), label: r.label })));
   protected readonly levels = computed(() => {
     this.translate.currentLang();
     return COMPETENCY_LEVELS.map((l) => ({ value: l.value, label: this.translate.instant(`competencies.levels.${l.translationKey}`) }));
   });
+  protected readonly levelFieldOptions = computed<readonly FieldOption[]>(() => this.levels().map((l) => ({ id: String(l.value), label: l.label })));
   protected readonly badgeTone = statusBadgeTone;
   protected readonly activeTab = signal<CompetenciesTab>('catalog');
   protected readonly catalog = signal<Competency[]>([]);
   protected readonly activeCatalog = computed(() => this.catalog().filter((c) => c.isActive));
+  protected readonly activeCatalogFieldOptions = computed<readonly FieldOption[]>(() => this.activeCatalog().map((c) => ({ id: c.id, label: c.name })));
   protected readonly positions = signal<Position[]>([]);
   protected readonly positionOptions = computed(() => this.positions().map((p) => ({ label: `${p.code} (${p.jobName})`, value: p.id })));
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly positionCompetencies = signal<PositionCompetency[]>([]);
   protected readonly employeeCompetencies = signal<EmployeeCompetency[]>([]);
 
@@ -415,24 +333,61 @@ export class CompetenciesPage {
   protected linkIsMandatoryInput = true;
   protected linkRequiredLevelInput = 1;
 
-  protected readonly catalogForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    type: [1, Validators.required],
-    description: [null as string | null],
+  private static readonly CATALOG_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'description', fieldType: 'text' },
+  ];
+  private static readonly ASSESSMENT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'competencyId', fieldType: 'select', required: true },
+    { key: 'assessorId', fieldType: 'select', required: true },
+    { key: 'assessmentDate', fieldType: 'date', required: true },
+    { key: 'assessmentMethod', fieldType: 'text' },
+    { key: 'score', fieldType: 'number' },
+    { key: 'result', fieldType: 'select', required: true },
+    { key: 'level', fieldType: 'select', required: true },
+    { key: 'evidence', fieldType: 'text' },
+    { key: 'expiryDate', fieldType: 'date' },
+    { key: 'reassessmentDate', fieldType: 'date' },
+  ];
+
+  protected readonly catalogForm = buildFormGroup({ id: 'competency-catalog', fields: CompetenciesPage.CATALOG_FIELDS }, { type: '1' });
+  protected readonly catalogFormState = trackFormInstanceState(this.catalogForm);
+
+  protected readonly catalogFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'competency-catalog',
+      fields: [
+        { ...CompetenciesPage.CATALOG_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'e.g. VENT-MGMT' } },
+        { ...CompetenciesPage.CATALOG_FIELDS[1], label: this.translate.instant('common.name'), props: { placeholder: 'e.g. Ventilator management' } },
+        { ...CompetenciesPage.CATALOG_FIELDS[2], label: this.translate.instant('common.type'), props: { options: this.typeFieldOptions() } },
+        { ...CompetenciesPage.CATALOG_FIELDS[3], label: this.translate.instant('competencies.catalog.description') },
+      ],
+    };
   });
 
-  protected readonly assessmentForm = this.formBuilder.nonNullable.group({
-    competencyId: [null as string | null, Validators.required],
-    assessorId: [null as string | null, Validators.required],
-    assessmentDate: ['', Validators.required],
-    assessmentMethod: [null as string | null],
-    score: [null as number | null],
-    result: [3, Validators.required],
-    level: [1, Validators.required],
-    evidence: [null as string | null],
-    expiryDate: [null as string | null],
-    reassessmentDate: [null as string | null],
+  protected readonly assessmentForm = buildFormGroup({ id: 'competency-assessment', fields: CompetenciesPage.ASSESSMENT_FIELDS }, { result: '3', level: '1' });
+  protected readonly assessmentFormState = trackFormInstanceState(this.assessmentForm);
+
+  protected readonly assessmentFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'competency-assessment',
+      fields: [
+        { ...CompetenciesPage.ASSESSMENT_FIELDS[0], label: this.translate.instant('competencies.fields.competency'), props: { options: this.activeCatalogFieldOptions(), filter: true, placeholder: this.translate.instant('competencies.fields.selectCompetencyPlaceholder') } },
+        { ...CompetenciesPage.ASSESSMENT_FIELDS[1], label: this.translate.instant('competencies.assessments.assessorLabel'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('competencies.assessments.selectAssessorPlaceholder') } },
+        { ...CompetenciesPage.ASSESSMENT_FIELDS[2], label: this.translate.instant('competencies.assessments.assessmentDate') },
+        { ...CompetenciesPage.ASSESSMENT_FIELDS[3], label: this.translate.instant('competencies.assessments.assessmentMethod') },
+        { ...CompetenciesPage.ASSESSMENT_FIELDS[4], label: this.translate.instant('competencies.assessments.score') },
+        { ...CompetenciesPage.ASSESSMENT_FIELDS[5], label: this.translate.instant('competencies.assessments.resultLabel'), props: { options: this.resultFieldOptions() } },
+        { ...CompetenciesPage.ASSESSMENT_FIELDS[6], label: this.translate.instant('competencies.fields.level'), props: { options: this.levelFieldOptions() } },
+        { ...CompetenciesPage.ASSESSMENT_FIELDS[7], label: this.translate.instant('competencies.assessments.evidence') },
+        { ...CompetenciesPage.ASSESSMENT_FIELDS[8], label: this.translate.instant('competencies.assessments.expiryDate') },
+        { ...CompetenciesPage.ASSESSMENT_FIELDS[9], label: this.translate.instant('competencies.assessments.reassessmentDate') },
+      ],
+    };
   });
 
   protected onTabChange(value: string | number | undefined): void {
@@ -442,6 +397,7 @@ export class CompetenciesPage {
   }
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.positionService.list(null, null, null, null, false, 1, 200).subscribe((page) => this.positions.set([...page.items]));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadCatalog();
@@ -475,11 +431,11 @@ export class CompetenciesPage {
     const value = this.catalogForm.getRawValue();
     this.creatingCatalogEntry.set(true);
 
-    this.competencyService.createCatalogEntry(value.code, value.name, value.description, value.type, crypto.randomUUID()).subscribe({
+    this.competencyService.createCatalogEntry(value.code, value.name, value.description, Number(value.type), crypto.randomUUID()).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('competencies.toast.added'));
         this.creatingCatalogEntry.set(false);
-        this.catalogForm.reset({ type: 1 });
+        this.catalogForm.reset({ type: '1' });
         this.loadCatalog();
       },
       error: () => {
@@ -576,8 +532,8 @@ export class CompetenciesPage {
           assessmentDate: value.assessmentDate,
           assessmentMethod: value.assessmentMethod,
           score: value.score,
-          result: value.result,
-          level: value.level,
+          result: Number(value.result),
+          level: Number(value.level),
           evidence: value.evidence,
           expiryDate: value.expiryDate,
           reassessmentDate: value.reassessmentDate,
@@ -588,7 +544,7 @@ export class CompetenciesPage {
         next: () => {
           this.toastService.success(this.translate.instant('competencies.toast.assessmentRecorded'));
           this.recordingAssessment.set(false);
-          this.assessmentForm.reset({ result: 3, level: 1 });
+          this.assessmentForm.reset({ result: '3', level: '1' });
           this.loadEmployeeCompetencies(employeeId);
         },
         error: () => {
