@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+  ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -19,8 +20,7 @@ import { DocumentService } from './document.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     SelectModule,
     DataTableCellDirective,
@@ -42,60 +42,8 @@ import { DocumentService } from './document.service';
           <section class="documents-page__card">
             <h2 class="documents-page__card-title">{{ 'documents.form.cardTitle' | translate }}</h2>
 
-            <form [formGroup]="uploadForm" (ngSubmit)="upload()" class="documents-page__form">
-              <label class="documents-page__field" for="document-employee">
-                {{ 'documents.form.employee' | translate }} <span class="documents-page__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="document-employee"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'documents.form.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="documents-page__field" for="document-type">
-                {{ 'documents.form.documentType' | translate }} <span class="documents-page__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="document-type"
-                  formControlName="documentType"
-                  [options]="documentTypes()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
-              <label class="documents-page__field" for="document-confidentiality">
-                {{ 'documents.form.confidentiality' | translate }} <span class="documents-page__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="document-confidentiality"
-                  formControlName="confidentialityLevel"
-                  [options]="confidentialityLevels()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'documents.form.documentNumber' | translate" formControlName="documentNumber" />
-              <gl-input
-                [label]="'documents.form.issueDate' | translate"
-                type="date"
-                [placeholder]="'documents.form.datePlaceholder' | translate"
-                formControlName="issueDate"
-              />
-              <gl-input
-                [label]="'documents.form.expiryDate' | translate"
-                type="date"
-                [placeholder]="'documents.form.datePlaceholder' | translate"
-                formControlName="expiryDate"
-              />
-              <gl-input [label]="'documents.form.issuer' | translate" formControlName="issuer" />
-              <gl-input [label]="'common.country' | translate" formControlName="country" />
+            <form (ngSubmit)="upload()" class="documents-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="uploadForm" />
 
               <label class="documents-page__field">
                 {{ 'documents.form.file' | translate }} <span class="documents-page__required" aria-hidden="true">*</span>
@@ -112,7 +60,7 @@ import { DocumentService } from './document.service';
                 >
                   {{ 'documents.form.extractWithAi' | translate }}
                 </gl-button>
-                <gl-button [loading]="uploading()" [disabled]="uploadForm.invalid || !selectedFile()" (pressed)="upload()">
+                <gl-button [loading]="uploading()" [disabled]="!formState.valid() || !selectedFile()" (pressed)="upload()">
                   {{ 'documents.form.upload' | translate }}
                 </gl-button>
               </div>
@@ -165,21 +113,23 @@ export class EmployeeDocumentsPage {
   private readonly documentService = inject(DocumentService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly documentTypes = computed(() => {
     this.translate.currentLang();
     return DOCUMENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`documents.types.${t.translationKey}`) }));
   });
+  protected readonly documentTypeFieldOptions = computed<readonly FieldOption[]>(() => this.documentTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly confidentialityLevels = computed(() => {
     this.translate.currentLang();
     return CONFIDENTIALITY_LEVELS.map((c) => ({ value: c.value, label: this.translate.instant(`documents.confidentialityLevels.${c.translationKey}`) }));
   });
+  protected readonly confidentialityLevelFieldOptions = computed<readonly FieldOption[]>(() => this.confidentialityLevels().map((c) => ({ id: String(c.value), label: c.label })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() =>
     this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
   );
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: `${e.fullName} (${e.employeeNumber})` })));
   protected readonly documents = signal<EmployeeDocument[]>([]);
   protected readonly uploading = signal(false);
   protected readonly selectedFile = signal<File | null>(null);
@@ -229,18 +179,39 @@ export class EmployeeDocumentsPage {
     ];
   });
 
-  protected readonly uploadForm = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    documentType: [0, Validators.required],
-    confidentialityLevel: [1, Validators.required],
-    documentNumber: [null as string | null],
-    issueDate: [null as string | null],
-    expiryDate: [null as string | null],
-    issuer: [null as string | null],
-    country: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'documentType', fieldType: 'select', required: true },
+    { key: 'confidentialityLevel', fieldType: 'select', required: true },
+    { key: 'documentNumber', fieldType: 'text' },
+    { key: 'issueDate', fieldType: 'date' },
+    { key: 'expiryDate', fieldType: 'date' },
+    { key: 'issuer', fieldType: 'text' },
+    { key: 'country', fieldType: 'text' },
+  ];
+
+  protected readonly uploadForm = buildFormGroup({ id: 'employee-document-upload', fields: EmployeeDocumentsPage.FIELDS }, { documentType: '0', confidentialityLevel: '1' });
+  protected readonly formState = trackFormInstanceState(this.uploadForm);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'employee-document-upload',
+      fields: [
+        { ...EmployeeDocumentsPage.FIELDS[0], label: this.translate.instant('documents.form.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('documents.form.selectEmployee') } },
+        { ...EmployeeDocumentsPage.FIELDS[1], label: this.translate.instant('documents.form.documentType'), props: { options: this.documentTypeFieldOptions() } },
+        { ...EmployeeDocumentsPage.FIELDS[2], label: this.translate.instant('documents.form.confidentiality'), props: { options: this.confidentialityLevelFieldOptions() } },
+        { ...EmployeeDocumentsPage.FIELDS[3], label: this.translate.instant('documents.form.documentNumber') },
+        { ...EmployeeDocumentsPage.FIELDS[4], label: this.translate.instant('documents.form.issueDate'), props: { placeholder: this.translate.instant('documents.form.datePlaceholder') } },
+        { ...EmployeeDocumentsPage.FIELDS[5], label: this.translate.instant('documents.form.expiryDate'), props: { placeholder: this.translate.instant('documents.form.datePlaceholder') } },
+        { ...EmployeeDocumentsPage.FIELDS[6], label: this.translate.instant('documents.form.issuer') },
+        { ...EmployeeDocumentsPage.FIELDS[7], label: this.translate.instant('common.country') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.load();
   }
@@ -305,13 +276,13 @@ export class EmployeeDocumentsPage {
     this.documentService
       .upload({
         employeeId: value.employeeId,
-        documentType: value.documentType,
+        documentType: Number(value.documentType),
         documentNumber: value.documentNumber,
         issueDate: value.issueDate,
         expiryDate: value.expiryDate,
         issuer: value.issuer,
         country: value.country,
-        confidentialityLevel: value.confidentialityLevel,
+        confidentialityLevel: Number(value.confidentialityLevel),
         relatedEntityType: null,
         relatedEntityId: null,
         supersedesDocumentId: null,
@@ -321,7 +292,7 @@ export class EmployeeDocumentsPage {
         next: () => {
           this.toastService.success(this.translate.instant('documents.toast.uploaded'));
           this.uploading.set(false);
-          this.uploadForm.reset({ documentType: 0, confidentialityLevel: 1 });
+          this.uploadForm.reset({ documentType: '0', confidentialityLevel: '1' });
           this.selectedFile.set(null);
           this.load();
         },
