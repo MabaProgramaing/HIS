@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
   statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -28,7 +30,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
     SelectModule,
@@ -60,12 +62,10 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'insurance.providers.newTitle' | translate }}</h2>
-              <form [formGroup]="providerForm" (ngSubmit)="createProvider()" class="master-data-page__form">
-                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" />
-                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
-                <gl-input [label]="'insurance.providers.contactInfo' | translate" formControlName="contactInfo" [placeholder]="'insurance.optionalPlaceholder' | translate" />
+              <form (ngSubmit)="createProvider()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="providerFormDefinition()" [form]="providerForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingProvider()" [disabled]="providerForm.invalid" (pressed)="createProvider()">
+                  <gl-button [loading]="creatingProvider()" [disabled]="!providerFormState.valid()" (pressed)="createProvider()">
                     {{ 'insurance.providers.addButton' | translate }}
                   </gl-button>
                 </div>
@@ -93,39 +93,10 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
           <div class="master-data-page__grid">
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'insurance.plans.newTitle' | translate }}</h2>
-              <form [formGroup]="planForm" (ngSubmit)="createPlan()" class="master-data-page__form">
-                <label class="master-data-page__field" for="insurance-plan-provider">
-                  {{ 'insurance.plans.provider' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="insurance-plan-provider"
-                    formControlName="insuranceProviderId"
-                    [options]="providers()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'insurance.plans.selectProvider' | translate"
-                    fluid
-                  />
-                </label>
-                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" />
-                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
-                <label class="master-data-page__field" for="insurance-coverage-type">
-                  {{ 'insurance.plans.coverageType' | translate }}
-                  <p-select
-                    inputId="insurance-coverage-type"
-                    formControlName="coverageType"
-                    [options]="coverageTypes()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <div class="eval-page__row">
-                  <gl-input [label]="'insurance.plans.defaultEmployeeContribution' | translate" type="number" formControlName="defaultEmployeeContribution" [required]="true" />
-                  <gl-input [label]="'insurance.plans.defaultEmployerContribution' | translate" type="number" formControlName="defaultEmployerContribution" [required]="true" />
-                </div>
-                <gl-input [label]="'insurance.plans.coverageDetails' | translate" formControlName="coverageDetails" [placeholder]="'insurance.optionalPlaceholder' | translate" />
+              <form (ngSubmit)="createPlan()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="planFormDefinition()" [form]="planForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingPlan()" [disabled]="planForm.invalid" (pressed)="createPlan()">{{ 'insurance.plans.addButton' | translate }}</gl-button>
+                  <gl-button [loading]="creatingPlan()" [disabled]="!planFormState.valid()" (pressed)="createPlan()">{{ 'insurance.plans.addButton' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -172,24 +143,8 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
             <div class="master-data-page__grid">
               <section class="master-data-page__card">
                 <h2 class="master-data-page__card-title">{{ 'insurance.enrollments.newTitle' | translate }}</h2>
-                <form [formGroup]="enrollForm" (ngSubmit)="enroll()" class="master-data-page__form">
-                  <label class="master-data-page__field" for="insurance-enrollment-plan">
-                    {{ 'insurance.enrollments.plan' | translate }} <span aria-hidden="true">*</span>
-                    <p-select
-                      inputId="insurance-enrollment-plan"
-                      formControlName="insurancePlanId"
-                      [options]="planOptions()"
-                      optionLabel="label"
-                      optionValue="value"
-                      [placeholder]="'insurance.enrollments.selectPlan' | translate"
-                      fluid
-                    />
-                  </label>
-                  <gl-input [label]="'insurance.enrollments.startDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-                  <div class="eval-page__row">
-                    <gl-input [label]="'insurance.enrollments.employeeContribution' | translate" type="number" formControlName="employeeContribution" [required]="true" />
-                    <gl-input [label]="'insurance.enrollments.employerContribution' | translate" type="number" formControlName="employerContribution" [required]="true" />
-                  </div>
+                <form (ngSubmit)="enroll()" class="master-data-page__form">
+                  <pf-dynamic-form [definition]="enrollFormDefinition()" [form]="enrollForm" />
 
                   @if (dependents().length > 0) {
                     <div class="master-data-page__field">
@@ -210,7 +165,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                   }
 
                   <div class="master-data-page__form-actions">
-                    <gl-button [loading]="enrolling()" [disabled]="enrollForm.invalid" (pressed)="enroll()">{{ 'insurance.enrollments.enrollButton' | translate }}</gl-button>
+                    <gl-button [loading]="enrolling()" [disabled]="!enrollFormState.valid()" (pressed)="enroll()">{{ 'insurance.enrollments.enrollButton' | translate }}</gl-button>
                   </div>
                 </form>
               </section>
@@ -303,7 +258,6 @@ export class InsurancePage {
   private readonly essService = inject(EssService);
   private readonly dependentService = inject(EmployeeDependentService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly badgeTone = statusBadgeTone;
@@ -312,8 +266,10 @@ export class InsurancePage {
     this.translate.currentLang();
     return INSURANCE_COVERAGE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`insurance.coverageTypes.${t.translationKey}`) }));
   });
+  protected readonly coverageTypeFieldOptions = computed<readonly FieldOption[]>(() => this.coverageTypes().map((t) => ({ id: String(t.value), label: t.label })));
 
   protected readonly providers = signal<InsuranceProvider[]>([]);
+  protected readonly providerFieldOptions = computed<readonly FieldOption[]>(() => this.providers().map((p) => ({ id: p.id, label: p.name })));
   protected readonly creatingProvider = signal(false);
 
   protected readonly providerColumns = computed<DataTableColumn<InsuranceProvider>[]>(() => {
@@ -336,6 +292,7 @@ export class InsurancePage {
 
   protected readonly plans = signal<InsurancePlan[]>([]);
   protected readonly planOptions = computed(() => this.plans().map((p) => ({ label: `${p.providerName} — ${p.name}`, value: p.id })));
+  protected readonly planFieldOptions = computed<readonly FieldOption[]>(() => this.plans().map((p) => ({ id: p.id, label: `${p.providerName} — ${p.name}` })));
   protected readonly creatingPlan = signal(false);
 
   protected readonly planColumns = computed<DataTableColumn<InsurancePlan>[]>(() => {
@@ -397,30 +354,79 @@ export class InsurancePage {
   protected terminateEndDateInput = '';
   protected terminateReasonInput = '';
 
-  protected readonly providerForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    contactInfo: [''],
+  private static readonly PROVIDER_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'contactInfo', fieldType: 'text' },
+  ];
+  private static readonly PLAN_FIELDS: readonly FieldDefinition[] = [
+    { key: 'insuranceProviderId', fieldType: 'select', required: true },
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'coverageType', fieldType: 'select' },
+    { key: 'defaultEmployeeContribution', fieldType: 'number', required: true },
+    { key: 'defaultEmployerContribution', fieldType: 'number', required: true },
+    { key: 'coverageDetails', fieldType: 'text' },
+  ];
+  private static readonly ENROLL_FIELDS: readonly FieldDefinition[] = [
+    { key: 'insurancePlanId', fieldType: 'select', required: true },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'employeeContribution', fieldType: 'number', required: true },
+    { key: 'employerContribution', fieldType: 'number', required: true },
+  ];
+
+  protected readonly providerForm = buildFormGroup({ id: 'insurance-provider', fields: InsurancePage.PROVIDER_FIELDS });
+  protected readonly providerFormState = trackFormInstanceState(this.providerForm);
+
+  protected readonly providerFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'insurance-provider',
+      fields: [
+        { ...InsurancePage.PROVIDER_FIELDS[0], label: this.translate.instant('common.code') },
+        { ...InsurancePage.PROVIDER_FIELDS[1], label: this.translate.instant('common.name') },
+        { ...InsurancePage.PROVIDER_FIELDS[2], label: this.translate.instant('insurance.providers.contactInfo'), props: { placeholder: this.translate.instant('insurance.optionalPlaceholder') } },
+      ],
+    };
   });
 
-  protected readonly planForm = this.formBuilder.nonNullable.group({
-    insuranceProviderId: [null as string | null, Validators.required],
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    coverageType: [0],
-    defaultEmployeeContribution: [0, Validators.required],
-    defaultEmployerContribution: [0, Validators.required],
-    coverageDetails: [''],
+  protected readonly planForm = buildFormGroup({ id: 'insurance-plan', fields: InsurancePage.PLAN_FIELDS }, { coverageType: '0', defaultEmployeeContribution: 0, defaultEmployerContribution: 0 });
+  protected readonly planFormState = trackFormInstanceState(this.planForm);
+
+  protected readonly planFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'insurance-plan',
+      fields: [
+        { ...InsurancePage.PLAN_FIELDS[0], label: this.translate.instant('insurance.plans.provider'), props: { options: this.providerFieldOptions(), placeholder: this.translate.instant('insurance.plans.selectProvider') } },
+        { ...InsurancePage.PLAN_FIELDS[1], label: this.translate.instant('common.code') },
+        { ...InsurancePage.PLAN_FIELDS[2], label: this.translate.instant('common.name') },
+        { ...InsurancePage.PLAN_FIELDS[3], label: this.translate.instant('insurance.plans.coverageType'), props: { options: this.coverageTypeFieldOptions() } },
+        { ...InsurancePage.PLAN_FIELDS[4], label: this.translate.instant('insurance.plans.defaultEmployeeContribution') },
+        { ...InsurancePage.PLAN_FIELDS[5], label: this.translate.instant('insurance.plans.defaultEmployerContribution') },
+        { ...InsurancePage.PLAN_FIELDS[6], label: this.translate.instant('insurance.plans.coverageDetails'), props: { placeholder: this.translate.instant('insurance.optionalPlaceholder') } },
+      ],
+    };
   });
 
-  protected readonly enrollForm = this.formBuilder.nonNullable.group({
-    insurancePlanId: [null as string | null, Validators.required],
-    startDate: ['', Validators.required],
-    employeeContribution: [0, Validators.required],
-    employerContribution: [0, Validators.required],
+  protected readonly enrollForm = buildFormGroup({ id: 'insurance-enrollment', fields: InsurancePage.ENROLL_FIELDS }, { employeeContribution: 0, employerContribution: 0 });
+  protected readonly enrollFormState = trackFormInstanceState(this.enrollForm);
+
+  protected readonly enrollFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'insurance-enrollment',
+      fields: [
+        { ...InsurancePage.ENROLL_FIELDS[0], label: this.translate.instant('insurance.enrollments.plan'), props: { options: this.planFieldOptions(), placeholder: this.translate.instant('insurance.enrollments.selectPlan') } },
+        { ...InsurancePage.ENROLL_FIELDS[1], label: this.translate.instant('insurance.enrollments.startDate') },
+        { ...InsurancePage.ENROLL_FIELDS[2], label: this.translate.instant('insurance.enrollments.employeeContribution') },
+        { ...InsurancePage.ENROLL_FIELDS[3], label: this.translate.instant('insurance.enrollments.employerContribution') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.essService.getProfile().subscribe({
       next: (me) => {
@@ -504,11 +510,14 @@ export class InsurancePage {
     this.creatingPlan.set(true);
 
     this.insuranceService
-      .createPlan({ ...value, insuranceProviderId: value.insuranceProviderId, coverageDetails: value.coverageDetails || null }, crypto.randomUUID())
+      .createPlan(
+        { ...value, insuranceProviderId: value.insuranceProviderId, coverageType: Number(value.coverageType), coverageDetails: value.coverageDetails || null },
+        crypto.randomUUID(),
+      )
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('insurance.plans.toast.created'));
-          this.planForm.reset({ coverageType: 0, defaultEmployeeContribution: 0, defaultEmployerContribution: 0, coverageDetails: '' });
+          this.planForm.reset({ coverageType: '0', defaultEmployeeContribution: 0, defaultEmployerContribution: 0, coverageDetails: '' });
           this.creatingPlan.set(false);
           this.loadPlans();
         },
