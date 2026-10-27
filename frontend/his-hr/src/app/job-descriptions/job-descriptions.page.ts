@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -14,7 +16,7 @@ import { JobDescriptionService } from './job-description.service';
 @Component({
   selector: 'his-hr-job-descriptions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -56,24 +58,10 @@ import { JobDescriptionService } from './job-description.service';
                 <gl-button variant="secondary" [loading]="generatingDraft()" (pressed)="generateDraft()">{{ 'jobDescriptions.form.generateAiButton' | translate }}</gl-button>
               </div>
 
-              <form [formGroup]="createForm" (ngSubmit)="create()" class="master-data-page__form">
-                <gl-input [label]="'jobDescriptions.form.purpose' | translate" formControlName="purpose" [required]="true" />
-                <gl-input [label]="'jobDescriptions.form.duties' | translate" formControlName="duties" />
-                <gl-input [label]="'jobDescriptions.form.responsibilities' | translate" formControlName="responsibilities" />
-                <gl-input [label]="'jobDescriptions.form.authorities' | translate" formControlName="authorities" />
-                <gl-input [label]="'jobDescriptions.form.reportingRelationships' | translate" formControlName="reportingRelationships" />
-                <gl-input [label]="'jobDescriptions.form.requiredEducation' | translate" formControlName="requiredEducation" />
-                <gl-input [label]="'jobDescriptions.form.requiredExperience' | translate" formControlName="requiredExperience" />
-                <gl-input [label]="'jobDescriptions.form.requiredSkills' | translate" formControlName="requiredSkills" />
-                <gl-input [label]="'jobDescriptions.form.requiredCertifications' | translate" formControlName="requiredCertifications" />
-                <gl-input [label]="'jobDescriptions.form.requiredLicenses' | translate" formControlName="requiredLicenses" />
-                <gl-input [label]="'jobDescriptions.form.requiredCompetencies' | translate" formControlName="requiredCompetencies" />
-                <gl-input [label]="'jobDescriptions.form.kpis' | translate" formControlName="kpis" />
-                <gl-input [label]="'jobDescriptions.form.physicalRequirements' | translate" formControlName="physicalRequirements" />
-                <gl-input [label]="'jobDescriptions.form.workingConditions' | translate" formControlName="workingConditions" />
-                <gl-input [label]="'jobDescriptions.form.riskExposure' | translate" formControlName="riskExposure" />
+              <form (ngSubmit)="create()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="formDefinition()" [form]="createForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">{{ 'jobDescriptions.form.createButton' | translate }}</gl-button>
+                  <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'jobDescriptions.form.createButton' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -153,7 +141,6 @@ export class JobDescriptionsPage {
   private readonly jobService = inject(JobService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -170,25 +157,40 @@ export class JobDescriptionsPage {
   protected ackSignedByInput = '';
   protected aiContextInput = '';
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    purpose: ['', Validators.required],
-    duties: [null as string | null],
-    responsibilities: [null as string | null],
-    authorities: [null as string | null],
-    reportingRelationships: [null as string | null],
-    requiredEducation: [null as string | null],
-    requiredExperience: [null as string | null],
-    requiredSkills: [null as string | null],
-    requiredCertifications: [null as string | null],
-    requiredLicenses: [null as string | null],
-    requiredCompetencies: [null as string | null],
-    kpis: [null as string | null],
-    physicalRequirements: [null as string | null],
-    workingConditions: [null as string | null],
-    riskExposure: [null as string | null],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'purpose', fieldType: 'text', required: true },
+    { key: 'duties', fieldType: 'text' },
+    { key: 'responsibilities', fieldType: 'text' },
+    { key: 'authorities', fieldType: 'text' },
+    { key: 'reportingRelationships', fieldType: 'text' },
+    { key: 'requiredEducation', fieldType: 'text' },
+    { key: 'requiredExperience', fieldType: 'text' },
+    { key: 'requiredSkills', fieldType: 'text' },
+    { key: 'requiredCertifications', fieldType: 'text' },
+    { key: 'requiredLicenses', fieldType: 'text' },
+    { key: 'requiredCompetencies', fieldType: 'text' },
+    { key: 'kpis', fieldType: 'text' },
+    { key: 'physicalRequirements', fieldType: 'text' },
+    { key: 'workingConditions', fieldType: 'text' },
+    { key: 'riskExposure', fieldType: 'text' },
+  ];
+
+  protected readonly createForm = buildFormGroup({ id: 'job-description', fields: JobDescriptionsPage.FORM_FIELDS }, {});
+  protected readonly formState = trackFormInstanceState(this.createForm);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'job-description',
+      fields: JobDescriptionsPage.FORM_FIELDS.map((field) => ({
+        ...field,
+        label: this.translate.instant(`jobDescriptions.form.${field.key}`),
+      })),
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.jobService.list(null, null, false, 1, 200).subscribe((page) => this.jobs.set([...page.items]));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
   }
