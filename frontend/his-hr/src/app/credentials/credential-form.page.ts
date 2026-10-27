@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -19,7 +21,7 @@ import { DocumentService } from '../documents/document.service';
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
     SelectModule,
@@ -133,18 +135,11 @@ import { DocumentService } from '../documents/document.service';
         }
 
         @if (isEditMode() && renewing()) {
-          <form [formGroup]="renewForm" (ngSubmit)="submitRenewal()" class="contract-form__card">
+          <form (ngSubmit)="submitRenewal()" class="contract-form__card">
             <div class="contract-form__section-title">{{ 'credentials.form.renewTitle' | translate }}</div>
-            <div class="contract-form__row">
-              <gl-input [label]="'credentials.form.newCredentialNumber' | translate" formControlName="credentialNumber" [required]="true" />
-              <gl-input [label]="'credentials.form.issuingAuthority' | translate" formControlName="issuingAuthority" [required]="true" />
-            </div>
-            <div class="contract-form__row">
-              <gl-input [label]="'credentials.form.issueDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-              <gl-input [label]="'credentials.form.expiryDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
-            </div>
+            <pf-dynamic-form [definition]="renewFormDefinition()" [form]="renewForm" />
             <div class="contract-form__actions">
-              <gl-button [loading]="actionLoading()" [disabled]="renewForm.invalid" (pressed)="submitRenewal()">
+              <gl-button [loading]="actionLoading()" [disabled]="!renewFormState.valid()" (pressed)="submitRenewal()">
                 {{ 'credentials.form.createRenewal' | translate }}
               </gl-button>
             </div>
@@ -152,35 +147,8 @@ import { DocumentService } from '../documents/document.service';
         }
 
         @if (!isEditMode() || status() === 'Draft') {
-          <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
+          <form (ngSubmit)="save()" class="contract-form__card">
             <div class="contract-form__section-title">{{ 'credentials.form.sectionTitle' | translate }}</div>
-
-            <div class="contract-form__row">
-              <label class="contract-form__field" for="credential-employee">
-                {{ 'credentials.form.employee' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="credential-employee"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'credentials.form.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <label class="contract-form__field" for="credential-category">
-                {{ 'credentials.form.category' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="credential-category"
-                  formControlName="category"
-                  [options]="categories()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-            </div>
 
             <div class="contract-form__row">
               <label class="contract-form__field">
@@ -198,23 +166,11 @@ import { DocumentService } from '../documents/document.service';
               </gl-button>
             </div>
 
-            <div class="contract-form__row">
-              <gl-input [label]="'credentials.form.credentialNumber' | translate" formControlName="credentialNumber" [required]="true" />
-              <gl-input [label]="'credentials.form.issuingAuthority' | translate" formControlName="issuingAuthority" [required]="true" />
-            </div>
-
-            <div class="contract-form__row">
-              <gl-input [label]="'credentials.form.issuingCountry' | translate" formControlName="issuingCountry" />
-              <gl-input [label]="'credentials.form.issueDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-            </div>
-
-            <gl-input [label]="'credentials.form.expiryDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="expiryDate" />
-            <gl-input [label]="'credentials.form.notes' | translate" formControlName="notes" />
-            <gl-input [label]="'credentials.form.restrictions' | translate" formControlName="restrictions" />
+            <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
             <div class="contract-form__actions">
               <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
-              <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
+              <gl-button [loading]="saving()" [disabled]="!formState.valid()" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
             </div>
           </form>
         }
@@ -230,7 +186,6 @@ export class CredentialFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly badgeTone = statusBadgeTone;
@@ -239,6 +194,7 @@ export class CredentialFormPage {
     this.translate.currentLang();
     return CREDENTIAL_CATEGORIES.map((c) => ({ value: c.value, label: this.translate.instant(`privileges.credentialCategories.${c.translationKey}`) }));
   });
+  protected readonly categoryFieldOptions = computed<readonly FieldOption[]>(() => this.categories().map((c) => ({ id: String(c.value), label: c.label })));
   protected readonly psvResults = computed(() => {
     this.translate.currentLang();
     return PSV_RESULTS.map((r) => ({ value: r.value, label: this.translate.instant(`credentials.psvStatuses.${r.translationKey}`) }));
@@ -247,6 +203,7 @@ export class CredentialFormPage {
   protected readonly employeeOptions = computed(() =>
     this.employees().map((e) => ({ label: `${e.fullName} (${e.employeeNumber})`, value: e.id })),
   );
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: `${e.fullName} (${e.employeeNumber})` })));
   protected readonly verificationHistory = signal<CredentialVerification[]>([]);
   protected readonly saving = signal(false);
   protected readonly actionLoading = signal(false);
@@ -266,23 +223,59 @@ export class CredentialFormPage {
 
   private credentialId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    category: [1, Validators.required],
-    credentialNumber: ['', Validators.required],
-    issuingAuthority: ['', Validators.required],
-    issuingCountry: [null as string | null],
-    issueDate: [null as string | null],
-    expiryDate: [null as string | null],
-    notes: [null as string | null],
-    restrictions: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'category', fieldType: 'select', required: true },
+    { key: 'credentialNumber', fieldType: 'text', required: true },
+    { key: 'issuingAuthority', fieldType: 'text', required: true },
+    { key: 'issuingCountry', fieldType: 'text' },
+    { key: 'issueDate', fieldType: 'date' },
+    { key: 'expiryDate', fieldType: 'date' },
+    { key: 'notes', fieldType: 'text' },
+    { key: 'restrictions', fieldType: 'text' },
+  ];
+  private static readonly RENEW_FIELDS: readonly FieldDefinition[] = [
+    { key: 'credentialNumber', fieldType: 'text', required: true },
+    { key: 'issuingAuthority', fieldType: 'text', required: true },
+    { key: 'issueDate', fieldType: 'date' },
+    { key: 'expiryDate', fieldType: 'date' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'credential', fields: CredentialFormPage.FIELDS }, { category: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'credential',
+      fields: [
+        { ...CredentialFormPage.FIELDS[0], label: this.translate.instant('credentials.form.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('credentials.form.selectEmployee') } },
+        { ...CredentialFormPage.FIELDS[1], label: this.translate.instant('credentials.form.category'), props: { options: this.categoryFieldOptions() } },
+        { ...CredentialFormPage.FIELDS[2], label: this.translate.instant('credentials.form.credentialNumber') },
+        { ...CredentialFormPage.FIELDS[3], label: this.translate.instant('credentials.form.issuingAuthority') },
+        { ...CredentialFormPage.FIELDS[4], label: this.translate.instant('credentials.form.issuingCountry') },
+        { ...CredentialFormPage.FIELDS[5], label: this.translate.instant('credentials.form.issueDate') },
+        { ...CredentialFormPage.FIELDS[6], label: this.translate.instant('credentials.form.expiryDate') },
+        { ...CredentialFormPage.FIELDS[7], label: this.translate.instant('credentials.form.notes') },
+        { ...CredentialFormPage.FIELDS[8], label: this.translate.instant('credentials.form.restrictions') },
+      ],
+    };
   });
 
-  protected readonly renewForm = this.formBuilder.nonNullable.group({
-    credentialNumber: ['', Validators.required],
-    issuingAuthority: ['', Validators.required],
-    issueDate: [null as string | null],
-    expiryDate: [null as string | null],
+  protected readonly renewForm = buildFormGroup({ id: 'credential-renew', fields: CredentialFormPage.RENEW_FIELDS });
+  protected readonly renewFormState = trackFormInstanceState(this.renewForm);
+
+  protected readonly renewFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'credential-renew',
+      fields: [
+        { ...CredentialFormPage.RENEW_FIELDS[0], label: this.translate.instant('credentials.form.newCredentialNumber') },
+        { ...CredentialFormPage.RENEW_FIELDS[1], label: this.translate.instant('credentials.form.issuingAuthority') },
+        { ...CredentialFormPage.RENEW_FIELDS[2], label: this.translate.instant('credentials.form.issueDate') },
+        { ...CredentialFormPage.RENEW_FIELDS[3], label: this.translate.instant('credentials.form.expiryDate') },
+      ],
+    };
   });
 
   protected get latestVerification(): () => CredentialVerification | null {
@@ -293,6 +286,7 @@ export class CredentialFormPage {
   }
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
 
     this.route.paramMap.subscribe((params) => {
@@ -301,7 +295,7 @@ export class CredentialFormPage {
       if (id) {
         this.credentialId = id;
         this.isEditMode.set(true);
-        this.form.controls.employeeId.disable();
+        this.form.controls['employeeId'].disable();
         this.load();
       }
     });
@@ -340,7 +334,7 @@ export class CredentialFormPage {
 
     this.form.patchValue({
       employeeId: c.employeeId,
-      category: CREDENTIAL_CATEGORIES.find((cat) => cat.name === c.category)?.value ?? 1,
+      category: String(CREDENTIAL_CATEGORIES.find((cat) => cat.name === c.category)?.value ?? 1),
       credentialNumber: c.credentialNumber,
       issuingAuthority: c.issuingAuthority,
       issuingCountry: c.issuingCountry,
@@ -405,7 +399,7 @@ export class CredentialFormPage {
       this.credentialService
         .update({
           id: this.credentialId,
-          category: value.category,
+          category: Number(value.category),
           credentialNumber: value.credentialNumber,
           issuingAuthority: value.issuingAuthority,
           issuingCountry: value.issuingCountry,
@@ -436,7 +430,7 @@ export class CredentialFormPage {
       .create(
         {
           employeeId: value.employeeId,
-          category: value.category,
+          category: Number(value.category),
           credentialNumber: value.credentialNumber,
           issuingAuthority: value.issuingAuthority,
           issuingCountry: value.issuingCountry,
