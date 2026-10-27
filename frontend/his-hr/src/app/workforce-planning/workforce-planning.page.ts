@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import { FormsModule, Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -31,9 +33,8 @@ function today(): string {
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     HrNavComponent,
     DecimalPipe,
     TranslatePipe,
@@ -228,50 +229,14 @@ function today(): string {
               {{ (editingScenarioId() ? 'workforcePlanning.scenarios.editTitle' : 'workforcePlanning.scenarios.newTitle') | translate }}
             </h2>
 
-            <form [formGroup]="scenarioForm" (ngSubmit)="saveScenario()" class="master-data-page__form">
-              <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" placeholder="e.g. Baseline 2027" />
-
-              @if (!editingScenarioId()) {
-                <label class="master-data-page__field">
-                  {{ 'common.facility' | translate }}
-                  <select class="master-data-page__select" formControlName="facilityId">
-                    <option [ngValue]="null">{{ 'workforcePlanning.filters.allFacilities' | translate }}</option>
-                    @for (facility of facilities(); track facility.id) {
-                      <option [ngValue]="facility.id">{{ facility.name }}</option>
-                    }
-                  </select>
-                </label>
-              }
-
-              <div class="eval-page__row">
-                <gl-input [label]="'workforcePlanning.scenarios.periodStart' | translate" type="date" formControlName="periodStart" [required]="true" />
-                <gl-input [label]="'workforcePlanning.scenarios.periodEnd' | translate" type="date" formControlName="periodEnd" [required]="true" />
-              </div>
-              <gl-input
-                [label]="'workforcePlanning.scenarios.assumedAttritionRate' | translate"
-                type="number"
-                formControlName="assumedAnnualAttritionRatePercent"
-                [required]="true"
-              />
-              <gl-input
-                [label]="'workforcePlanning.scenarios.plannedNetHeadcountChange' | translate"
-                type="number"
-                formControlName="plannedNetHeadcountChange"
-                [required]="true"
-              />
-              <gl-input
-                [label]="'workforcePlanning.scenarios.assumedAverageSalary' | translate"
-                type="number"
-                formControlName="assumedAverageAnnualSalary"
-                [placeholder]="'workforcePlanning.scenarios.assumedAverageSalaryPlaceholder' | translate"
-              />
-              <gl-input [label]="'common.notes' | translate" formControlName="notes" />
+            <form (ngSubmit)="saveScenario()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="scenarioFormDefinition()" [form]="scenarioForm" />
 
               <div class="master-data-page__form-actions">
                 @if (editingScenarioId()) {
                   <gl-button type="button" variant="secondary" (pressed)="cancelEditScenario()">{{ 'common.cancel' | translate }}</gl-button>
                 }
-                <gl-button [loading]="savingScenario()" [disabled]="scenarioForm.invalid" (pressed)="saveScenario()">
+                <gl-button [loading]="savingScenario()" [disabled]="!scenarioFormState.valid()" (pressed)="saveScenario()">
                   {{ (editingScenarioId() ? 'common.save' : 'common.create') | translate }}
                 </gl-button>
               </div>
@@ -385,11 +350,11 @@ export class WorkforcePlanningPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
-  private readonly formBuilder = inject(FormBuilder);
 
   protected readonly activeTab = signal<WorkforcePlanningTab>('summary');
 
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly orgUnits = signal<OrgUnit[]>([]);
   protected readonly facilityId = signal<string | null>(null);
   protected readonly orgUnitId = signal<string | null>(null);
@@ -409,18 +374,45 @@ export class WorkforcePlanningPage {
   protected readonly comparison = signal<WorkforcePlanningScenarioComparison[]>([]);
   protected readonly comparing = signal(false);
 
-  protected readonly scenarioForm = this.formBuilder.nonNullable.group({
-    name: ['', Validators.required],
-    facilityId: [null as string | null],
-    periodStart: ['', Validators.required],
-    periodEnd: ['', Validators.required],
-    assumedAnnualAttritionRatePercent: [8, [Validators.required, Validators.min(0)]],
-    plannedNetHeadcountChange: [0, Validators.required],
-    assumedAverageAnnualSalary: [null as number | null],
-    notes: [''],
+  private static readonly SCENARIO_FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'periodStart', fieldType: 'date', required: true },
+    { key: 'periodEnd', fieldType: 'date', required: true },
+    { key: 'assumedAnnualAttritionRatePercent', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'plannedNetHeadcountChange', fieldType: 'number', required: true },
+    { key: 'assumedAverageAnnualSalary', fieldType: 'number' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly scenarioForm = buildFormGroup(
+    { id: 'workforce-planning-scenario', fields: WorkforcePlanningPage.SCENARIO_FIELDS },
+    { assumedAnnualAttritionRatePercent: 8, plannedNetHeadcountChange: 0 },
+  );
+  protected readonly scenarioFormState = trackFormInstanceState(this.scenarioForm);
+
+  protected readonly scenarioFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [{ ...WorkforcePlanningPage.SCENARIO_FIELDS[0], label: this.translate.instant('common.name'), props: { placeholder: 'e.g. Baseline 2027' } }];
+
+    if (!this.editingScenarioId()) {
+      fields.push({ ...WorkforcePlanningPage.SCENARIO_FIELDS[1], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), placeholder: this.translate.instant('workforcePlanning.filters.allFacilities') } });
+    }
+
+    fields.push(
+      { ...WorkforcePlanningPage.SCENARIO_FIELDS[2], label: this.translate.instant('workforcePlanning.scenarios.periodStart') },
+      { ...WorkforcePlanningPage.SCENARIO_FIELDS[3], label: this.translate.instant('workforcePlanning.scenarios.periodEnd') },
+      { ...WorkforcePlanningPage.SCENARIO_FIELDS[4], label: this.translate.instant('workforcePlanning.scenarios.assumedAttritionRate') },
+      { ...WorkforcePlanningPage.SCENARIO_FIELDS[5], label: this.translate.instant('workforcePlanning.scenarios.plannedNetHeadcountChange') },
+      { ...WorkforcePlanningPage.SCENARIO_FIELDS[6], label: this.translate.instant('workforcePlanning.scenarios.assumedAverageSalary'), props: { placeholder: this.translate.instant('workforcePlanning.scenarios.assumedAverageSalaryPlaceholder') } },
+      { ...WorkforcePlanningPage.SCENARIO_FIELDS[7], label: this.translate.instant('common.notes') },
+    );
+
+    return { id: 'workforce-planning-scenario', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.load();
     this.loadScenarios();
