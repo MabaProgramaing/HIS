@@ -274,6 +274,7 @@
             @for (injury of injuries(); track $index) {
               <li class="new-visit__injury">
                 <span>
+                  <span class="new-visit__injury-number" aria-hidden="true">{{ $index + 1 }}</span>
                   <strong>{{ injury.region.labelKey | translate }}</strong>
                   @if (injury.laterality !== 'NotApplicable') {
                     ({{ lateralityKey(injury.laterality) | translate }})
@@ -296,8 +297,9 @@
         <div class="new-visit__injury-layout">
           <his-emr-injury-body-map
             [selected]="region()"
-            [laterality]="laterality()"
             [available]="availableStructures()"
+            [marks]="injuryMarks()"
+            [current]="currentMark()"
             (picked)="pickRegion($event)"
           />
 
@@ -336,7 +338,7 @@
                         type="button"
                         [class.new-visit__toggle--on]="laterality() === side"
                         [attr.aria-pressed]="laterality() === side"
-                        (click)="laterality.set(side)"
+                        (click)="setLaterality(side)"
                       >
                         {{ lateralityKey(side) | translate }}
                       </button>

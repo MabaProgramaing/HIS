@@ -4,10 +4,14 @@
  * reference-catalog item; free text is kept for narrative only.
  */
 
+import { BodyChartView } from '../body-chart/body-chart.models';
+
+export { BODY_VIEWS, regionAt } from '../body-chart/body-chart.models';
+export type { BodyChartView } from '../body-chart/body-chart.models';
+
 export type DurationUnit = 'Days' | 'Weeks' | 'Months' | 'Years';
 export type OnsetMode = 'Sudden' | 'Gradual' | 'Traumatic';
 export type ConditionCourse = 'Improving' | 'Stationary' | 'Deteriorating';
-export type BodyChartView = 'Anterior' | 'LateralRight' | 'LateralLeft' | 'Posterior';
 export type BloodPressureStatus = 'High' | 'Low' | 'Normal';
 export type DiabetesStatus = 'Type1' | 'Type2' | 'None';
 export type AlcoholUse = 'None' | 'Regular' | 'Occasional';
@@ -253,52 +257,6 @@ export interface CatalogOption {
   id: string;
   code: string;
   label: string;
-}
-
-/** The body chart's four views with their drawing size; circle sizes are fractions of the view's height. */
-export const BODY_VIEWS: { view: BodyChartView; asset: string; width: number; height: number }[] = [
-  { view: 'Anterior', asset: 'physio/body-anterior.svg', width: 180, height: 399 },
-  { view: 'LateralRight', asset: 'physio/body-lateral-right.svg', width: 60, height: 198 },
-  { view: 'LateralLeft', asset: 'physio/body-lateral-left.svg', width: 60, height: 196 },
-  { view: 'Posterior', asset: 'physio/body-posterior.svg', width: 180, height: 401 },
-];
-
-/**
- * The region a point on a view falls in, from its position as fractions of the drawing (calibrated on the
- * drawing's landmarks: chin, shoulders, elbows, wrists, groin, knees, ankles). The patient's right is the
- * viewer's left on the front view and the viewer's right on the back view.
- */
-export function regionAt(view: BodyChartView, fx: number, fy: number): string {
-  if (view === 'LateralRight' || view === 'LateralLeft') {
-    const s = view === 'LateralRight' ? 'R' : 'L';
-    if (fy < 0.18) return 'HEAD';
-    if (fy < 0.22) return 'NECK';
-    if (fy < 0.36) return `SHOULDER-${s}`;
-    if (fy < 0.47) return `FLANK-${s}`;
-    if (fy < 0.55) return `HIP-${s}`;
-    if (fy < 0.7) return `THIGH-${s}`;
-    if (fy < 0.78) return `KNEE-${s}`;
-    if (fy < 0.92) return `LEG-${s}`;
-    return `FOOT-${s}`;
-  }
-
-  const front = view === 'Anterior';
-  const s = (front ? fx < 0.5 : fx > 0.5) ? 'R' : 'L';
-  if (fy < 0.16) return front ? 'HEAD' : 'OCCIPUT';
-  if (fy < 0.2) return 'NECK';
-  if ((fx < 0.26 || fx > 0.74) && fy > 0.22 && fy < 0.64) {
-    if (fy < 0.37) return `UPPER-ARM-${s}`;
-    if (fy < 0.5) return `FOREARM-${s}`;
-    return `HAND-${s}`;
-  }
-  if (fy < 0.27 && (fx < 0.36 || fx > 0.64)) return `SHOULDER-${s}`;
-  if (fy < 0.36) return front ? 'CHEST' : 'UPPER-BACK';
-  if (fy < 0.47) return front ? 'ABDOMEN' : 'LOWER-BACK';
-  if (fy < 0.56) return front ? `HIP-${s}` : `BUTTOCK-${s}`;
-  if (fy < 0.69) return `THIGH-${s}`;
-  if (fy < 0.77) return front ? `KNEE-${s}` : `POPLITEAL-${s}`;
-  if (fy < 0.91) return front ? `LEG-${s}` : `CALF-${s}`;
-  return front ? `FOOT-${s}` : `HEEL-${s}`;
 }
 
 /** The special-test group (the test code's prefix) that examines a region. */

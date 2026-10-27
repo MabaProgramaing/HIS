@@ -2444,7 +2444,8 @@
       "chooseAppointment": "Choose an appointment",
       "link": "Link",
       "followUpScheduledToast": "Follow-up scheduled.",
-      "bookingFollowUp": "Booking the follow-up for {{specialty}}, recommended {{date}}. It is scheduled when you confirm."
+      "bookingFollowUp": "Booking the follow-up for {{specialty}}, recommended {{date}}. It is scheduled when you confirm.",
+      "bodyChartHint": "Click where it hurts on any view; the region and side are named for you. The arrow keys move the circle."
     },
     "tab": {
       "accessLog": "Access Log",
@@ -3296,10 +3297,6 @@
         "verySevere": "Very severe",
         "intolerable": "Intolerable"
       },
-      "viewAnterior": "Front",
-      "viewLateralRight": "Right side",
-      "viewLateralLeft": "Left side",
-      "viewPosterior": "Back",
       "pastHistory": "Past medical history",
       "tuberculosis": "Tuberculosis",
       "asthma": "Bronchial asthma",
@@ -3470,6 +3467,12 @@
       "sign": "Sign assessment",
       "signed": "Assessment signed.",
       "markEnteredInError": "Mark entered in error"
+    },
+    "bodyChart": {
+      "viewAnterior": "Front",
+      "viewLateralRight": "Right side",
+      "viewLateralLeft": "Left side",
+      "viewPosterior": "Back"
     }
   },
   "reports": {

@@ -1,59 +1,32 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { Laterality } from '../../anatomical-findings/anatomical-finding.models';
-import { BODY_REGIONS, BodyRegion } from './injury.models';
+import { BodyChartComponent } from '../../body-chart/body-chart.component';
+import { BodyChartMark, ChartPoint } from '../../body-chart/body-chart.models';
+import { BODY_REGIONS, BodyRegion, defaultInjuryPoint, injuryRegionAt } from './injury.models';
 
-/** What the map reports: a region, and for a lateral one, which side was pointed at. */
+/** What the map reports: a region, which side, and where on the chart it was marked. */
 export interface BodyRegionPick {
   region: BodyRegion;
   laterality: Laterality;
-}
-
-interface Hotspot {
-  id: string;
-  region: BodyRegion;
-  x: number;
-  y: number;
-  /** The patient's side this point stands for; null on a midline region. */
-  side: Laterality | null;
+  point: ChartPoint;
 }
 
 /**
- * The intake body map: an anterior silhouette with a hotspot per region, and the same regions as a
- * list beside it. The list is the accessible path (and the only one for the back, which a front view
- * cannot show); the silhouette is the fast one, and pointing at a limb also answers "which side".
- *
- * The silhouette faces the reader, so the patient's right is on the viewer's left.
+ * The intake body map: the same four-view body chart as the physiotherapy assessment, marked the same way. A
+ * click anywhere places a numbered circle there and names its region and side; the arrow keys move the circle
+ * being written. The regions as a list beside it are the keyboard path and the quick one when the exact spot
+ * does not matter.
  */
 @Component({
   selector: 'his-emr-injury-body-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, BodyChartComponent],
   template: `
     <div class="injury-map">
       <div class="injury-map__figure">
-        <div class="injury-map__silhouette">
-          <img src="/brand/body-silhouette.png" alt="" width="143" height="364" />
-
-          @for (spot of hotspots; track spot.id) {
-            <button
-              type="button"
-              class="injury-map__hotspot"
-              [style.left.%]="spot.x"
-              [style.top.%]="spot.y"
-              [attr.aria-label]="(spot.region.labelKey | translate) + (spot.side ? ' (' + (sideKey(spot.side) | translate) + ')' : '')"
-              (click)="picked.emit({ region: spot.region, laterality: spot.side ?? 'NotApplicable' })"
-            ></button>
-          }
-
-          @if (marker(); as point) {
-            <span class="injury-map__marker" [style.left.%]="point.x" [style.top.%]="point.y" aria-hidden="true">
-              <span class="injury-map__caption" [class.injury-map__caption--left]="point.x > 50">
-                <span class="injury-map__arrow"></span>{{ 'emr.s.selectedArea' | translate }}
-              </span>
-            </span>
-          }
-        </div>
+        <his-emr-body-chart [sites]="marks()" [selected]="current()" (add)="place($event)" (move)="place($event.point)" />
+        <p class="injury-map__hint">{{ 'emr.s.bodyChartHint' | translate }}</p>
       </div>
 
       <ul class="injury-map__regions" role="list">
@@ -65,7 +38,7 @@ interface Hotspot {
               [class.injury-map__region--active]="selected()?.key === region.key"
               [attr.aria-pressed]="selected()?.key === region.key"
               [disabled]="!available().has(region.structureCode)"
-              (click)="picked.emit({ region, laterality: region.lateral ? 'Right' : 'NotApplicable' })"
+              (click)="pickFromList(region)"
             >
               <svg class="injury-map__region-icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path [attr.d]="regionIcon(region.key)" />
@@ -82,44 +55,32 @@ interface Hotspot {
 export class InjuryBodyMapComponent {
   /** The region being edited, if any. */
   readonly selected = input<BodyRegion | null>(null);
-  readonly laterality = input<Laterality>('NotApplicable');
   /** Structure codes the master actually has; a region without one cannot be recorded. */
   readonly available = input<ReadonlySet<string>>(new Set<string>());
+  /** The circles to draw: the injuries already added, then the one being written. */
+  readonly marks = input<readonly BodyChartMark[]>([]);
+  /** The index in `marks` of the injury being written, which the arrow keys move; null when none is. */
+  readonly current = input<number | null>(null);
 
   readonly picked = output<BodyRegionPick>();
 
   protected readonly regions = BODY_REGIONS;
 
-  /** A lateral region has two hotspots; the one on the viewer's left is the patient's right. */
-  protected readonly hotspots: readonly Hotspot[] = BODY_REGIONS.filter((region) => !region.hidden).flatMap(
-    (region): Hotspot[] =>
-      region.lateral
-        ? [
-            { id: `${region.key}-r`, region, x: region.x, y: region.y, side: 'Right' },
-            { id: `${region.key}-l`, region, x: 100 - region.x, y: region.y, side: 'Left' },
-          ]
-        : [{ id: region.key, region, x: region.x, y: region.y, side: null }],
-  );
-
-  protected readonly marker = computed(() => {
-    const region = this.selected();
-
-    if (!region || region.hidden) {
-      return null;
+  protected place(point: ChartPoint): void {
+    const found = injuryRegionAt(point);
+    if (found && this.available().has(found.region.structureCode)) {
+      this.picked.emit({ ...found, point });
     }
+  }
 
-    return region.lateral && this.laterality() === 'Left'
-      ? { x: 100 - region.x, y: region.y }
-      : { x: region.x, y: region.y };
-  });
+  protected pickFromList(region: BodyRegion): void {
+    const laterality: Laterality = region.lateral ? 'Right' : 'NotApplicable';
+    this.picked.emit({ region, laterality, point: defaultInjuryPoint(region, laterality) });
+  }
 
   /** The Figma's glyph for each region: one stroked path, drawn in the button's own colour. */
   protected regionIcon(key: string): string {
     return REGION_ICONS[key] ?? REGION_ICONS['head'];
-  }
-
-  protected sideKey(side: Laterality): string {
-    return side === 'Left' ? 'emr.s.sideLeft' : 'emr.s.sideRight';
   }
 }
 

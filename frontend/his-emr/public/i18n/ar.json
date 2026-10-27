@@ -2444,7 +2444,8 @@
       "chooseAppointment": "اختر موعداً",
       "link": "ربط",
       "followUpScheduledToast": "تمت جدولة المتابعة.",
-      "bookingFollowUp": "حجز متابعة {{specialty}}، الموعد المقترح {{date}}. تُجدول المتابعة عند تأكيد الحجز."
+      "bookingFollowUp": "حجز متابعة {{specialty}}، الموعد المقترح {{date}}. تُجدول المتابعة عند تأكيد الحجز.",
+      "bodyChartHint": "اضغط على مكان الإصابة في أي وضع، فتُحدَّد المنطقة والجهة تلقائياً. تُحرّك الدائرة بأسهم لوحة المفاتيح."
     },
     "tab": {
       "accessLog": "سجل الوصول",
@@ -3296,10 +3297,6 @@
         "verySevere": "شديد جداً",
         "intolerable": "لا يُحتمل"
       },
-      "viewAnterior": "أمامي",
-      "viewLateralRight": "جانب أيمن",
-      "viewLateralLeft": "جانب أيسر",
-      "viewPosterior": "خلفي",
       "pastHistory": "التاريخ المرضي السابق",
       "tuberculosis": "السل",
       "asthma": "الربو القصبي",
@@ -3470,6 +3467,12 @@
       "sign": "اعتماد التقييم",
       "signed": "اعتُمد التقييم.",
       "markEnteredInError": "تعليم كإدخال خاطئ"
+    },
+    "bodyChart": {
+      "viewAnterior": "أمامي",
+      "viewLateralRight": "جانب أيمن",
+      "viewLateralLeft": "جانب أيسر",
+      "viewPosterior": "خلفي"
     }
   },
   "reports": {
