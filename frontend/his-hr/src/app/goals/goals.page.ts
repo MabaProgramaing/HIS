@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent,
   statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -19,7 +19,7 @@ import { GoalService } from './goals.service';
   selector: 'his-hr-goals-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    AppShellLayoutComponent, ButtonComponent, DynamicFormComponent,
     DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
   ],
   template: `
@@ -35,65 +35,11 @@ import { GoalService } from './goals.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'goals.list.newGoalTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="goal-employee-id">
-                {{ 'goals.list.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="goal-employee-id"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'goals.list.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="goal-cycle-id">
-                {{ 'goals.list.reviewCycle' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="goal-cycle-id"
-                  formControlName="cycleId"
-                  [options]="cycles()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'goals.list.selectCycle' | translate"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="goal-level">
-                {{ 'goals.list.level' | translate }}
-                <p-select
-                  inputId="goal-level"
-                  formControlName="level"
-                  [options]="goalLevels()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'goals.list.description' | translate" formControlName="description" [required]="true" />
-              <div class="eval-page__row">
-                <gl-input [label]="'goals.list.measurement' | translate" formControlName="measurement" [required]="true" />
-                <gl-input [label]="'goals.list.target' | translate" formControlName="target" [required]="true" />
-              </div>
-              <div class="eval-page__row">
-                <gl-input [label]="'goals.list.baseline' | translate" formControlName="baseline" [placeholder]="'goals.list.optionalPlaceholder' | translate" />
-                <gl-input [label]="'goals.list.weight' | translate" type="number" formControlName="weight" [required]="true" />
-              </div>
-              <gl-input
-                type="date"
-                [label]="'goals.list.dueDate' | translate"
-                formControlName="dueDate"
-                [required]="true"
-                [placeholder]="'goals.list.datePlaceholder' | translate"
-              />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'goals.list.createGoal' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'goals.list.createGoal' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -123,17 +69,19 @@ export class GoalsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly goalLevels = computed(() => {
     this.translate.currentLang();
     return GOAL_LEVELS.map((l) => ({ value: l.value, label: this.translate.instant(`goals.levels.${l.translationKey}`) }));
   });
+  protected readonly goalLevelFieldOptions = computed<readonly FieldOption[]>(() => this.goalLevels().map((l) => ({ id: String(l.value), label: l.label })));
   protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
   protected readonly cycles = signal<PerformanceReviewCycle[]>([]);
+  protected readonly cycleFieldOptions = computed<readonly FieldOption[]>(() => this.cycles().map((c) => ({ id: c.id, label: c.name })));
   protected readonly goals = signal<PerformanceGoal[]>([]);
   protected readonly creating = signal(false);
 
@@ -149,19 +97,41 @@ export class GoalsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    cycleId: [null as string | null, Validators.required],
-    level: [3],
-    description: ['', Validators.required],
-    measurement: ['', Validators.required],
-    target: ['', Validators.required],
-    baseline: [''],
-    weight: [0, Validators.required],
-    dueDate: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'cycleId', fieldType: 'select', required: true },
+    { key: 'level', fieldType: 'select' },
+    { key: 'description', fieldType: 'text', required: true },
+    { key: 'measurement', fieldType: 'text', required: true },
+    { key: 'target', fieldType: 'text', required: true },
+    { key: 'baseline', fieldType: 'text' },
+    { key: 'weight', fieldType: 'number', required: true },
+    { key: 'dueDate', fieldType: 'date', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'goal', fields: GoalsPage.FIELDS }, { level: '3', weight: 0 });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'goal',
+      fields: [
+        { ...GoalsPage.FIELDS[0], label: this.translate.instant('goals.list.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('goals.list.selectEmployee') } },
+        { ...GoalsPage.FIELDS[1], label: this.translate.instant('goals.list.reviewCycle'), props: { options: this.cycleFieldOptions(), placeholder: this.translate.instant('goals.list.selectCycle') } },
+        { ...GoalsPage.FIELDS[2], label: this.translate.instant('goals.list.level'), props: { options: this.goalLevelFieldOptions() } },
+        { ...GoalsPage.FIELDS[3], label: this.translate.instant('goals.list.description') },
+        { ...GoalsPage.FIELDS[4], label: this.translate.instant('goals.list.measurement') },
+        { ...GoalsPage.FIELDS[5], label: this.translate.instant('goals.list.target') },
+        { ...GoalsPage.FIELDS[6], label: this.translate.instant('goals.list.baseline'), props: { placeholder: this.translate.instant('goals.list.optionalPlaceholder') } },
+        { ...GoalsPage.FIELDS[7], label: this.translate.instant('goals.list.weight') },
+        { ...GoalsPage.FIELDS[8], label: this.translate.instant('goals.list.dueDate'), props: { placeholder: this.translate.instant('goals.list.datePlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.cycleService.list(null, 1, 200).subscribe((page) => this.cycles.set([...page.items]));
     this.loadGoals();
@@ -195,7 +165,7 @@ export class GoalsPage {
         {
           employeeId: value.employeeId,
           cycleId: value.cycleId,
-          level: value.level,
+          level: Number(value.level),
           description: value.description,
           measurement: value.measurement,
           target: value.target,
