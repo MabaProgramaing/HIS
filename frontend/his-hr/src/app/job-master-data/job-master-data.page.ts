@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+  ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
@@ -20,8 +22,7 @@ type MasterDataTab = 'families' | 'grades';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     TabsModule,
     DataTableCellDirective,
@@ -53,13 +54,11 @@ type MasterDataTab = 'families' | 'grades';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'jobMasterData.families.newTitle' | translate }}</h2>
 
-              <form [formGroup]="familyForm" (ngSubmit)="createFamily()" class="master-data-page__form">
-                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. NURS" />
-                <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="Nursing" />
-                <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="التمريض" />
+              <form (ngSubmit)="createFamily()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="familyFormDefinition()" [form]="familyForm" />
 
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingFamily()" [disabled]="familyForm.invalid" (pressed)="createFamily()">
+                  <gl-button [loading]="creatingFamily()" [disabled]="!familyFormState.valid()" (pressed)="createFamily()">
                     {{ 'jobMasterData.families.addButton' | translate }}
                   </gl-button>
                 </div>
@@ -105,14 +104,11 @@ type MasterDataTab = 'families' | 'grades';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'jobMasterData.grades.newTitle' | translate }}</h2>
 
-              <form [formGroup]="gradeForm" (ngSubmit)="createGrade()" class="master-data-page__form">
-                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. G5" />
-                <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="Grade 5" />
-                <gl-input [label]="'jobMasterData.grades.level' | translate" formControlName="level" type="number" [required]="true" placeholder="5" />
-                <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="الدرجة الخامسة" />
+              <form (ngSubmit)="createGrade()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="gradeFormDefinition()" [form]="gradeForm" />
 
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingGrade()" [disabled]="gradeForm.invalid" (pressed)="createGrade()">
+                  <gl-button [loading]="creatingGrade()" [disabled]="!gradeFormState.valid()" (pressed)="createGrade()">
                     {{ 'jobMasterData.grades.addButton' | translate }}
                   </gl-button>
                 </div>
@@ -160,7 +156,6 @@ type MasterDataTab = 'families' | 'grades';
 export class JobMasterDataPage {
   private readonly jobMasterDataService = inject(JobMasterDataService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<MasterDataTab>('families');
@@ -178,17 +173,46 @@ export class JobMasterDataPage {
   protected readonly showInactiveFamilies = signal(false);
   protected readonly showInactiveGrades = signal(false);
 
-  protected readonly familyForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    arabicName: [''],
+  private static readonly FAMILY_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'arabicName', fieldType: 'text', props: { dir: 'rtl' } },
+  ];
+  private static readonly GRADE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'level', fieldType: 'number', required: true },
+    { key: 'arabicName', fieldType: 'text', props: { dir: 'rtl' } },
+  ];
+
+  protected readonly familyForm = buildFormGroup({ id: 'job-family', fields: JobMasterDataPage.FAMILY_FIELDS });
+  protected readonly familyFormState = trackFormInstanceState(this.familyForm);
+  protected readonly gradeForm = buildFormGroup({ id: 'job-grade', fields: JobMasterDataPage.GRADE_FIELDS }, { level: 1 });
+  protected readonly gradeFormState = trackFormInstanceState(this.gradeForm);
+
+  protected readonly familyFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'job-family',
+      fields: [
+        { ...JobMasterDataPage.FAMILY_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'e.g. NURS' } },
+        { ...JobMasterDataPage.FAMILY_FIELDS[1], label: this.translate.instant('common.nameEnglish'), props: { placeholder: 'Nursing' } },
+        { ...JobMasterDataPage.FAMILY_FIELDS[2], label: this.translate.instant('common.nameArabic'), props: { dir: 'rtl', placeholder: 'التمريض' } },
+      ],
+    };
   });
 
-  protected readonly gradeForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    level: [1, [Validators.required]],
-    arabicName: [''],
+  protected readonly gradeFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'job-grade',
+      fields: [
+        { ...JobMasterDataPage.GRADE_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'e.g. G5' } },
+        { ...JobMasterDataPage.GRADE_FIELDS[1], label: this.translate.instant('common.nameEnglish'), props: { placeholder: 'Grade 5' } },
+        { ...JobMasterDataPage.GRADE_FIELDS[2], label: this.translate.instant('jobMasterData.grades.level'), props: { placeholder: '5' } },
+        { ...JobMasterDataPage.GRADE_FIELDS[3], label: this.translate.instant('common.nameArabic'), props: { dir: 'rtl', placeholder: 'الدرجة الخامسة' } },
+      ],
+    };
   });
 
   protected readonly familyColumns = computed<DataTableColumn<JobFamily>[]>(() => {
@@ -229,6 +253,7 @@ export class JobMasterDataPage {
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadFamilies();
     this.loadGrades();
   }
