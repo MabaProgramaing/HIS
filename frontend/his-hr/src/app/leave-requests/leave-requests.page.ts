@@ -1,13 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent,
   statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { CheckboxModule } from 'primeng/checkbox';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -20,7 +19,7 @@ import { LeaveRequestService } from './leave-requests.service';
   selector: 'his-hr-leave-requests-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, CheckboxModule, SelectModule,
+    AppShellLayoutComponent, ButtonComponent, DynamicFormComponent,
     DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
   ],
   template: `
@@ -36,46 +35,11 @@ import { LeaveRequestService } from './leave-requests.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'leaveRequests.list.newSectionTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="leave-request-employee">
-                {{ 'leaveRequests.fields.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="leave-request-employee"
-                  formControlName="employeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'leaveRequests.fields.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <label class="master-data-page__field" for="leave-request-type">
-                {{ 'leaveRequests.fields.leaveType' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="leave-request-type"
-                  formControlName="leaveTypeId"
-                  [options]="leaveTypeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'leaveRequests.fields.selectLeaveType' | translate"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'leaveRequests.fields.startDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-              <gl-input [label]="'leaveRequests.fields.endDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="endDate" [required]="true" />
-              <label class="master-data-page__toggle" for="leave-request-half-day">
-                <p-checkbox inputId="leave-request-half-day" [binary]="true" formControlName="isHalfDay" />
-                {{ 'leaveRequests.fields.halfDayToggle' | translate }}
-              </label>
-              <gl-input [label]="'leaveRequests.fields.reason' | translate" formControlName="reason" />
-              <gl-input
-                [label]="'leaveRequests.fields.attachmentDocumentId' | translate"
-                formControlName="attachmentDocumentId"
-                [placeholder]="'leaveRequests.fields.attachmentPlaceholder' | translate"
-              />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
+
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'leaveRequests.list.submit' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'leaveRequests.list.submit' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -111,11 +75,11 @@ export class LeaveRequestsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly leaveTypes = signal<LeaveType[]>([]);
   protected readonly leaveTypeOptions = computed(() => {
     this.translate.currentLang();
@@ -124,6 +88,7 @@ export class LeaveRequestsPage {
       value: t.id,
     }));
   });
+  protected readonly leaveTypeFieldOptions = computed<readonly FieldOption[]>(() => this.leaveTypeOptions().map((t) => ({ id: t.value, label: t.label })));
   protected readonly requests = signal<LeaveRequest[]>([]);
   protected readonly requestRows = computed(() => {
     this.translate.currentLang();
@@ -147,17 +112,37 @@ export class LeaveRequestsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    leaveTypeId: [null as string | null, Validators.required],
-    startDate: ['', Validators.required],
-    endDate: ['', Validators.required],
-    isHalfDay: [false],
-    reason: [''],
-    attachmentDocumentId: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'leaveTypeId', fieldType: 'select', required: true },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'endDate', fieldType: 'date', required: true },
+    { key: 'isHalfDay', fieldType: 'checkbox' },
+    { key: 'reason', fieldType: 'text' },
+    { key: 'attachmentDocumentId', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'leave-request', fields: LeaveRequestsPage.FIELDS }, { isHalfDay: false });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'leave-request',
+      fields: [
+        { ...LeaveRequestsPage.FIELDS[0], label: this.translate.instant('leaveRequests.fields.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('leaveRequests.fields.selectEmployee') } },
+        { ...LeaveRequestsPage.FIELDS[1], label: this.translate.instant('leaveRequests.fields.leaveType'), props: { options: this.leaveTypeFieldOptions(), placeholder: this.translate.instant('leaveRequests.fields.selectLeaveType') } },
+        { ...LeaveRequestsPage.FIELDS[2], label: this.translate.instant('leaveRequests.fields.startDate') },
+        { ...LeaveRequestsPage.FIELDS[3], label: this.translate.instant('leaveRequests.fields.endDate') },
+        { ...LeaveRequestsPage.FIELDS[4], label: this.translate.instant('leaveRequests.fields.halfDayToggle') },
+        { ...LeaveRequestsPage.FIELDS[5], label: this.translate.instant('leaveRequests.fields.reason') },
+        { ...LeaveRequestsPage.FIELDS[6], label: this.translate.instant('leaveRequests.fields.attachmentDocumentId'), props: { placeholder: this.translate.instant('leaveRequests.fields.attachmentPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.leaveTypeService.list(false).subscribe((types) => this.leaveTypes.set([...types]));
     this.loadRequests();
