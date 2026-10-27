@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TabsModule } from 'primeng/tabs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -26,9 +27,8 @@ type BenefitsTab = 'plans' | 'enrollments';
     ButtonComponent,
     DataTableComponent,
     InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
-    CheckboxModule,
     SelectModule,
     TabsModule,
     HrNavComponent,
@@ -55,31 +55,10 @@ type BenefitsTab = 'plans' | 'enrollments';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'benefits.plans.newTitle' | translate }}</h2>
 
-              <form [formGroup]="planForm" (ngSubmit)="createPlan()" class="master-data-page__form">
-                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" />
-                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
-                <label class="master-data-page__field" for="plan-type">
-                  {{ 'benefits.plans.planType' | translate }}
-                  <p-select
-                    inputId="plan-type"
-                    formControlName="planType"
-                    [options]="planTypes()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <div class="eval-page__row">
-                  <gl-input [label]="'benefits.plans.employerCost' | translate" type="number" formControlName="employerCost" [required]="true" />
-                  <gl-input [label]="'benefits.plans.employeeCost' | translate" type="number" formControlName="employeeCost" [required]="true" />
-                </div>
-                <gl-input [label]="'benefits.plans.description' | translate" formControlName="description" [placeholder]="'benefits.optionalPlaceholder' | translate" />
-                <label class="master-data-page__toggle" for="plan-allows-dependents">
-                  <p-checkbox inputId="plan-allows-dependents" [binary]="true" formControlName="allowsDependents" />
-                  {{ 'benefits.plans.allowsDependents' | translate }}
-                </label>
+              <form (ngSubmit)="createPlan()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="planFormDefinition()" [form]="planForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingPlan()" [disabled]="planForm.invalid" (pressed)="createPlan()">{{ 'benefits.plans.addButton' | translate }}</gl-button>
+                  <gl-button [loading]="creatingPlan()" [disabled]="!planFormState.valid()" (pressed)="createPlan()">{{ 'benefits.plans.addButton' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -123,49 +102,10 @@ type BenefitsTab = 'plans' | 'enrollments';
               <section class="master-data-page__card">
                 <h2 class="master-data-page__card-title">{{ 'benefits.enrollments.newTitle' | translate }}</h2>
 
-                <form [formGroup]="enrollForm" (ngSubmit)="enroll()" class="master-data-page__form">
-                  <label class="master-data-page__field" for="enrollment-plan">
-                    {{ 'benefits.enrollments.plan' | translate }} <span aria-hidden="true">*</span>
-                    <p-select
-                      inputId="enrollment-plan"
-                      formControlName="benefitPlanId"
-                      [options]="planOptions()"
-                      optionLabel="label"
-                      optionValue="value"
-                      [placeholder]="'benefits.enrollments.selectPlan' | translate"
-                      fluid
-                    />
-                  </label>
-                  <label class="master-data-page__field" for="enrollment-dependent">
-                    {{ 'benefits.enrollments.dependentOptional' | translate }}
-                    <p-select
-                      inputId="enrollment-dependent"
-                      formControlName="dependentId"
-                      [options]="dependentOptions()"
-                      optionLabel="label"
-                      optionValue="value"
-                      [placeholder]="'benefits.enrollments.noneOption' | translate"
-                      [showClear]="true"
-                      fluid
-                    />
-                  </label>
-                  <gl-input [label]="'benefits.enrollments.effectiveFrom' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="effectiveFrom" [required]="true" />
-                  <div class="eval-page__row">
-                    <gl-input
-                      [label]="'benefits.enrollments.employerCostOverride' | translate"
-                      type="number"
-                      formControlName="employerCostOverride"
-                      [placeholder]="'benefits.optionalPlaceholder' | translate"
-                    />
-                    <gl-input
-                      [label]="'benefits.enrollments.employeeCostOverride' | translate"
-                      type="number"
-                      formControlName="employeeCostOverride"
-                      [placeholder]="'benefits.optionalPlaceholder' | translate"
-                    />
-                  </div>
+                <form (ngSubmit)="enroll()" class="master-data-page__form">
+                  <pf-dynamic-form [definition]="enrollFormDefinition()" [form]="enrollForm" />
                   <div class="master-data-page__form-actions">
-                    <gl-button [loading]="enrolling()" [disabled]="enrollForm.invalid" (pressed)="enroll()">{{ 'benefits.enrollments.enrollButton' | translate }}</gl-button>
+                    <gl-button [loading]="enrolling()" [disabled]="!enrollFormState.valid()" (pressed)="enroll()">{{ 'benefits.enrollments.enrollButton' | translate }}</gl-button>
                   </div>
                 </form>
               </section>
@@ -220,7 +160,6 @@ export class BenefitsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly dependentService = inject(EmployeeDependentService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<BenefitsTab>('plans');
@@ -228,9 +167,11 @@ export class BenefitsPage {
     this.translate.currentLang();
     return BENEFIT_PLAN_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`benefits.planTypes.${t.translationKey}`) }));
   });
+  protected readonly planTypeFieldOptions = computed<readonly FieldOption[]>(() => this.planTypes().map((t) => ({ id: String(t.value), label: t.label })));
 
   protected readonly plans = signal<BenefitPlan[]>([]);
   protected readonly planOptions = computed(() => this.plans().map((p) => ({ label: `${p.code} — ${p.name}`, value: p.id })));
+  protected readonly planFieldOptions = computed<readonly FieldOption[]>(() => this.plans().map((p) => ({ id: p.id, label: `${p.code} — ${p.name}` })));
   protected readonly creatingPlan = signal(false);
 
   protected readonly planColumns = computed<DataTableColumn<BenefitPlan>[]>(() => {
@@ -272,6 +213,7 @@ export class BenefitsPage {
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
   protected readonly dependents = signal<EmployeeDependent[]>([]);
   protected readonly dependentOptions = computed(() => this.dependents().map((d) => ({ label: `${d.fullName} (${d.relationship})`, value: d.id })));
+  protected readonly dependentFieldOptions = computed<readonly FieldOption[]>(() => this.dependents().map((d) => ({ id: d.id, label: `${d.fullName} (${d.relationship})` })));
   protected readonly enrollments = signal<BenefitEnrollment[]>([]);
   protected readonly enrolling = signal(false);
 
@@ -315,25 +257,64 @@ export class BenefitsPage {
   protected terminateEffectiveToInput = '';
   protected terminateReasonInput = '';
 
-  protected readonly planForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    planType: [0],
-    employerCost: [0, Validators.required],
-    employeeCost: [0, Validators.required],
-    description: [''],
-    allowsDependents: [false],
+  private static readonly PLAN_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'planType', fieldType: 'select' },
+    { key: 'employerCost', fieldType: 'number', required: true },
+    { key: 'employeeCost', fieldType: 'number', required: true },
+    { key: 'description', fieldType: 'text' },
+    { key: 'allowsDependents', fieldType: 'checkbox' },
+  ];
+  private static readonly ENROLL_FIELDS: readonly FieldDefinition[] = [
+    { key: 'benefitPlanId', fieldType: 'select', required: true },
+    { key: 'dependentId', fieldType: 'select' },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+    { key: 'employerCostOverride', fieldType: 'number' },
+    { key: 'employeeCostOverride', fieldType: 'number' },
+  ];
+
+  protected readonly planForm = buildFormGroup(
+    { id: 'benefit-plan', fields: BenefitsPage.PLAN_FIELDS },
+    { planType: '0', employerCost: 0, employeeCost: 0, allowsDependents: false },
+  );
+  protected readonly planFormState = trackFormInstanceState(this.planForm);
+
+  protected readonly planFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'benefit-plan',
+      fields: [
+        { ...BenefitsPage.PLAN_FIELDS[0], label: this.translate.instant('common.code') },
+        { ...BenefitsPage.PLAN_FIELDS[1], label: this.translate.instant('common.name') },
+        { ...BenefitsPage.PLAN_FIELDS[2], label: this.translate.instant('benefits.plans.planType'), props: { options: this.planTypeFieldOptions() } },
+        { ...BenefitsPage.PLAN_FIELDS[3], label: this.translate.instant('benefits.plans.employerCost') },
+        { ...BenefitsPage.PLAN_FIELDS[4], label: this.translate.instant('benefits.plans.employeeCost') },
+        { ...BenefitsPage.PLAN_FIELDS[5], label: this.translate.instant('benefits.plans.description'), props: { placeholder: this.translate.instant('benefits.optionalPlaceholder') } },
+        { ...BenefitsPage.PLAN_FIELDS[6], label: this.translate.instant('benefits.plans.allowsDependents') },
+      ],
+    };
   });
 
-  protected readonly enrollForm = this.formBuilder.nonNullable.group({
-    benefitPlanId: [null as string | null, Validators.required],
-    dependentId: [null as string | null],
-    effectiveFrom: ['', Validators.required],
-    employerCostOverride: [null as number | null],
-    employeeCostOverride: [null as number | null],
+  protected readonly enrollForm = buildFormGroup({ id: 'benefit-enrollment', fields: BenefitsPage.ENROLL_FIELDS });
+  protected readonly enrollFormState = trackFormInstanceState(this.enrollForm);
+
+  protected readonly enrollFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'benefit-enrollment',
+      fields: [
+        { ...BenefitsPage.ENROLL_FIELDS[0], label: this.translate.instant('benefits.enrollments.plan'), props: { options: this.planFieldOptions(), placeholder: this.translate.instant('benefits.enrollments.selectPlan') } },
+        { ...BenefitsPage.ENROLL_FIELDS[1], label: this.translate.instant('benefits.enrollments.dependentOptional'), props: { options: this.dependentFieldOptions(), showClear: true, placeholder: this.translate.instant('benefits.enrollments.noneOption') } },
+        { ...BenefitsPage.ENROLL_FIELDS[2], label: this.translate.instant('benefits.enrollments.effectiveFrom') },
+        { ...BenefitsPage.ENROLL_FIELDS[3], label: this.translate.instant('benefits.enrollments.employerCostOverride'), props: { placeholder: this.translate.instant('benefits.optionalPlaceholder') } },
+        { ...BenefitsPage.ENROLL_FIELDS[4], label: this.translate.instant('benefits.enrollments.employeeCostOverride'), props: { placeholder: this.translate.instant('benefits.optionalPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadPlans();
   }
@@ -362,10 +343,10 @@ export class BenefitsPage {
     const value = this.planForm.getRawValue();
     this.creatingPlan.set(true);
 
-    this.benefitsService.createPlan({ ...value, description: value.description || null }, crypto.randomUUID()).subscribe({
+    this.benefitsService.createPlan({ ...value, planType: Number(value.planType), description: value.description || null }, crypto.randomUUID()).subscribe({
       next: () => {
         this.toastService.success(this.translate.instant('benefits.plans.toast.created'));
-        this.planForm.reset({ planType: 0, employerCost: 0, employeeCost: 0, description: '', allowsDependents: false });
+        this.planForm.reset({ planType: '0', employerCost: 0, employeeCost: 0, description: '', allowsDependents: false });
         this.creatingPlan.set(false);
         this.loadPlans();
       },
