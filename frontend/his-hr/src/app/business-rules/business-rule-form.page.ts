@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -12,7 +14,7 @@ import { BusinessRulesService } from './business-rules.service';
 @Component({
   selector: 'his-hr-business-rule-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -28,66 +30,8 @@ import { BusinessRulesService } from './business-rules.service';
           </p>
         }
 
-        <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
-          <div class="contract-form__row">
-            @if (!isEditMode()) {
-              <gl-input
-                [label]="'businessRules.form.key' | translate"
-                formControlName="key"
-                [required]="true"
-                [placeholder]="'businessRules.form.keyPlaceholder' | translate"
-              />
-            }
-            <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" />
-          </div>
-
-          <div class="contract-form__row">
-            <gl-input
-              [label]="'businessRules.form.category' | translate"
-              formControlName="category"
-              [required]="true"
-              [placeholder]="'businessRules.form.categoryPlaceholder' | translate"
-            />
-            <gl-input [label]="'businessRules.form.priority' | translate" type="number" formControlName="priority" [required]="true" />
-          </div>
-
-          <div class="contract-form__row">
-            <gl-input
-              type="date"
-              [label]="'businessRules.form.effectiveFrom' | translate"
-              formControlName="effectiveFrom"
-              [required]="true"
-              [placeholder]="'businessRules.form.dateFormatPlaceholder' | translate"
-            />
-            <gl-input
-              type="date"
-              [label]="'businessRules.form.effectiveTo' | translate"
-              formControlName="effectiveTo"
-              [placeholder]="'businessRules.form.dateFormatPlaceholderOptional' | translate"
-            />
-          </div>
-
-          <div class="contract-form__section-title">{{ 'businessRules.form.conditionSectionTitle' | translate }}</div>
-          <div class="contract-form__row">
-            <gl-input
-              [label]="'businessRules.form.field' | translate"
-              formControlName="conditionField"
-              [placeholder]="'businessRules.form.fieldPlaceholder' | translate"
-            />
-            <label class="contract-form__field">
-              {{ 'businessRules.form.operator' | translate }}
-              <select class="contract-form__select" formControlName="conditionOperator">
-                @for (op of conditionOperators; track op) {
-                  <option [ngValue]="op">{{ ('businessRules.form.operators.' + operatorKey(op)) | translate }}</option>
-                }
-              </select>
-            </label>
-          </div>
-          <gl-input
-            [label]="'businessRules.form.value' | translate"
-            formControlName="conditionValue"
-            [placeholder]="'businessRules.form.conditionValuePlaceholder' | translate"
-          />
+        <form (ngSubmit)="save()" class="contract-form__card">
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
           <div class="contract-form__section-title">{{ 'businessRules.form.actionsSectionTitle' | translate }}</div>
           @for (action of actions(); track $index) {
@@ -120,7 +64,7 @@ import { BusinessRulesService } from './business-rules.service';
                 {{ (isActive() ? 'common.deactivate' : 'common.activate') | translate }}
               </gl-button>
             }
-            <gl-button [loading]="saving()" [disabled]="form.invalid || (isEditMode() && isActive())" (pressed)="save()">{{
+            <gl-button [loading]="saving()" [disabled]="!formState.valid() || (isEditMode() && isActive())" (pressed)="save()">{{
               'common.save' | translate
             }}</gl-button>
           </div>
@@ -135,10 +79,13 @@ export class BusinessRuleFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly conditionOperators = CONDITION_OPERATORS;
+  protected readonly conditionOperatorFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return CONDITION_OPERATORS.map((op) => ({ id: op, label: this.translate.instant(`businessRules.form.operators.${this.operatorKey(op)}`) }));
+  });
   protected readonly actions = signal<BusinessRuleAction[]>([{ actionType: 'RequireCredentialType', value: '' }]);
   protected readonly saving = signal(false);
   protected readonly isEditMode = signal(false);
@@ -147,19 +94,48 @@ export class BusinessRuleFormPage {
 
   private ruleId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    key: ['', Validators.required],
-    name: ['', Validators.required],
-    category: ['', Validators.required],
-    priority: [100, Validators.required],
-    effectiveFrom: ['', Validators.required],
-    effectiveTo: [''],
-    conditionField: [''],
-    conditionOperator: ['Equals'],
-    conditionValue: [''],
+  private static readonly KEY_FIELD: FieldDefinition = { key: 'key', fieldType: 'text', required: true };
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'category', fieldType: 'text', required: true },
+    { key: 'priority', fieldType: 'number', required: true },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+    { key: 'effectiveTo', fieldType: 'date' },
+    { key: 'conditionField', fieldType: 'text' },
+    { key: 'conditionOperator', fieldType: 'select' },
+    { key: 'conditionValue', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'business-rule', fields: [BusinessRuleFormPage.KEY_FIELD, ...BusinessRuleFormPage.FIELDS] },
+    { conditionOperator: 'Equals', priority: 100 },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [];
+
+    if (!this.isEditMode()) {
+      fields.push({ ...BusinessRuleFormPage.KEY_FIELD, label: this.translate.instant('businessRules.form.key'), props: { placeholder: this.translate.instant('businessRules.form.keyPlaceholder') } });
+    }
+
+    fields.push(
+      { ...BusinessRuleFormPage.FIELDS[0], label: this.translate.instant('common.name') },
+      { ...BusinessRuleFormPage.FIELDS[1], label: this.translate.instant('businessRules.form.category'), props: { placeholder: this.translate.instant('businessRules.form.categoryPlaceholder') } },
+      { ...BusinessRuleFormPage.FIELDS[2], label: this.translate.instant('businessRules.form.priority') },
+      { ...BusinessRuleFormPage.FIELDS[3], label: this.translate.instant('businessRules.form.effectiveFrom'), props: { placeholder: this.translate.instant('businessRules.form.dateFormatPlaceholder') } },
+      { ...BusinessRuleFormPage.FIELDS[4], label: this.translate.instant('businessRules.form.effectiveTo'), props: { placeholder: this.translate.instant('businessRules.form.dateFormatPlaceholderOptional') } },
+      { ...BusinessRuleFormPage.FIELDS[5], label: this.translate.instant('businessRules.form.field'), props: { placeholder: this.translate.instant('businessRules.form.fieldPlaceholder') } },
+      { ...BusinessRuleFormPage.FIELDS[6], label: this.translate.instant('businessRules.form.operator'), props: { options: this.conditionOperatorFieldOptions() } },
+      { ...BusinessRuleFormPage.FIELDS[7], label: this.translate.instant('businessRules.form.value'), props: { placeholder: this.translate.instant('businessRules.form.conditionValuePlaceholder') } },
+    );
+
+    return { id: 'business-rule', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     const id = this.route.snapshot.paramMap.get('id');
 
     if (id) {
@@ -180,7 +156,7 @@ export class BusinessRuleFormPage {
           conditionOperator: condition.operator,
           conditionValue: condition.value,
         });
-        this.form.controls.key.disable();
+        this.form.controls['key'].disable();
         this.isActive.set(rule.isActive);
 
         try {
