@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent,
   statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -17,7 +17,7 @@ import { LoanService } from './loans.service';
   selector: 'his-hr-loans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    AppShellLayoutComponent, ButtonComponent, DynamicFormComponent,
     DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
   ],
   template: `
@@ -33,46 +33,11 @@ import { LoanService } from './loans.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'loans.list.newSectionTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="loan-employee">
-                {{ 'loans.list.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="loan-employee"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'loans.list.selectEmployeePlaceholder' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="loan-type">
-                {{ 'loans.list.loanType' | translate }}
-                <p-select
-                  inputId="loan-type"
-                  formControlName="loanType"
-                  [options]="loanTypes()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'loans.list.principal' | translate" type="number" formControlName="principal" [required]="true" />
-              <gl-input
-                [label]="'loans.list.interestRate' | translate"
-                type="number"
-                formControlName="interestRate"
-                [placeholder]="'loans.list.optionalPlaceholder' | translate"
-              />
-              <gl-input [label]="'loans.list.numberOfInstallments' | translate" type="number" formControlName="numberOfInstallments" [required]="true" />
-              <gl-input [label]="'loans.list.startDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="startDate" [required]="true" />
-              <gl-input [label]="'loans.list.reason' | translate" formControlName="reason" [placeholder]="'loans.list.optionalPlaceholder' | translate" />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'loans.list.requestLoan' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'loans.list.requestLoan' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -101,7 +66,6 @@ export class LoansPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -109,6 +73,7 @@ export class LoansPage {
     this.translate.currentLang();
     return LOAN_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`loans.types.${t.translationKey}`) }));
   });
+  protected readonly loanTypeFieldOptions = computed<readonly FieldOption[]>(() => this.loanTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly typeLabels = computed(() => {
     this.translate.currentLang();
     return Object.fromEntries(LOAN_TYPES.map((t) => [t.name, this.translate.instant(`loans.types.${t.translationKey}`)]));
@@ -118,7 +83,7 @@ export class LoansPage {
     return Object.fromEntries(LOAN_STATUSES.map((s) => [s.name, this.translate.instant(`loans.statuses.${s.translationKey}`)]));
   });
   protected readonly employees = signal<Employee[]>([]);
-  protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: `${e.employeeNumber} — ${e.fullName}` })));
   protected readonly loans = signal<EmployeeLoan[]>([]);
   protected readonly creating = signal(false);
 
@@ -133,17 +98,37 @@ export class LoansPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    loanType: [0],
-    principal: [0, Validators.required],
-    interestRate: [null as number | null],
-    numberOfInstallments: [1, Validators.required],
-    startDate: ['', Validators.required],
-    reason: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'loanType', fieldType: 'select' },
+    { key: 'principal', fieldType: 'number', required: true },
+    { key: 'interestRate', fieldType: 'number' },
+    { key: 'numberOfInstallments', fieldType: 'number', required: true },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'reason', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'loan', fields: LoansPage.FIELDS }, { loanType: '0', principal: 0, numberOfInstallments: 1 });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'loan',
+      fields: [
+        { ...LoansPage.FIELDS[0], label: this.translate.instant('loans.list.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('loans.list.selectEmployeePlaceholder') } },
+        { ...LoansPage.FIELDS[1], label: this.translate.instant('loans.list.loanType'), props: { options: this.loanTypeFieldOptions() } },
+        { ...LoansPage.FIELDS[2], label: this.translate.instant('loans.list.principal') },
+        { ...LoansPage.FIELDS[3], label: this.translate.instant('loans.list.interestRate'), props: { placeholder: this.translate.instant('loans.list.optionalPlaceholder') } },
+        { ...LoansPage.FIELDS[4], label: this.translate.instant('loans.list.numberOfInstallments') },
+        { ...LoansPage.FIELDS[5], label: this.translate.instant('loans.list.startDate') },
+        { ...LoansPage.FIELDS[6], label: this.translate.instant('loans.list.reason'), props: { placeholder: this.translate.instant('loans.list.optionalPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadLoans();
   }
@@ -161,17 +146,19 @@ export class LoansPage {
 
     this.creating.set(true);
 
-    this.loanService.create({ ...value, employeeId: value.employeeId, reason: value.reason || null }, crypto.randomUUID()).subscribe({
-      next: (id) => {
-        this.toastService.success(this.translate.instant('loans.toast.created'));
-        this.creating.set(false);
-        this.router.navigate(['/loans', id]);
-      },
-      error: () => {
-        this.toastService.error(this.translate.instant('loans.toast.createFailed'));
-        this.creating.set(false);
-      },
-    });
+    this.loanService
+      .create({ ...value, employeeId: value.employeeId, loanType: Number(value.loanType), reason: value.reason || null }, crypto.randomUUID())
+      .subscribe({
+        next: (id) => {
+          this.toastService.success(this.translate.instant('loans.toast.created'));
+          this.creating.set(false);
+          this.router.navigate(['/loans', id]);
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('loans.toast.createFailed'));
+          this.creating.set(false);
+        },
+      });
   }
 
   protected open(loan: EmployeeLoan): void {
