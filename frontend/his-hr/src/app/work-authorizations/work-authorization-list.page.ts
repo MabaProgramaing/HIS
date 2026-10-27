@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, SelectComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, FormDialogComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -15,7 +16,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-work-authorization-list-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SelectComponent, FormDialogComponent, FormsModule, ReactiveFormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormDialogComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -128,50 +129,13 @@ const PAGE_SIZE = 20;
         (visibleChange)="showDialog.set($event)"
         [header]="'workAuthorizations.form.newTitle' | translate"
         [saving]="saving()"
-        [saveDisabled]="form.invalid"
+        [saveDisabled]="!formState.valid()"
         [saveLabel]="'common.save' | translate"
         [cancelLabel]="'common.cancel' | translate"
         (save)="save()"
         (cancelled)="showDialog.set(false)"
       >
-        <form [formGroup]="form" class="contract-list__dialog-form">
-          <div class="contract-list__dialog-row">
-            <gl-select
-              [label]="'workAuthorizations.form.employee' | translate"
-              formControlName="employeeId"
-              [required]="true"
-              [options]="employees()"
-              optionLabel="fullName"
-              optionValue="id"
-              [filter]="true"
-              filterBy="fullName,employeeNumber"
-              [placeholder]="'workAuthorizations.form.selectEmployee' | translate"
-            />
-            <gl-select
-              [label]="'common.type' | translate"
-              formControlName="authorizationType"
-              [required]="true"
-              [options]="typeOptions()"
-              optionLabel="label"
-              optionValue="value"
-            />
-          </div>
-
-          <div class="contract-list__dialog-row">
-            <gl-input [label]="'workAuthorizations.form.documentNumber' | translate" formControlName="documentNumber" [required]="true" />
-            <gl-input [label]="'workAuthorizations.form.issuingAuthority' | translate" formControlName="issuingAuthority" [required]="true" />
-          </div>
-
-          <div class="contract-list__dialog-row">
-            <gl-input [label]="'workAuthorizations.form.sponsorName' | translate" formControlName="sponsorName" />
-            <gl-input [label]="'workAuthorizations.form.issueDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-          </div>
-
-          <div class="contract-list__dialog-row">
-            <gl-input [label]="'workAuthorizations.form.expirationDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
-            <gl-input [label]="'workAuthorizations.form.notes' | translate" formControlName="notes" />
-          </div>
-        </form>
+        <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
       </gl-form-dialog>
     </gl-app-shell-layout>
   `,
@@ -182,7 +146,6 @@ export class WorkAuthorizationListPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -194,6 +157,7 @@ export class WorkAuthorizationListPage {
     this.translate.currentLang();
     return WORK_AUTHORIZATION_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`workAuthorizations.types.${t.translationKey}`) }));
   });
+  protected readonly typeFieldOptions = computed<readonly FieldOption[]>(() => this.typeOptions().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly workAuthorizations = signal<WorkAuthorization[]>([]);
   protected readonly workAuthorizationRows = computed(() => {
     this.translate.currentLang();
@@ -216,23 +180,45 @@ export class WorkAuthorizationListPage {
   protected readonly selectedEmployeeLabel = signal<string | null>(null);
 
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: `${e.fullName} (${e.employeeNumber})` })));
   protected readonly showDialog = signal(false);
   protected readonly saving = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    authorizationType: [1, Validators.required],
-    documentNumber: ['', Validators.required],
-    issuingAuthority: ['', Validators.required],
-    sponsorName: [null as string | null],
-    issueDate: [null as string | null],
-    expirationDate: [null as string | null],
-    notes: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'authorizationType', fieldType: 'select', required: true },
+    { key: 'documentNumber', fieldType: 'text', required: true },
+    { key: 'issuingAuthority', fieldType: 'text', required: true },
+    { key: 'sponsorName', fieldType: 'text' },
+    { key: 'issueDate', fieldType: 'date' },
+    { key: 'expirationDate', fieldType: 'date' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'work-authorization', fields: WorkAuthorizationListPage.FIELDS }, { authorizationType: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'work-authorization',
+      fields: [
+        { ...WorkAuthorizationListPage.FIELDS[0], label: this.translate.instant('workAuthorizations.form.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('workAuthorizations.form.selectEmployee') } },
+        { ...WorkAuthorizationListPage.FIELDS[1], label: this.translate.instant('common.type'), props: { options: this.typeFieldOptions() } },
+        { ...WorkAuthorizationListPage.FIELDS[2], label: this.translate.instant('workAuthorizations.form.documentNumber') },
+        { ...WorkAuthorizationListPage.FIELDS[3], label: this.translate.instant('workAuthorizations.form.issuingAuthority') },
+        { ...WorkAuthorizationListPage.FIELDS[4], label: this.translate.instant('workAuthorizations.form.sponsorName') },
+        { ...WorkAuthorizationListPage.FIELDS[5], label: this.translate.instant('workAuthorizations.form.issueDate') },
+        { ...WorkAuthorizationListPage.FIELDS[6], label: this.translate.instant('workAuthorizations.form.expirationDate') },
+        { ...WorkAuthorizationListPage.FIELDS[7], label: this.translate.instant('workAuthorizations.form.notes') },
+      ],
+    };
   });
 
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.load();
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
   }
@@ -336,7 +322,7 @@ export class WorkAuthorizationListPage {
   protected openCreate(): void {
     this.form.reset({
       employeeId: null,
-      authorizationType: 1,
+      authorizationType: '1',
       documentNumber: '',
       issuingAuthority: '',
       sponsorName: null,
@@ -364,7 +350,7 @@ export class WorkAuthorizationListPage {
       .create(
         {
           employeeId: value.employeeId,
-          authorizationType: value.authorizationType,
+          authorizationType: Number(value.authorizationType),
           documentNumber: value.documentNumber,
           issuingAuthority: value.issuingAuthority,
           sponsorName: value.sponsorName,
