@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+  ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -36,8 +38,7 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
     SelectModule,
@@ -98,7 +99,7 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'rostering.requirements.newTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
+            <form (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="requirement-facility">
                 {{ 'common.facility' | translate }}
                 <p-select
@@ -114,66 +115,11 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
                   fluid
                 />
               </label>
-              <label class="master-data-page__field" for="requirement-org-unit">
-                {{ 'rostering.requirements.orgUnit' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="requirement-org-unit"
-                  formControlName="orgUnitId"
-                  [options]="orgUnits()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'rostering.requirements.selectOrgUnitPlaceholder' | translate"
-                  fluid
-                />
-              </label>
-              <label class="master-data-page__field" for="requirement-shift">
-                {{ 'rostering.requirements.shift' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="requirement-shift"
-                  formControlName="shiftId"
-                  [options]="shiftOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'rostering.requirements.selectShiftPlaceholder' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <label class="master-data-page__field" for="requirement-job">
-                {{ 'rostering.requirements.job' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="requirement-job"
-                  formControlName="jobId"
-                  [options]="jobs()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'rostering.requirements.selectJobPlaceholder' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-              <label class="master-data-page__field" for="requirement-day">
-                {{ 'rostering.requirements.dayOfWeek' | translate }}
-                <p-select
-                  inputId="requirement-day"
-                  formControlName="dayOfWeek"
-                  [options]="weekdays()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'rostering.requirements.everyDay' | translate"
-                  [showClear]="true"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'rostering.requirements.minimumCount' | translate" type="number" formControlName="minimumCount" [required]="true" />
-              <gl-input
-                [label]="'rostering.requirements.minimumJobGradeLevel' | translate"
-                type="number"
-                formControlName="minimumJobGradeLevel"
-                [placeholder]="'rostering.requirements.optionalPlaceholder' | translate"
-              />
+
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
+
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'rostering.requirements.addButton' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'rostering.requirements.addButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -216,32 +162,14 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
               {{ (editingPolicyId() ? 'rostering.policies.editTitle' : 'rostering.policies.newTitle') | translate }}
             </h2>
 
-            <form [formGroup]="policyForm" (ngSubmit)="savePolicy()" class="master-data-page__form">
-              <label class="master-data-page__field">
-                {{ 'common.facility' | translate }}
-                <select class="master-data-page__select" formControlName="facilityId" [disabled]="!!editingPolicyId()">
-                  <option [ngValue]="null">{{ 'rostering.policies.allFacilitiesGlobal' | translate }}</option>
-                  @for (facility of facilities(); track facility.id) {
-                    <option [ngValue]="facility.id">{{ facility.name }}</option>
-                  }
-                </select>
-              </label>
-
-              <gl-input [label]="'rostering.policies.minimumRestHours' | translate" type="number" formControlName="minimumRestHours" [required]="true" placeholder="e.g. 11" />
-              <gl-input [label]="'rostering.policies.maxConsecutiveDays' | translate" type="number" formControlName="maxConsecutiveDays" [required]="true" placeholder="e.g. 6" />
-              <gl-input
-                [label]="'rostering.policies.effectiveFrom' | translate"
-                type="date"
-                placeholder="YYYY-MM-DD"
-                formControlName="effectiveFrom"
-                [required]="true"
-              />
+            <form (ngSubmit)="savePolicy()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="policyFormDefinition()" [form]="policyForm" />
 
               <div class="master-data-page__form-actions">
                 @if (editingPolicyId()) {
                   <gl-button type="button" variant="secondary" (pressed)="cancelEditPolicy()">{{ 'common.cancel' | translate }}</gl-button>
                 }
-                <gl-button [loading]="savingPolicy()" [disabled]="policyForm.invalid" (pressed)="savePolicy()">
+                <gl-button [loading]="savingPolicy()" [disabled]="!policyFormState.valid()" (pressed)="savePolicy()">
                   {{ (editingPolicyId() ? 'rostering.policies.reviseButton' : 'common.create') | translate }}
                 </gl-button>
               </div>
@@ -302,54 +230,14 @@ type RosterRequirementsTab = 'requirements' | 'policies' | 'calendar';
               {{ (editingCalendarId() ? 'rostering.workCalendar.editTitle' : 'rostering.workCalendar.newTitle') | translate }}
             </h2>
 
-            <form [formGroup]="calendarForm" (ngSubmit)="saveCalendar()" class="master-data-page__form">
-              <label class="master-data-page__field">
-                {{ 'common.facility' | translate }}
-                <select class="master-data-page__select" formControlName="facilityId" [disabled]="!!editingCalendarId()">
-                  <option [ngValue]="null">{{ 'rostering.workCalendar.allFacilitiesGlobal' | translate }}</option>
-                  @for (facility of facilities(); track facility.id) {
-                    <option [ngValue]="facility.id">{{ facility.name }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="master-data-page__field" for="calendar-weekend-day1">
-                {{ 'rostering.workCalendar.weekendDay1' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="calendar-weekend-day1"
-                  formControlName="weekendDay1"
-                  [options]="weekdays()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-              <label class="master-data-page__field" for="calendar-weekend-day2">
-                {{ 'rostering.workCalendar.weekendDay2' | translate }}
-                <p-select
-                  inputId="calendar-weekend-day2"
-                  formControlName="weekendDay2"
-                  [options]="weekdays()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'rostering.workCalendar.noSecondDay' | translate"
-                  [showClear]="true"
-                  fluid
-                />
-              </label>
-              <gl-input
-                [label]="'rostering.policies.effectiveFrom' | translate"
-                type="date"
-                placeholder="YYYY-MM-DD"
-                formControlName="effectiveFrom"
-                [required]="true"
-              />
+            <form (ngSubmit)="saveCalendar()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="calendarFormDefinition()" [form]="calendarForm" />
 
               <div class="master-data-page__form-actions">
                 @if (editingCalendarId()) {
                   <gl-button type="button" variant="secondary" (pressed)="cancelEditCalendar()">{{ 'common.cancel' | translate }}</gl-button>
                 }
-                <gl-button [loading]="savingCalendar()" [disabled]="calendarForm.invalid" (pressed)="saveCalendar()">
+                <gl-button [loading]="savingCalendar()" [disabled]="!calendarFormState.valid()" (pressed)="saveCalendar()">
                   {{ (editingCalendarId() ? 'rostering.policies.reviseButton' : 'common.create') | translate }}
                 </gl-button>
               </div>
@@ -416,7 +304,6 @@ export class RosterRequirementsPage {
   private readonly schedulingPolicyService = inject(SchedulingPolicyService);
   private readonly workCalendarService = inject(WorkCalendarService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<RosterRequirementsTab>('requirements');
@@ -426,11 +313,27 @@ export class RosterRequirementsPage {
   protected readonly savingPolicy = signal(false);
   protected readonly editingPolicyId = signal<string | null>(null);
 
-  protected readonly policyForm = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null],
-    minimumRestHours: [11, [Validators.required, Validators.min(0.01)]],
-    maxConsecutiveDays: [6, [Validators.required, Validators.min(1)]],
-    effectiveFrom: ['', Validators.required],
+  private static readonly POLICY_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'minimumRestHours', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'maxConsecutiveDays', fieldType: 'number', required: true, validators: [Validators.min(1)] },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+  ];
+
+  protected readonly policyForm = buildFormGroup({ id: 'scheduling-policy', fields: RosterRequirementsPage.POLICY_FIELDS }, { minimumRestHours: 11, maxConsecutiveDays: 6 });
+  protected readonly policyFormState = trackFormInstanceState(this.policyForm);
+
+  protected readonly policyFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'scheduling-policy',
+      fields: [
+        { ...RosterRequirementsPage.POLICY_FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('rostering.policies.allFacilitiesGlobal') } },
+        { ...RosterRequirementsPage.POLICY_FIELDS[1], label: this.translate.instant('rostering.policies.minimumRestHours'), props: { placeholder: 'e.g. 11' } },
+        { ...RosterRequirementsPage.POLICY_FIELDS[2], label: this.translate.instant('rostering.policies.maxConsecutiveDays'), props: { placeholder: 'e.g. 6' } },
+        { ...RosterRequirementsPage.POLICY_FIELDS[3], label: this.translate.instant('rostering.policies.effectiveFrom') },
+      ],
+    };
   });
 
   protected readonly calendars = signal<WorkCalendar[]>([]);
@@ -438,23 +341,44 @@ export class RosterRequirementsPage {
   protected readonly savingCalendar = signal(false);
   protected readonly editingCalendarId = signal<string | null>(null);
 
-  protected readonly calendarForm = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null],
-    weekendDay1: [5, Validators.required],
-    weekendDay2: [6 as number | null],
-    effectiveFrom: ['', Validators.required],
+  private static readonly CALENDAR_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'weekendDay1', fieldType: 'select', required: true },
+    { key: 'weekendDay2', fieldType: 'select' },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+  ];
+
+  protected readonly calendarForm = buildFormGroup({ id: 'work-calendar', fields: RosterRequirementsPage.CALENDAR_FIELDS }, { weekendDay1: '5', weekendDay2: '6' });
+  protected readonly calendarFormState = trackFormInstanceState(this.calendarForm);
+
+  protected readonly calendarFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'work-calendar',
+      fields: [
+        { ...RosterRequirementsPage.CALENDAR_FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('rostering.workCalendar.allFacilitiesGlobal') } },
+        { ...RosterRequirementsPage.CALENDAR_FIELDS[1], label: this.translate.instant('rostering.workCalendar.weekendDay1'), props: { options: this.weekdayFieldOptions() } },
+        { ...RosterRequirementsPage.CALENDAR_FIELDS[2], label: this.translate.instant('rostering.workCalendar.weekendDay2'), props: { options: this.weekdayFieldOptions(), showClear: true, placeholder: this.translate.instant('rostering.workCalendar.noSecondDay') } },
+        { ...RosterRequirementsPage.CALENDAR_FIELDS[3], label: this.translate.instant('rostering.policies.effectiveFrom') },
+      ],
+    };
   });
 
   protected readonly weekdays = computed(() => {
     this.translate.currentLang();
     return WEEKDAYS.map((d) => ({ value: d.value, label: this.translate.instant(`rostering.days.${DAY_TRANSLATION_KEYS[d.value]}`) }));
   });
+  protected readonly weekdayFieldOptions = computed<readonly FieldOption[]>(() => this.weekdays().map((d) => ({ id: String(d.value), label: d.label })));
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly selectedFacilityId = signal<string | null>(null);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
+  protected readonly orgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.orgUnits().map((u) => ({ id: u.id, label: u.name })));
   protected readonly shifts = signal<Shift[]>([]);
   protected readonly shiftOptions = computed(() => this.shifts().map((s) => ({ label: `${s.code} — ${s.name}`, value: s.id })));
+  protected readonly shiftFieldOptions = computed<readonly FieldOption[]>(() => this.shifts().map((s) => ({ id: s.id, label: `${s.code} — ${s.name}` })));
   protected readonly jobs = signal<Job[]>([]);
+  protected readonly jobFieldOptions = computed<readonly FieldOption[]>(() => this.jobs().map((j) => ({ id: j.id, label: j.name })));
   protected readonly requirements = signal<RosterRequirement[]>([]);
 
   protected readonly requirementColumns = computed<DataTableColumn<RosterRequirement>[]>(() => {
@@ -490,16 +414,35 @@ export class RosterRequirementsPage {
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    orgUnitId: [null as string | null, Validators.required],
-    shiftId: [null as string | null, Validators.required],
-    jobId: [null as string | null, Validators.required],
-    dayOfWeek: [null as number | null],
-    minimumCount: [1, Validators.required],
-    minimumJobGradeLevel: [null as number | null],
+  private static readonly REQUIREMENT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'orgUnitId', fieldType: 'select', required: true },
+    { key: 'shiftId', fieldType: 'select', required: true },
+    { key: 'jobId', fieldType: 'select', required: true },
+    { key: 'dayOfWeek', fieldType: 'select' },
+    { key: 'minimumCount', fieldType: 'number', required: true },
+    { key: 'minimumJobGradeLevel', fieldType: 'number' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'roster-requirement', fields: RosterRequirementsPage.REQUIREMENT_FIELDS }, { minimumCount: 1 });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'roster-requirement',
+      fields: [
+        { ...RosterRequirementsPage.REQUIREMENT_FIELDS[0], label: this.translate.instant('rostering.requirements.orgUnit'), props: { options: this.orgUnitFieldOptions(), placeholder: this.translate.instant('rostering.requirements.selectOrgUnitPlaceholder') } },
+        { ...RosterRequirementsPage.REQUIREMENT_FIELDS[1], label: this.translate.instant('rostering.requirements.shift'), props: { options: this.shiftFieldOptions(), filter: true, placeholder: this.translate.instant('rostering.requirements.selectShiftPlaceholder') } },
+        { ...RosterRequirementsPage.REQUIREMENT_FIELDS[2], label: this.translate.instant('rostering.requirements.job'), props: { options: this.jobFieldOptions(), filter: true, placeholder: this.translate.instant('rostering.requirements.selectJobPlaceholder') } },
+        { ...RosterRequirementsPage.REQUIREMENT_FIELDS[3], label: this.translate.instant('rostering.requirements.dayOfWeek'), props: { options: this.weekdayFieldOptions(), showClear: true, placeholder: this.translate.instant('rostering.requirements.everyDay') } },
+        { ...RosterRequirementsPage.REQUIREMENT_FIELDS[4], label: this.translate.instant('rostering.requirements.minimumCount') },
+        { ...RosterRequirementsPage.REQUIREMENT_FIELDS[5], label: this.translate.instant('rostering.requirements.minimumJobGradeLevel'), props: { placeholder: this.translate.instant('rostering.requirements.optionalPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.shiftService.listShifts(null, false).subscribe((shifts) => this.shifts.set([...shifts]));
     this.jobService.list(null, null, false, 1, 200).subscribe((page) => this.jobs.set([...page.items]));
@@ -520,7 +463,7 @@ export class RosterRequirementsPage {
   protected onFacilityChange(facilityId: string | null | undefined): void {
     facilityId = facilityId ?? null;
     this.selectedFacilityId.set(facilityId);
-    this.form.controls.orgUnitId.setValue(null);
+    this.form.controls['orgUnitId'].setValue(null);
 
     if (facilityId) {
       this.orgUnitService.list(facilityId, null, false, 1, 200).subscribe((page) => this.orgUnits.set([...page.items]));
@@ -553,7 +496,7 @@ export class RosterRequirementsPage {
           orgUnitId: value.orgUnitId,
           shiftId: value.shiftId,
           jobId: value.jobId,
-          dayOfWeek: value.dayOfWeek,
+          dayOfWeek: value.dayOfWeek === null ? null : Number(value.dayOfWeek),
           minimumCount: value.minimumCount,
           minimumJobGradeLevel: value.minimumJobGradeLevel,
         },
@@ -601,12 +544,12 @@ export class RosterRequirementsPage {
       maxConsecutiveDays: policy.maxConsecutiveDays,
       effectiveFrom: '',
     });
-    this.policyForm.controls.facilityId.disable();
+    this.policyForm.controls['facilityId'].disable();
   }
 
   protected cancelEditPolicy(): void {
     this.editingPolicyId.set(null);
-    this.policyForm.controls.facilityId.enable();
+    this.policyForm.controls['facilityId'].enable();
     this.policyForm.reset({ facilityId: null, minimumRestHours: 11, maxConsecutiveDays: 6, effectiveFrom: '' });
   }
 
@@ -673,17 +616,17 @@ export class RosterRequirementsPage {
     this.editingCalendarId.set(calendar.id);
     this.calendarForm.patchValue({
       facilityId: calendar.facilityId,
-      weekendDay1: WEEKDAYS.find((d) => d.label === calendar.weekendDay1)?.value ?? 5,
-      weekendDay2: calendar.weekendDay2 ? (WEEKDAYS.find((d) => d.label === calendar.weekendDay2)?.value ?? null) : null,
+      weekendDay1: String(WEEKDAYS.find((d) => d.label === calendar.weekendDay1)?.value ?? 5),
+      weekendDay2: calendar.weekendDay2 ? String(WEEKDAYS.find((d) => d.label === calendar.weekendDay2)?.value ?? null) : null,
       effectiveFrom: '',
     });
-    this.calendarForm.controls.facilityId.disable();
+    this.calendarForm.controls['facilityId'].disable();
   }
 
   protected cancelEditCalendar(): void {
     this.editingCalendarId.set(null);
-    this.calendarForm.controls.facilityId.enable();
-    this.calendarForm.reset({ facilityId: null, weekendDay1: 5, weekendDay2: 6, effectiveFrom: '' });
+    this.calendarForm.controls['facilityId'].enable();
+    this.calendarForm.reset({ facilityId: null, weekendDay1: '5', weekendDay2: '6', effectiveFrom: '' });
   }
 
   protected toggleShowInactiveCalendars(): void {
@@ -710,15 +653,17 @@ export class RosterRequirementsPage {
 
     const value = this.calendarForm.getRawValue();
     const editingId = this.editingCalendarId();
+    const weekendDay1 = Number(value.weekendDay1);
+    const weekendDay2 = value.weekendDay2 === null ? null : Number(value.weekendDay2);
     this.savingCalendar.set(true);
 
     const request$: Observable<unknown> = editingId
       ? this.workCalendarService.revise(
-          { previousCalendarId: editingId, effectiveFrom: value.effectiveFrom, weekendDay1: value.weekendDay1, weekendDay2: value.weekendDay2 },
+          { previousCalendarId: editingId, effectiveFrom: value.effectiveFrom, weekendDay1, weekendDay2 },
           crypto.randomUUID(),
         )
       : this.workCalendarService.create(
-          { facilityId: value.facilityId, effectiveFrom: value.effectiveFrom, weekendDay1: value.weekendDay1, weekendDay2: value.weekendDay2 },
+          { facilityId: value.facilityId, effectiveFrom: value.effectiveFrom, weekendDay1, weekendDay2 },
           crypto.randomUUID(),
         );
 
