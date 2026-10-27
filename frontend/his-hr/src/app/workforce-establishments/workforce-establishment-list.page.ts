@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  FormDialogComponent, InputComponent, SelectComponent, ToastService, type DataTableColumn,
+  FormDialogComponent, SelectComponent, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -24,11 +26,10 @@ const PAGE_SIZE = 20;
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     SelectComponent,
     FormDialogComponent,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     DataTableCellDirective,
     DataTableComponent,
     DataTableFiltersDirective,
@@ -99,13 +100,13 @@ const PAGE_SIZE = 20;
         (visibleChange)="showDialog.set($event)"
         [header]="(isEditMode() ? 'workforceEstablishments.form.editTitle' : 'workforceEstablishments.form.newTitle') | translate"
         [saving]="saving()"
-        [saveDisabled]="form.invalid"
+        [saveDisabled]="!formState.valid()"
         [saveLabel]="'common.save' | translate"
         [cancelLabel]="'common.cancel' | translate"
         (save)="save()"
         (cancelled)="showDialog.set(false)"
       >
-        <form [formGroup]="form" class="we-list__dialog-form">
+        <div class="we-list__dialog-form">
           @if (isEditMode()) {
             <div class="we-list__dialog-status">
               <p-tag [severity]="isActive() ? 'success' : 'secondary'" [value]="(isActive() ? 'common.active' : 'common.inactive') | translate" />
@@ -115,50 +116,8 @@ const PAGE_SIZE = 20;
             </div>
           }
 
-          @if (!isEditMode()) {
-            <div class="we-list__dialog-row">
-              <gl-select
-                [label]="'common.facility' | translate"
-                formControlName="facilityId"
-                [required]="true"
-                [options]="dialogFacilities()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'workforceEstablishments.form.selectFacility' | translate"
-              />
-
-              <gl-select
-                [label]="'workforceEstablishments.form.orgUnit' | translate"
-                formControlName="orgUnitId"
-                [required]="true"
-                [options]="dialogOrgUnits()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'workforceEstablishments.form.selectOrgUnit' | translate"
-              />
-            </div>
-
-            <gl-select
-              [label]="'workforceEstablishments.form.job' | translate"
-              formControlName="jobId"
-              [required]="true"
-              [options]="jobs()"
-              optionLabel="name"
-              optionValue="id"
-              [placeholder]="'workforceEstablishments.form.selectJob' | translate"
-            />
-          }
-
-          <div class="we-list__dialog-row">
-            <gl-input [label]="'workforceEstablishments.form.approvedHeadcount' | translate" formControlName="approvedHeadcount" type="number" [required]="true" />
-            <gl-input [label]="'workforceEstablishments.form.budgetedSalaryTotal' | translate" formControlName="budgetedSalaryTotal" type="number" />
-          </div>
-
-          <div class="we-list__dialog-row">
-            <gl-input type="date" [label]="'workforceEstablishments.form.effectiveFrom' | translate" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
-            <gl-input type="date" [label]="'workforceEstablishments.form.effectiveTo' | translate" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
-          </div>
-        </form>
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
+        </div>
       </gl-form-dialog>
     </gl-app-shell-layout>
   `,
@@ -170,7 +129,6 @@ export class WorkforceEstablishmentListPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly jobService = inject(JobService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly establishments = signal<WorkforceEstablishment[]>([]);
@@ -213,29 +171,63 @@ export class WorkforceEstablishmentListPage {
   protected readonly saving = signal(false);
 
   protected readonly dialogFacilities = signal<Facility[]>([]);
+  protected readonly dialogFacilityFieldOptions = computed<readonly FieldOption[]>(() => this.dialogFacilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly dialogOrgUnits = signal<OrgUnit[]>([]);
+  protected readonly dialogOrgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.dialogOrgUnits().map((u) => ({ id: u.id, label: u.name })));
   protected readonly jobs = signal<Job[]>([]);
+  protected readonly jobFieldOptions = computed<readonly FieldOption[]>(() => this.jobs().map((j) => ({ id: j.id, label: j.name })));
 
   private editingId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null, Validators.required],
-    orgUnitId: [null as string | null, Validators.required],
-    jobId: [null as string | null, Validators.required],
-    approvedHeadcount: [1, [Validators.required, Validators.min(0)]],
-    budgetedSalaryTotal: [null as number | null],
-    effectiveFrom: ['', Validators.required],
-    effectiveTo: [''],
+  private static readonly CONTEXT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select', required: true },
+    { key: 'orgUnitId', fieldType: 'select', required: true },
+    { key: 'jobId', fieldType: 'select', required: true },
+  ];
+  private static readonly ESTABLISHMENT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'approvedHeadcount', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'budgetedSalaryTotal', fieldType: 'number' },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+    { key: 'effectiveTo', fieldType: 'date' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'workforce-establishment', fields: [...WorkforceEstablishmentListPage.CONTEXT_FIELDS, ...WorkforceEstablishmentListPage.ESTABLISHMENT_FIELDS] },
+    { approvedHeadcount: 1 },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [];
+
+    if (!this.isEditMode()) {
+      fields.push(
+        { ...WorkforceEstablishmentListPage.CONTEXT_FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.dialogFacilityFieldOptions(), placeholder: this.translate.instant('workforceEstablishments.form.selectFacility') } },
+        { ...WorkforceEstablishmentListPage.CONTEXT_FIELDS[1], label: this.translate.instant('workforceEstablishments.form.orgUnit'), props: { options: this.dialogOrgUnitFieldOptions(), placeholder: this.translate.instant('workforceEstablishments.form.selectOrgUnit') } },
+        { ...WorkforceEstablishmentListPage.CONTEXT_FIELDS[2], label: this.translate.instant('workforceEstablishments.form.job'), props: { options: this.jobFieldOptions(), placeholder: this.translate.instant('workforceEstablishments.form.selectJob') } },
+      );
+    }
+
+    fields.push(
+      { ...WorkforceEstablishmentListPage.ESTABLISHMENT_FIELDS[0], label: this.translate.instant('workforceEstablishments.form.approvedHeadcount') },
+      { ...WorkforceEstablishmentListPage.ESTABLISHMENT_FIELDS[1], label: this.translate.instant('workforceEstablishments.form.budgetedSalaryTotal') },
+      { ...WorkforceEstablishmentListPage.ESTABLISHMENT_FIELDS[2], label: this.translate.instant('workforceEstablishments.form.effectiveFrom'), props: { placeholder: 'YYYY-MM-DD' } },
+      { ...WorkforceEstablishmentListPage.ESTABLISHMENT_FIELDS[3], label: this.translate.instant('workforceEstablishments.form.effectiveTo'), props: { placeholder: 'YYYY-MM-DD (optional)' } },
+    );
+
+    return { id: 'workforce-establishment', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => {
       this.facilities.set([...page.items]);
       this.dialogFacilities.set([...page.items]);
     });
     this.jobService.list(null, null, false, 1, 200).subscribe((page) => this.jobs.set([...page.items]));
 
-    this.form.controls.facilityId.valueChanges.subscribe((facilityId) => this.onDialogFacilityChange(facilityId));
+    this.form.controls['facilityId'].valueChanges.subscribe((facilityId) => this.onDialogFacilityChange(facilityId as string | null));
 
     this.load();
   }
@@ -260,7 +252,7 @@ export class WorkforceEstablishmentListPage {
   }
 
   private onDialogFacilityChange(facilityId: string | null): void {
-    this.form.controls.orgUnitId.setValue(null);
+    this.form.controls['orgUnitId'].setValue(null);
     this.dialogOrgUnits.set([]);
 
     if (facilityId) {
@@ -286,9 +278,9 @@ export class WorkforceEstablishmentListPage {
     this.isEditMode.set(false);
     this.dialogOrgUnits.set([]);
     this.form.reset({ facilityId: null, orgUnitId: null, jobId: null, approvedHeadcount: 1, budgetedSalaryTotal: null, effectiveFrom: '', effectiveTo: '' });
-    this.form.controls.facilityId.enable();
-    this.form.controls.orgUnitId.enable();
-    this.form.controls.jobId.enable();
+    this.form.controls['facilityId'].enable();
+    this.form.controls['orgUnitId'].enable();
+    this.form.controls['jobId'].enable();
     this.showDialog.set(true);
   }
 
@@ -305,9 +297,9 @@ export class WorkforceEstablishmentListPage {
       effectiveFrom: we.effectiveFrom,
       effectiveTo: we.effectiveTo ?? '',
     });
-    this.form.controls.facilityId.disable();
-    this.form.controls.orgUnitId.disable();
-    this.form.controls.jobId.disable();
+    this.form.controls['facilityId'].disable();
+    this.form.controls['orgUnitId'].disable();
+    this.form.controls['jobId'].disable();
     this.showDialog.set(true);
   }
 
