@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -21,8 +23,7 @@ import { PromotionService } from './promotions.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     RouterLink,
     SelectModule,
@@ -42,85 +43,11 @@ import { PromotionService } from './promotions.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'promotions.form.cardTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="promote()" class="master-data-page__form">
-              <label class="master-data-page__field" for="promotion-employee-id">
-                {{ 'promotions.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="promotion-employee-id"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'promotions.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="promotion-new-position-id">
-                {{ 'promotions.form.newPosition' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="promotion-new-position-id"
-                  formControlName="newPositionId"
-                  [options]="positionOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'promotions.form.selectPosition' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="promotion-new-manager-id">
-                {{ 'promotions.form.newManager' | translate }}
-                <p-select
-                  inputId="promotion-new-manager-id"
-                  formControlName="newManagerId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'promotions.form.noneOption' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <gl-input
-                type="date"
-                [label]="'promotions.form.effectiveDate' | translate"
-                formControlName="effectiveDate"
-                [required]="true"
-                [placeholder]="'promotions.form.datePlaceholder' | translate"
-              />
-              <gl-input
-                [label]="'promotions.form.reason' | translate"
-                formControlName="reason"
-                [placeholder]="'promotions.form.optionalPlaceholder' | translate"
-              />
-              <gl-input
-                [label]="'promotions.form.proposedSalary' | translate"
-                type="number"
-                formControlName="proposedSalary"
-                [placeholder]="'promotions.form.optionalPlaceholder' | translate"
-              />
-
-              @if (form.controls.proposedSalary.value) {
-                <gl-input
-                  [label]="'promotions.form.justification' | translate"
-                  formControlName="justification"
-                  [placeholder]="'promotions.form.optionalPlaceholder' | translate"
-                />
-                <gl-input
-                  [label]="'promotions.form.departmentBudgetAmount' | translate"
-                  type="number"
-                  formControlName="departmentBudgetAmount"
-                  [placeholder]="'promotions.form.optionalPlaceholder' | translate"
-                />
-              }
+            <form (ngSubmit)="promote()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="promoting()" [disabled]="form.invalid" (pressed)="promote()">
+                <gl-button [loading]="promoting()" [disabled]="!formState.valid()" (pressed)="promote()">
                   {{ 'promotions.form.submit' | translate }}
                 </gl-button>
               </div>
@@ -181,17 +108,19 @@ export class PromotionsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly positionService = inject(PositionService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
   protected readonly positions = signal<Position[]>([]);
   protected readonly positionOptions = computed(() => this.positions().map((x) => ({ label: `${x.code} — ${x.jobName}`, value: x.id })));
+  protected readonly positionFieldOptions = computed<readonly FieldOption[]>(() => this.positions().map((x) => ({ id: x.id, label: `${x.code} — ${x.jobName}` })));
   protected readonly history = signal<PromotionHistory[]>([]);
   protected readonly promoting = signal(false);
   protected readonly lastResult = signal<PromoteEmployeeResult | null>(null);
   protected readonly historyEmployeeId = signal<string | null>(null);
+  protected readonly hasProposedSalary = signal(false);
 
   protected readonly activeFilterSummary = computed(() => {
     const id = this.historyEmployeeId();
@@ -211,20 +140,46 @@ export class PromotionsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    newPositionId: [null as string | null, Validators.required],
-    newManagerId: [null as string | null],
-    effectiveDate: ['', Validators.required],
-    reason: [''],
-    proposedSalary: [null as number | null],
-    justification: [''],
-    departmentBudgetAmount: [null as number | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'newPositionId', fieldType: 'select', required: true },
+    { key: 'newManagerId', fieldType: 'select' },
+    { key: 'effectiveDate', fieldType: 'date', required: true },
+    { key: 'reason', fieldType: 'text' },
+    { key: 'proposedSalary', fieldType: 'number' },
+    { key: 'justification', fieldType: 'text' },
+    { key: 'departmentBudgetAmount', fieldType: 'number' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'promotion', fields: PromotionsPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [
+      { ...PromotionsPage.FIELDS[0], label: this.translate.instant('promotions.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('promotions.selectEmployee') } },
+      { ...PromotionsPage.FIELDS[1], label: this.translate.instant('promotions.form.newPosition'), props: { options: this.positionFieldOptions(), filter: true, placeholder: this.translate.instant('promotions.form.selectPosition') } },
+      { ...PromotionsPage.FIELDS[2], label: this.translate.instant('promotions.form.newManager'), props: { options: this.employeeFieldOptions(), filter: true, showClear: true, placeholder: this.translate.instant('promotions.form.noneOption') } },
+      { ...PromotionsPage.FIELDS[3], label: this.translate.instant('promotions.form.effectiveDate'), props: { placeholder: this.translate.instant('promotions.form.datePlaceholder') } },
+      { ...PromotionsPage.FIELDS[4], label: this.translate.instant('promotions.form.reason'), props: { placeholder: this.translate.instant('promotions.form.optionalPlaceholder') } },
+      { ...PromotionsPage.FIELDS[5], label: this.translate.instant('promotions.form.proposedSalary'), props: { placeholder: this.translate.instant('promotions.form.optionalPlaceholder') } },
+    ];
+
+    if (this.hasProposedSalary()) {
+      fields.push(
+        { ...PromotionsPage.FIELDS[6], label: this.translate.instant('promotions.form.justification'), props: { placeholder: this.translate.instant('promotions.form.optionalPlaceholder') } },
+        { ...PromotionsPage.FIELDS[7], label: this.translate.instant('promotions.form.departmentBudgetAmount'), props: { placeholder: this.translate.instant('promotions.form.optionalPlaceholder') } },
+      );
+    }
+
+    return { id: 'promotion', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.positionService.list(null, null, null, null, false, 1, 200).subscribe((page) => this.positions.set([...page.items]));
+    this.form.controls['proposedSalary'].valueChanges.subscribe((value) => this.hasProposedSalary.set(!!value));
     this.loadHistory();
   }
 
