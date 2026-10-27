@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -13,7 +15,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-employee-assets-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -27,66 +29,11 @@ const PAGE_SIZE = 20;
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'employeeAssets.form.issueAsset' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="issue()" class="master-data-page__form">
-              <label class="master-data-page__field">
-                {{ 'employeeAssets.form.employee' | translate }} <span aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="employeeId">
-                  <option [ngValue]="null">{{ 'employeeAssets.form.selectEmployeePlaceholder' | translate }}</option>
-                  @for (e of employees(); track e.id) {
-                    <option [ngValue]="e.id">{{ e.employeeNumber }} — {{ e.fullName }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="master-data-page__field">
-                {{ 'employeeAssets.form.assetType' | translate }}
-                <select class="master-data-page__select" formControlName="assetType">
-                  @for (t of assetTypeOptions(); track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
-              </label>
-
-              <gl-input
-                [label]="'employeeAssets.form.assetName' | translate"
-                formControlName="assetName"
-                [placeholder]="'employeeAssets.form.optionalPlaceholder' | translate"
-              />
-              <gl-input
-                [label]="'employeeAssets.form.serialNumber' | translate"
-                formControlName="serialNumber"
-                [placeholder]="'employeeAssets.form.optionalPlaceholder' | translate"
-              />
-              <gl-input
-                type="date"
-                [label]="'employeeAssets.form.issueDate' | translate"
-                formControlName="issueDate"
-                [required]="true"
-                placeholder="YYYY-MM-DD"
-              />
-
-              <label class="master-data-page__field">
-                {{ 'employeeAssets.form.condition' | translate }}
-                <select class="master-data-page__select" formControlName="condition">
-                  @for (c of conditionOptions(); track c.value) {
-                    <option [ngValue]="c.value">{{ c.label }}</option>
-                  }
-                </select>
-              </label>
-
-              <gl-input
-                [label]="'employeeAssets.form.returnDueDate' | translate"
-                formControlName="returnDueDate"
-                [placeholder]="'employeeAssets.form.returnDueDatePlaceholder' | translate"
-              />
-              <gl-input
-                [label]="'employeeAssets.form.notes' | translate"
-                formControlName="notes"
-                [placeholder]="'employeeAssets.form.optionalPlaceholder' | translate"
-              />
+            <form (ngSubmit)="issue()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="issuing()" [disabled]="form.invalid" (pressed)="issue()">
+                <gl-button [loading]="issuing()" [disabled]="!formState.valid()" (pressed)="issue()">
                   {{ 'employeeAssets.form.issueAsset' | translate }}
                 </gl-button>
               </div>
@@ -213,17 +160,18 @@ export class EmployeeAssetsPage {
   private readonly assetService = inject(EmployeeAssetService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly assetTypeOptions = computed(() => {
     this.translate.currentLang();
     return ASSET_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`employeeAssets.types.${t.translationKey}`) }));
   });
+  protected readonly assetTypeFieldOptions = computed<readonly FieldOption[]>(() => this.assetTypeOptions().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly conditionOptions = computed(() => {
     this.translate.currentLang();
     return ASSET_CONDITIONS.map((c) => ({ value: c.value, label: this.translate.instant(`employeeAssets.conditions.${c.translationKey}`) }));
   });
+  protected readonly conditionFieldOptions = computed<readonly FieldOption[]>(() => this.conditionOptions().map((c) => ({ id: String(c.value), label: c.label })));
   protected readonly statusOptions = computed(() => {
     this.translate.currentLang();
     return ASSET_STATUSES.map((s) => ({ value: s.name, label: this.translate.instant(`employeeAssets.statuses.${s.translationKey}`) }));
@@ -231,6 +179,7 @@ export class EmployeeAssetsPage {
 
   protected readonly badgeTone = statusBadgeTone;
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: `${e.employeeNumber} — ${e.fullName}` })));
   protected readonly assets = signal<EmployeeAsset[]>([]);
   protected readonly issuing = signal(false);
   protected readonly loading = signal(false);
@@ -247,18 +196,39 @@ export class EmployeeAssetsPage {
   protected returnConditionInput = 2;
   protected returnNotesInput = '';
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    assetType: [1],
-    assetName: [''],
-    serialNumber: [''],
-    issueDate: ['', Validators.required],
-    condition: [1],
-    returnDueDate: [''],
-    notes: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'assetType', fieldType: 'select' },
+    { key: 'assetName', fieldType: 'text' },
+    { key: 'serialNumber', fieldType: 'text' },
+    { key: 'issueDate', fieldType: 'date', required: true },
+    { key: 'condition', fieldType: 'select' },
+    { key: 'returnDueDate', fieldType: 'text' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'employee-asset', fields: EmployeeAssetsPage.FIELDS }, { assetType: '1', condition: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'employee-asset',
+      fields: [
+        { ...EmployeeAssetsPage.FIELDS[0], label: this.translate.instant('employeeAssets.form.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('employeeAssets.form.selectEmployeePlaceholder') } },
+        { ...EmployeeAssetsPage.FIELDS[1], label: this.translate.instant('employeeAssets.form.assetType'), props: { options: this.assetTypeFieldOptions() } },
+        { ...EmployeeAssetsPage.FIELDS[2], label: this.translate.instant('employeeAssets.form.assetName'), props: { placeholder: this.translate.instant('employeeAssets.form.optionalPlaceholder') } },
+        { ...EmployeeAssetsPage.FIELDS[3], label: this.translate.instant('employeeAssets.form.serialNumber'), props: { placeholder: this.translate.instant('employeeAssets.form.optionalPlaceholder') } },
+        { ...EmployeeAssetsPage.FIELDS[4], label: this.translate.instant('employeeAssets.form.issueDate') },
+        { ...EmployeeAssetsPage.FIELDS[5], label: this.translate.instant('employeeAssets.form.condition'), props: { options: this.conditionFieldOptions() } },
+        { ...EmployeeAssetsPage.FIELDS[6], label: this.translate.instant('employeeAssets.form.returnDueDate'), props: { placeholder: this.translate.instant('employeeAssets.form.returnDueDatePlaceholder') } },
+        { ...EmployeeAssetsPage.FIELDS[7], label: this.translate.instant('employeeAssets.form.notes'), props: { placeholder: this.translate.instant('employeeAssets.form.optionalPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.load();
   }
@@ -306,9 +276,9 @@ export class EmployeeAssetsPage {
       .issue(
         {
           employeeId: value.employeeId,
-          assetType: value.assetType,
+          assetType: Number(value.assetType),
           issueDate: value.issueDate,
-          condition: value.condition,
+          condition: Number(value.condition),
           assetName: value.assetName || null,
           serialNumber: value.serialNumber || null,
           returnDueDate: value.returnDueDate || null,
@@ -319,7 +289,7 @@ export class EmployeeAssetsPage {
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('employeeAssets.toast.issued'));
-          this.form.reset({ assetType: 1, assetName: '', serialNumber: '', issueDate: '', condition: 1, returnDueDate: '', notes: '' });
+          this.form.reset({ assetType: '1', assetName: '', serialNumber: '', issueDate: '', condition: '1', returnDueDate: '', notes: '' });
           this.issuing.set(false);
           this.load();
         },
