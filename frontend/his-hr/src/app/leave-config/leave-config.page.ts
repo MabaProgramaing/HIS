@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+  ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
-import { SelectModule } from 'primeng/select';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -24,11 +25,9 @@ type LeaveConfigTab = 'types' | 'policies';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
-    SelectModule,
     DataTableCellDirective,
     DataTableComponent,
     DataTableFiltersDirective,
@@ -58,20 +57,10 @@ type LeaveConfigTab = 'types' | 'policies';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'leaveConfig.types.newTitle' | translate }}</h2>
 
-              <form [formGroup]="typeForm" (ngSubmit)="createType()" class="master-data-page__form">
-                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. ANNUAL" />
-                <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="Annual Leave" />
-                <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" />
-                <label class="master-data-page__toggle" for="leave-is-paid">
-                  <p-checkbox inputId="leave-is-paid" [binary]="true" formControlName="isPaid" />
-                  {{ 'leaveConfig.types.paidLeave' | translate }}
-                </label>
-                <label class="master-data-page__toggle" for="leave-is-late-arrival-deduction">
-                  <p-checkbox inputId="leave-is-late-arrival-deduction" [binary]="true" formControlName="isUsedForLateArrivalDeduction" />
-                  {{ 'leaveConfig.types.lateArrivalDeduction' | translate }}
-                </label>
+              <form (ngSubmit)="createType()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="typeFormDefinition()" [form]="typeForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingType()" [disabled]="typeForm.invalid" (pressed)="createType()">
+                  <gl-button [loading]="creatingType()" [disabled]="!typeFormState.valid()" (pressed)="createType()">
                     {{ 'leaveConfig.types.addButton' | translate }}
                   </gl-button>
                 </div>
@@ -121,170 +110,10 @@ type LeaveConfigTab = 'types' | 'policies';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'leaveConfig.policies.newTitle' | translate }}</h2>
 
-              <form [formGroup]="policyForm" (ngSubmit)="createPolicy()" class="master-data-page__form">
-                <label class="master-data-page__field" for="policy-leave-type">
-                  {{ 'leaveConfig.policies.leaveTypeLabel' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="policy-leave-type"
-                    formControlName="leaveTypeId"
-                    [options]="leaveTypes()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'leaveConfig.policies.selectLeaveType' | translate"
-                    fluid
-                  />
-                </label>
-                <gl-input
-                  [label]="'leaveConfig.policies.effectiveFrom' | translate"
-                  type="date"
-                  placeholder="YYYY-MM-DD"
-                  formControlName="effectiveFrom"
-                  [required]="true"
-                />
-                <label class="master-data-page__field" for="policy-facility">
-                  {{ 'leaveConfig.policies.facilityLabel' | translate }}
-                  <p-select
-                    inputId="policy-facility"
-                    formControlName="facilityId"
-                    [options]="facilities()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'leaveConfig.policies.allFacilities' | translate"
-                    [showClear]="true"
-                    fluid
-                  />
-                </label>
-                <div class="eval-page__row">
-                  <label class="master-data-page__field" for="policy-employee-type">
-                    {{ 'leaveConfig.policies.employeeTypeLabel' | translate }}
-                    <p-select
-                      inputId="policy-employee-type"
-                      formControlName="employeeType"
-                      [options]="employeeTypes()"
-                      optionLabel="label"
-                      optionValue="value"
-                      [placeholder]="'leaveConfig.policies.allEmployeeTypes' | translate"
-                      [showClear]="true"
-                      fluid
-                    />
-                  </label>
-                  <label class="master-data-page__field" for="policy-gender">
-                    {{ 'leaveConfig.policies.genderLabel' | translate }}
-                    <p-select
-                      inputId="policy-gender"
-                      formControlName="gender"
-                      [options]="genders()"
-                      optionLabel="label"
-                      optionValue="value"
-                      [placeholder]="'leaveConfig.policies.allGenders' | translate"
-                      [showClear]="true"
-                      fluid
-                    />
-                  </label>
-                </div>
-                <gl-input
-                  [label]="'leaveConfig.policies.minJobGradeLevel' | translate"
-                  type="number"
-                  formControlName="minJobGradeLevel"
-                  [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
-                />
-
-                <div class="eval-page__row">
-                  <gl-input [label]="'leaveConfig.policies.annualEntitlementDays' | translate" type="number" formControlName="annualEntitlementDays" [required]="true" />
-                  <label class="master-data-page__field" for="policy-accrual-frequency">
-                    {{ 'leaveConfig.policies.accrualFrequencyLabel' | translate }}
-                    <p-select
-                      inputId="policy-accrual-frequency"
-                      formControlName="accrualFrequency"
-                      [options]="accrualFrequencies()"
-                      optionLabel="label"
-                      optionValue="value"
-                      fluid
-                    />
-                  </label>
-                </div>
-                <gl-input [label]="'leaveConfig.policies.accrualAmountPerPeriod' | translate" type="number" formControlName="accrualAmountPerPeriod" />
-
-                <label class="master-data-page__toggle" for="leave-requires-probation-complete">
-                  <p-checkbox inputId="leave-requires-probation-complete" [binary]="true" formControlName="requiresProbationComplete" />
-                  {{ 'leaveConfig.policies.requiresProbationComplete' | translate }}
-                </label>
-                <gl-input
-                  [label]="'leaveConfig.policies.minServiceMonths' | translate"
-                  type="number"
-                  formControlName="minServiceMonths"
-                  [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
-                />
-
-                <div class="eval-page__row">
-                  <gl-input
-                    [label]="'leaveConfig.policies.minRequestDays' | translate"
-                    type="number"
-                    formControlName="minRequestDays"
-                    [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
-                  />
-                  <gl-input
-                    [label]="'leaveConfig.policies.maxRequestDays' | translate"
-                    type="number"
-                    formControlName="maxRequestDays"
-                    [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
-                  />
-                </div>
-
-                <label class="master-data-page__toggle" for="leave-carry-forward-allowed">
-                  <p-checkbox inputId="leave-carry-forward-allowed" [binary]="true" formControlName="carryForwardAllowed" />
-                  {{ 'leaveConfig.policies.carryForwardAllowed' | translate }}
-                </label>
-                <div class="eval-page__row">
-                  <gl-input
-                    [label]="'leaveConfig.policies.carryForwardMaxDays' | translate"
-                    type="number"
-                    formControlName="carryForwardMaxDays"
-                    [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
-                  />
-                  <gl-input
-                    [label]="'leaveConfig.policies.expiryMonthsAfterYearEnd' | translate"
-                    type="number"
-                    formControlName="expiryMonthsAfterYearEnd"
-                    [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
-                  />
-                </div>
-
-                <gl-input
-                  [label]="'leaveConfig.policies.requiresAttachmentAboveDays' | translate"
-                  type="number"
-                  formControlName="requiresAttachmentAboveDays"
-                  [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
-                />
-                <label class="master-data-page__toggle" for="leave-requires-hr-approval">
-                  <p-checkbox inputId="leave-requires-hr-approval" [binary]="true" formControlName="requiresHrApproval" />
-                  {{ 'leaveConfig.policies.requiresHrApproval' | translate }}
-                </label>
-
-                <label class="master-data-page__toggle" for="leave-allow-encashment">
-                  <p-checkbox inputId="leave-allow-encashment" [binary]="true" formControlName="allowEncashment" />
-                  {{ 'leaveConfig.policies.allowEncashment' | translate }}
-                </label>
-                <gl-input
-                  [label]="'leaveConfig.policies.maxEncashmentDaysPerYear' | translate"
-                  type="number"
-                  formControlName="maxEncashmentDaysPerYear"
-                  [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
-                />
-
-                <label class="master-data-page__toggle" for="leave-allow-negative-balance">
-                  <p-checkbox inputId="leave-allow-negative-balance" [binary]="true" formControlName="allowNegativeBalance" />
-                  {{ 'leaveConfig.policies.allowNegativeBalance' | translate }}
-                </label>
-                <gl-input
-                  [label]="'leaveConfig.policies.maxNegativeBalanceDays' | translate"
-                  type="number"
-                  formControlName="maxNegativeBalanceDays"
-                  [placeholder]="'leaveConfig.policies.optionalPlaceholder' | translate"
-                />
-
+              <form (ngSubmit)="createPolicy()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="policyFormDefinition()" [form]="policyForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingPolicy()" [disabled]="policyForm.invalid" (pressed)="createPolicy()">
+                  <gl-button [loading]="creatingPolicy()" [disabled]="!policyFormState.valid()" (pressed)="createPolicy()">
                     {{ 'leaveConfig.policies.addButton' | translate }}
                   </gl-button>
                 </div>
@@ -331,7 +160,6 @@ export class LeaveConfigPage {
   private readonly leavePolicyService = inject(LeavePolicyService);
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<LeaveConfigTab>('types');
@@ -352,47 +180,108 @@ export class LeaveConfigPage {
   });
 
   protected readonly leaveTypes = signal<LeaveType[]>([]);
+  protected readonly leaveTypeFieldOptions = computed<readonly FieldOption[]>(() => this.leaveTypes().map((t) => ({ id: t.id, label: t.name })));
   protected readonly leavePolicies = signal<LeavePolicy[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
+  protected readonly employeeTypeFieldOptions = computed<readonly FieldOption[]>(() => this.employeeTypes().map((t) => ({ id: String(t.value), label: t.label })));
+  protected readonly genderFieldOptions = computed<readonly FieldOption[]>(() => this.genders().map((g) => ({ id: String(g.value), label: g.label })));
+  protected readonly accrualFrequencyFieldOptions = computed<readonly FieldOption[]>(() => this.accrualFrequencies().map((f) => ({ id: String(f.value), label: f.label })));
   protected readonly creatingType = signal(false);
   protected readonly creatingPolicy = signal(false);
   protected readonly showInactiveTypes = signal(false);
   protected readonly showInactivePolicies = signal(false);
 
-  protected readonly typeForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    arabicName: [''],
-    isPaid: [true],
-    isUsedForLateArrivalDeduction: [false],
+  private static readonly TYPE_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'arabicName', fieldType: 'text' },
+    { key: 'isPaid', fieldType: 'checkbox' },
+    { key: 'isUsedForLateArrivalDeduction', fieldType: 'checkbox' },
+  ];
+
+  protected readonly typeForm = buildFormGroup({ id: 'leave-type', fields: LeaveConfigPage.TYPE_FORM_FIELDS }, { isPaid: true, isUsedForLateArrivalDeduction: false });
+  protected readonly typeFormState = trackFormInstanceState(this.typeForm);
+
+  protected readonly typeFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'leave-type',
+      fields: [
+        { ...LeaveConfigPage.TYPE_FORM_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'e.g. ANNUAL' } },
+        { ...LeaveConfigPage.TYPE_FORM_FIELDS[1], label: this.translate.instant('common.nameEnglish'), props: { placeholder: 'Annual Leave' } },
+        { ...LeaveConfigPage.TYPE_FORM_FIELDS[2], label: this.translate.instant('common.nameArabic') },
+        { ...LeaveConfigPage.TYPE_FORM_FIELDS[3], label: this.translate.instant('leaveConfig.types.paidLeave') },
+        { ...LeaveConfigPage.TYPE_FORM_FIELDS[4], label: this.translate.instant('leaveConfig.types.lateArrivalDeduction') },
+      ],
+    };
   });
 
-  protected readonly policyForm = this.formBuilder.nonNullable.group({
-    leaveTypeId: [null as string | null, Validators.required],
-    effectiveFrom: ['', Validators.required],
-    facilityId: [null as string | null],
-    employeeType: [null as number | null],
-    gender: [null as number | null],
-    minJobGradeLevel: [null as number | null],
-    annualEntitlementDays: [21, Validators.required],
-    accrualFrequency: [1],
-    accrualAmountPerPeriod: [0],
-    requiresProbationComplete: [false],
-    minServiceMonths: [null as number | null],
-    minRequestDays: [null as number | null],
-    maxRequestDays: [null as number | null],
-    carryForwardAllowed: [false],
-    carryForwardMaxDays: [null as number | null],
-    expiryMonthsAfterYearEnd: [null as number | null],
-    requiresAttachmentAboveDays: [null as number | null],
-    requiresHrApproval: [false],
-    allowEncashment: [false],
-    maxEncashmentDaysPerYear: [null as number | null],
-    allowNegativeBalance: [false],
-    maxNegativeBalanceDays: [null as number | null],
+  private static readonly POLICY_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'leaveTypeId', fieldType: 'select', required: true },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'employeeType', fieldType: 'select' },
+    { key: 'gender', fieldType: 'select' },
+    { key: 'minJobGradeLevel', fieldType: 'number' },
+    { key: 'annualEntitlementDays', fieldType: 'number', required: true },
+    { key: 'accrualFrequency', fieldType: 'select' },
+    { key: 'accrualAmountPerPeriod', fieldType: 'number' },
+    { key: 'requiresProbationComplete', fieldType: 'checkbox' },
+    { key: 'minServiceMonths', fieldType: 'number' },
+    { key: 'minRequestDays', fieldType: 'number' },
+    { key: 'maxRequestDays', fieldType: 'number' },
+    { key: 'carryForwardAllowed', fieldType: 'checkbox' },
+    { key: 'carryForwardMaxDays', fieldType: 'number' },
+    { key: 'expiryMonthsAfterYearEnd', fieldType: 'number' },
+    { key: 'requiresAttachmentAboveDays', fieldType: 'number' },
+    { key: 'requiresHrApproval', fieldType: 'checkbox' },
+    { key: 'allowEncashment', fieldType: 'checkbox' },
+    { key: 'maxEncashmentDaysPerYear', fieldType: 'number' },
+    { key: 'allowNegativeBalance', fieldType: 'checkbox' },
+    { key: 'maxNegativeBalanceDays', fieldType: 'number' },
+  ];
+
+  protected readonly policyForm = buildFormGroup(
+    { id: 'leave-policy', fields: LeaveConfigPage.POLICY_FORM_FIELDS },
+    { annualEntitlementDays: 21, accrualFrequency: '1', accrualAmountPerPeriod: 0 },
+  );
+  protected readonly policyFormState = trackFormInstanceState(this.policyForm);
+
+  protected readonly policyFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const optionalPlaceholder = this.translate.instant('leaveConfig.policies.optionalPlaceholder');
+    return {
+      id: 'leave-policy',
+      fields: [
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[0], label: this.translate.instant('leaveConfig.policies.leaveTypeLabel'), props: { options: this.leaveTypeFieldOptions(), placeholder: this.translate.instant('leaveConfig.policies.selectLeaveType') } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[1], label: this.translate.instant('leaveConfig.policies.effectiveFrom') },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[2], label: this.translate.instant('leaveConfig.policies.facilityLabel'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('leaveConfig.policies.allFacilities') } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[3], label: this.translate.instant('leaveConfig.policies.employeeTypeLabel'), props: { options: this.employeeTypeFieldOptions(), showClear: true, placeholder: this.translate.instant('leaveConfig.policies.allEmployeeTypes') } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[4], label: this.translate.instant('leaveConfig.policies.genderLabel'), props: { options: this.genderFieldOptions(), showClear: true, placeholder: this.translate.instant('leaveConfig.policies.allGenders') } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[5], label: this.translate.instant('leaveConfig.policies.minJobGradeLevel'), props: { placeholder: optionalPlaceholder } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[6], label: this.translate.instant('leaveConfig.policies.annualEntitlementDays') },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[7], label: this.translate.instant('leaveConfig.policies.accrualFrequencyLabel'), props: { options: this.accrualFrequencyFieldOptions() } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[8], label: this.translate.instant('leaveConfig.policies.accrualAmountPerPeriod') },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[9], label: this.translate.instant('leaveConfig.policies.requiresProbationComplete') },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[10], label: this.translate.instant('leaveConfig.policies.minServiceMonths'), props: { placeholder: optionalPlaceholder } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[11], label: this.translate.instant('leaveConfig.policies.minRequestDays'), props: { placeholder: optionalPlaceholder } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[12], label: this.translate.instant('leaveConfig.policies.maxRequestDays'), props: { placeholder: optionalPlaceholder } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[13], label: this.translate.instant('leaveConfig.policies.carryForwardAllowed') },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[14], label: this.translate.instant('leaveConfig.policies.carryForwardMaxDays'), props: { placeholder: optionalPlaceholder } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[15], label: this.translate.instant('leaveConfig.policies.expiryMonthsAfterYearEnd'), props: { placeholder: optionalPlaceholder } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[16], label: this.translate.instant('leaveConfig.policies.requiresAttachmentAboveDays'), props: { placeholder: optionalPlaceholder } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[17], label: this.translate.instant('leaveConfig.policies.requiresHrApproval') },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[18], label: this.translate.instant('leaveConfig.policies.allowEncashment') },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[19], label: this.translate.instant('leaveConfig.policies.maxEncashmentDaysPerYear'), props: { placeholder: optionalPlaceholder } },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[20], label: this.translate.instant('leaveConfig.policies.allowNegativeBalance') },
+        { ...LeaveConfigPage.POLICY_FORM_FIELDS[21], label: this.translate.instant('leaveConfig.policies.maxNegativeBalanceDays'), props: { placeholder: optionalPlaceholder } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.loadTypes();
     this.loadPolicies();
@@ -610,18 +499,46 @@ export class LeaveConfigPage {
 
     this.creatingPolicy.set(true);
 
-    this.leavePolicyService.create({ ...value, leaveTypeId: value.leaveTypeId } as never, crypto.randomUUID()).subscribe({
-      next: () => {
-        this.toastService.success(this.translate.instant('leaveConfig.policies.toast.created'));
-        this.policyForm.reset({ annualEntitlementDays: 21, accrualFrequency: 1, accrualAmountPerPeriod: 0, effectiveFrom: '' });
-        this.creatingPolicy.set(false);
-        this.loadPolicies();
-      },
-      error: () => {
-        this.toastService.error(this.translate.instant('leaveConfig.policies.toast.createFailed'));
-        this.creatingPolicy.set(false);
-      },
-    });
+    this.leavePolicyService
+      .create(
+        {
+          leaveTypeId: value.leaveTypeId,
+          effectiveFrom: value.effectiveFrom,
+          facilityId: value.facilityId,
+          employeeType: value.employeeType === null ? null : Number(value.employeeType),
+          gender: value.gender === null ? null : Number(value.gender),
+          minJobGradeLevel: value.minJobGradeLevel,
+          annualEntitlementDays: value.annualEntitlementDays,
+          accrualFrequency: Number(value.accrualFrequency),
+          accrualAmountPerPeriod: value.accrualAmountPerPeriod,
+          requiresProbationComplete: value.requiresProbationComplete,
+          minServiceMonths: value.minServiceMonths,
+          minRequestDays: value.minRequestDays,
+          maxRequestDays: value.maxRequestDays,
+          carryForwardAllowed: value.carryForwardAllowed,
+          carryForwardMaxDays: value.carryForwardMaxDays,
+          expiryMonthsAfterYearEnd: value.expiryMonthsAfterYearEnd,
+          requiresAttachmentAboveDays: value.requiresAttachmentAboveDays,
+          requiresHrApproval: value.requiresHrApproval,
+          allowEncashment: value.allowEncashment,
+          maxEncashmentDaysPerYear: value.maxEncashmentDaysPerYear,
+          allowNegativeBalance: value.allowNegativeBalance,
+          maxNegativeBalanceDays: value.maxNegativeBalanceDays,
+        },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('leaveConfig.policies.toast.created'));
+          this.policyForm.reset({ annualEntitlementDays: 21, accrualFrequency: '1', accrualAmountPerPeriod: 0, effectiveFrom: '' });
+          this.creatingPolicy.set(false);
+          this.loadPolicies();
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('leaveConfig.policies.toast.createFailed'));
+          this.creatingPolicy.set(false);
+        },
+      });
   }
 
   protected togglePolicyActive(policy: LeavePolicy): void {
