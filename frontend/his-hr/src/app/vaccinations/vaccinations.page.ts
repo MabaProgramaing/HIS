@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { TabsModule } from 'primeng/tabs';
@@ -22,7 +24,7 @@ type VaccinationsTab = 'all' | 'expiring';
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     SelectModule,
     DataTableCellDirective,
@@ -43,53 +45,11 @@ type VaccinationsTab = 'all' | 'expiring';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'vaccinations.form.title' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="vaccination-employee-id">
-                {{ 'vaccinations.form.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="vaccination-employee-id"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'vaccinations.form.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'vaccinations.form.vaccineName' | translate" formControlName="vaccineName" [required]="true" />
-              <div class="eval-page__row">
-                <gl-input [label]="'vaccinations.form.doseNumber' | translate" type="number" formControlName="doseNumber" [required]="true" />
-                <gl-input
-                  type="date"
-                  [label]="'vaccinations.form.dateAdministered' | translate"
-                  formControlName="dateAdministered"
-                  [required]="true"
-                  placeholder="YYYY-MM-DD"
-                />
-              </div>
-              <div class="eval-page__row">
-                <gl-input
-                  [label]="'vaccinations.form.administeredBy' | translate"
-                  formControlName="administeredBy"
-                  [placeholder]="'vaccinations.optionalPlaceholder' | translate"
-                />
-                <gl-input
-                  [label]="'vaccinations.form.batchLotNumber' | translate"
-                  formControlName="batchLotNumber"
-                  [placeholder]="'vaccinations.optionalPlaceholder' | translate"
-                />
-              </div>
-              <gl-input
-                [label]="'vaccinations.form.boosterDueDate' | translate"
-                formControlName="boosterDueDate"
-                [placeholder]="'vaccinations.form.boosterDueDatePlaceholder' | translate"
-              />
-              <gl-input [label]="'vaccinations.form.notes' | translate" formControlName="notes" [placeholder]="'vaccinations.optionalPlaceholder' | translate" />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'vaccinations.form.submit' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'vaccinations.form.submit' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -180,7 +140,6 @@ export class VaccinationsPage {
   private readonly vaccinationService = inject(VaccinationService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -190,6 +149,7 @@ export class VaccinationsPage {
   });
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
   protected readonly records = signal<VaccinationRecord[]>([]);
   protected readonly creating = signal(false);
   protected readonly activeTab = signal<VaccinationsTab>('all');
@@ -224,18 +184,39 @@ export class VaccinationsPage {
   protected titerResultInput = '';
   protected immunityStatusInput = 1;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    vaccineName: ['', Validators.required],
-    doseNumber: [1, Validators.required],
-    dateAdministered: ['', Validators.required],
-    administeredBy: [''],
-    batchLotNumber: [''],
-    boosterDueDate: [''],
-    notes: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'vaccineName', fieldType: 'text', required: true },
+    { key: 'doseNumber', fieldType: 'number', required: true },
+    { key: 'dateAdministered', fieldType: 'date', required: true },
+    { key: 'administeredBy', fieldType: 'text' },
+    { key: 'batchLotNumber', fieldType: 'text' },
+    { key: 'boosterDueDate', fieldType: 'text' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'vaccination', fields: VaccinationsPage.FIELDS }, { doseNumber: 1 });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'vaccination',
+      fields: [
+        { ...VaccinationsPage.FIELDS[0], label: this.translate.instant('vaccinations.form.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('vaccinations.form.selectEmployee') } },
+        { ...VaccinationsPage.FIELDS[1], label: this.translate.instant('vaccinations.form.vaccineName') },
+        { ...VaccinationsPage.FIELDS[2], label: this.translate.instant('vaccinations.form.doseNumber') },
+        { ...VaccinationsPage.FIELDS[3], label: this.translate.instant('vaccinations.form.dateAdministered') },
+        { ...VaccinationsPage.FIELDS[4], label: this.translate.instant('vaccinations.form.administeredBy'), props: { placeholder: this.translate.instant('vaccinations.optionalPlaceholder') } },
+        { ...VaccinationsPage.FIELDS[5], label: this.translate.instant('vaccinations.form.batchLotNumber'), props: { placeholder: this.translate.instant('vaccinations.optionalPlaceholder') } },
+        { ...VaccinationsPage.FIELDS[6], label: this.translate.instant('vaccinations.form.boosterDueDate'), props: { placeholder: this.translate.instant('vaccinations.form.boosterDueDatePlaceholder') } },
+        { ...VaccinationsPage.FIELDS[7], label: this.translate.instant('vaccinations.form.notes'), props: { placeholder: this.translate.instant('vaccinations.optionalPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadRecords();
   }
