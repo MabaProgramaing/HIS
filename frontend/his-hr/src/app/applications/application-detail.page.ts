@@ -3,6 +3,8 @@ import { DecimalPipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -58,6 +60,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
     ButtonComponent,
     InputComponent,
     SkeletonComponent,
+    DynamicFormComponent,
     ReactiveFormsModule,
     FormsModule,
     CheckboxModule,
@@ -152,41 +155,10 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
                 </div>
 
                 <div class="app-detail__section-title">{{ 'applications.detail.overview.hireTitle' | translate }}</div>
-                <form [formGroup]="hireForm" (ngSubmit)="hire()" class="app-detail__sub-form">
-                  <div class="app-detail__row">
-                    <gl-input [label]="'applications.detail.overview.employeeNumberLabel' | translate" formControlName="employeeNumber" [required]="true" />
-                    <label class="app-detail__field" for="app-hire-employee-type">
-                      {{ 'applications.detail.overview.employeeTypeLabel' | translate }} <span aria-hidden="true">*</span>
-                      <p-select
-                        inputId="app-hire-employee-type"
-                        formControlName="employeeType"
-                        [options]="employeeTypeOptions()"
-                        optionLabel="label"
-                        optionValue="value"
-                        fluid
-                      />
-                    </label>
-                  </div>
-                  <div class="app-detail__row">
-                    <gl-input [label]="'applications.detail.overview.hireDateLabel' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="hireDate" [required]="true" />
-                    <gl-input [label]="'applications.detail.overview.fteLabel' | translate" type="number" formControlName="fte" [required]="true" />
-                  </div>
-                  <label class="app-detail__field" for="app-hire-manager">
-                    {{ 'applications.detail.overview.managerLabel' | translate }}
-                    <p-select
-                      inputId="app-hire-manager"
-                      formControlName="managerId"
-                      [options]="employees()"
-                      optionLabel="fullName"
-                      optionValue="id"
-                      [placeholder]="'applications.detail.overview.managerPlaceholder' | translate"
-                      [showClear]="true"
-                      [filter]="true"
-                      fluid
-                    />
-                  </label>
+                <form (ngSubmit)="hire()" class="app-detail__sub-form">
+                  <pf-dynamic-form [definition]="hireFormDefinition()" [form]="hireForm" />
                   <div class="app-detail__actions">
-                    <gl-button [loading]="actionLoading()" [disabled]="hireForm.invalid" (pressed)="hire()">{{ 'applications.detail.overview.hireButton' | translate }}</gl-button>
+                    <gl-button [loading]="actionLoading()" [disabled]="!hireFormState.valid()" (pressed)="hire()">{{ 'applications.detail.overview.hireButton' | translate }}</gl-button>
                   </div>
                 </form>
               }
@@ -385,47 +357,10 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
               }
 
               <div class="app-detail__section-title">{{ 'applications.detail.offers.newOfferTitle' | translate }}</div>
-              <form [formGroup]="offerForm" (ngSubmit)="createOffer()" class="app-detail__sub-form">
-                <div class="app-detail__row">
-                  <label class="app-detail__field" for="app-offer-position">
-                    {{ 'applications.detail.offers.positionLabel' | translate }} <span aria-hidden="true">*</span>
-                    <p-select
-                      inputId="app-offer-position"
-                      formControlName="positionId"
-                      [options]="positions()"
-                      optionLabel="code"
-                      optionValue="id"
-                      [placeholder]="'applications.detail.offers.selectPositionPlaceholder' | translate"
-                      [filter]="true"
-                      fluid
-                    />
-                  </label>
-                  <label class="app-detail__field" for="app-offer-contract-type">
-                    {{ 'applications.detail.offers.contractTypeLabel' | translate }} <span aria-hidden="true">*</span>
-                    <p-select
-                      inputId="app-offer-contract-type"
-                      formControlName="contractType"
-                      [options]="contractTypeOptions()"
-                      optionLabel="label"
-                      optionValue="value"
-                      fluid
-                    />
-                  </label>
-                </div>
-                <div class="app-detail__row">
-                  <gl-input [label]="'applications.detail.offers.salaryLabel' | translate" type="number" formControlName="salary" [required]="true" />
-                  <gl-input [label]="'applications.detail.offers.allowancesTotalLabel' | translate" type="number" formControlName="allowancesTotal" />
-                </div>
-                <div class="app-detail__row">
-                  <gl-input [label]="'applications.detail.offers.joiningDateLabel' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="joiningDate" [required]="true" />
-                  <gl-input [label]="'applications.detail.offers.probationMonthsLabel' | translate" type="number" formControlName="probationMonths" />
-                </div>
-                <gl-input [label]="'applications.detail.offers.benefitsSummaryLabel' | translate" formControlName="benefitsSummary" />
-                <gl-input [label]="'applications.detail.offers.conditionsLabel' | translate" formControlName="conditions" />
-                <gl-input [label]="'applications.detail.offers.expiryDateLabel' | translate" type="date" [placeholder]="'applications.detail.offers.expiryDatePlaceholder' | translate" formControlName="expiryDate" />
-
+              <form (ngSubmit)="createOffer()" class="app-detail__sub-form">
+                <pf-dynamic-form [definition]="offerFormDefinition()" [form]="offerForm" />
                 <div class="app-detail__actions">
-                  <gl-button [loading]="actionLoading()" [disabled]="offerForm.invalid" (pressed)="createOffer()">{{ 'applications.detail.offers.createButton' | translate }}</gl-button>
+                  <gl-button [loading]="actionLoading()" [disabled]="!offerFormState.valid()" (pressed)="createOffer()">{{ 'applications.detail.offers.createButton' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -590,12 +525,32 @@ export class ApplicationDetailPage {
 
   private applicationId: string;
 
-  protected readonly hireForm = this.formBuilder.nonNullable.group({
-    employeeNumber: ['', Validators.required],
-    employeeType: [1, Validators.required],
-    hireDate: ['', Validators.required],
-    fte: [1.0, Validators.required],
-    managerId: [null as string | null],
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
+  protected readonly employeeTypeFieldOptions = computed<readonly FieldOption[]>(() => this.employeeTypeOptions().map((t) => ({ id: String(t.value), label: t.label })));
+
+  private static readonly HIRE_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeNumber', fieldType: 'text', required: true },
+    { key: 'employeeType', fieldType: 'select', required: true },
+    { key: 'hireDate', fieldType: 'date', required: true },
+    { key: 'fte', fieldType: 'number', required: true },
+    { key: 'managerId', fieldType: 'select' },
+  ];
+
+  protected readonly hireForm = buildFormGroup({ id: 'application-hire', fields: ApplicationDetailPage.HIRE_FORM_FIELDS }, { employeeType: '1', fte: 1.0 });
+  protected readonly hireFormState = trackFormInstanceState(this.hireForm);
+
+  protected readonly hireFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'application-hire',
+      fields: [
+        { ...ApplicationDetailPage.HIRE_FORM_FIELDS[0], label: this.translate.instant('applications.detail.overview.employeeNumberLabel') },
+        { ...ApplicationDetailPage.HIRE_FORM_FIELDS[1], label: this.translate.instant('applications.detail.overview.employeeTypeLabel'), props: { options: this.employeeTypeFieldOptions() } },
+        { ...ApplicationDetailPage.HIRE_FORM_FIELDS[2], label: this.translate.instant('applications.detail.overview.hireDateLabel') },
+        { ...ApplicationDetailPage.HIRE_FORM_FIELDS[3], label: this.translate.instant('applications.detail.overview.fteLabel') },
+        { ...ApplicationDetailPage.HIRE_FORM_FIELDS[4], label: this.translate.instant('applications.detail.overview.managerLabel'), props: { options: this.employeeFieldOptions(), filter: true, showClear: true, placeholder: this.translate.instant('applications.detail.overview.managerPlaceholder') } },
+      ],
+    };
   });
 
   protected readonly scheduleForm = this.formBuilder.nonNullable.group({
@@ -653,19 +608,44 @@ export class ApplicationDetailPage {
     return status ? this.translate.instant(`applications.checkStatuses.${status.translationKey}`) : name;
   }
 
-  protected readonly offerForm = this.formBuilder.nonNullable.group({
-    positionId: [null as string | null, Validators.required],
-    contractType: [0, Validators.required],
-    salary: [null as number | null, Validators.required],
-    allowancesTotal: [null as number | null],
-    benefitsSummary: [null as string | null],
-    joiningDate: ['', Validators.required],
-    probationMonths: [null as number | null],
-    conditions: [null as string | null],
-    expiryDate: [null as string | null],
+  protected readonly positionFieldOptions = computed<readonly FieldOption[]>(() => this.positions().map((p) => ({ id: p.id, label: p.code })));
+  protected readonly contractTypeFieldOptions = computed<readonly FieldOption[]>(() => this.contractTypeOptions().map((t) => ({ id: String(t.value), label: t.label })));
+
+  private static readonly OFFER_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'positionId', fieldType: 'select', required: true },
+    { key: 'contractType', fieldType: 'select', required: true },
+    { key: 'salary', fieldType: 'number', required: true },
+    { key: 'allowancesTotal', fieldType: 'number' },
+    { key: 'joiningDate', fieldType: 'date', required: true },
+    { key: 'probationMonths', fieldType: 'number' },
+    { key: 'benefitsSummary', fieldType: 'text' },
+    { key: 'conditions', fieldType: 'text' },
+    { key: 'expiryDate', fieldType: 'date' },
+  ];
+
+  protected readonly offerForm = buildFormGroup({ id: 'offer', fields: ApplicationDetailPage.OFFER_FORM_FIELDS }, { contractType: '0' });
+  protected readonly offerFormState = trackFormInstanceState(this.offerForm);
+
+  protected readonly offerFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'offer',
+      fields: [
+        { ...ApplicationDetailPage.OFFER_FORM_FIELDS[0], label: this.translate.instant('applications.detail.offers.positionLabel'), props: { options: this.positionFieldOptions(), filter: true, placeholder: this.translate.instant('applications.detail.offers.selectPositionPlaceholder') } },
+        { ...ApplicationDetailPage.OFFER_FORM_FIELDS[1], label: this.translate.instant('applications.detail.offers.contractTypeLabel'), props: { options: this.contractTypeFieldOptions() } },
+        { ...ApplicationDetailPage.OFFER_FORM_FIELDS[2], label: this.translate.instant('applications.detail.offers.salaryLabel') },
+        { ...ApplicationDetailPage.OFFER_FORM_FIELDS[3], label: this.translate.instant('applications.detail.offers.allowancesTotalLabel') },
+        { ...ApplicationDetailPage.OFFER_FORM_FIELDS[4], label: this.translate.instant('applications.detail.offers.joiningDateLabel') },
+        { ...ApplicationDetailPage.OFFER_FORM_FIELDS[5], label: this.translate.instant('applications.detail.offers.probationMonthsLabel') },
+        { ...ApplicationDetailPage.OFFER_FORM_FIELDS[6], label: this.translate.instant('applications.detail.offers.benefitsSummaryLabel') },
+        { ...ApplicationDetailPage.OFFER_FORM_FIELDS[7], label: this.translate.instant('applications.detail.offers.conditionsLabel') },
+        { ...ApplicationDetailPage.OFFER_FORM_FIELDS[8], label: this.translate.instant('applications.detail.offers.expiryDateLabel'), props: { placeholder: this.translate.instant('applications.detail.offers.expiryDatePlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.applicationId = this.route.snapshot.paramMap.get('id') as string;
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.positionService.list(null, null, null, null, false, 1, 200).subscribe((page) => this.positions.set([...page.items]));
@@ -681,8 +661,8 @@ export class ApplicationDetailPage {
       this.detail.set(detail);
 
       this.requisitionService.getById(detail.application.requisitionId).subscribe((req: Requisition) => {
-        if (!this.offerForm.controls.positionId.value) {
-          this.offerForm.controls.positionId.setValue(req.positionId);
+        if (!this.offerForm.controls['positionId'].value) {
+          this.offerForm.controls['positionId'].setValue(req.positionId);
         }
       });
     });
@@ -761,7 +741,7 @@ export class ApplicationDetailPage {
         {
           applicationId: this.applicationId,
           employeeNumber: value.employeeNumber,
-          employeeType: value.employeeType,
+          employeeType: Number(value.employeeType),
           hireDate: value.hireDate,
           fte: value.fte,
           managerId: value.managerId,
@@ -931,7 +911,7 @@ export class ApplicationDetailPage {
         {
           applicationId: this.applicationId,
           positionId: value.positionId,
-          contractType: value.contractType,
+          contractType: Number(value.contractType),
           salary: value.salary as number,
           allowancesTotal: value.allowancesTotal,
           benefitsSummary: value.benefitsSummary,
