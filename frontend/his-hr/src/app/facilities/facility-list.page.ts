@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  FormDialogComponent, InputComponent, SelectComponent, ToastService, type DataTableColumn,
+  FormDialogComponent, SelectComponent, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TagModule } from 'primeng/tag';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -21,11 +23,10 @@ const PAGE_SIZE = 20;
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     SelectComponent,
     FormDialogComponent,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     DataTableCellDirective,
     DataTableComponent,
     DataTableFiltersDirective,
@@ -86,53 +87,13 @@ const PAGE_SIZE = 20;
         (visibleChange)="showDialog.set($event)"
         [header]="'facilities.form.newTitle' | translate"
         [saving]="saving()"
-        [saveDisabled]="form.invalid"
+        [saveDisabled]="!formState.valid()"
         [saveLabel]="'common.save' | translate"
         [cancelLabel]="'common.cancel' | translate"
         (save)="save()"
         (cancel)="showDialog.set(false)"
       >
-        <form [formGroup]="form" class="facility-list__dialog-form">
-          <div class="facility-list__dialog-row">
-            <gl-select
-              [label]="'facilities.form.organization' | translate"
-              formControlName="organizationId"
-              [required]="true"
-              [options]="organizations()"
-              optionLabel="name"
-              optionValue="id"
-              [placeholder]="'facilities.form.selectOrganization' | translate"
-            />
-            <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. GLH-MAIN" />
-          </div>
-
-          <div class="facility-list__dialog-row">
-            <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" placeholder="GreenLand Main Hospital" />
-            <gl-select
-              [label]="'common.type' | translate"
-              formControlName="type"
-              [required]="true"
-              [options]="facilityTypes()"
-              optionLabel="label"
-              optionValue="value"
-            />
-          </div>
-
-          <div class="facility-list__dialog-row">
-            <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" placeholder="مستشفى جرين لاند الرئيسي" />
-            <gl-input [label]="'common.country' | translate" formControlName="country" placeholder="e.g. JO" />
-          </div>
-
-          <div class="facility-list__dialog-row">
-            <gl-input [label]="'common.city' | translate" formControlName="city" placeholder="e.g. Ramallah" />
-            <gl-input [label]="'common.address' | translate" formControlName="address" placeholder="Street address" />
-          </div>
-
-          <div class="facility-list__dialog-row">
-            <gl-input [label]="'common.timeZone' | translate" formControlName="timeZone" placeholder="e.g. Asia/Hebron" />
-            <gl-input [label]="'common.currency' | translate" formControlName="currency" placeholder="e.g. USD" />
-          </div>
-        </form>
+        <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
       </gl-form-dialog>
     </gl-app-shell-layout>
   `,
@@ -143,16 +104,17 @@ export class FacilityListPage {
   private readonly organizationService = inject(OrganizationService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly facilityTypes = computed(() => {
     this.translate.currentLang();
     return FACILITY_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`facilities.types.${t.translationKey}`) }));
   });
+  protected readonly facilityTypeFieldOptions = computed<readonly FieldOption[]>(() => this.facilityTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly organizations = signal<Organization[]>([]);
   protected readonly organizationOptions = computed(() => this.organizations().map((o) => ({ label: o.name, value: o.id })));
+  protected readonly organizationFieldOptions = computed<readonly FieldOption[]>(() => this.organizations().map((o) => ({ id: o.id, label: o.name })));
   protected readonly search = signal('');
   protected readonly organizationId = signal<string | null>(null);
   protected readonly loading = signal(false);
@@ -182,28 +144,51 @@ export class FacilityListPage {
   protected readonly showDialog = signal(false);
   protected readonly saving = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    organizationId: [null as string | null, Validators.required],
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    type: [1, Validators.required],
-    arabicName: [''],
-    country: [''],
-    city: [''],
-    address: [''],
-    timeZone: [''],
-    currency: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'organizationId', fieldType: 'select', required: true },
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'arabicName', fieldType: 'text', props: { dir: 'rtl' } },
+    { key: 'country', fieldType: 'text' },
+    { key: 'city', fieldType: 'text' },
+    { key: 'address', fieldType: 'text' },
+    { key: 'timeZone', fieldType: 'text' },
+    { key: 'currency', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'facility', fields: FacilityListPage.FIELDS }, { type: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'facility',
+      fields: [
+        { ...FacilityListPage.FIELDS[0], label: this.translate.instant('facilities.form.organization'), props: { options: this.organizationFieldOptions(), placeholder: this.translate.instant('facilities.form.selectOrganization') } },
+        { ...FacilityListPage.FIELDS[1], label: this.translate.instant('common.code'), props: { placeholder: 'e.g. GLH-MAIN' } },
+        { ...FacilityListPage.FIELDS[2], label: this.translate.instant('common.nameEnglish'), props: { placeholder: 'GreenLand Main Hospital' } },
+        { ...FacilityListPage.FIELDS[3], label: this.translate.instant('common.type'), props: { options: this.facilityTypeFieldOptions() } },
+        { ...FacilityListPage.FIELDS[4], label: this.translate.instant('common.nameArabic'), props: { dir: 'rtl', placeholder: 'مستشفى جرين لاند الرئيسي' } },
+        { ...FacilityListPage.FIELDS[5], label: this.translate.instant('common.country'), props: { placeholder: 'e.g. JO' } },
+        { ...FacilityListPage.FIELDS[6], label: this.translate.instant('common.city'), props: { placeholder: 'e.g. Ramallah' } },
+        { ...FacilityListPage.FIELDS[7], label: this.translate.instant('common.address'), props: { placeholder: 'Street address' } },
+        { ...FacilityListPage.FIELDS[8], label: this.translate.instant('common.timeZone'), props: { placeholder: 'e.g. Asia/Hebron' } },
+        { ...FacilityListPage.FIELDS[9], label: this.translate.instant('common.currency'), props: { placeholder: 'e.g. USD' } },
+      ],
+    };
   });
 
   private searchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.organizationService.list(null, false, 1, 200).subscribe((page) => this.organizations.set([...page.items]));
     this.load();
   }
 
   protected openCreate(): void {
-    this.form.reset({ organizationId: null, code: '', name: '', type: 1, arabicName: '', country: '', city: '', address: '', timeZone: '', currency: '' });
+    this.form.reset({ organizationId: null, code: '', name: '', type: '1', arabicName: '', country: '', city: '', address: '', timeZone: '', currency: '' });
     this.showDialog.set(true);
   }
 
@@ -226,7 +211,7 @@ export class FacilityListPage {
           organizationId: value.organizationId,
           code: value.code,
           name: value.name,
-          type: value.type,
+          type: Number(value.type),
           arabicName: value.arabicName || null,
           country: value.country || null,
           city: value.city || null,
