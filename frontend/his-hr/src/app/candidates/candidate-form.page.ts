@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -27,9 +28,8 @@ import { CandidateService } from './candidate.service';
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
-    CheckboxModule,
     SelectModule,
     HrNavComponent,
     TranslatePipe,
@@ -82,110 +82,12 @@ import { CandidateService } from './candidate.service';
           </section>
         }
 
-        <form [formGroup]="form" (ngSubmit)="save()" class="contract-form__card">
-          <div class="contract-form__section-title">{{ 'candidates.form.sectionPersonalInfo' | translate }}</div>
-
-          <div class="contract-form__row">
-            <gl-input [label]="'candidates.form.firstName' | translate" formControlName="firstName" [required]="true" />
-            <gl-input [label]="'candidates.form.lastName' | translate" formControlName="lastName" [required]="true" />
-          </div>
-          <div class="contract-form__row">
-            <gl-input [label]="'candidates.form.middleName' | translate" formControlName="middleName" />
-            <label class="contract-form__field" for="candidate-gender">
-              {{ 'candidates.form.gender' | translate }}
-              <p-select
-                inputId="candidate-gender"
-                formControlName="gender"
-                [options]="genders()"
-                optionLabel="label"
-                optionValue="value"
-                [placeholder]="'candidates.form.genderUnspecified' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-          </div>
-          <div class="contract-form__row">
-            <gl-input [label]="'candidates.form.email' | translate" type="text" formControlName="email" [required]="true" />
-            <gl-input [label]="'candidates.form.phone' | translate" formControlName="phone" />
-          </div>
-          <div class="contract-form__row">
-            <gl-input
-              [label]="'candidates.form.dateOfBirth' | translate"
-              type="date"
-              [placeholder]="'candidates.form.datePlaceholder' | translate"
-              formControlName="dateOfBirth"
-            />
-            <gl-input [label]="'candidates.form.nationality' | translate" formControlName="nationality" />
-          </div>
-          <div class="contract-form__row">
-            <gl-input [label]="'candidates.form.nationalId' | translate" formControlName="nationalId" />
-            <gl-input [label]="'candidates.form.passportNumber' | translate" formControlName="passportNumber" />
-          </div>
-
-          <div class="contract-form__section-title">{{ 'candidates.form.sectionCurrentSituation' | translate }}</div>
-
-          <div class="contract-form__row">
-            <gl-input [label]="'candidates.form.currentEmployer' | translate" formControlName="currentEmployer" />
-            <gl-input [label]="'candidates.form.currentJobTitle' | translate" formControlName="currentJobTitle" />
-          </div>
-          <div class="contract-form__row">
-            <gl-input [label]="'candidates.form.currentSalary' | translate" type="number" formControlName="currentSalary" />
-            <gl-input [label]="'candidates.form.expectedSalary' | translate" type="number" formControlName="expectedSalary" />
-          </div>
-          <div class="contract-form__row">
-            <gl-input [label]="'candidates.form.noticePeriodDays' | translate" type="number" formControlName="noticePeriodDays" />
-            <gl-input
-              [label]="'candidates.form.availabilityDate' | translate"
-              type="date"
-              [placeholder]="'candidates.form.datePlaceholder' | translate"
-              formControlName="availabilityDate"
-            />
-          </div>
-
-          <div class="contract-form__section-title">{{ 'candidates.form.sectionProfile' | translate }}</div>
-
-          <gl-input [label]="'candidates.form.specialty' | translate" formControlName="specialty" />
-          <gl-input [label]="'candidates.form.skillsSummary' | translate" formControlName="skillsSummary" />
-          <gl-input [label]="'candidates.form.licensesSummary' | translate" formControlName="licensesSummary" />
-          <gl-input [label]="'candidates.form.certificationsSummary' | translate" formControlName="certificationsSummary" />
-          <gl-input [label]="'candidates.form.notes' | translate" formControlName="notes" />
-
-          @if (!isEditMode()) {
-            <div class="contract-form__section-title">{{ 'candidates.form.sectionSource' | translate }}</div>
-            <div class="contract-form__row">
-              <label class="contract-form__field" for="candidate-source">
-                {{ 'candidates.form.recruitmentSource' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select
-                  inputId="candidate-source"
-                  formControlName="recruitmentSource"
-                  [options]="sources()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-              @if (form.controls.recruitmentSource.value === 2) {
-                <label class="contract-form__field" for="candidate-referred-by">
-                  {{ 'candidates.form.referredBy' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                  <p-select
-                    inputId="candidate-referred-by"
-                    formControlName="referredByEmployeeId"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'candidates.form.selectEmployeePlaceholder' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
-              }
-            </div>
-          }
+        <form (ngSubmit)="save()" class="contract-form__card">
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
           <div class="contract-form__actions">
             <gl-button variant="secondary" type="button" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
+            <gl-button [loading]="saving()" [disabled]="!formState.valid()" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
 
@@ -206,20 +108,9 @@ import { CandidateService } from './candidate.service';
               </div>
             }
 
-            <form [formGroup]="educationForm" (ngSubmit)="addEducation()" class="candidate-form__inline-form">
-              <div class="contract-form__row">
-                <gl-input [label]="'candidates.form.education.institution' | translate" formControlName="institution" [required]="true" />
-                <gl-input [label]="'candidates.form.education.degree' | translate" formControlName="degree" [required]="true" />
-              </div>
-              <div class="contract-form__row">
-                <gl-input [label]="'candidates.form.education.fieldOfStudy' | translate" formControlName="fieldOfStudy" />
-                <gl-input [label]="'candidates.form.education.gradeOrGpa' | translate" formControlName="gradeOrGpa" />
-              </div>
-              <div class="contract-form__row">
-                <gl-input [label]="'candidates.form.education.startYear' | translate" type="number" formControlName="startYear" />
-                <gl-input [label]="'candidates.form.education.endYear' | translate" type="number" formControlName="endYear" />
-              </div>
-              <gl-button type="button" variant="secondary" [loading]="addingEducation()" [disabled]="educationForm.invalid" (pressed)="addEducation()">
+            <form (ngSubmit)="addEducation()" class="candidate-form__inline-form">
+              <pf-dynamic-form [definition]="educationFormDefinition()" [form]="educationForm" />
+              <gl-button type="button" variant="secondary" [loading]="addingEducation()" [disabled]="!educationFormState.valid()" (pressed)="addEducation()">
                 {{ 'candidates.form.education.addButton' | translate }}
               </gl-button>
             </form>
@@ -241,32 +132,9 @@ import { CandidateService } from './candidate.service';
               </div>
             }
 
-            <form [formGroup]="historyForm" (ngSubmit)="addHistory()" class="candidate-form__inline-form">
-              <div class="contract-form__row">
-                <gl-input [label]="'candidates.form.history.employer' | translate" formControlName="employerName" [required]="true" />
-                <gl-input [label]="'candidates.form.history.jobTitle' | translate" formControlName="jobTitle" [required]="true" />
-              </div>
-              <div class="contract-form__row">
-                <gl-input
-                  [label]="'candidates.form.history.startDate' | translate"
-                  type="date"
-                  [placeholder]="'candidates.form.datePlaceholder' | translate"
-                  formControlName="startDate"
-                  [required]="true"
-                />
-                <gl-input
-                  [label]="'candidates.form.history.endDate' | translate"
-                  type="date"
-                  [placeholder]="'candidates.form.history.endDatePlaceholder' | translate"
-                  formControlName="endDate"
-                />
-              </div>
-              <label class="contract-form__field" for="candidate-history-current">
-                <p-checkbox inputId="candidate-history-current" [binary]="true" formControlName="isCurrent" />
-                {{ 'candidates.form.history.currentRole' | translate }}
-              </label>
-              <gl-input [label]="'candidates.form.history.responsibilities' | translate" formControlName="responsibilities" />
-              <gl-button type="button" variant="secondary" [loading]="addingHistory()" [disabled]="historyForm.invalid" (pressed)="addHistory()">
+            <form (ngSubmit)="addHistory()" class="candidate-form__inline-form">
+              <pf-dynamic-form [definition]="historyFormDefinition()" [form]="historyForm" />
+              <gl-button type="button" variant="secondary" [loading]="addingHistory()" [disabled]="!historyFormState.valid()" (pressed)="addHistory()">
                 {{ 'candidates.form.history.addButton' | translate }}
               </gl-button>
             </form>
@@ -328,22 +196,22 @@ export class CandidateFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
-  protected readonly genders = computed(() => {
+  protected readonly genderFieldOptions = computed<readonly FieldOption[]>(() => {
     this.translate.currentLang();
-    return GENDERS.map((g) => ({ value: g.value, label: this.translate.instant(`candidates.genders.${g.name.toLowerCase()}`) }));
+    return GENDERS.map((g) => ({ id: String(g.value), label: this.translate.instant(`candidates.genders.${g.name.toLowerCase()}`) }));
   });
-  protected readonly sources = computed(() => {
+  protected readonly sourceFieldOptions = computed<readonly FieldOption[]>(() => {
     this.translate.currentLang();
-    return RECRUITMENT_SOURCES.map((s) => ({ value: s.value, label: this.translate.instant(`candidates.sources.${s.translationKey}`) }));
+    return RECRUITMENT_SOURCES.map((s) => ({ id: String(s.value), label: this.translate.instant(`candidates.sources.${s.translationKey}`) }));
   });
   protected readonly documentTypes = computed(() => {
     this.translate.currentLang();
     return CANDIDATE_DOCUMENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`candidates.documentTypes.${t.translationKey}`) }));
   });
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly education = signal<CandidateEducation[]>([]);
   protected readonly employmentHistory = signal<CandidateEmploymentHistory[]>([]);
   protected readonly documents = signal<CandidateDocument[]>([]);
@@ -365,52 +233,142 @@ export class CandidateFormPage {
 
   private candidateId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    firstName: ['', Validators.required],
-    lastName: ['', Validators.required],
-    middleName: [null as string | null],
-    gender: [null as number | null],
-    email: ['', Validators.required],
-    phone: [null as string | null],
-    dateOfBirth: [null as string | null],
-    nationality: [null as string | null],
-    nationalId: [null as string | null],
-    passportNumber: [null as string | null],
-    currentEmployer: [null as string | null],
-    currentJobTitle: [null as string | null],
-    currentSalary: [null as number | null],
-    expectedSalary: [null as number | null],
-    noticePeriodDays: [null as number | null],
-    availabilityDate: [null as string | null],
-    specialty: [null as string | null],
-    skillsSummary: [null as string | null],
-    licensesSummary: [null as string | null],
-    certificationsSummary: [null as string | null],
-    notes: [null as string | null],
-    recruitmentSource: [1, Validators.required],
-    referredByEmployeeId: [null as string | null],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'firstName', fieldType: 'text', required: true },
+    { key: 'lastName', fieldType: 'text', required: true },
+    { key: 'middleName', fieldType: 'text' },
+    { key: 'gender', fieldType: 'select' },
+    { key: 'email', fieldType: 'text', required: true },
+    { key: 'phone', fieldType: 'text' },
+    { key: 'dateOfBirth', fieldType: 'date' },
+    { key: 'nationality', fieldType: 'text' },
+    { key: 'nationalId', fieldType: 'text' },
+    { key: 'passportNumber', fieldType: 'text' },
+    { key: 'currentEmployer', fieldType: 'text' },
+    { key: 'currentJobTitle', fieldType: 'text' },
+    { key: 'currentSalary', fieldType: 'number' },
+    { key: 'expectedSalary', fieldType: 'number' },
+    { key: 'noticePeriodDays', fieldType: 'number' },
+    { key: 'availabilityDate', fieldType: 'date' },
+    { key: 'specialty', fieldType: 'text' },
+    { key: 'skillsSummary', fieldType: 'text' },
+    { key: 'licensesSummary', fieldType: 'text' },
+    { key: 'certificationsSummary', fieldType: 'text' },
+    { key: 'notes', fieldType: 'text' },
+    { key: 'recruitmentSource', fieldType: 'select', required: true },
+    { key: 'referredByEmployeeId', fieldType: 'select' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'candidate', fields: CandidateFormPage.FORM_FIELDS }, { recruitmentSource: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+  protected readonly recruitmentSourceValue = signal<string | null>('1');
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const editMode = this.isEditMode();
+    const isReferral = this.recruitmentSourceValue() === '2';
+
+    const fieldsByKey: Record<string, FieldDefinition> = {
+      firstName: { ...CandidateFormPage.FORM_FIELDS[0], label: this.translate.instant('candidates.form.firstName') },
+      lastName: { ...CandidateFormPage.FORM_FIELDS[1], label: this.translate.instant('candidates.form.lastName') },
+      middleName: { ...CandidateFormPage.FORM_FIELDS[2], label: this.translate.instant('candidates.form.middleName') },
+      gender: { ...CandidateFormPage.FORM_FIELDS[3], label: this.translate.instant('candidates.form.gender'), props: { options: this.genderFieldOptions(), showClear: true, placeholder: this.translate.instant('candidates.form.genderUnspecified') } },
+      email: { ...CandidateFormPage.FORM_FIELDS[4], label: this.translate.instant('candidates.form.email') },
+      phone: { ...CandidateFormPage.FORM_FIELDS[5], label: this.translate.instant('candidates.form.phone') },
+      dateOfBirth: { ...CandidateFormPage.FORM_FIELDS[6], label: this.translate.instant('candidates.form.dateOfBirth'), props: { placeholder: this.translate.instant('candidates.form.datePlaceholder') } },
+      nationality: { ...CandidateFormPage.FORM_FIELDS[7], label: this.translate.instant('candidates.form.nationality') },
+      nationalId: { ...CandidateFormPage.FORM_FIELDS[8], label: this.translate.instant('candidates.form.nationalId') },
+      passportNumber: { ...CandidateFormPage.FORM_FIELDS[9], label: this.translate.instant('candidates.form.passportNumber') },
+      currentEmployer: { ...CandidateFormPage.FORM_FIELDS[10], label: this.translate.instant('candidates.form.currentEmployer') },
+      currentJobTitle: { ...CandidateFormPage.FORM_FIELDS[11], label: this.translate.instant('candidates.form.currentJobTitle') },
+      currentSalary: { ...CandidateFormPage.FORM_FIELDS[12], label: this.translate.instant('candidates.form.currentSalary') },
+      expectedSalary: { ...CandidateFormPage.FORM_FIELDS[13], label: this.translate.instant('candidates.form.expectedSalary') },
+      noticePeriodDays: { ...CandidateFormPage.FORM_FIELDS[14], label: this.translate.instant('candidates.form.noticePeriodDays') },
+      availabilityDate: { ...CandidateFormPage.FORM_FIELDS[15], label: this.translate.instant('candidates.form.availabilityDate'), props: { placeholder: this.translate.instant('candidates.form.datePlaceholder') } },
+      specialty: { ...CandidateFormPage.FORM_FIELDS[16], label: this.translate.instant('candidates.form.specialty') },
+      skillsSummary: { ...CandidateFormPage.FORM_FIELDS[17], label: this.translate.instant('candidates.form.skillsSummary') },
+      licensesSummary: { ...CandidateFormPage.FORM_FIELDS[18], label: this.translate.instant('candidates.form.licensesSummary') },
+      certificationsSummary: { ...CandidateFormPage.FORM_FIELDS[19], label: this.translate.instant('candidates.form.certificationsSummary') },
+      notes: { ...CandidateFormPage.FORM_FIELDS[20], label: this.translate.instant('candidates.form.notes') },
+      recruitmentSource: { ...CandidateFormPage.FORM_FIELDS[21], label: this.translate.instant('candidates.form.recruitmentSource'), props: { options: this.sourceFieldOptions() } },
+      referredByEmployeeId: { ...CandidateFormPage.FORM_FIELDS[22], label: this.translate.instant('candidates.form.referredBy'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('candidates.form.selectEmployeePlaceholder') } },
+    };
+
+    const keys = [
+      'firstName', 'lastName', 'middleName', 'gender', 'email', 'phone', 'dateOfBirth', 'nationality', 'nationalId', 'passportNumber',
+      'currentEmployer', 'currentJobTitle', 'currentSalary', 'expectedSalary', 'noticePeriodDays', 'availabilityDate',
+      'specialty', 'skillsSummary', 'licensesSummary', 'certificationsSummary', 'notes',
+    ];
+
+    if (!editMode) {
+      keys.push('recruitmentSource');
+
+      if (isReferral) {
+        keys.push('referredByEmployeeId');
+      }
+    }
+
+    return { id: 'candidate', fields: keys.map((key) => fieldsByKey[key]) };
   });
 
-  protected readonly educationForm = this.formBuilder.nonNullable.group({
-    institution: ['', Validators.required],
-    degree: ['', Validators.required],
-    fieldOfStudy: [null as string | null],
-    startYear: [null as number | null],
-    endYear: [null as number | null],
-    gradeOrGpa: [null as string | null],
+  private static readonly EDUCATION_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'institution', fieldType: 'text', required: true },
+    { key: 'degree', fieldType: 'text', required: true },
+    { key: 'fieldOfStudy', fieldType: 'text' },
+    { key: 'gradeOrGpa', fieldType: 'text' },
+    { key: 'startYear', fieldType: 'number' },
+    { key: 'endYear', fieldType: 'number' },
+  ];
+
+  protected readonly educationForm = buildFormGroup({ id: 'candidate-education', fields: CandidateFormPage.EDUCATION_FORM_FIELDS }, {});
+  protected readonly educationFormState = trackFormInstanceState(this.educationForm);
+
+  protected readonly educationFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'candidate-education',
+      fields: [
+        { ...CandidateFormPage.EDUCATION_FORM_FIELDS[0], label: this.translate.instant('candidates.form.education.institution') },
+        { ...CandidateFormPage.EDUCATION_FORM_FIELDS[1], label: this.translate.instant('candidates.form.education.degree') },
+        { ...CandidateFormPage.EDUCATION_FORM_FIELDS[2], label: this.translate.instant('candidates.form.education.fieldOfStudy') },
+        { ...CandidateFormPage.EDUCATION_FORM_FIELDS[3], label: this.translate.instant('candidates.form.education.gradeOrGpa') },
+        { ...CandidateFormPage.EDUCATION_FORM_FIELDS[4], label: this.translate.instant('candidates.form.education.startYear') },
+        { ...CandidateFormPage.EDUCATION_FORM_FIELDS[5], label: this.translate.instant('candidates.form.education.endYear') },
+      ],
+    };
   });
 
-  protected readonly historyForm = this.formBuilder.nonNullable.group({
-    employerName: ['', Validators.required],
-    jobTitle: ['', Validators.required],
-    startDate: ['', Validators.required],
-    endDate: [null as string | null],
-    isCurrent: [false],
-    responsibilities: [null as string | null],
+  private static readonly HISTORY_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'employerName', fieldType: 'text', required: true },
+    { key: 'jobTitle', fieldType: 'text', required: true },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'endDate', fieldType: 'date' },
+    { key: 'isCurrent', fieldType: 'checkbox' },
+    { key: 'responsibilities', fieldType: 'text' },
+  ];
+
+  protected readonly historyForm = buildFormGroup({ id: 'candidate-history', fields: CandidateFormPage.HISTORY_FORM_FIELDS }, { isCurrent: false });
+  protected readonly historyFormState = trackFormInstanceState(this.historyForm);
+
+  protected readonly historyFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'candidate-history',
+      fields: [
+        { ...CandidateFormPage.HISTORY_FORM_FIELDS[0], label: this.translate.instant('candidates.form.history.employer') },
+        { ...CandidateFormPage.HISTORY_FORM_FIELDS[1], label: this.translate.instant('candidates.form.history.jobTitle') },
+        { ...CandidateFormPage.HISTORY_FORM_FIELDS[2], label: this.translate.instant('candidates.form.history.startDate') },
+        { ...CandidateFormPage.HISTORY_FORM_FIELDS[3], label: this.translate.instant('candidates.form.history.endDate'), props: { placeholder: this.translate.instant('candidates.form.history.endDatePlaceholder') } },
+        { ...CandidateFormPage.HISTORY_FORM_FIELDS[4], label: this.translate.instant('candidates.form.history.currentRole') },
+        { ...CandidateFormPage.HISTORY_FORM_FIELDS[5], label: this.translate.instant('candidates.form.history.responsibilities') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.form.controls['recruitmentSource'].valueChanges.subscribe((value) => this.recruitmentSourceValue.set(value));
 
     const id = this.route.snapshot.paramMap.get('id');
 
@@ -439,11 +397,13 @@ export class CandidateFormPage {
     this.employmentHistory.set([...detail.employmentHistory]);
     this.documents.set([...detail.documents]);
 
+    const genderValue = GENDERS.find((g) => g.name === c.gender)?.value;
+
     this.form.patchValue({
       firstName: c.firstName,
       lastName: c.lastName,
       middleName: c.middleName,
-      gender: GENDERS.find((g) => g.name === c.gender)?.value ?? null,
+      gender: genderValue === undefined ? null : String(genderValue),
       email: c.email,
       phone: c.phone,
       dateOfBirth: c.dateOfBirth,
@@ -488,7 +448,7 @@ export class CandidateFormPage {
           firstName: value.firstName,
           lastName: value.lastName,
           middleName: value.middleName,
-          gender: value.gender,
+          gender: value.gender === null ? null : Number(value.gender),
           email: value.email,
           phone: value.phone,
           dateOfBirth: value.dateOfBirth,
@@ -527,7 +487,7 @@ export class CandidateFormPage {
           firstName: value.firstName,
           lastName: value.lastName,
           middleName: value.middleName,
-          gender: value.gender,
+          gender: value.gender === null ? null : Number(value.gender),
           email: value.email,
           phone: value.phone,
           dateOfBirth: value.dateOfBirth,
@@ -545,7 +505,7 @@ export class CandidateFormPage {
           licensesSummary: value.licensesSummary,
           certificationsSummary: value.certificationsSummary,
           notes: value.notes,
-          recruitmentSource: value.recruitmentSource,
+          recruitmentSource: Number(value.recruitmentSource),
           referredByEmployeeId: value.referredByEmployeeId,
         },
         crypto.randomUUID(),
