@@ -1,12 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {
-  AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService, type DataTableColumn,
-} from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
-import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -16,17 +13,7 @@ import { GrievanceService } from './grievances.service';
 @Component({
   selector: 'his-hr-grievances-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    AppShellLayoutComponent,
-    ButtonComponent,
-    DataTableComponent,
-    InputComponent,
-    ReactiveFormsModule,
-    SelectModule,
-    CheckboxModule,
-    HrNavComponent,
-    TranslatePipe,
-  ],
+  imports: [AppShellLayoutComponent, ButtonComponent, DataTableComponent, DynamicFormComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -40,78 +27,11 @@ import { GrievanceService } from './grievances.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'grievances.list.fileGrievance' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__toggle" for="grievance-is-anonymous">
-                <p-checkbox inputId="grievance-is-anonymous" [binary]="true" formControlName="isAnonymous" />
-                {{ 'grievances.list.anonymous' | translate }}
-              </label>
-
-              @if (!form.controls.isAnonymous.value) {
-                <label class="master-data-page__field" for="grievance-employee-id">
-                  {{ 'grievances.list.employee' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="grievance-employee-id"
-                    formControlName="employeeId"
-                    [options]="employeeOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'grievances.list.selectEmployee' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
-              }
-
-              <label class="master-data-page__field" for="grievance-against-employee-id">
-                {{ 'grievances.list.againstEmployeeOptional' | translate }}
-                <p-select
-                  inputId="grievance-against-employee-id"
-                  formControlName="againstEmployeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'grievances.list.noneOptionPlaceholder' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="grievance-category">
-                {{ 'grievances.list.category' | translate }}
-                <p-select
-                  inputId="grievance-category"
-                  formControlName="category"
-                  [options]="categoryOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'grievances.list.description' | translate" formControlName="description" [required]="true" />
-              <gl-input
-                type="date"
-                [label]="'grievances.list.filedDate' | translate"
-                formControlName="filedDate"
-                [required]="true"
-                [placeholder]="'grievances.list.datePlaceholder' | translate"
-              />
-
-              <label class="master-data-page__field" for="grievance-confidentiality-level">
-                {{ 'grievances.list.confidentialityLevel' | translate }}
-                <p-select
-                  inputId="grievance-confidentiality-level"
-                  formControlName="confidentialityLevel"
-                  [options]="confidentialityLevelOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">
                   {{ 'grievances.list.fileGrievance' | translate }}
                 </gl-button>
               </div>
@@ -138,21 +58,23 @@ export class GrievancesPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly categoryOptions = computed(() => {
     this.translate.currentLang();
     return GRIEVANCE_CATEGORIES.map((c) => ({ value: c.value, label: this.translate.instant(`grievances.categories.${c.translationKey}`) }));
   });
+  protected readonly categoryFieldOptions = computed<readonly FieldOption[]>(() => this.categoryOptions().map((c) => ({ id: String(c.value), label: c.label })));
   protected readonly confidentialityLevelOptions = computed(() => {
     this.translate.currentLang();
     return CONFIDENTIALITY_LEVELS.map((c) => ({ value: c.value, label: this.translate.instant(`grievances.confidentialityLevels.${c.translationKey}`) }));
   });
+  protected readonly confidentialityLevelFieldOptions = computed<readonly FieldOption[]>(() => this.confidentialityLevelOptions().map((c) => ({ id: String(c.value), label: c.label })));
   protected readonly employees = signal<Employee[]>([]);
-  protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
   protected readonly grievances = signal<Grievance[]>([]);
   protected readonly creating = signal(false);
+  protected readonly isAnonymous = signal(false);
 
   protected readonly columns = computed<DataTableColumn<Grievance>[]>(() => {
     this.translate.currentLang();
@@ -169,18 +91,42 @@ export class GrievancesPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    isAnonymous: [false],
-    employeeId: [null as string | null],
-    againstEmployeeId: [null as string | null],
-    category: [0],
-    description: ['', Validators.required],
-    filedDate: ['', Validators.required],
-    confidentialityLevel: [1],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'isAnonymous', fieldType: 'checkbox' },
+    { key: 'employeeId', fieldType: 'select' },
+    { key: 'againstEmployeeId', fieldType: 'select' },
+    { key: 'category', fieldType: 'select' },
+    { key: 'description', fieldType: 'text', required: true },
+    { key: 'filedDate', fieldType: 'date', required: true },
+    { key: 'confidentialityLevel', fieldType: 'select' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'grievance', fields: GrievancesPage.FIELDS }, { isAnonymous: false, category: '0', confidentialityLevel: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [{ ...GrievancesPage.FIELDS[0], label: this.translate.instant('grievances.list.anonymous') }];
+
+    if (!this.isAnonymous()) {
+      fields.push({ ...GrievancesPage.FIELDS[1], label: this.translate.instant('grievances.list.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('grievances.list.selectEmployee') } });
+    }
+
+    fields.push(
+      { ...GrievancesPage.FIELDS[2], label: this.translate.instant('grievances.list.againstEmployeeOptional'), props: { options: this.employeeFieldOptions(), filter: true, showClear: true, placeholder: this.translate.instant('grievances.list.noneOptionPlaceholder') } },
+      { ...GrievancesPage.FIELDS[3], label: this.translate.instant('grievances.list.category'), props: { options: this.categoryFieldOptions() } },
+      { ...GrievancesPage.FIELDS[4], label: this.translate.instant('grievances.list.description') },
+      { ...GrievancesPage.FIELDS[5], label: this.translate.instant('grievances.list.filedDate') },
+      { ...GrievancesPage.FIELDS[6], label: this.translate.instant('grievances.list.confidentialityLevel'), props: { options: this.confidentialityLevelFieldOptions() } },
+    );
+
+    return { id: 'grievance', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.form.controls['isAnonymous'].valueChanges.subscribe((value) => this.isAnonymous.set(!!value));
     this.loadGrievances();
   }
 
@@ -213,10 +159,10 @@ export class GrievancesPage {
           employeeId: value.isAnonymous ? null : value.employeeId,
           isAnonymous: value.isAnonymous,
           againstEmployeeId: value.againstEmployeeId,
-          category: value.category,
+          category: Number(value.category),
           description: value.description,
           filedDate: value.filedDate,
-          confidentialityLevel: value.confidentialityLevel,
+          confidentialityLevel: Number(value.confidentialityLevel),
         },
         crypto.randomUUID(),
       )
