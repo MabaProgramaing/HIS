@@ -1250,7 +1250,6 @@
       "savePatient": "Save patient",
       "searchPreviousPatients": "Search for previous patients",
       "selectDepartment": "Select department",
-      "selectFacility": "Select facility",
       "selectInjuryType": "Select injury type",
       "selectPainLevel": "Select pain level",
       "selectPhysician": "Select physician",
@@ -2445,7 +2444,8 @@
       "link": "Link",
       "followUpScheduledToast": "Follow-up scheduled.",
       "bookingFollowUp": "Booking the follow-up for {{specialty}}, recommended {{date}}. It is scheduled when you confirm.",
-      "bodyChartHint": "Click where it hurts on any view; the region and side are named for you. The arrow keys move the circle."
+      "bodyChartHint": "Click where it hurts on any view; the region and side are named for you. The arrow keys move the circle.",
+      "facilityNotConfigured": "No facility is set up in the reference data, so a visit cannot be opened. Ask an administrator to add the hospital to the Facilities list."
     },
     "tab": {
       "accessLog": "Access Log",

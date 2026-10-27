@@ -6,6 +6,29 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-27 — Visits: one fixed facility, physiotherapy by default (`DONE`)
+
+The product owner asked that the facility no longer be asked for (the hospital has one, the main building) and that
+the department always start at Physiotherapy. This applies to both places a visit is opened: New Visit and the
+chart's Encounters section.
+
+- **One shared file.** `encounters/encounter-defaults.ts` holds both defaults and is used by the two forms:
+  - **facility:** the catalog item with code `MAIN`; if `MAIN` is ever renamed, the only facility in the catalog is
+    used instead;
+  - **department:** `PHYSIO`.
+- **Facility hidden.** The facility field is gone from both forms. The visit is still saved with the facility's
+  catalog id and name, as before. If the catalog has no usable facility, the form says so instead of silently
+  refusing to open the visit.
+- **Department pre-filled.** The department starts at Physiotherapy and can still be changed. A visit opened from
+  an appointment keeps the appointment's department.
+- **No backend change.**
+- **Verified:**
+  - specs: the defaults (MAIN, the single-facility fallback, no guess when several exist, PHYSIO), and the chart
+    form opening a visit at MAIN / PHYSIO without asking;
+  - lint, 119 tests, build;
+  - a browser run of New Visit: the form shows Physiotherapy with no facility field, and the visit posts with
+    `facility-MAIN` and `department-PHYSIO`.
+
 ## 2026-10-27 — New Visit body map uses the physiotherapy body chart (`DONE`)
 
 The product owner asked for New Visit's body map to look and work like the physiotherapy assessment's body

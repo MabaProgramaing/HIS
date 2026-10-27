@@ -23,6 +23,7 @@ import { AnatomicalFindingService } from '../anatomical-findings/anatomical-find
 import { Laterality } from '../anatomical-findings/anatomical-finding.models';
 import { AnatomicalStructureService } from '../anatomical-structures/anatomical-structure.service';
 import { BodyRegionPick, InjuryBodyMapComponent } from './new-visit/injury-body-map.component';
+import { defaultDepartment, defaultFacility } from './encounter-defaults';
 import { ChartPoint, mirrorPoint } from '../body-chart/body-chart.models';
 import { SelectedPatient, SelectedPatientCardComponent } from './new-visit/selected-patient-card.component';
 import { VisitStep, VisitStepperComponent } from './new-visit/visit-stepper.component';
@@ -126,7 +127,10 @@ export class NewVisitPage {
   protected readonly patientSuggestions = signal<PatientOption[]>([]);
   protected readonly chosenPatient = signal<SelectedPatient | null>(null);
   protected readonly department = signal<ClinicalLookupItem | null>(null);
+  /** Fixed: the hospital has one facility (see encounter-defaults). */
   protected readonly facility = signal<ClinicalLookupItem | null>(null);
+  /** The facility catalog has nothing to open the visit in; said on the form rather than blocking it silently. */
+  protected readonly facilityMissing = signal(false);
   protected readonly provider = signal<ClinicalLookupItem | null>(null);
   protected readonly reason = signal<ClinicalLookupItem | null>(null);
 
@@ -156,7 +160,6 @@ export class NewVisitPage {
     () => this.encounterTypeOptions().find((option) => option.value === this.encounterTypeValue()) ?? null,
   );
   protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
-  protected readonly facilitySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'facility' };
   protected readonly providerSource: ClinicalLookupSource = { kind: 'users' };
   protected readonly injuryTypeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'finding-type' };
   protected readonly rangeOfMotionSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'range-of-motion' };
@@ -638,7 +641,21 @@ export class NewVisitPage {
       this.loadSelectedPatient(patientId);
     }
 
-    this.preselect(this.departmentSource, params.get('departmentItemId'), (item) => this.department.set(item));
+    const departmentItemId = params.get('departmentItemId');
+    if (departmentItemId) {
+      this.preselect(this.departmentSource, departmentItemId, (item) => this.department.set(item));
+    } else {
+      defaultDepartment(this.referenceService)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((item) => this.department.update((chosen) => chosen ?? item));
+    }
+
+    defaultFacility(this.referenceService)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((item) => {
+        this.facility.set(item);
+        this.facilityMissing.set(item === null);
+      });
     this.preselect({ kind: 'users' }, params.get('providerId'), (item) => this.provider.set(item));
   }
 

@@ -13,7 +13,8 @@ import {
 } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
-import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
+import { ClinicalLookupItem, ClinicalLookupSource, ClinicalReferenceService } from '../../clinical-reference/clinical-reference.service';
+import { defaultDepartment, defaultFacility } from '../../encounters/encounter-defaults';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
@@ -72,13 +73,9 @@ import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.se
             } @else {
               <p class="encounters-tab__meta">{{ 'emr.s.chooseDepartmentFirst' | translate }}</p>
             }
-            <his-emr-clinical-lookup
-              [source]="facilitySource"
-              [label]="'emr.s.facility' | translate"
-              [required]="true"
-              [item]="facility()"
-              (itemChange)="facility.set($event)"
-            />
+            @if (facilityMissing()) {
+              <p class="encounters-tab__meta">{{ 'emr.s.facilityNotConfigured' | translate }}</p>
+            }
             <gl-input [label]="'emr.s.chiefComplaint' | translate" formControlName="chiefComplaint" />
             <gl-button [loading]="opening()" [disabled]="!canOpen()" (pressed)="openEncounter()">{{ 'emr.s.openEncounter' | translate }}</gl-button>
           </form>
@@ -240,6 +237,7 @@ export class EncountersTabComponent implements OnInit {
 
   private readonly encounterService = inject(EncounterService);
   private readonly outcomeMeasureService = inject(OutcomeMeasureService);
+  private readonly referenceService = inject(ClinicalReferenceService);
 
   /** Asks the chart to open another tab (the outcome measures tab). */
   readonly openTab = output<string>();
@@ -316,11 +314,12 @@ export class EncountersTabComponent implements OnInit {
   });
 
   protected readonly department = signal<ClinicalLookupItem | null>(null);
+  /** Fixed: the hospital has one facility (see encounter-defaults). */
   protected readonly facility = signal<ClinicalLookupItem | null>(null);
+  protected readonly facilityMissing = signal(false);
   protected readonly reason = signal<ClinicalLookupItem | null>(null);
 
   protected readonly departmentSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'department' };
-  protected readonly facilitySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'facility' };
 
   /** Reasons for the chosen department only; there is no meaningful list before one is picked. */
   protected readonly reasonSource = computed<ClinicalLookupSource | null>(() => {
@@ -358,6 +357,12 @@ export class EncountersTabComponent implements OnInit {
 
   ngOnInit(): void {
     this.load(true);
+
+    defaultFacility(this.referenceService).subscribe((item) => {
+      this.facility.set(item);
+      this.facilityMissing.set(item === null);
+    });
+    defaultDepartment(this.referenceService).subscribe((item) => this.department.update((chosen) => chosen ?? item));
 
     if (this.canReadOutcomes()) {
       this.outcomeMeasureService.instruments().subscribe({
