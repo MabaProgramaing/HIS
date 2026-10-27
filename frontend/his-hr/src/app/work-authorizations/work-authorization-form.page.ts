@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { WORK_AUTHORIZATION_STATUSES, WORK_AUTHORIZATION_TYPES, WorkAuthorization } from './work-authorization.models';
 import { WorkAuthorizationService } from './work-authorization.service';
@@ -11,7 +11,7 @@ import { WorkAuthorizationService } from './work-authorization.service';
 @Component({
   selector: 'his-hr-work-authorization-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -82,26 +82,11 @@ import { WorkAuthorizationService } from './work-authorization.service';
         }
 
         @if (renewing()) {
-          <form [formGroup]="renewForm" (ngSubmit)="submitRenewal()" class="contract-form__card">
+          <form (ngSubmit)="submitRenewal()" class="contract-form__card">
             <div class="contract-form__section-title">{{ 'workAuthorizations.form.sectionRenew' | translate }}</div>
-            <div class="contract-form__row">
-              <label class="contract-form__field" for="wa-renew-type">
-                {{ 'common.type' | translate }} <span class="contract-form__required" aria-hidden="true">*</span>
-                <p-select inputId="wa-renew-type" formControlName="authorizationType" [options]="typeOptions()" optionLabel="label" optionValue="value" fluid />
-              </label>
-              <gl-input [label]="'workAuthorizations.form.documentNumber' | translate" formControlName="documentNumber" [required]="true" />
-            </div>
-            <div class="contract-form__row">
-              <gl-input [label]="'workAuthorizations.form.issuingAuthority' | translate" formControlName="issuingAuthority" [required]="true" />
-              <gl-input [label]="'workAuthorizations.form.sponsorName' | translate" formControlName="sponsorName" />
-            </div>
-            <div class="contract-form__row">
-              <gl-input [label]="'workAuthorizations.form.issueDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="issueDate" />
-              <gl-input [label]="'workAuthorizations.form.expirationDate' | translate" type="date" placeholder="YYYY-MM-DD" formControlName="expirationDate" />
-            </div>
-            <gl-input [label]="'workAuthorizations.form.notes' | translate" formControlName="notes" />
+            <pf-dynamic-form [definition]="renewFormDefinition()" [form]="renewForm" />
             <div class="contract-form__actions">
-              <gl-button [loading]="actionLoading()" [disabled]="renewForm.invalid" (pressed)="submitRenewal()">{{ 'workAuthorizations.form.createRenewalButton' | translate }}</gl-button>
+              <gl-button [loading]="actionLoading()" [disabled]="!renewFormState.valid()" (pressed)="submitRenewal()">{{ 'workAuthorizations.form.createRenewalButton' | translate }}</gl-button>
             </div>
           </form>
         }
@@ -113,7 +98,6 @@ import { WorkAuthorizationService } from './work-authorization.service';
 export class WorkAuthorizationFormPage {
   private readonly workAuthorizationService = inject(WorkAuthorizationService);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly WORK_AUTHORIZATION_STATUSES = WORK_AUTHORIZATION_STATUSES;
@@ -123,6 +107,7 @@ export class WorkAuthorizationFormPage {
     this.translate.currentLang();
     return WORK_AUTHORIZATION_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`workAuthorizations.types.${t.translationKey}`) }));
   });
+  protected readonly typeFieldOptions = computed<readonly FieldOption[]>(() => this.typeOptions().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly actionLoading = signal(false);
   protected readonly current = signal<WorkAuthorization | null>(null);
   protected readonly renewing = signal(false);
@@ -130,17 +115,37 @@ export class WorkAuthorizationFormPage {
 
   private workAuthorizationId: string | null = null;
 
-  protected readonly renewForm = this.formBuilder.nonNullable.group({
-    authorizationType: [1, Validators.required],
-    documentNumber: ['', Validators.required],
-    issuingAuthority: ['', Validators.required],
-    sponsorName: [null as string | null],
-    issueDate: [null as string | null],
-    expirationDate: [null as string | null],
-    notes: [null as string | null],
+  private static readonly RENEW_FIELDS: readonly FieldDefinition[] = [
+    { key: 'authorizationType', fieldType: 'select', required: true },
+    { key: 'documentNumber', fieldType: 'text', required: true },
+    { key: 'issuingAuthority', fieldType: 'text', required: true },
+    { key: 'sponsorName', fieldType: 'text' },
+    { key: 'issueDate', fieldType: 'date' },
+    { key: 'expirationDate', fieldType: 'date' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly renewForm = buildFormGroup({ id: 'work-authorization-renew', fields: WorkAuthorizationFormPage.RENEW_FIELDS }, { authorizationType: '1' });
+  protected readonly renewFormState = trackFormInstanceState(this.renewForm);
+
+  protected readonly renewFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'work-authorization-renew',
+      fields: [
+        { ...WorkAuthorizationFormPage.RENEW_FIELDS[0], label: this.translate.instant('common.type'), props: { options: this.typeFieldOptions() } },
+        { ...WorkAuthorizationFormPage.RENEW_FIELDS[1], label: this.translate.instant('workAuthorizations.form.documentNumber') },
+        { ...WorkAuthorizationFormPage.RENEW_FIELDS[2], label: this.translate.instant('workAuthorizations.form.issuingAuthority') },
+        { ...WorkAuthorizationFormPage.RENEW_FIELDS[3], label: this.translate.instant('workAuthorizations.form.sponsorName') },
+        { ...WorkAuthorizationFormPage.RENEW_FIELDS[4], label: this.translate.instant('workAuthorizations.form.issueDate') },
+        { ...WorkAuthorizationFormPage.RENEW_FIELDS[5], label: this.translate.instant('workAuthorizations.form.expirationDate') },
+        { ...WorkAuthorizationFormPage.RENEW_FIELDS[6], label: this.translate.instant('workAuthorizations.form.notes') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.route.paramMap.subscribe((params) => {
       const id = params.get('id');
 
@@ -168,7 +173,7 @@ export class WorkAuthorizationFormPage {
       .renew(
         {
           workAuthorizationId: this.workAuthorizationId,
-          authorizationType: value.authorizationType,
+          authorizationType: Number(value.authorizationType),
           documentNumber: value.documentNumber,
           issuingAuthority: value.issuingAuthority,
           sponsorName: value.sponsorName,
@@ -225,7 +230,7 @@ export class WorkAuthorizationFormPage {
     this.current.set(wa);
 
     this.renewForm.patchValue({
-      authorizationType: WORK_AUTHORIZATION_TYPES.find((t) => t.name === wa.authorizationType)?.value ?? 1,
+      authorizationType: String(WORK_AUTHORIZATION_TYPES.find((t) => t.name === wa.authorizationType)?.value ?? 1),
       documentNumber: wa.documentNumber,
       issuingAuthority: wa.issuingAuthority,
       sponsorName: wa.sponsorName,
