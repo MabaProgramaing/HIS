@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent,
   statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -19,7 +19,7 @@ import { SafetyIncidentService } from './safety-incidents.service';
   selector: 'his-hr-safety-incidents-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    AppShellLayoutComponent, ButtonComponent, DynamicFormComponent,
     DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
   ],
   template: `
@@ -33,94 +33,11 @@ import { SafetyIncidentService } from './safety-incidents.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'safetyIncidents.form.title' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="safety-facility-id">
-                {{ 'common.facility' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="safety-facility-id"
-                  formControlName="facilityId"
-                  [options]="facilities()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'safetyIncidents.form.selectFacility' | translate"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="safety-reported-by-employee-id">
-                {{ 'safetyIncidents.form.reportedBy' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="safety-reported-by-employee-id"
-                  formControlName="reportedByEmployeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'safetyIncidents.form.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="safety-injured-employee-id">
-                {{ 'safetyIncidents.form.injuredEmployee' | translate }}
-                <p-select
-                  inputId="safety-injured-employee-id"
-                  formControlName="injuredEmployeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'safetyIncidents.form.noneOption' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <div class="eval-page__row">
-                <label class="master-data-page__field" for="safety-incident-type">
-                  {{ 'safetyIncidents.form.incidentType' | translate }}
-                  <p-select
-                    inputId="safety-incident-type"
-                    formControlName="incidentType"
-                    [options]="incidentTypes()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <label class="master-data-page__field" for="safety-severity">
-                  {{ 'safetyIncidents.form.severity' | translate }}
-                  <p-select
-                    inputId="safety-severity"
-                    formControlName="severity"
-                    [options]="severities()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-              </div>
-
-              <gl-input
-                [label]="'safetyIncidents.form.incidentDateTime' | translate"
-                formControlName="incidentDateTime"
-                [required]="true"
-                placeholder="YYYY-MM-DDTHH:MM:SSZ"
-              />
-              <gl-input
-                [label]="'safetyIncidents.form.location' | translate"
-                formControlName="location"
-                [placeholder]="'safetyIncidents.optionalPlaceholder' | translate"
-              />
-              <gl-input [label]="'safetyIncidents.form.description' | translate" formControlName="description" [required]="true" />
-              <gl-input
-                [label]="'safetyIncidents.form.linkedExposureIncidentId' | translate"
-                formControlName="linkedExposureIncidentId"
-                [placeholder]="'safetyIncidents.form.linkedExposureIncidentIdPlaceholder' | translate"
-              />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'safetyIncidents.form.submit' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'safetyIncidents.form.submit' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -152,7 +69,6 @@ export class SafetyIncidentsPage {
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -160,12 +76,16 @@ export class SafetyIncidentsPage {
     this.translate.currentLang();
     return SAFETY_INCIDENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`safetyIncidents.types.${t.translationKey}`) }));
   });
+  protected readonly incidentTypeFieldOptions = computed<readonly FieldOption[]>(() => this.incidentTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly severities = computed(() => {
     this.translate.currentLang();
     return SAFETY_INCIDENT_SEVERITIES.map((s) => ({ value: s.value, label: this.translate.instant(`safetyIncidents.severities.${s.translationKey}`) }));
   });
+  protected readonly severityFieldOptions = computed<readonly FieldOption[]>(() => this.severities().map((s) => ({ id: String(s.value), label: s.label })));
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly incidents = signal<SafetyIncident[]>([]);
   protected readonly creating = signal(false);
 
@@ -180,19 +100,41 @@ export class SafetyIncidentsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null, Validators.required],
-    reportedByEmployeeId: [null as string | null, Validators.required],
-    injuredEmployeeId: [null as string | null],
-    incidentType: [0],
-    severity: [0],
-    incidentDateTime: ['', Validators.required],
-    location: [''],
-    description: ['', Validators.required],
-    linkedExposureIncidentId: [''],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select', required: true },
+    { key: 'reportedByEmployeeId', fieldType: 'select', required: true },
+    { key: 'injuredEmployeeId', fieldType: 'select' },
+    { key: 'incidentType', fieldType: 'select' },
+    { key: 'severity', fieldType: 'select' },
+    { key: 'incidentDateTime', fieldType: 'text', required: true },
+    { key: 'location', fieldType: 'text' },
+    { key: 'description', fieldType: 'text', required: true },
+    { key: 'linkedExposureIncidentId', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'safety-incident', fields: SafetyIncidentsPage.FIELDS }, { incidentType: '0', severity: '0' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'safety-incident',
+      fields: [
+        { ...SafetyIncidentsPage.FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), placeholder: this.translate.instant('safetyIncidents.form.selectFacility') } },
+        { ...SafetyIncidentsPage.FIELDS[1], label: this.translate.instant('safetyIncidents.form.reportedBy'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('safetyIncidents.form.selectEmployee') } },
+        { ...SafetyIncidentsPage.FIELDS[2], label: this.translate.instant('safetyIncidents.form.injuredEmployee'), props: { options: this.employeeFieldOptions(), filter: true, showClear: true, placeholder: this.translate.instant('safetyIncidents.form.noneOption') } },
+        { ...SafetyIncidentsPage.FIELDS[3], label: this.translate.instant('safetyIncidents.form.incidentType'), props: { options: this.incidentTypeFieldOptions() } },
+        { ...SafetyIncidentsPage.FIELDS[4], label: this.translate.instant('safetyIncidents.form.severity'), props: { options: this.severityFieldOptions() } },
+        { ...SafetyIncidentsPage.FIELDS[5], label: this.translate.instant('safetyIncidents.form.incidentDateTime'), props: { placeholder: 'YYYY-MM-DDTHH:MM:SSZ' } },
+        { ...SafetyIncidentsPage.FIELDS[6], label: this.translate.instant('safetyIncidents.form.location'), props: { placeholder: this.translate.instant('safetyIncidents.optionalPlaceholder') } },
+        { ...SafetyIncidentsPage.FIELDS[7], label: this.translate.instant('safetyIncidents.form.description') },
+        { ...SafetyIncidentsPage.FIELDS[8], label: this.translate.instant('safetyIncidents.form.linkedExposureIncidentId'), props: { placeholder: this.translate.instant('safetyIncidents.form.linkedExposureIncidentIdPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.loadIncidents();
@@ -233,8 +175,8 @@ export class SafetyIncidentsPage {
           orgUnitId: null,
           reportedByEmployeeId: value.reportedByEmployeeId,
           injuredEmployeeId: value.injuredEmployeeId,
-          incidentType: value.incidentType,
-          severity: value.severity,
+          incidentType: Number(value.incidentType),
+          severity: Number(value.severity),
           incidentDateTime: value.incidentDateTime,
           location: value.location || null,
           description: value.description,
