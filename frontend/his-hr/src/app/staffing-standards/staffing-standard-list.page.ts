@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  FormDialogComponent, InputComponent, SelectComponent, ToastService, type DataTableColumn,
+  FormDialogComponent, SelectComponent, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -24,11 +26,10 @@ const PAGE_SIZE = 20;
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     SelectComponent,
     FormDialogComponent,
+    DynamicFormComponent,
     FormsModule,
-    ReactiveFormsModule,
     DataTableCellDirective,
     DataTableComponent,
     DataTableFiltersDirective,
@@ -107,13 +108,13 @@ const PAGE_SIZE = 20;
         (visibleChange)="showDialog.set($event)"
         [header]="(isEditMode() ? 'staffingStandards.form.editTitle' : 'staffingStandards.form.newTitle') | translate"
         [saving]="saving()"
-        [saveDisabled]="form.invalid"
+        [saveDisabled]="!formState.valid()"
         [saveLabel]="'common.save' | translate"
         [cancelLabel]="'common.cancel' | translate"
         (save)="save()"
         (cancelled)="showDialog.set(false)"
       >
-        <form [formGroup]="form" class="we-list__dialog-form">
+        <div class="we-list__dialog-form">
           @if (isEditMode()) {
             <div class="we-list__dialog-status">
               <p-tag [severity]="isActive() ? 'success' : 'secondary'" [value]="(isActive() ? 'common.active' : 'common.inactive') | translate" />
@@ -123,58 +124,8 @@ const PAGE_SIZE = 20;
             </div>
           }
 
-          @if (!isEditMode()) {
-            <div class="we-list__dialog-row">
-              <gl-select
-                [label]="'common.facility' | translate"
-                formControlName="facilityId"
-                [required]="true"
-                [options]="dialogFacilities()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'staffingStandards.form.selectFacility' | translate"
-              />
-
-              <gl-select
-                [label]="'staffingStandards.form.orgUnit' | translate"
-                formControlName="orgUnitId"
-                [required]="true"
-                [options]="dialogOrgUnits()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'staffingStandards.form.selectOrgUnit' | translate"
-              />
-            </div>
-
-            <gl-select
-              [label]="'staffingStandards.form.job' | translate"
-              formControlName="jobId"
-              [required]="true"
-              [options]="jobs()"
-              optionLabel="name"
-              optionValue="id"
-              [placeholder]="'staffingStandards.form.selectJob' | translate"
-            />
-          }
-
-          <div class="we-list__dialog-row">
-            <gl-select
-              [label]="'staffingStandards.form.metricType' | translate"
-              formControlName="metricType"
-              [required]="true"
-              [options]="metricTypes()"
-              optionLabel="label"
-              optionValue="value"
-            />
-
-            <gl-input [label]="'staffingStandards.form.workloadUnitsPerStaff' | translate" formControlName="workloadUnitsPerStaff" type="number" [required]="true" />
-          </div>
-
-          <div class="we-list__dialog-row">
-            <gl-input type="date" [label]="'staffingStandards.form.effectiveFrom' | translate" formControlName="effectiveFrom" [required]="true" placeholder="YYYY-MM-DD" />
-            <gl-input type="date" [label]="'staffingStandards.form.effectiveTo' | translate" formControlName="effectiveTo" placeholder="YYYY-MM-DD (optional)" />
-          </div>
-        </form>
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
+        </div>
       </gl-form-dialog>
     </gl-app-shell-layout>
   `,
@@ -186,13 +137,13 @@ export class StaffingStandardListPage {
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly jobService = inject(JobService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly metricTypes = computed(() => {
     this.translate.currentLang();
     return WORKLOAD_METRIC_TYPES.map((m) => ({ value: m.value, label: this.translate.instant(`staffingStandards.metricTypes.${m.translationKey}`) }));
   });
+  protected readonly metricTypeFieldOptions = computed<readonly FieldOption[]>(() => this.metricTypes().map((m) => ({ id: String(m.value), label: m.label })));
 
   protected readonly standards = signal<StaffingStandard[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
@@ -238,29 +189,63 @@ export class StaffingStandardListPage {
   protected readonly saving = signal(false);
 
   protected readonly dialogFacilities = signal<Facility[]>([]);
+  protected readonly dialogFacilityFieldOptions = computed<readonly FieldOption[]>(() => this.dialogFacilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly dialogOrgUnits = signal<OrgUnit[]>([]);
+  protected readonly dialogOrgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.dialogOrgUnits().map((u) => ({ id: u.id, label: u.name })));
   protected readonly jobs = signal<Job[]>([]);
+  protected readonly jobFieldOptions = computed<readonly FieldOption[]>(() => this.jobs().map((j) => ({ id: j.id, label: j.name })));
 
   private editingId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null, Validators.required],
-    orgUnitId: [null as string | null, Validators.required],
-    jobId: [null as string | null, Validators.required],
-    metricType: [1, Validators.required],
-    workloadUnitsPerStaff: [1, [Validators.required, Validators.min(0.01)]],
-    effectiveFrom: ['', Validators.required],
-    effectiveTo: [''],
+  private static readonly CONTEXT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select', required: true },
+    { key: 'orgUnitId', fieldType: 'select', required: true },
+    { key: 'jobId', fieldType: 'select', required: true },
+  ];
+  private static readonly STANDARD_FIELDS: readonly FieldDefinition[] = [
+    { key: 'metricType', fieldType: 'select', required: true },
+    { key: 'workloadUnitsPerStaff', fieldType: 'number', required: true, validators: [Validators.min(0.01)] },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+    { key: 'effectiveTo', fieldType: 'date' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'staffing-standard', fields: [...StaffingStandardListPage.CONTEXT_FIELDS, ...StaffingStandardListPage.STANDARD_FIELDS] },
+    { metricType: '1', workloadUnitsPerStaff: 1 },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [];
+
+    if (!this.isEditMode()) {
+      fields.push(
+        { ...StaffingStandardListPage.CONTEXT_FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.dialogFacilityFieldOptions(), placeholder: this.translate.instant('staffingStandards.form.selectFacility') } },
+        { ...StaffingStandardListPage.CONTEXT_FIELDS[1], label: this.translate.instant('staffingStandards.form.orgUnit'), props: { options: this.dialogOrgUnitFieldOptions(), placeholder: this.translate.instant('staffingStandards.form.selectOrgUnit') } },
+        { ...StaffingStandardListPage.CONTEXT_FIELDS[2], label: this.translate.instant('staffingStandards.form.job'), props: { options: this.jobFieldOptions(), placeholder: this.translate.instant('staffingStandards.form.selectJob') } },
+      );
+    }
+
+    fields.push(
+      { ...StaffingStandardListPage.STANDARD_FIELDS[0], label: this.translate.instant('staffingStandards.form.metricType'), props: { options: this.metricTypeFieldOptions() } },
+      { ...StaffingStandardListPage.STANDARD_FIELDS[1], label: this.translate.instant('staffingStandards.form.workloadUnitsPerStaff') },
+      { ...StaffingStandardListPage.STANDARD_FIELDS[2], label: this.translate.instant('staffingStandards.form.effectiveFrom'), props: { placeholder: 'YYYY-MM-DD' } },
+      { ...StaffingStandardListPage.STANDARD_FIELDS[3], label: this.translate.instant('staffingStandards.form.effectiveTo'), props: { placeholder: 'YYYY-MM-DD (optional)' } },
+    );
+
+    return { id: 'staffing-standard', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => {
       this.facilities.set([...page.items]);
       this.dialogFacilities.set([...page.items]);
     });
     this.jobService.list(null, null, false, 1, 200).subscribe((page) => this.jobs.set([...page.items]));
 
-    this.form.controls.facilityId.valueChanges.subscribe((facilityId) => this.onDialogFacilityChange(facilityId));
+    this.form.controls['facilityId'].valueChanges.subscribe((facilityId) => this.onDialogFacilityChange(facilityId as string | null));
 
     this.load();
   }
@@ -291,7 +276,7 @@ export class StaffingStandardListPage {
   }
 
   private onDialogFacilityChange(facilityId: string | null): void {
-    this.form.controls.orgUnitId.setValue(null);
+    this.form.controls['orgUnitId'].setValue(null);
     this.dialogOrgUnits.set([]);
 
     if (facilityId) {
@@ -317,10 +302,10 @@ export class StaffingStandardListPage {
     this.editingId = null;
     this.isEditMode.set(false);
     this.dialogOrgUnits.set([]);
-    this.form.reset({ facilityId: null, orgUnitId: null, jobId: null, metricType: 1, workloadUnitsPerStaff: 1, effectiveFrom: '', effectiveTo: '' });
-    this.form.controls.facilityId.enable();
-    this.form.controls.orgUnitId.enable();
-    this.form.controls.jobId.enable();
+    this.form.reset({ facilityId: null, orgUnitId: null, jobId: null, metricType: '1', workloadUnitsPerStaff: 1, effectiveFrom: '', effectiveTo: '' });
+    this.form.controls['facilityId'].enable();
+    this.form.controls['orgUnitId'].enable();
+    this.form.controls['jobId'].enable();
     this.showDialog.set(true);
   }
 
@@ -332,14 +317,14 @@ export class StaffingStandardListPage {
       facilityId: null,
       orgUnitId: standard.orgUnitId,
       jobId: standard.jobId,
-      metricType: WORKLOAD_METRIC_TYPES.find((m) => m.name === standard.metricType)?.value ?? 1,
+      metricType: String(WORKLOAD_METRIC_TYPES.find((m) => m.name === standard.metricType)?.value ?? 1),
       workloadUnitsPerStaff: standard.workloadUnitsPerStaff,
       effectiveFrom: standard.effectiveFrom,
       effectiveTo: standard.effectiveTo ?? '',
     });
-    this.form.controls.facilityId.disable();
-    this.form.controls.orgUnitId.disable();
-    this.form.controls.jobId.disable();
+    this.form.controls['facilityId'].disable();
+    this.form.controls['orgUnitId'].disable();
+    this.form.controls['jobId'].disable();
     this.showDialog.set(true);
   }
 
@@ -382,7 +367,7 @@ export class StaffingStandardListPage {
       this.standardService
         .update({
           id: this.editingId as string,
-          metricType: value.metricType,
+          metricType: Number(value.metricType),
           workloadUnitsPerStaff: value.workloadUnitsPerStaff,
           effectiveFrom: value.effectiveFrom,
           effectiveTo: value.effectiveTo || null,
@@ -411,7 +396,7 @@ export class StaffingStandardListPage {
         {
           orgUnitId: value.orgUnitId,
           jobId: value.jobId,
-          metricType: value.metricType,
+          metricType: Number(value.metricType),
           workloadUnitsPerStaff: value.workloadUnitsPerStaff,
           effectiveFrom: value.effectiveFrom,
           effectiveTo: value.effectiveTo || null,
