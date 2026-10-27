@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -11,7 +13,7 @@ import { ComplianceExceptionService } from './compliance-exception.service';
 @Component({
   selector: 'his-hr-compliance-exceptions-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -25,45 +27,11 @@ import { ComplianceExceptionService } from './compliance-exception.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'complianceExceptions.list.newTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <gl-input
-                [label]="'complianceExceptions.list.requirement' | translate"
-                formControlName="requirement"
-                [required]="true"
-                placeholder="e.g. Annual fire-safety training"
-              />
-              <gl-input [label]="'complianceExceptions.list.reason' | translate" formControlName="reason" [required]="true" />
-
-              <label class="master-data-page__field">
-                {{ 'complianceExceptions.list.approver' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
-                <select class="master-data-page__select" formControlName="approverEmployeeId">
-                  <option [ngValue]="null">{{ 'complianceExceptions.list.selectEmployee' | translate }}</option>
-                  @for (employee of employees(); track employee.id) {
-                    <option [ngValue]="employee.id">{{ employee.fullName }} ({{ employee.employeeNumber }})</option>
-                  }
-                </select>
-              </label>
-
-              <gl-input [label]="'complianceExceptions.list.riskDescription' | translate" formControlName="riskDescription" />
-              <gl-input [label]="'complianceExceptions.list.compensatingControl' | translate" formControlName="compensatingControl" />
-
-              <gl-input
-                [label]="'complianceExceptions.list.startDate' | translate"
-                type="date"
-                placeholder="YYYY-MM-DD"
-                formControlName="startDate"
-                [required]="true"
-              />
-              <gl-input
-                [label]="'complianceExceptions.list.expirationDate' | translate"
-                type="date"
-                placeholder="YYYY-MM-DD"
-                formControlName="expirationDate"
-                [required]="true"
-              />
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">
                   {{ 'complianceExceptions.list.addException' | translate }}
                 </gl-button>
               </div>
@@ -163,7 +131,6 @@ export class ComplianceExceptionsPage {
   private readonly complianceExceptionService = inject(ComplianceExceptionService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly badgeTone = statusBadgeTone;
@@ -173,6 +140,7 @@ export class ComplianceExceptionsPage {
     return COMPLIANCE_EXCEPTION_STATUSES.map((s) => ({ value: s.value, label: this.translate.instant(`complianceExceptions.statuses.${s.translationKey}`) }));
   });
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: `${e.fullName} (${e.employeeNumber})` })));
   protected readonly exceptions = signal<ComplianceException[]>([]);
   protected readonly status = signal<string | null>(null);
   protected readonly creating = signal(false);
@@ -180,17 +148,37 @@ export class ComplianceExceptionsPage {
   protected readonly revokingId = signal<string | null>(null);
   protected readonly revokeReasonInput = signal('');
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    requirement: ['', Validators.required],
-    reason: ['', Validators.required],
-    approverEmployeeId: [null as string | null, Validators.required],
-    riskDescription: [null as string | null],
-    compensatingControl: [null as string | null],
-    startDate: ['', Validators.required],
-    expirationDate: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'requirement', fieldType: 'text', required: true },
+    { key: 'reason', fieldType: 'text', required: true },
+    { key: 'approverEmployeeId', fieldType: 'select', required: true },
+    { key: 'riskDescription', fieldType: 'text' },
+    { key: 'compensatingControl', fieldType: 'text' },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'expirationDate', fieldType: 'date', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'compliance-exception', fields: ComplianceExceptionsPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'compliance-exception',
+      fields: [
+        { ...ComplianceExceptionsPage.FIELDS[0], label: this.translate.instant('complianceExceptions.list.requirement'), props: { placeholder: 'e.g. Annual fire-safety training' } },
+        { ...ComplianceExceptionsPage.FIELDS[1], label: this.translate.instant('complianceExceptions.list.reason') },
+        { ...ComplianceExceptionsPage.FIELDS[2], label: this.translate.instant('complianceExceptions.list.approver'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('complianceExceptions.list.selectEmployee') } },
+        { ...ComplianceExceptionsPage.FIELDS[3], label: this.translate.instant('complianceExceptions.list.riskDescription') },
+        { ...ComplianceExceptionsPage.FIELDS[4], label: this.translate.instant('complianceExceptions.list.compensatingControl') },
+        { ...ComplianceExceptionsPage.FIELDS[5], label: this.translate.instant('complianceExceptions.list.startDate') },
+        { ...ComplianceExceptionsPage.FIELDS[6], label: this.translate.instant('complianceExceptions.list.expirationDate') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadExceptions();
   }
