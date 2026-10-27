@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService, localDateKey } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -16,7 +18,7 @@ import { OnCallService } from './on-call.service';
 @Component({
   selector: 'his-hr-on-call-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -30,20 +32,7 @@ import { OnCallService } from './on-call.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'onCall.form.title' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="on-call-employee">
-                {{ 'onCall.form.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="on-call-employee"
-                  formControlName="employeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'onCall.form.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
+            <form (ngSubmit)="create()" class="master-data-page__form">
               <label class="master-data-page__field" for="on-call-facility">
                 {{ 'common.facility' | translate }}
                 <p-select
@@ -59,65 +48,11 @@ import { OnCallService } from './on-call.service';
                   fluid
                 />
               </label>
-              <label class="master-data-page__field" for="on-call-org-unit">
-                {{ 'onCall.form.orgUnit' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="on-call-org-unit"
-                  formControlName="orgUnitId"
-                  [options]="orgUnits()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'onCall.form.selectOrgUnit' | translate"
-                  fluid
-                />
-              </label>
-              <label class="master-data-page__field" for="on-call-type">
-                {{ 'common.type' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="on-call-type"
-                  formControlName="type"
-                  [options]="types()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-              <gl-input
-                [label]="'onCall.form.scheduledStart' | translate"
-                type="text"
-                [placeholder]="'onCall.dateTimePlaceholder' | translate"
-                formControlName="scheduledStart"
-                [required]="true"
-              />
-              <gl-input
-                [label]="'onCall.form.scheduledEnd' | translate"
-                type="text"
-                [placeholder]="'onCall.dateTimePlaceholder' | translate"
-                formControlName="scheduledEnd"
-                [required]="true"
-              />
-              <gl-input
-                [label]="'onCall.form.priority' | translate"
-                type="number"
-                formControlName="priority"
-                [required]="true"
-              />
-              <label class="master-data-page__field" for="on-call-backup">
-                {{ 'onCall.form.backupEmployee' | translate }}
-                <p-select
-                  inputId="on-call-backup"
-                  formControlName="backupEmployeeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'onCall.form.selectBackupEmployee' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
+
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
+
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'onCall.form.submit' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'onCall.form.submit' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -242,16 +177,18 @@ export class OnCallPage {
   private readonly facilityService = inject(FacilityService);
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly types = computed(() => {
     this.translate.currentLang();
     return ON_CALL_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`onCall.types.${t.translationKey}`) }));
   });
+  protected readonly typeFieldOptions = computed<readonly FieldOption[]>(() => this.types().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly facilities = signal<Facility[]>([]);
   protected readonly orgUnits = signal<OrgUnit[]>([]);
+  protected readonly orgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.orgUnits().map((u) => ({ id: u.id, label: u.name })));
   protected readonly selectedFacilityId = signal<string | null>(null);
   protected readonly assignments = signal<OnCallAssignment[]>([]);
   protected readonly activations = signal<OnCallActivation[]>([]);
@@ -267,17 +204,37 @@ export class OnCallPage {
   protected workDurationInput: number | null = null;
   protected allowanceInput: number | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    orgUnitId: [null as string | null, Validators.required],
-    type: [1, Validators.required],
-    scheduledStart: ['', Validators.required],
-    scheduledEnd: ['', Validators.required],
-    priority: [1, [Validators.required, Validators.min(1)]],
-    backupEmployeeId: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'orgUnitId', fieldType: 'select', required: true },
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'scheduledStart', fieldType: 'text', required: true },
+    { key: 'scheduledEnd', fieldType: 'text', required: true },
+    { key: 'priority', fieldType: 'number', required: true, validators: [Validators.min(1)] },
+    { key: 'backupEmployeeId', fieldType: 'select' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'on-call-assignment', fields: OnCallPage.FIELDS }, { type: '1', priority: 1 });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'on-call-assignment',
+      fields: [
+        { ...OnCallPage.FIELDS[0], label: this.translate.instant('onCall.form.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('onCall.form.selectEmployee') } },
+        { ...OnCallPage.FIELDS[1], label: this.translate.instant('onCall.form.orgUnit'), props: { options: this.orgUnitFieldOptions(), placeholder: this.translate.instant('onCall.form.selectOrgUnit') } },
+        { ...OnCallPage.FIELDS[2], label: this.translate.instant('common.type'), props: { options: this.typeFieldOptions() } },
+        { ...OnCallPage.FIELDS[3], label: this.translate.instant('onCall.form.scheduledStart'), props: { placeholder: this.translate.instant('onCall.dateTimePlaceholder') } },
+        { ...OnCallPage.FIELDS[4], label: this.translate.instant('onCall.form.scheduledEnd'), props: { placeholder: this.translate.instant('onCall.dateTimePlaceholder') } },
+        { ...OnCallPage.FIELDS[5], label: this.translate.instant('onCall.form.priority') },
+        { ...OnCallPage.FIELDS[6], label: this.translate.instant('onCall.form.backupEmployee'), props: { options: this.employeeFieldOptions(), filter: true, showClear: true, placeholder: this.translate.instant('onCall.form.selectBackupEmployee') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     const today = new Date();
     const thirtyDaysAhead = new Date(today);
     thirtyDaysAhead.setDate(today.getDate() + 30);
@@ -298,7 +255,7 @@ export class OnCallPage {
   protected onFacilityChange(facilityId: string | null | undefined): void {
     facilityId = facilityId ?? null;
     this.selectedFacilityId.set(facilityId);
-    this.form.controls.orgUnitId.setValue(null);
+    this.form.controls['orgUnitId'].setValue(null);
 
     if (facilityId) {
       this.orgUnitService.list(facilityId, null, false, 1, 200).subscribe((page) => this.orgUnits.set([...page.items]));
@@ -329,7 +286,7 @@ export class OnCallPage {
         {
           employeeId: value.employeeId,
           orgUnitId: value.orgUnitId,
-          type: value.type,
+          type: Number(value.type),
           scheduledStart: value.scheduledStart,
           scheduledEnd: value.scheduledEnd,
           priority: value.priority,
@@ -341,7 +298,7 @@ export class OnCallPage {
         next: () => {
           this.toastService.success(this.translate.instant('onCall.toast.created'));
           this.creating.set(false);
-          this.form.reset({ type: 1, priority: 1 });
+          this.form.reset({ type: '1', priority: 1 });
           this.loadAssignments();
         },
         error: () => {
