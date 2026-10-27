@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  InputComponent, ToastService, type DataTableColumn, type DataTableRowAction,
+  ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
-import { FormsModule } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { EMPLOYEE_TYPES } from '../employees/employee.models';
@@ -28,11 +28,9 @@ import { PayrollComponentService } from './payroll-components.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
-    SelectModule,
     DataTableCellDirective,
     DataTableComponent,
     DataTableFiltersDirective,
@@ -53,109 +51,11 @@ import { PayrollComponentService } from './payroll-components.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'payrollComponents.newTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <gl-input
-                [label]="'common.code' | translate"
-                formControlName="code"
-                [required]="true"
-                [placeholder]="'payrollComponents.codePlaceholder' | translate"
-              />
-              <gl-input [label]="'common.nameEnglish' | translate" formControlName="name" [required]="true" />
-              <gl-input [label]="'common.nameArabic' | translate" formControlName="arabicName" dir="rtl" />
-
-              <div class="eval-page__row">
-                <label class="master-data-page__field" for="component-type">
-                  {{ 'payrollComponents.componentType' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="component-type"
-                    formControlName="componentType"
-                    [options]="componentTypes()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <label class="master-data-page__field" for="component-calculation-method">
-                  {{ 'payrollComponents.calculationMethod' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="component-calculation-method"
-                    formControlName="calculationMethod"
-                    [options]="calculationMethods()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-              </div>
-
-              @if (form.controls.calculationMethod.value === sourceEventAmountMethod) {
-                <label class="master-data-page__field" for="component-source-event">
-                  {{ 'payrollComponents.sourceEventType' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="component-source-event"
-                    formControlName="sourceEventType"
-                    [options]="sourceEventTypes()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'payrollComponents.selectSourceEventPlaceholder' | translate"
-                    fluid
-                  />
-                </label>
-              }
-
-              <div class="eval-page__row">
-                <gl-input
-                  [label]="'payrollComponents.rateValue' | translate"
-                  type="number"
-                  formControlName="rateValue"
-                  [placeholder]="'payrollComponents.optionalPlaceholder' | translate"
-                />
-                <gl-input [label]="'payrollComponents.calculationOrder' | translate" type="number" formControlName="calculationOrder" [required]="true" />
-              </div>
-
-              <label class="master-data-page__toggle" for="component-manual-amount">
-                <p-checkbox inputId="component-manual-amount" [binary]="true" formControlName="requiresManualAmountPerRun" />
-                {{ 'payrollComponents.requiresManualAmount' | translate }}
-              </label>
-
-              <label class="master-data-page__field" for="component-facility">
-                {{ 'payrollComponents.facilityLabel' | translate }}
-                <p-select
-                  inputId="component-facility"
-                  formControlName="facilityId"
-                  [options]="facilities()"
-                  optionLabel="name"
-                  optionValue="id"
-                  [placeholder]="'payrollComponents.allFacilities' | translate"
-                  [showClear]="true"
-                  fluid
-                />
-              </label>
-
-              <div class="eval-page__row">
-                <label class="master-data-page__field" for="component-employee-type">
-                  {{ 'payrollComponents.employeeTypeLabel' | translate }}
-                  <p-select
-                    inputId="component-employee-type"
-                    formControlName="employeeType"
-                    [options]="employeeTypes()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'payrollComponents.allEmployeeTypes' | translate"
-                    [showClear]="true"
-                    fluid
-                  />
-                </label>
-                <gl-input
-                  [label]="'payrollComponents.minJobGradeLevel' | translate"
-                  type="number"
-                  formControlName="minJobGradeLevel"
-                  [placeholder]="'payrollComponents.optionalPlaceholder' | translate"
-                />
-              </div>
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'payrollComponents.addButton' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'payrollComponents.addButton' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -204,31 +104,36 @@ export class PayrollComponentsPage {
   private readonly componentService = inject(PayrollComponentService);
   private readonly facilityService = inject(FacilityService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly componentTypes = computed(() => {
     this.translate.currentLang();
     return PAYROLL_COMPONENT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`payrollComponents.types.${t.translationKey}`) }));
   });
+  protected readonly componentTypeFieldOptions = computed<readonly FieldOption[]>(() => this.componentTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly calculationMethods = computed(() => {
     this.translate.currentLang();
     return PAYROLL_CALCULATION_METHODS.map((m) => ({ value: m.value, label: this.translate.instant(`payrollComponents.calculationMethods.${m.translationKey}`) }));
   });
+  protected readonly calculationMethodFieldOptions = computed<readonly FieldOption[]>(() => this.calculationMethods().map((m) => ({ id: String(m.value), label: m.label })));
   protected readonly sourceEventTypes = computed(() => {
     this.translate.currentLang();
     return PAYROLL_SOURCE_EVENT_TYPES.map((s) => ({ value: s.value, label: this.translate.instant(`payrollComponents.sourceEventTypes.${s.translationKey}`) }));
   });
+  protected readonly sourceEventTypeFieldOptions = computed<readonly FieldOption[]>(() => this.sourceEventTypes().map((s) => ({ id: String(s.value), label: s.label })));
   protected readonly sourceEventAmountMethod = PAYROLL_SOURCE_EVENT_AMOUNT_METHOD;
   protected readonly employeeTypes = computed(() => {
     this.translate.currentLang();
     return EMPLOYEE_TYPES.map((e) => ({ value: e.value, label: this.translate.instant(`payrollComponents.employeeTypes.${this.employeeTypeKey(e.name)}`) }));
   });
+  protected readonly employeeTypeFieldOptions = computed<readonly FieldOption[]>(() => this.employeeTypes().map((e) => ({ id: String(e.value), label: e.label })));
 
   protected readonly components = signal<PayrollComponent[]>([]);
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly creating = signal(false);
   protected readonly showInactive = signal(false);
+  protected readonly isSourceEventAmountMethod = signal(false);
 
   protected readonly columns = computed<DataTableColumn<PayrollComponent>[]>(() => {
     this.translate.currentLang();
@@ -250,23 +155,57 @@ export class PayrollComponentsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    arabicName: [''],
-    componentType: [1, Validators.required],
-    calculationMethod: [1, Validators.required],
-    sourceEventType: [null as number | null],
-    rateValue: [null as number | null],
-    calculationOrder: [1, Validators.required],
-    requiresManualAmountPerRun: [false],
-    facilityId: [null as string | null],
-    employeeType: [null as number | null],
-    minJobGradeLevel: [null as number | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'arabicName', fieldType: 'text', props: { dir: 'rtl' } },
+    { key: 'componentType', fieldType: 'select', required: true },
+    { key: 'calculationMethod', fieldType: 'select', required: true },
+    { key: 'sourceEventType', fieldType: 'select' },
+    { key: 'rateValue', fieldType: 'number' },
+    { key: 'calculationOrder', fieldType: 'number', required: true },
+    { key: 'requiresManualAmountPerRun', fieldType: 'checkbox' },
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'employeeType', fieldType: 'select' },
+    { key: 'minJobGradeLevel', fieldType: 'number' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'payroll-component', fields: PayrollComponentsPage.FIELDS },
+    { componentType: '1', calculationMethod: '1', calculationOrder: 1, requiresManualAmountPerRun: false },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [
+      { ...PayrollComponentsPage.FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: this.translate.instant('payrollComponents.codePlaceholder') } },
+      { ...PayrollComponentsPage.FIELDS[1], label: this.translate.instant('common.nameEnglish') },
+      { ...PayrollComponentsPage.FIELDS[2], label: this.translate.instant('common.nameArabic'), props: { dir: 'rtl' } },
+      { ...PayrollComponentsPage.FIELDS[3], label: this.translate.instant('payrollComponents.componentType'), props: { options: this.componentTypeFieldOptions() } },
+      { ...PayrollComponentsPage.FIELDS[4], label: this.translate.instant('payrollComponents.calculationMethod'), props: { options: this.calculationMethodFieldOptions() } },
+    ];
+
+    if (this.isSourceEventAmountMethod()) {
+      fields.push({ ...PayrollComponentsPage.FIELDS[5], label: this.translate.instant('payrollComponents.sourceEventType'), props: { options: this.sourceEventTypeFieldOptions(), placeholder: this.translate.instant('payrollComponents.selectSourceEventPlaceholder') } });
+    }
+
+    fields.push(
+      { ...PayrollComponentsPage.FIELDS[6], label: this.translate.instant('payrollComponents.rateValue'), props: { placeholder: this.translate.instant('payrollComponents.optionalPlaceholder') } },
+      { ...PayrollComponentsPage.FIELDS[7], label: this.translate.instant('payrollComponents.calculationOrder') },
+      { ...PayrollComponentsPage.FIELDS[8], label: this.translate.instant('payrollComponents.requiresManualAmount') },
+      { ...PayrollComponentsPage.FIELDS[9], label: this.translate.instant('payrollComponents.facilityLabel'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('payrollComponents.allFacilities') } },
+      { ...PayrollComponentsPage.FIELDS[10], label: this.translate.instant('payrollComponents.employeeTypeLabel'), props: { options: this.employeeTypeFieldOptions(), showClear: true, placeholder: this.translate.instant('payrollComponents.allEmployeeTypes') } },
+      { ...PayrollComponentsPage.FIELDS[11], label: this.translate.instant('payrollComponents.minJobGradeLevel'), props: { placeholder: this.translate.instant('payrollComponents.optionalPlaceholder') } },
+    );
+
+    return { id: 'payroll-component', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
+    this.form.controls['calculationMethod'].valueChanges.subscribe((value) => this.isSourceEventAmountMethod.set(Number(value) === this.sourceEventAmountMethod));
     this.loadComponents();
   }
 
@@ -302,19 +241,24 @@ export class PayrollComponentsPage {
     const value = this.form.getRawValue();
     this.creating.set(true);
 
+    const calculationMethod = Number(value.calculationMethod);
+
     this.componentService
       .create(
         {
           ...value,
+          componentType: Number(value.componentType),
+          calculationMethod,
+          sourceEventType: calculationMethod === this.sourceEventAmountMethod ? Number(value.sourceEventType) : null,
+          employeeType: value.employeeType === null ? null : Number(value.employeeType),
           arabicName: value.arabicName || null,
-          sourceEventType: value.calculationMethod === this.sourceEventAmountMethod ? value.sourceEventType : null,
         },
         crypto.randomUUID(),
       )
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('payrollComponents.toast.created'));
-          this.form.reset({ componentType: 1, calculationMethod: 1, calculationOrder: 1, requiresManualAmountPerRun: false });
+          this.form.reset({ componentType: '1', calculationMethod: '1', calculationOrder: 1, requiresManualAmountPerRun: false });
           this.creating.set(false);
           this.loadComponents();
         },
