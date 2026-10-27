@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -18,7 +20,7 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
 @Component({
   selector: 'his-hr-multi-hospital-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -71,26 +73,14 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
                 {{ (editingBankAccountId() ? 'multiHospitalSettings.bankAccounts.editTitle' : 'multiHospitalSettings.bankAccounts.newTitle') | translate }}
               </h2>
 
-              <form [formGroup]="bankAccountForm" (ngSubmit)="saveBankAccount()" class="master-data-page__form">
-                <label class="master-data-page__field">
-                  {{ 'common.facility' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="facilityId">
-                    <option [ngValue]="null">{{ 'multiHospitalSettings.bankAccounts.selectFacility' | translate }}</option>
-                    @for (facility of facilities(); track facility.id) {
-                      <option [ngValue]="facility.id">{{ facility.name }}</option>
-                    }
-                  </select>
-                </label>
-
-                <gl-input [label]="'multiHospitalSettings.bankAccounts.bankName' | translate" formControlName="bankName" [required]="true" placeholder="e.g. National Bank" />
-                <gl-input [label]="'multiHospitalSettings.bankAccounts.accountNumber' | translate" formControlName="accountNumber" [required]="true" placeholder="e.g. 1234567890" />
-                <gl-input [label]="'multiHospitalSettings.bankAccounts.iban' | translate" formControlName="iban" placeholder="e.g. EG380019000500000000263180002" />
+              <form (ngSubmit)="saveBankAccount()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="bankAccountFormDefinition()" [form]="bankAccountForm" />
 
                 <div class="master-data-page__form-actions">
                   @if (editingBankAccountId()) {
                     <gl-button type="button" variant="secondary" (pressed)="cancelEditBankAccount()">{{ 'common.cancel' | translate }}</gl-button>
                   }
-                  <gl-button [loading]="savingBankAccount()" [disabled]="bankAccountForm.invalid" (pressed)="saveBankAccount()">
+                  <gl-button [loading]="savingBankAccount()" [disabled]="!bankAccountFormState.valid()" (pressed)="saveBankAccount()">
                     {{ (editingBankAccountId() ? 'common.update' : 'common.create') | translate }}
                   </gl-button>
                 </div>
@@ -149,32 +139,11 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'multiHospitalSettings.sequences.newTitle' | translate }}</h2>
 
-              <form [formGroup]="sequenceForm" (ngSubmit)="createSequence()" class="master-data-page__form">
-                <label class="master-data-page__field">
-                  {{ 'common.facility' | translate }}
-                  <select class="master-data-page__select" formControlName="facilityId">
-                    <option [ngValue]="null">{{ 'multiHospitalSettings.sequences.allFacilitiesGlobal' | translate }}</option>
-                    @for (facility of facilities(); track facility.id) {
-                      <option [ngValue]="facility.id">{{ facility.name }}</option>
-                    }
-                  </select>
-                </label>
-
-                <label class="master-data-page__field">
-                  {{ 'multiHospitalSettings.sequences.type' | translate }} <span class="master-data-page__required" aria-hidden="true">*</span>
-                  <select class="master-data-page__select" formControlName="sequenceType">
-                    @for (t of sequenceTypes(); track t.value) {
-                      <option [ngValue]="t.value">{{ t.label }}</option>
-                    }
-                  </select>
-                </label>
-
-                <gl-input [label]="'multiHospitalSettings.sequences.prefix' | translate" formControlName="prefix" [required]="true" placeholder="e.g. EMP-" />
-                <gl-input [label]="'multiHospitalSettings.sequences.padding' | translate" type="number" formControlName="padding" [required]="true" placeholder="5" />
-                <gl-input [label]="'multiHospitalSettings.sequences.startingValue' | translate" type="number" formControlName="startingValue" [required]="true" placeholder="1" />
+              <form (ngSubmit)="createSequence()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="sequenceFormDefinition()" [form]="sequenceForm" />
 
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingSequence()" [disabled]="sequenceForm.invalid" (pressed)="createSequence()">
+                  <gl-button [loading]="creatingSequence()" [disabled]="!sequenceFormState.valid()" (pressed)="createSequence()">
                     {{ 'multiHospitalSettings.sequences.addButton' | translate }}
                   </gl-button>
                 </div>
@@ -237,31 +206,14 @@ type SettingsTab = 'bankAccounts' | 'sequences' | 'eosPolicies';
                 {{ (editingEosPolicyId() ? 'multiHospitalSettings.eosPolicies.editTitle' : 'multiHospitalSettings.eosPolicies.newTitle') | translate }}
               </h2>
 
-              <form [formGroup]="eosPolicyForm" (ngSubmit)="saveEosPolicy()" class="master-data-page__form">
-                <label class="master-data-page__field">
-                  {{ 'common.facility' | translate }}
-                  <select class="master-data-page__select" formControlName="facilityId" [disabled]="!!editingEosPolicyId()">
-                    <option [ngValue]="null">{{ 'multiHospitalSettings.eosPolicies.allFacilitiesGlobal' | translate }}</option>
-                    @for (facility of facilities(); track facility.id) {
-                      <option [ngValue]="facility.id">{{ facility.name }}</option>
-                    }
-                  </select>
-                </label>
-
-                <gl-input [label]="'multiHospitalSettings.eosPolicies.daysPerYear' | translate" type="number" formControlName="daysPerYear" [required]="true" placeholder="e.g. 30" />
-                <gl-input
-                  [label]="'multiHospitalSettings.eosPolicies.effectiveFrom' | translate"
-                  type="date"
-                  placeholder="YYYY-MM-DD"
-                  formControlName="effectiveFrom"
-                  [required]="true"
-                />
+              <form (ngSubmit)="saveEosPolicy()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="eosPolicyFormDefinition()" [form]="eosPolicyForm" />
 
                 <div class="master-data-page__form-actions">
                   @if (editingEosPolicyId()) {
                     <gl-button type="button" variant="secondary" (pressed)="cancelEditEosPolicy()">{{ 'common.cancel' | translate }}</gl-button>
                   }
-                  <gl-button [loading]="savingEosPolicy()" [disabled]="eosPolicyForm.invalid" (pressed)="saveEosPolicy()">
+                  <gl-button [loading]="savingEosPolicy()" [disabled]="!eosPolicyFormState.valid()" (pressed)="saveEosPolicy()">
                     {{ (editingEosPolicyId() ? 'multiHospitalSettings.eosPolicies.reviseButton' : 'common.create') | translate }}
                   </gl-button>
                 </div>
@@ -323,7 +275,6 @@ export class MultiHospitalSettingsPage {
   private readonly numberingSequenceService = inject(NumberingSequenceService);
   private readonly endOfServicePolicyService = inject(EndOfServicePolicyService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly sequenceTypes = computed(() => {
@@ -333,8 +284,10 @@ export class MultiHospitalSettingsPage {
       label: this.translate.instant(`multiHospitalSettings.sequences.types.${t.translationKey}`),
     }));
   });
+  protected readonly sequenceTypeFieldOptions = computed<readonly FieldOption[]>(() => this.sequenceTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly activeTab = signal<SettingsTab>('bankAccounts');
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
 
   protected readonly bankAccounts = signal<FacilityBankAccount[]>([]);
   protected readonly showInactiveBankAccounts = signal(false);
@@ -350,28 +303,75 @@ export class MultiHospitalSettingsPage {
   protected readonly savingEosPolicy = signal(false);
   protected readonly editingEosPolicyId = signal<string | null>(null);
 
-  protected readonly bankAccountForm = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null, Validators.required],
-    bankName: ['', Validators.required],
-    accountNumber: ['', Validators.required],
-    iban: [''],
+  private static readonly BANK_ACCOUNT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select', required: true },
+    { key: 'bankName', fieldType: 'text', required: true },
+    { key: 'accountNumber', fieldType: 'text', required: true },
+    { key: 'iban', fieldType: 'text' },
+  ];
+  private static readonly SEQUENCE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'sequenceType', fieldType: 'select', required: true },
+    { key: 'prefix', fieldType: 'text', required: true },
+    { key: 'padding', fieldType: 'number', required: true, validators: [Validators.min(1)] },
+    { key: 'startingValue', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+  ];
+  private static readonly EOS_POLICY_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'daysPerYear', fieldType: 'number', required: true, validators: [Validators.min(0)] },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+  ];
+
+  protected readonly bankAccountForm = buildFormGroup({ id: 'facility-bank-account', fields: MultiHospitalSettingsPage.BANK_ACCOUNT_FIELDS });
+  protected readonly bankAccountFormState = trackFormInstanceState(this.bankAccountForm);
+
+  protected readonly bankAccountFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'facility-bank-account',
+      fields: [
+        { ...MultiHospitalSettingsPage.BANK_ACCOUNT_FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), placeholder: this.translate.instant('multiHospitalSettings.bankAccounts.selectFacility') } },
+        { ...MultiHospitalSettingsPage.BANK_ACCOUNT_FIELDS[1], label: this.translate.instant('multiHospitalSettings.bankAccounts.bankName'), props: { placeholder: 'e.g. National Bank' } },
+        { ...MultiHospitalSettingsPage.BANK_ACCOUNT_FIELDS[2], label: this.translate.instant('multiHospitalSettings.bankAccounts.accountNumber'), props: { placeholder: 'e.g. 1234567890' } },
+        { ...MultiHospitalSettingsPage.BANK_ACCOUNT_FIELDS[3], label: this.translate.instant('multiHospitalSettings.bankAccounts.iban'), props: { placeholder: 'e.g. EG380019000500000000263180002' } },
+      ],
+    };
   });
 
-  protected readonly sequenceForm = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null],
-    sequenceType: [0, Validators.required],
-    prefix: ['', Validators.required],
-    padding: [4, [Validators.required, Validators.min(1)]],
-    startingValue: [1, [Validators.required, Validators.min(0)]],
+  protected readonly sequenceForm = buildFormGroup({ id: 'numbering-sequence', fields: MultiHospitalSettingsPage.SEQUENCE_FIELDS }, { sequenceType: '0', padding: 4, startingValue: 1 });
+  protected readonly sequenceFormState = trackFormInstanceState(this.sequenceForm);
+
+  protected readonly sequenceFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'numbering-sequence',
+      fields: [
+        { ...MultiHospitalSettingsPage.SEQUENCE_FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('multiHospitalSettings.sequences.allFacilitiesGlobal') } },
+        { ...MultiHospitalSettingsPage.SEQUENCE_FIELDS[1], label: this.translate.instant('multiHospitalSettings.sequences.type'), props: { options: this.sequenceTypeFieldOptions() } },
+        { ...MultiHospitalSettingsPage.SEQUENCE_FIELDS[2], label: this.translate.instant('multiHospitalSettings.sequences.prefix'), props: { placeholder: 'e.g. EMP-' } },
+        { ...MultiHospitalSettingsPage.SEQUENCE_FIELDS[3], label: this.translate.instant('multiHospitalSettings.sequences.padding'), props: { placeholder: '5' } },
+        { ...MultiHospitalSettingsPage.SEQUENCE_FIELDS[4], label: this.translate.instant('multiHospitalSettings.sequences.startingValue'), props: { placeholder: '1' } },
+      ],
+    };
   });
 
-  protected readonly eosPolicyForm = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null],
-    daysPerYear: [21, [Validators.required, Validators.min(0)]],
-    effectiveFrom: ['', Validators.required],
+  protected readonly eosPolicyForm = buildFormGroup({ id: 'end-of-service-policy', fields: MultiHospitalSettingsPage.EOS_POLICY_FIELDS }, { daysPerYear: 21 });
+  protected readonly eosPolicyFormState = trackFormInstanceState(this.eosPolicyForm);
+
+  protected readonly eosPolicyFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'end-of-service-policy',
+      fields: [
+        { ...MultiHospitalSettingsPage.EOS_POLICY_FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('multiHospitalSettings.eosPolicies.allFacilitiesGlobal') } },
+        { ...MultiHospitalSettingsPage.EOS_POLICY_FIELDS[1], label: this.translate.instant('multiHospitalSettings.eosPolicies.daysPerYear'), props: { placeholder: 'e.g. 30' } },
+        { ...MultiHospitalSettingsPage.EOS_POLICY_FIELDS[2], label: this.translate.instant('multiHospitalSettings.eosPolicies.effectiveFrom') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.loadBankAccounts();
     this.loadSequences();
@@ -393,12 +393,12 @@ export class MultiHospitalSettingsPage {
       accountNumber: account.accountNumber,
       iban: account.iban ?? '',
     });
-    this.bankAccountForm.controls.facilityId.disable();
+    this.bankAccountForm.controls['facilityId'].disable();
   }
 
   protected cancelEditBankAccount(): void {
     this.editingBankAccountId.set(null);
-    this.bankAccountForm.controls.facilityId.enable();
+    this.bankAccountForm.controls['facilityId'].enable();
     this.bankAccountForm.reset();
   }
 
@@ -507,7 +507,7 @@ export class MultiHospitalSettingsPage {
       .create(
         {
           facilityId: value.facilityId,
-          sequenceType: value.sequenceType,
+          sequenceType: Number(value.sequenceType),
           prefix: value.prefix,
           padding: value.padding,
           startingValue: value.startingValue,
@@ -517,7 +517,7 @@ export class MultiHospitalSettingsPage {
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('multiHospitalSettings.sequences.toast.created'));
-          this.sequenceForm.reset({ facilityId: null, sequenceType: 0, padding: 4, startingValue: 1 });
+          this.sequenceForm.reset({ facilityId: null, sequenceType: '0', padding: 4, startingValue: 1 });
           this.creatingSequence.set(false);
           this.loadSequences();
         },
@@ -545,12 +545,12 @@ export class MultiHospitalSettingsPage {
       daysPerYear: policy.daysPerYear,
       effectiveFrom: '',
     });
-    this.eosPolicyForm.controls.facilityId.disable();
+    this.eosPolicyForm.controls['facilityId'].disable();
   }
 
   protected cancelEditEosPolicy(): void {
     this.editingEosPolicyId.set(null);
-    this.eosPolicyForm.controls.facilityId.enable();
+    this.eosPolicyForm.controls['facilityId'].enable();
     this.eosPolicyForm.reset({ facilityId: null, daysPerYear: 21, effectiveFrom: '' });
   }
 
