@@ -1,15 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import type { AbstractControl, ValidationErrors } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, statusBadgeTone, ToastService, type DataTableColumn,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { PerformanceReviewCycle } from './performance-review-cycles.models';
 import { PerformanceReviewCycleService } from './performance-review-cycles.service';
 
-function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeight: number; behaviorWeight: number; attendanceWeight: number } }) {
-  const { goalsWeight, competenciesWeight, behaviorWeight, attendanceWeight } = group.value;
+function weightsSumTo100(control: AbstractControl): ValidationErrors | null {
+  const { goalsWeight, competenciesWeight, behaviorWeight, attendanceWeight } = control.value as {
+    goalsWeight: number;
+    competenciesWeight: number;
+    behaviorWeight: number;
+    attendanceWeight: number;
+  };
   const sum = (goalsWeight ?? 0) + (competenciesWeight ?? 0) + (behaviorWeight ?? 0) + (attendanceWeight ?? 0);
   return Math.abs(sum - 100) < 0.001 ? null : { weightsSumTo100: true };
 }
@@ -18,7 +25,7 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
   selector: 'his-hr-performance-review-cycles-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, ReactiveFormsModule, HrNavComponent, TranslatePipe,
+    AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DynamicFormComponent, HrNavComponent, TranslatePipe,
   ],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
@@ -33,25 +40,13 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'performanceReviewCycles.list.newCycle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" placeholder="e.g. 2026 Annual Cycle" />
-              <div class="eval-page__row">
-                <gl-input type="date" [label]="'performanceReviewCycles.list.startDate' | translate" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
-                <gl-input type="date" [label]="'performanceReviewCycles.list.endDate' | translate" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
-              </div>
-              <div class="eval-page__row">
-                <gl-input [label]="'performanceReviewCycles.goalsWeight' | translate" type="number" formControlName="goalsWeight" [required]="true" />
-                <gl-input [label]="'performanceReviewCycles.competenciesWeight' | translate" type="number" formControlName="competenciesWeight" [required]="true" />
-              </div>
-              <div class="eval-page__row">
-                <gl-input [label]="'performanceReviewCycles.behaviorWeight' | translate" type="number" formControlName="behaviorWeight" [required]="true" />
-                <gl-input [label]="'performanceReviewCycles.attendanceWeight' | translate" type="number" formControlName="attendanceWeight" [required]="true" />
-              </div>
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               @if (form.errors?.['weightsSumTo100']) {
                 <p class="master-data-page__empty">{{ 'performanceReviewCycles.weightsSumError' | translate }}</p>
               }
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'performanceReviewCycles.list.createCycle' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'performanceReviewCycles.list.createCycle' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -83,20 +78,13 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
               </div>
 
               @if (sc.status === 'Draft') {
-                <form [formGroup]="weightsForm" (ngSubmit)="saveWeights(sc)" class="master-data-page__form">
-                  <div class="eval-page__row">
-                    <gl-input [label]="'performanceReviewCycles.goalsWeight' | translate" type="number" formControlName="goalsWeight" [required]="true" />
-                    <gl-input [label]="'performanceReviewCycles.competenciesWeight' | translate" type="number" formControlName="competenciesWeight" [required]="true" />
-                  </div>
-                  <div class="eval-page__row">
-                    <gl-input [label]="'performanceReviewCycles.behaviorWeight' | translate" type="number" formControlName="behaviorWeight" [required]="true" />
-                    <gl-input [label]="'performanceReviewCycles.attendanceWeight' | translate" type="number" formControlName="attendanceWeight" [required]="true" />
-                  </div>
+                <form (ngSubmit)="saveWeights(sc)" class="master-data-page__form">
+                  <pf-dynamic-form [definition]="weightsFormDefinition()" [form]="weightsForm" />
                   @if (weightsForm.errors?.['weightsSumTo100']) {
                     <p class="master-data-page__empty">{{ 'performanceReviewCycles.weightsSumError' | translate }}</p>
                   }
                   <div class="master-data-page__form-actions">
-                    <gl-button [loading]="savingWeights()" [disabled]="weightsForm.invalid" (pressed)="saveWeights(sc)">{{ 'performanceReviewCycles.list.saveWeights' | translate }}</gl-button>
+                    <gl-button [loading]="savingWeights()" [disabled]="!weightsFormState.valid()" (pressed)="saveWeights(sc)">{{ 'performanceReviewCycles.list.saveWeights' | translate }}</gl-button>
                   </div>
                 </form>
               }
@@ -111,7 +99,6 @@ function weightsSumTo100(group: { value: { goalsWeight: number; competenciesWeig
 export class PerformanceReviewCyclesPage {
   private readonly cycleService = inject(PerformanceReviewCycleService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   protected readonly badgeTone = statusBadgeTone;
 
@@ -144,30 +131,64 @@ export class PerformanceReviewCyclesPage {
   protected readonly actionLoading = signal(false);
   protected readonly savingWeights = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group(
-    {
-      name: ['', Validators.required],
-      startDate: ['', Validators.required],
-      endDate: ['', Validators.required],
-      goalsWeight: [40, Validators.required],
-      competenciesWeight: [30, Validators.required],
-      behaviorWeight: [20, Validators.required],
-      attendanceWeight: [10, Validators.required],
-    },
-    { validators: weightsSumTo100 },
-  );
+  private static readonly WEIGHT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'goalsWeight', fieldType: 'number', required: true },
+    { key: 'competenciesWeight', fieldType: 'number', required: true },
+    { key: 'behaviorWeight', fieldType: 'number', required: true },
+    { key: 'attendanceWeight', fieldType: 'number', required: true },
+  ];
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'endDate', fieldType: 'date', required: true },
+    ...PerformanceReviewCyclesPage.WEIGHT_FIELDS,
+  ];
 
-  protected readonly weightsForm = this.formBuilder.nonNullable.group(
-    {
-      goalsWeight: [40, Validators.required],
-      competenciesWeight: [30, Validators.required],
-      behaviorWeight: [20, Validators.required],
-      attendanceWeight: [10, Validators.required],
-    },
-    { validators: weightsSumTo100 },
+  protected readonly form = buildFormGroup(
+    { id: 'performance-review-cycle', fields: PerformanceReviewCyclesPage.FIELDS, groupValidators: [weightsSumTo100] },
+    { goalsWeight: 40, competenciesWeight: 30, behaviorWeight: 20, attendanceWeight: 10 },
   );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'performance-review-cycle',
+      groupValidators: [weightsSumTo100],
+      fields: [
+        { ...PerformanceReviewCyclesPage.FIELDS[0], label: this.translate.instant('common.name'), props: { placeholder: 'e.g. 2026 Annual Cycle' } },
+        { ...PerformanceReviewCyclesPage.FIELDS[1], label: this.translate.instant('performanceReviewCycles.list.startDate') },
+        { ...PerformanceReviewCyclesPage.FIELDS[2], label: this.translate.instant('performanceReviewCycles.list.endDate') },
+        { ...PerformanceReviewCyclesPage.FIELDS[3], label: this.translate.instant('performanceReviewCycles.goalsWeight') },
+        { ...PerformanceReviewCyclesPage.FIELDS[4], label: this.translate.instant('performanceReviewCycles.competenciesWeight') },
+        { ...PerformanceReviewCyclesPage.FIELDS[5], label: this.translate.instant('performanceReviewCycles.behaviorWeight') },
+        { ...PerformanceReviewCyclesPage.FIELDS[6], label: this.translate.instant('performanceReviewCycles.attendanceWeight') },
+      ],
+    };
+  });
+
+  protected readonly weightsForm = buildFormGroup(
+    { id: 'performance-review-cycle-weights', fields: PerformanceReviewCyclesPage.WEIGHT_FIELDS, groupValidators: [weightsSumTo100] },
+    { goalsWeight: 40, competenciesWeight: 30, behaviorWeight: 20, attendanceWeight: 10 },
+  );
+  protected readonly weightsFormState = trackFormInstanceState(this.weightsForm);
+
+  protected readonly weightsFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'performance-review-cycle-weights',
+      groupValidators: [weightsSumTo100],
+      fields: [
+        { ...PerformanceReviewCyclesPage.WEIGHT_FIELDS[0], label: this.translate.instant('performanceReviewCycles.goalsWeight') },
+        { ...PerformanceReviewCyclesPage.WEIGHT_FIELDS[1], label: this.translate.instant('performanceReviewCycles.competenciesWeight') },
+        { ...PerformanceReviewCyclesPage.WEIGHT_FIELDS[2], label: this.translate.instant('performanceReviewCycles.behaviorWeight') },
+        { ...PerformanceReviewCyclesPage.WEIGHT_FIELDS[3], label: this.translate.instant('performanceReviewCycles.attendanceWeight') },
+      ],
+    };
+  });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.loadCycles();
   }
 
