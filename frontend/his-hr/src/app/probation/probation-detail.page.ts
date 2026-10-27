@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, SkeletonComponent, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -13,7 +13,7 @@ import { ProbationService } from './probation.service';
 @Component({
   selector: 'his-hr-probation-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, ReactiveFormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, SkeletonComponent, DynamicFormComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -66,73 +66,11 @@ import { ProbationService } from './probation.service';
             <section class="probation-detail__card">
               <h2 class="probation-detail__card-title">{{ 'probation.detail.recordReview' | translate }}</h2>
 
-              <form [formGroup]="reviewForm" (ngSubmit)="submitReview()" class="probation-detail__form">
-                <div class="probation-detail__row">
-                  <label class="probation-detail__field" for="probation-review-type">
-                    {{ 'probation.detail.reviewType' | translate }} <span class="probation-detail__required" aria-hidden="true">*</span>
-                    <p-select
-                      inputId="probation-review-type"
-                      formControlName="reviewType"
-                      [options]="reviewTypes()"
-                      optionLabel="label"
-                      optionValue="value"
-                      fluid
-                    />
-                  </label>
-                  <gl-input
-                    [label]="'probation.detail.reviewDate' | translate"
-                    type="date"
-                    [placeholder]="'probation.dateFormatPlaceholder' | translate"
-                    formControlName="reviewDate"
-                    [required]="true"
-                  />
-                </div>
-
-                <div class="probation-detail__row">
-                  <label class="probation-detail__field" for="probation-reviewer">
-                    {{ 'probation.detail.reviewer' | translate }} <span class="probation-detail__required" aria-hidden="true">*</span>
-                    <p-select
-                      inputId="probation-reviewer"
-                      formControlName="reviewerId"
-                      [options]="employees()"
-                      optionLabel="fullName"
-                      optionValue="id"
-                      [placeholder]="'probation.detail.selectReviewerPlaceholder' | translate"
-                      [filter]="true"
-                      fluid
-                    />
-                  </label>
-                  <gl-input [label]="'probation.detail.ratingLabel' | translate" type="number" formControlName="rating" />
-                </div>
-
-                <gl-input [label]="'probation.detail.notes' | translate" formControlName="notes" />
-
-                <label class="probation-detail__field" for="probation-outcome">
-                  {{ 'probation.detail.decisionLabel' | translate }}
-                  <p-select
-                    inputId="probation-outcome"
-                    formControlName="outcome"
-                    [options]="outcomes()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'probation.detail.noDecisionPlaceholder' | translate"
-                    [showClear]="true"
-                    fluid
-                  />
-                </label>
-
-                @if (reviewForm.controls.outcome.value === 1) {
-                  <gl-input
-                    [label]="'probation.detail.newEndDate' | translate"
-                    type="date"
-                    [placeholder]="'probation.dateFormatPlaceholder' | translate"
-                    formControlName="newEndDate"
-                    [required]="true"
-                  />
-                }
+              <form (ngSubmit)="submitReview()" class="probation-detail__form">
+                <pf-dynamic-form [definition]="formDefinition()" [form]="reviewForm" />
 
                 <div class="probation-detail__form-actions">
-                  <gl-button [loading]="submitting()" [disabled]="reviewForm.invalid" (pressed)="submitReview()">{{
+                  <gl-button [loading]="submitting()" [disabled]="!formState.valid()" (pressed)="submitReview()">{{
                     'probation.detail.submit' | translate
                   }}</gl-button>
                 </div>
@@ -163,36 +101,62 @@ export class ProbationDetailPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly reviewTypes = computed(() => {
     this.translate.currentLang();
     return PROBATION_REVIEW_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`probation.reviewTypes.${this.statusKey(t.name)}`) }));
   });
+  protected readonly reviewTypeFieldOptions = computed<readonly FieldOption[]>(() => this.reviewTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly outcomes = computed(() => {
     this.translate.currentLang();
     return PROBATION_OUTCOMES.map((o) => ({ value: o.value, label: this.translate.instant(`probation.outcomes.${this.statusKey(o.name)}`) }));
   });
+  protected readonly outcomeFieldOptions = computed<readonly FieldOption[]>(() => this.outcomes().map((o) => ({ id: String(o.value), label: o.label })));
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly record = signal<ProbationRecordDetail | null>(null);
   protected readonly submitting = signal(false);
+  protected readonly outcomeValue = signal<string | null>(null);
 
   private recordId: string;
 
-  protected readonly reviewForm = this.formBuilder.nonNullable.group({
-    reviewType: [0, Validators.required],
-    reviewDate: ['', Validators.required],
-    reviewerId: [null as string | null, Validators.required],
-    rating: [null as number | null],
-    notes: [null as string | null],
-    outcome: [null as number | null],
-    newEndDate: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'reviewType', fieldType: 'select', required: true },
+    { key: 'reviewDate', fieldType: 'date', required: true },
+    { key: 'reviewerId', fieldType: 'select', required: true },
+    { key: 'rating', fieldType: 'number' },
+    { key: 'notes', fieldType: 'text' },
+    { key: 'outcome', fieldType: 'select' },
+    { key: 'newEndDate', fieldType: 'date' },
+  ];
+
+  protected readonly reviewForm = buildFormGroup({ id: 'probation-review', fields: ProbationDetailPage.FIELDS }, { reviewType: '0' });
+  protected readonly formState = trackFormInstanceState(this.reviewForm);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fields: FieldDefinition[] = [
+      { ...ProbationDetailPage.FIELDS[0], label: this.translate.instant('probation.detail.reviewType'), props: { options: this.reviewTypeFieldOptions() } },
+      { ...ProbationDetailPage.FIELDS[1], label: this.translate.instant('probation.detail.reviewDate'), props: { placeholder: this.translate.instant('probation.dateFormatPlaceholder') } },
+      { ...ProbationDetailPage.FIELDS[2], label: this.translate.instant('probation.detail.reviewer'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('probation.detail.selectReviewerPlaceholder') } },
+      { ...ProbationDetailPage.FIELDS[3], label: this.translate.instant('probation.detail.ratingLabel') },
+      { ...ProbationDetailPage.FIELDS[4], label: this.translate.instant('probation.detail.notes') },
+      { ...ProbationDetailPage.FIELDS[5], label: this.translate.instant('probation.detail.decisionLabel'), props: { options: this.outcomeFieldOptions(), showClear: true, placeholder: this.translate.instant('probation.detail.noDecisionPlaceholder') } },
+    ];
+
+    if (this.outcomeValue() === '1') {
+      fields.push({ ...ProbationDetailPage.FIELDS[6], label: this.translate.instant('probation.detail.newEndDate'), props: { placeholder: this.translate.instant('probation.dateFormatPlaceholder') } });
+    }
+
+    return { id: 'probation-review', fields };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.recordId = this.route.snapshot.paramMap.get('id') as string;
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
+    this.reviewForm.controls['outcome'].valueChanges.subscribe((value) => this.outcomeValue.set(value as string | null));
     this.load();
   }
 
@@ -225,12 +189,12 @@ export class ProbationDetailPage {
       .recordReview(
         this.recordId,
         {
-          reviewType: value.reviewType,
+          reviewType: Number(value.reviewType),
           reviewDate: value.reviewDate,
           reviewerId: value.reviewerId,
           rating: value.rating,
           notes: value.notes,
-          outcome: value.outcome,
+          outcome: value.outcome === null ? null : Number(value.outcome),
           newEndDate: value.newEndDate,
         },
         crypto.randomUUID(),
@@ -239,7 +203,7 @@ export class ProbationDetailPage {
         next: () => {
           this.toastService.success(this.translate.instant('probation.toast.reviewRecorded'));
           this.submitting.set(false);
-          this.reviewForm.reset({ reviewType: 0 });
+          this.reviewForm.reset({ reviewType: '0' });
           this.load();
         },
         error: () => {
