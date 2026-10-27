@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import { Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
-import { CheckboxModule } from 'primeng/checkbox';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Facility } from '../facilities/facility.models';
 import { FacilityService } from '../facilities/facility.service';
@@ -22,16 +22,7 @@ import { PositionService } from './position.service';
 @Component({
   selector: 'his-hr-position-form-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    AppShellLayoutComponent,
-    ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
-    SelectModule,
-    CheckboxModule,
-    HrNavComponent,
-    TranslatePipe,
-  ],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -57,176 +48,8 @@ import { PositionService } from './position.service';
           </div>
         }
 
-        <form [formGroup]="form" (ngSubmit)="save()" class="position-form__card">
-          <div class="position-form__section-title">{{ 'positions.form.sectionIdentification' | translate }}</div>
-
-          <div class="position-form__row">
-            @if (!isEditMode()) {
-              <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. ICU-RN-017" />
-              <label class="position-form__field" for="position-facilityId-1">
-                {{ 'common.facility' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
-                <p-select
-                inputId="position-facilityId-1"
-                formControlName="facilityId"
-                [options]="facilities()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'positions.form.selectFacility' | translate"
-                fluid
-              />
-            </label>
-            } @else {
-              <label class="position-form__field" for="position-jobId-2">
-                {{ 'positions.form.job' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
-                <p-select
-                inputId="position-jobId-2"
-                formControlName="jobId"
-                [options]="jobs()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'positions.form.selectJob' | translate"
-                fluid
-              />
-            </label>
-              <label class="position-form__field" for="position-orgUnitId-3">
-                {{ 'positions.form.orgUnit' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
-                <p-select
-                inputId="position-orgUnitId-3"
-                formControlName="orgUnitId"
-                [options]="orgUnits()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'positions.form.selectOrgUnit' | translate"
-                fluid
-              />
-            </label>
-            }
-          </div>
-
-          @if (!isEditMode()) {
-            <div class="position-form__row">
-              <label class="position-form__field" for="position-orgUnitId-4">
-                {{ 'positions.form.orgUnit' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
-                <p-select
-                inputId="position-orgUnitId-4"
-                formControlName="orgUnitId"
-                [options]="orgUnits()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'positions.form.selectOrgUnit' | translate"
-                fluid
-              />
-            </label>
-              <label class="position-form__field" for="position-jobId-5">
-                {{ 'positions.form.job' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
-                <p-select
-                inputId="position-jobId-5"
-                formControlName="jobId"
-                [options]="jobs()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'positions.form.selectJob' | translate"
-                fluid
-              />
-            </label>
-            </div>
-          }
-
-          <div class="position-form__section-title">{{ 'positions.form.sectionClassification' | translate }}</div>
-
-          <div class="position-form__row">
-            <label class="position-form__field" for="position-employmentType-6">
-              {{ 'positions.form.employmentType' | translate }} <span class="position-form__required" aria-hidden="true">*</span>
-              <p-select
-                inputId="position-employmentType-6"
-                formControlName="employmentType"
-                [options]="employmentTypeOptions()"
-                optionLabel="label"
-                optionValue="value"
-                fluid
-              />
-            </label>
-            <gl-input [label]="'positions.form.fte' | translate" formControlName="fte" type="number" [required]="true" placeholder="1.0" />
-          </div>
-
-          <div class="position-form__row">
-            <label class="position-form__field" for="position-costCenterId-7">
-              {{ 'positions.form.costCenter' | translate }}
-              <p-select
-                inputId="position-costCenterId-7"
-                formControlName="costCenterId"
-                [options]="costCenters()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'positions.form.noneOption' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-            <label class="position-form__field" for="position-jobGradeId-8">
-              {{ 'jobs.form.jobGrade' | translate }}
-              <p-select
-                inputId="position-jobGradeId-8"
-                formControlName="jobGradeId"
-                [options]="jobGrades()"
-                optionLabel="name"
-                optionValue="id"
-                [placeholder]="'jobs.form.noneOption' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-          </div>
-
-          <div class="position-form__row">
-            <gl-input [label]="'positions.form.budgetedSalary' | translate" formControlName="budgetedSalary" type="number" />
-          </div>
-
-          <div class="position-form__section-title">{{ 'positions.form.sectionReporting' | translate }}</div>
-
-          <div class="position-form__row">
-            <label class="position-form__field" for="position-reportingPositionId-9">
-              {{ 'positions.form.reportingPosition' | translate }}
-              <p-select
-                inputId="position-reportingPositionId-9"
-                formControlName="reportingPositionId"
-                [options]="allPositions()"
-                optionLabel="code"
-                optionValue="id"
-                [placeholder]="'positions.form.noneOption' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-            <label class="position-form__field" for="position-functionalManagerPositionId-10">
-              {{ 'positions.form.functionalManagerPosition' | translate }}
-              <p-select
-                inputId="position-functionalManagerPositionId-10"
-                formControlName="functionalManagerPositionId"
-                [options]="allPositions()"
-                optionLabel="code"
-                optionValue="id"
-                [placeholder]="'positions.form.noneOption' | translate"
-                [showClear]="true"
-                fluid
-              />
-            </label>
-          </div>
-
-          <div class="position-form__checkbox-row">
-            <label class="position-form__checkbox" for="position-isTemporary">
-              <p-checkbox inputId="position-isTemporary" [binary]="true" formControlName="isTemporary" />
-              {{ 'positions.form.temporary' | translate }}
-            </label>
-            <label class="position-form__checkbox" for="position-isActingRole">
-              <p-checkbox inputId="position-isActingRole" [binary]="true" formControlName="isActingRole" />
-              {{ 'positions.form.actingRole' | translate }}
-            </label>
-            <label class="position-form__checkbox" for="position-isBudgeted">
-              <p-checkbox inputId="position-isBudgeted" [binary]="true" formControlName="isBudgeted" />
-              {{ 'positions.form.budgeted' | translate }}
-            </label>
-          </div>
+        <form (ngSubmit)="save()" class="position-form__card">
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
           <div class="position-form__actions">
             <gl-button variant="secondary" (pressed)="cancel()">{{ 'common.cancel' | translate }}</gl-button>
@@ -235,7 +58,7 @@ import { PositionService } from './position.service';
                 {{ (isActive() ? 'common.deactivate' : 'common.activate') | translate }}
               </gl-button>
             }
-            <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
+            <gl-button [loading]="saving()" [disabled]="!formState.valid()" (pressed)="save()">{{ 'common.save' | translate }}</gl-button>
           </div>
         </form>
       </div>
@@ -253,7 +76,6 @@ export class PositionFormPage {
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly badgeTone = statusBadgeTone;
@@ -283,35 +105,78 @@ export class PositionFormPage {
 
   private positionId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    facilityId: [null as string | null, Validators.required],
-    orgUnitId: [null as string | null, Validators.required],
-    jobId: [null as string | null, Validators.required],
-    employmentType: [1, Validators.required],
-    fte: [1.0, [Validators.required, Validators.min(0.01), Validators.max(1)]],
-    costCenterId: [null as string | null],
-    jobGradeId: [null as string | null],
-    budgetedSalary: [null as number | null],
-    reportingPositionId: [null as string | null],
-    functionalManagerPositionId: [null as string | null],
-    isTemporary: [false],
-    isActingRole: [false],
-    isBudgeted: [true],
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
+  protected readonly orgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.orgUnits().map((u) => ({ id: u.id, label: u.name })));
+  protected readonly jobFieldOptions = computed<readonly FieldOption[]>(() => this.jobs().map((j) => ({ id: j.id, label: j.name })));
+  protected readonly costCenterFieldOptions = computed<readonly FieldOption[]>(() => this.costCenters().map((c) => ({ id: c.id, label: c.name })));
+  protected readonly jobGradeFieldOptions = computed<readonly FieldOption[]>(() => this.jobGrades().map((g) => ({ id: g.id, label: g.name })));
+  protected readonly positionFieldOptions = computed<readonly FieldOption[]>(() => this.allPositions().map((p) => ({ id: p.id, label: p.code })));
+  protected readonly employmentTypeFieldOptions = computed<readonly FieldOption[]>(() => this.employmentTypeOptions().map((t) => ({ id: String(t.value), label: t.label })));
+
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'facilityId', fieldType: 'select', required: true },
+    { key: 'orgUnitId', fieldType: 'select', required: true },
+    { key: 'jobId', fieldType: 'select', required: true },
+    { key: 'employmentType', fieldType: 'select', required: true },
+    { key: 'fte', fieldType: 'number', required: true, validators: [Validators.min(0.01), Validators.max(1)] },
+    { key: 'costCenterId', fieldType: 'select' },
+    { key: 'jobGradeId', fieldType: 'select' },
+    { key: 'budgetedSalary', fieldType: 'number' },
+    { key: 'reportingPositionId', fieldType: 'select' },
+    { key: 'functionalManagerPositionId', fieldType: 'select' },
+    { key: 'isTemporary', fieldType: 'checkbox' },
+    { key: 'isActingRole', fieldType: 'checkbox' },
+    { key: 'isBudgeted', fieldType: 'checkbox' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'position', fields: PositionFormPage.FORM_FIELDS },
+    { employmentType: '1', fte: 1.0, isTemporary: false, isActingRole: false, isBudgeted: true },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const editMode = this.isEditMode();
+
+    const fieldsByKey: Record<string, FieldDefinition> = {
+      code: { ...PositionFormPage.FORM_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: 'e.g. ICU-RN-017' } },
+      facilityId: { ...PositionFormPage.FORM_FIELDS[1], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), placeholder: this.translate.instant('positions.form.selectFacility') } },
+      orgUnitId: { ...PositionFormPage.FORM_FIELDS[2], label: this.translate.instant('positions.form.orgUnit'), props: { options: this.orgUnitFieldOptions(), placeholder: this.translate.instant('positions.form.selectOrgUnit') } },
+      jobId: { ...PositionFormPage.FORM_FIELDS[3], label: this.translate.instant('positions.form.job'), props: { options: this.jobFieldOptions(), placeholder: this.translate.instant('positions.form.selectJob') } },
+      employmentType: { ...PositionFormPage.FORM_FIELDS[4], label: this.translate.instant('positions.form.employmentType'), props: { options: this.employmentTypeFieldOptions() } },
+      fte: { ...PositionFormPage.FORM_FIELDS[5], label: this.translate.instant('positions.form.fte'), props: { placeholder: '1.0' } },
+      costCenterId: { ...PositionFormPage.FORM_FIELDS[6], label: this.translate.instant('positions.form.costCenter'), props: { options: this.costCenterFieldOptions(), showClear: true, placeholder: this.translate.instant('positions.form.noneOption') } },
+      jobGradeId: { ...PositionFormPage.FORM_FIELDS[7], label: this.translate.instant('jobs.form.jobGrade'), props: { options: this.jobGradeFieldOptions(), showClear: true, placeholder: this.translate.instant('jobs.form.noneOption') } },
+      budgetedSalary: { ...PositionFormPage.FORM_FIELDS[8], label: this.translate.instant('positions.form.budgetedSalary') },
+      reportingPositionId: { ...PositionFormPage.FORM_FIELDS[9], label: this.translate.instant('positions.form.reportingPosition'), props: { options: this.positionFieldOptions(), showClear: true, placeholder: this.translate.instant('positions.form.noneOption') } },
+      functionalManagerPositionId: { ...PositionFormPage.FORM_FIELDS[10], label: this.translate.instant('positions.form.functionalManagerPosition'), props: { options: this.positionFieldOptions(), showClear: true, placeholder: this.translate.instant('positions.form.noneOption') } },
+      isTemporary: { ...PositionFormPage.FORM_FIELDS[11], label: this.translate.instant('positions.form.temporary') },
+      isActingRole: { ...PositionFormPage.FORM_FIELDS[12], label: this.translate.instant('positions.form.actingRole') },
+      isBudgeted: { ...PositionFormPage.FORM_FIELDS[13], label: this.translate.instant('positions.form.budgeted') },
+    };
+
+    const keys = editMode
+      ? ['jobId', 'orgUnitId', 'employmentType', 'fte', 'costCenterId', 'jobGradeId', 'budgetedSalary', 'reportingPositionId', 'functionalManagerPositionId', 'isTemporary', 'isActingRole', 'isBudgeted']
+      : ['code', 'facilityId', 'orgUnitId', 'jobId', 'employmentType', 'fte', 'costCenterId', 'jobGradeId', 'budgetedSalary', 'reportingPositionId', 'functionalManagerPositionId', 'isTemporary', 'isActingRole', 'isBudgeted'];
+
+    return { id: 'position', fields: keys.map((key) => fieldsByKey[key]) };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.jobService.list(null, null, false, 1, 200).subscribe((page) => this.jobs.set([...page.items]));
     this.jobMasterDataService.listJobGrades().subscribe((grades) => this.jobGrades.set(grades));
-    this.form.controls.facilityId.valueChanges.subscribe((facilityId) => this.onFacilityChange(facilityId));
+    this.form.controls['facilityId'].valueChanges.subscribe((facilityId) => this.onFacilityChange(facilityId));
 
     const id = this.route.snapshot.paramMap.get('id');
 
     if (id) {
       this.positionId = id;
       this.isEditMode.set(true);
-      this.form.controls.code.disable();
-      this.form.controls.facilityId.disable();
+      this.form.controls['code'].disable();
+      this.form.controls['facilityId'].disable();
 
       this.positionService.getById(id).subscribe((position) => {
         this.status.set(position.status);
@@ -322,7 +187,7 @@ export class PositionFormPage {
           facilityId: position.facilityId,
           orgUnitId: position.orgUnitId,
           jobId: position.jobId,
-          employmentType: POSITION_EMPLOYMENT_TYPES.find((t) => t.name === position.employmentType)?.value ?? 1,
+          employmentType: String(POSITION_EMPLOYMENT_TYPES.find((t) => t.name === position.employmentType)?.value ?? 1),
           fte: position.fte,
           costCenterId: position.costCenterId,
           jobGradeId: position.jobGradeId,
@@ -341,7 +206,7 @@ export class PositionFormPage {
   }
 
   private onFacilityChange(facilityId: string | null): void {
-    this.form.controls.orgUnitId.setValue(null);
+    this.form.controls['orgUnitId'].setValue(null);
     this.orgUnits.set([]);
     this.costCenters.set([]);
     this.allPositions.set([]);
@@ -435,7 +300,7 @@ export class PositionFormPage {
           id: this.positionId as string,
           jobId: value.jobId,
           orgUnitId: value.orgUnitId,
-          employmentType: value.employmentType,
+          employmentType: Number(value.employmentType),
           costCenterId: value.costCenterId,
           jobGradeId: value.jobGradeId,
           fte: value.fte,
@@ -470,7 +335,7 @@ export class PositionFormPage {
           jobId: value.jobId,
           facilityId: value.facilityId,
           orgUnitId: value.orgUnitId,
-          employmentType: value.employmentType,
+          employmentType: Number(value.employmentType),
           costCenterId: value.costCenterId,
           jobGradeId: value.jobGradeId,
           fte: value.fte,
