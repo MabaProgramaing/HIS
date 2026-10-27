@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
-import { SelectModule } from 'primeng/select';
+import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
@@ -13,7 +13,7 @@ import { PerformanceImprovementPlanService } from './performance-improvement-pla
 @Component({
   selector: 'his-hr-performance-improvement-plans-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, DataTableComponent, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, DataTableComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -27,65 +27,11 @@ import { PerformanceImprovementPlanService } from './performance-improvement-pla
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'performanceImprovementPlans.list.newPlan' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="pip-employee-id">
-                {{ 'performanceImprovementPlans.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="pip-employee-id"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'performanceImprovementPlans.list.selectEmployee' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="pip-manager-id">
-                {{ 'performanceImprovementPlans.manager' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="pip-manager-id"
-                  formControlName="managerId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'performanceImprovementPlans.list.selectManager' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="pip-hr-representative-id">
-                {{ 'performanceImprovementPlans.list.hrRepresentativeLabel' | translate }}
-                <p-select
-                  inputId="pip-hr-representative-id"
-                  formControlName="hrRepresentativeId"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'performanceImprovementPlans.list.noneOption' | translate"
-                  [showClear]="true"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'performanceImprovementPlans.issue' | translate" formControlName="issue" [required]="true" />
-              <gl-input [label]="'performanceImprovementPlans.expectedImprovement' | translate" formControlName="expectedImprovement" [required]="true" />
-              <gl-input
-                [label]="'performanceImprovementPlans.supportProvided' | translate"
-                formControlName="supportProvided"
-                [placeholder]="'performanceImprovementPlans.optionalPlaceholder' | translate"
-              />
-
-              <div class="eval-page__row">
-                <gl-input type="date" [label]="'performanceImprovementPlans.list.startDate' | translate" formControlName="startDate" [required]="true" placeholder="YYYY-MM-DD" />
-                <gl-input type="date" [label]="'performanceImprovementPlans.list.endDate' | translate" formControlName="endDate" [required]="true" placeholder="YYYY-MM-DD" />
-              </div>
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">{{ 'performanceImprovementPlans.list.createPlan' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">{{ 'performanceImprovementPlans.list.createPlan' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -112,7 +58,6 @@ export class PerformanceImprovementPlansPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly outcomeLabels = computed<Record<string, string>>(() => {
@@ -122,6 +67,7 @@ export class PerformanceImprovementPlansPage {
 
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
   protected readonly columns = computed<DataTableColumn<PerformanceImprovementPlan>[]>(() => {
     this.translate.currentLang();
     return [
@@ -136,18 +82,39 @@ export class PerformanceImprovementPlansPage {
   protected readonly plans = signal<PerformanceImprovementPlan[]>([]);
   protected readonly creating = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    managerId: [null as string | null, Validators.required],
-    hrRepresentativeId: [null as string | null],
-    issue: ['', Validators.required],
-    expectedImprovement: ['', Validators.required],
-    supportProvided: [''],
-    startDate: ['', Validators.required],
-    endDate: ['', Validators.required],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'managerId', fieldType: 'select', required: true },
+    { key: 'hrRepresentativeId', fieldType: 'select' },
+    { key: 'issue', fieldType: 'text', required: true },
+    { key: 'expectedImprovement', fieldType: 'text', required: true },
+    { key: 'supportProvided', fieldType: 'text' },
+    { key: 'startDate', fieldType: 'date', required: true },
+    { key: 'endDate', fieldType: 'date', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'performance-improvement-plan', fields: PerformanceImprovementPlansPage.FIELDS });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'performance-improvement-plan',
+      fields: [
+        { ...PerformanceImprovementPlansPage.FIELDS[0], label: this.translate.instant('performanceImprovementPlans.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('performanceImprovementPlans.list.selectEmployee') } },
+        { ...PerformanceImprovementPlansPage.FIELDS[1], label: this.translate.instant('performanceImprovementPlans.manager'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('performanceImprovementPlans.list.selectManager') } },
+        { ...PerformanceImprovementPlansPage.FIELDS[2], label: this.translate.instant('performanceImprovementPlans.list.hrRepresentativeLabel'), props: { options: this.employeeFieldOptions(), filter: true, showClear: true, placeholder: this.translate.instant('performanceImprovementPlans.list.noneOption') } },
+        { ...PerformanceImprovementPlansPage.FIELDS[3], label: this.translate.instant('performanceImprovementPlans.issue') },
+        { ...PerformanceImprovementPlansPage.FIELDS[4], label: this.translate.instant('performanceImprovementPlans.expectedImprovement') },
+        { ...PerformanceImprovementPlansPage.FIELDS[5], label: this.translate.instant('performanceImprovementPlans.supportProvided'), props: { placeholder: this.translate.instant('performanceImprovementPlans.optionalPlaceholder') } },
+        { ...PerformanceImprovementPlansPage.FIELDS[6], label: this.translate.instant('performanceImprovementPlans.list.startDate') },
+        { ...PerformanceImprovementPlansPage.FIELDS[7], label: this.translate.instant('performanceImprovementPlans.list.endDate') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadPlans();
   }
