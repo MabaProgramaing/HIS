@@ -1,10 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SelectComponent, SkeletonComponent,
   ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -16,7 +18,7 @@ import { SuccessionPlanService } from './succession-plans.service';
 @Component({
   selector: 'his-hr-succession-plan-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SelectComponent, SkeletonComponent, ReactiveFormsModule, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, SelectComponent, SkeletonComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -105,43 +107,10 @@ import { SuccessionPlanService } from './succession-plans.service';
           @if (activeTab() === 'candidates') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'successionPlans.detail.addCandidateTitle' | translate }}</div>
-              <form [formGroup]="candidateForm" (ngSubmit)="addCandidate(p)" class="master-data-page__form">
-                <gl-select
-                  [label]="'successionPlans.fields.employee' | translate"
-                  formControlName="employeeId"
-                  [required]="true"
-                  [options]="employees()"
-                  optionLabel="fullName"
-                  optionValue="id"
-                  [placeholder]="'successionPlans.detail.selectEmployeePlaceholder' | translate"
-                  [filter]="true"
-                />
-                <div class="contract-form__row">
-                  <gl-select
-                    [label]="'successionPlans.fields.readiness' | translate"
-                    formControlName="readinessLevel"
-                    [options]="readinessLevels()"
-                    optionLabel="label"
-                    optionValue="value"
-                  />
-                  <gl-select
-                    [label]="'successionPlans.fields.potential' | translate"
-                    formControlName="potentialRating"
-                    [options]="potentialRatings()"
-                    optionLabel="label"
-                    optionValue="value"
-                  />
-                </div>
-                <gl-select
-                  [label]="'successionPlans.fields.retentionRisk' | translate"
-                  formControlName="retentionRisk"
-                  [options]="riskLevels()"
-                  optionLabel="label"
-                  optionValue="value"
-                />
-                <gl-input [label]="'successionPlans.fields.developmentNeeds' | translate" formControlName="developmentNeeds" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
+              <form (ngSubmit)="addCandidate(p)" class="master-data-page__form">
+                <pf-dynamic-form [definition]="candidateFormDefinition()" [form]="candidateForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="addingCandidate()" [disabled]="candidateForm.invalid" (pressed)="addCandidate(p)">{{ 'successionPlans.detail.addCandidateTitle' | translate }}</gl-button>
+                  <gl-button [loading]="addingCandidate()" [disabled]="!candidateFormState.valid()" (pressed)="addCandidate(p)">{{ 'successionPlans.detail.addCandidateTitle' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -158,31 +127,8 @@ import { SuccessionPlanService } from './succession-plans.service';
 
               @if (editingCandidate(); as ec) {
                 <h3 class="master-data-page__card-title">{{ 'successionPlans.detail.editAssessmentTitle' | translate }} — {{ ec.employeeName }}</h3>
-                <form [formGroup]="editForm" (ngSubmit)="saveCandidateAssessment(ec)" class="master-data-page__form">
-                  <div class="contract-form__row">
-                    <gl-select
-                      [label]="'successionPlans.fields.readiness' | translate"
-                      formControlName="readinessLevel"
-                      [options]="readinessLevels()"
-                      optionLabel="label"
-                      optionValue="value"
-                    />
-                    <gl-select
-                      [label]="'successionPlans.fields.potential' | translate"
-                      formControlName="potentialRating"
-                      [options]="potentialRatings()"
-                      optionLabel="label"
-                      optionValue="value"
-                    />
-                  </div>
-                  <gl-select
-                    [label]="'successionPlans.fields.retentionRisk' | translate"
-                    formControlName="retentionRisk"
-                    [options]="riskLevels()"
-                    optionLabel="label"
-                    optionValue="value"
-                  />
-                  <gl-input [label]="'successionPlans.fields.developmentNeeds' | translate" formControlName="developmentNeeds" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
+                <form (ngSubmit)="saveCandidateAssessment(ec)" class="master-data-page__form">
+                  <pf-dynamic-form [definition]="editFormDefinition()" [form]="editForm" />
                   <div class="master-data-page__form-actions">
                     <gl-button variant="secondary" (pressed)="cancelEditCandidate()">{{ 'common.cancel' | translate }}</gl-button>
                     <gl-button [loading]="savingCandidateAssessment()" (pressed)="saveCandidateAssessment(ec)">{{ 'successionPlans.detail.saveAssessmentButton' | translate }}</gl-button>
@@ -215,21 +161,23 @@ export class SuccessionPlanDetailPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly route = inject(ActivatedRoute);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly riskLevels = computed(() => {
     this.translate.currentLang();
     return RISK_LEVELS.map((r) => ({ value: r.value, label: this.translate.instant(`successionPlans.riskLevels.${r.translationKey}`) }));
   });
+  protected readonly riskLevelFieldOptions = computed<readonly FieldOption[]>(() => this.riskLevels().map((r) => ({ id: String(r.value), label: r.label })));
   protected readonly readinessLevels = computed(() => {
     this.translate.currentLang();
     return READINESS_LEVELS.map((r) => ({ value: r.value, label: this.translate.instant(`successionPlans.readinessLevels.${r.translationKey}`) }));
   });
+  protected readonly readinessLevelFieldOptions = computed<readonly FieldOption[]>(() => this.readinessLevels().map((r) => ({ id: String(r.value), label: r.label })));
   protected readonly potentialRatings = computed(() => {
     this.translate.currentLang();
     return POTENTIAL_RATINGS.map((r) => ({ value: r.value, label: this.translate.instant(`successionPlans.potentialRatings.${r.translationKey}`) }));
   });
+  protected readonly potentialRatingFieldOptions = computed<readonly FieldOption[]>(() => this.potentialRatings().map((r) => ({ id: String(r.value), label: r.label })));
 
   protected readonly candidateColumns = computed<DataTableColumn<SuccessionCandidate>[]>(() => {
     this.translate.currentLang();
@@ -255,6 +203,7 @@ export class SuccessionPlanDetailPage {
   protected readonly activeTab = signal<'overview' | 'candidates'>('overview');
   protected readonly plan = signal<SuccessionPlan | null>(null);
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly actionLoading = signal(false);
   protected readonly savingHolder = signal(false);
   protected readonly savingRisk = signal(false);
@@ -266,24 +215,63 @@ export class SuccessionPlanDetailPage {
   protected riskInput = 1;
   protected riskNotesInput = '';
 
-  protected readonly candidateForm = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    readinessLevel: [4],
-    potentialRating: [1],
-    retentionRisk: [1],
-    developmentNeeds: [''],
+  private static readonly CANDIDATE_FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'readinessLevel', fieldType: 'select' },
+    { key: 'potentialRating', fieldType: 'select' },
+    { key: 'retentionRisk', fieldType: 'select' },
+    { key: 'developmentNeeds', fieldType: 'text' },
+  ];
+  private static readonly EDIT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'readinessLevel', fieldType: 'select' },
+    { key: 'potentialRating', fieldType: 'select' },
+    { key: 'retentionRisk', fieldType: 'select' },
+    { key: 'developmentNeeds', fieldType: 'text' },
+  ];
+
+  protected readonly candidateForm = buildFormGroup(
+    { id: 'succession-candidate', fields: SuccessionPlanDetailPage.CANDIDATE_FIELDS },
+    { readinessLevel: '4', potentialRating: '1', retentionRisk: '1' },
+  );
+  protected readonly candidateFormState = trackFormInstanceState(this.candidateForm);
+
+  protected readonly candidateFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'succession-candidate',
+      fields: [
+        { ...SuccessionPlanDetailPage.CANDIDATE_FIELDS[0], label: this.translate.instant('successionPlans.fields.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('successionPlans.detail.selectEmployeePlaceholder') } },
+        { ...SuccessionPlanDetailPage.CANDIDATE_FIELDS[1], label: this.translate.instant('successionPlans.fields.readiness'), props: { options: this.readinessLevelFieldOptions() } },
+        { ...SuccessionPlanDetailPage.CANDIDATE_FIELDS[2], label: this.translate.instant('successionPlans.fields.potential'), props: { options: this.potentialRatingFieldOptions() } },
+        { ...SuccessionPlanDetailPage.CANDIDATE_FIELDS[3], label: this.translate.instant('successionPlans.fields.retentionRisk'), props: { options: this.riskLevelFieldOptions() } },
+        { ...SuccessionPlanDetailPage.CANDIDATE_FIELDS[4], label: this.translate.instant('successionPlans.fields.developmentNeeds'), props: { placeholder: this.translate.instant('successionPlans.fields.optionalPlaceholder') } },
+      ],
+    };
   });
 
-  protected readonly editForm = this.formBuilder.nonNullable.group({
-    readinessLevel: [4],
-    potentialRating: [1],
-    retentionRisk: [1],
-    developmentNeeds: [''],
+  protected readonly editForm = buildFormGroup(
+    { id: 'succession-candidate-edit', fields: SuccessionPlanDetailPage.EDIT_FIELDS },
+    { readinessLevel: '4', potentialRating: '1', retentionRisk: '1' },
+  );
+  protected readonly editFormState = trackFormInstanceState(this.editForm);
+
+  protected readonly editFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'succession-candidate-edit',
+      fields: [
+        { ...SuccessionPlanDetailPage.EDIT_FIELDS[0], label: this.translate.instant('successionPlans.fields.readiness'), props: { options: this.readinessLevelFieldOptions() } },
+        { ...SuccessionPlanDetailPage.EDIT_FIELDS[1], label: this.translate.instant('successionPlans.fields.potential'), props: { options: this.potentialRatingFieldOptions() } },
+        { ...SuccessionPlanDetailPage.EDIT_FIELDS[2], label: this.translate.instant('successionPlans.fields.retentionRisk'), props: { options: this.riskLevelFieldOptions() } },
+        { ...SuccessionPlanDetailPage.EDIT_FIELDS[3], label: this.translate.instant('successionPlans.fields.developmentNeeds'), props: { placeholder: this.translate.instant('successionPlans.fields.optionalPlaceholder') } },
+      ],
+    };
   });
 
   private planId!: string;
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
 
     this.route.paramMap.subscribe((params) => {
@@ -394,16 +382,16 @@ export class SuccessionPlanDetailPage {
     this.planService
       .addCandidate(plan.id, {
         employeeId: value.employeeId,
-        readinessLevel: value.readinessLevel,
-        potentialRating: value.potentialRating,
-        retentionRisk: value.retentionRisk,
+        readinessLevel: Number(value.readinessLevel),
+        potentialRating: Number(value.potentialRating),
+        retentionRisk: Number(value.retentionRisk),
         developmentNeeds: value.developmentNeeds || null,
       })
       .subscribe({
         next: () => {
           this.toastService.success(this.translate.instant('successionPlans.toast.candidateAdded'));
           this.addingCandidate.set(false);
-          this.candidateForm.reset({ readinessLevel: 4, potentialRating: 1, retentionRisk: 1 });
+          this.candidateForm.reset({ readinessLevel: '4', potentialRating: '1', retentionRisk: '1' });
           this.load();
         },
         error: () => {
@@ -416,9 +404,9 @@ export class SuccessionPlanDetailPage {
   protected editCandidate(candidate: SuccessionCandidate): void {
     this.editingCandidate.set(candidate);
     this.editForm.reset({
-      readinessLevel: READINESS_LEVELS.find((r) => r.name === candidate.readinessLevel)?.value ?? 4,
-      potentialRating: POTENTIAL_RATINGS.find((r) => r.name === candidate.potentialRating)?.value ?? 1,
-      retentionRisk: RISK_LEVELS.find((r) => r.name === candidate.retentionRisk)?.value ?? 1,
+      readinessLevel: String(READINESS_LEVELS.find((r) => r.name === candidate.readinessLevel)?.value ?? 4),
+      potentialRating: String(POTENTIAL_RATINGS.find((r) => r.name === candidate.potentialRating)?.value ?? 1),
+      retentionRisk: String(RISK_LEVELS.find((r) => r.name === candidate.retentionRisk)?.value ?? 1),
       developmentNeeds: candidate.developmentNeeds ?? '',
     });
   }
@@ -437,9 +425,9 @@ export class SuccessionPlanDetailPage {
 
     this.planService
       .updateCandidateAssessment(candidate.id, {
-        readinessLevel: value.readinessLevel,
-        potentialRating: value.potentialRating,
-        retentionRisk: value.retentionRisk,
+        readinessLevel: Number(value.readinessLevel),
+        potentialRating: Number(value.potentialRating),
+        retentionRisk: Number(value.retentionRisk),
         developmentNeeds: value.developmentNeeds || null,
       })
       .subscribe({
