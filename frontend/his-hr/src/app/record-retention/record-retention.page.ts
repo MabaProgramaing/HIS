@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { Validators } from '@angular/forms';
+import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Observable } from 'rxjs';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -20,7 +21,7 @@ type RecordRetentionTab = 'policies' | 'legalHolds' | 'complianceReview';
 @Component({
   selector: 'his-hr-record-retention-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule, TableModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DynamicFormComponent, TableModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -73,48 +74,14 @@ type RecordRetentionTab = 'policies' | 'legalHolds' | 'complianceReview';
                 {{ (editingPolicyId() ? 'recordRetention.policies.editTitle' : 'recordRetention.policies.newTitle') | translate }}
               </h2>
 
-              <form [formGroup]="policyForm" (ngSubmit)="savePolicy()" class="master-data-page__form">
-                <label class="master-data-page__field" for="retention-category">
-                  {{ 'recordRetention.policies.category' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="retention-category"
-                    formControlName="category"
-                    [options]="categoryOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-
-                <label class="master-data-page__field">
-                  {{ 'common.facility' | translate }}
-                  <select class="master-data-page__select" formControlName="facilityId" [disabled]="!!editingPolicyId()">
-                    <option [ngValue]="null">{{ 'recordRetention.policies.allFacilitiesGlobal' | translate }}</option>
-                    @for (facility of facilities(); track facility.id) {
-                      <option [ngValue]="facility.id">{{ facility.name }}</option>
-                    }
-                  </select>
-                </label>
-
-                <gl-input
-                  type="number"
-                  [label]="'recordRetention.policies.retentionYears' | translate"
-                  formControlName="retentionYears"
-                  [required]="true"
-                />
-                <gl-input
-                  [label]="'recordRetention.policies.effectiveFrom' | translate"
-                  type="date"
-                  placeholder="YYYY-MM-DD"
-                  formControlName="effectiveFrom"
-                  [required]="true"
-                />
+              <form (ngSubmit)="savePolicy()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="policyFormDefinition()" [form]="policyForm" />
 
                 <div class="master-data-page__form-actions">
                   @if (editingPolicyId()) {
                     <gl-button type="button" variant="secondary" (pressed)="cancelEditPolicy()">{{ 'common.cancel' | translate }}</gl-button>
                   }
-                  <gl-button [loading]="savingPolicy()" [disabled]="policyForm.invalid" (pressed)="savePolicy()">
+                  <gl-button [loading]="savingPolicy()" [disabled]="!policyFormState.valid()" (pressed)="savePolicy()">
                     {{ (editingPolicyId() ? 'recordRetention.policies.reviseButton' : 'common.create') | translate }}
                   </gl-button>
                 </div>
@@ -173,26 +140,11 @@ type RecordRetentionTab = 'policies' | 'legalHolds' | 'complianceReview';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'recordRetention.legalHolds.newTitle' | translate }}</h2>
 
-              <form [formGroup]="holdForm" (ngSubmit)="placeHold()" class="master-data-page__form">
-                <label class="master-data-page__field" for="hold-employee-id">
-                  {{ 'recordRetention.legalHolds.employee' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="hold-employee-id"
-                    formControlName="employeeId"
-                    [options]="employeeOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'recordRetention.legalHolds.selectEmployee' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
-
-                <gl-input [label]="'recordRetention.legalHolds.reason' | translate" formControlName="reason" [required]="true" />
-                <gl-input [label]="'recordRetention.legalHolds.caseReference' | translate" formControlName="caseReference" />
+              <form (ngSubmit)="placeHold()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="holdFormDefinition()" [form]="holdForm" />
 
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="placingHold()" [disabled]="holdForm.invalid" (pressed)="placeHold()">
+                  <gl-button [loading]="placingHold()" [disabled]="!holdFormState.valid()" (pressed)="placeHold()">
                     {{ 'recordRetention.legalHolds.placeButton' | translate }}
                   </gl-button>
                 </div>
@@ -290,45 +242,79 @@ export class RecordRetentionPage {
   private readonly facilityService = inject(FacilityService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly activeTab = signal<RecordRetentionTab>('policies');
 
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((x) => ({ label: `${x.employeeNumber} — ${x.fullName}`, value: x.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((x) => ({ id: x.id, label: `${x.employeeNumber} — ${x.fullName}` })));
 
   protected readonly categoryOptions = computed(() => {
     this.translate.currentLang();
     return RECORD_RETENTION_CATEGORIES.map((c) => ({ value: c.value, label: this.translate.instant(`recordRetention.categories.${c.name}`) }));
   });
+  protected readonly categoryFieldOptions = computed<readonly FieldOption[]>(() => this.categoryOptions().map((c) => ({ id: String(c.value), label: c.label })));
 
   protected readonly policies = signal<RecordRetentionPolicy[]>([]);
   protected readonly showInactivePolicies = signal(false);
   protected readonly savingPolicy = signal(false);
   protected readonly editingPolicyId = signal<string | null>(null);
 
-  protected readonly policyForm = this.formBuilder.nonNullable.group({
-    category: [1, Validators.required],
-    facilityId: [null as string | null],
-    retentionYears: [7, [Validators.required, Validators.min(1)]],
-    effectiveFrom: ['', Validators.required],
+  private static readonly POLICY_FIELDS: readonly FieldDefinition[] = [
+    { key: 'category', fieldType: 'select', required: true },
+    { key: 'facilityId', fieldType: 'select' },
+    { key: 'retentionYears', fieldType: 'number', required: true, validators: [Validators.min(1)] },
+    { key: 'effectiveFrom', fieldType: 'date', required: true },
+  ];
+
+  protected readonly policyForm = buildFormGroup({ id: 'record-retention-policy', fields: RecordRetentionPage.POLICY_FIELDS }, { category: '1', retentionYears: 7 });
+  protected readonly policyFormState = trackFormInstanceState(this.policyForm);
+
+  protected readonly policyFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'record-retention-policy',
+      fields: [
+        { ...RecordRetentionPage.POLICY_FIELDS[0], label: this.translate.instant('recordRetention.policies.category'), props: { options: this.categoryFieldOptions() } },
+        { ...RecordRetentionPage.POLICY_FIELDS[1], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), showClear: true, placeholder: this.translate.instant('recordRetention.policies.allFacilitiesGlobal') } },
+        { ...RecordRetentionPage.POLICY_FIELDS[2], label: this.translate.instant('recordRetention.policies.retentionYears') },
+        { ...RecordRetentionPage.POLICY_FIELDS[3], label: this.translate.instant('recordRetention.policies.effectiveFrom') },
+      ],
+    };
   });
 
   protected readonly holds = signal<LegalHold[]>([]);
   protected readonly showLiftedHolds = signal(false);
   protected readonly placingHold = signal(false);
 
-  protected readonly holdForm = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    reason: ['', Validators.required],
-    caseReference: [''],
+  private static readonly HOLD_FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'reason', fieldType: 'text', required: true },
+    { key: 'caseReference', fieldType: 'text' },
+  ];
+
+  protected readonly holdForm = buildFormGroup({ id: 'legal-hold', fields: RecordRetentionPage.HOLD_FIELDS });
+  protected readonly holdFormState = trackFormInstanceState(this.holdForm);
+
+  protected readonly holdFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'legal-hold',
+      fields: [
+        { ...RecordRetentionPage.HOLD_FIELDS[0], label: this.translate.instant('recordRetention.legalHolds.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('recordRetention.legalHolds.selectEmployee') } },
+        { ...RecordRetentionPage.HOLD_FIELDS[1], label: this.translate.instant('recordRetention.legalHolds.reason') },
+        { ...RecordRetentionPage.HOLD_FIELDS[2], label: this.translate.instant('recordRetention.legalHolds.caseReference') },
+      ],
+    };
   });
 
   protected readonly complianceRecords = signal<RetentionComplianceRecord[]>([]);
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadPolicies();
@@ -339,20 +325,20 @@ export class RecordRetentionPage {
   protected editPolicy(policy: RecordRetentionPolicy): void {
     this.editingPolicyId.set(policy.id);
     this.policyForm.patchValue({
-      category: RECORD_RETENTION_CATEGORIES.find((c) => c.name === policy.category)?.value ?? 1,
+      category: String(RECORD_RETENTION_CATEGORIES.find((c) => c.name === policy.category)?.value ?? 1),
       facilityId: policy.facilityId,
       retentionYears: policy.retentionYears,
       effectiveFrom: '',
     });
-    this.policyForm.controls.category.disable();
-    this.policyForm.controls.facilityId.disable();
+    this.policyForm.controls['category'].disable();
+    this.policyForm.controls['facilityId'].disable();
   }
 
   protected cancelEditPolicy(): void {
     this.editingPolicyId.set(null);
-    this.policyForm.controls.category.enable();
-    this.policyForm.controls.facilityId.enable();
-    this.policyForm.reset({ category: 1, facilityId: null, retentionYears: 7, effectiveFrom: '' });
+    this.policyForm.controls['category'].enable();
+    this.policyForm.controls['facilityId'].enable();
+    this.policyForm.reset({ category: '1', facilityId: null, retentionYears: 7, effectiveFrom: '' });
   }
 
   protected toggleShowInactivePolicies(): void {
@@ -384,7 +370,7 @@ export class RecordRetentionPage {
     const request$: Observable<unknown> = editingId
       ? this.policyService.revise({ previousPolicyId: editingId, effectiveFrom: value.effectiveFrom, retentionYears: value.retentionYears }, crypto.randomUUID())
       : this.policyService.create(
-          { category: value.category, facilityId: value.facilityId, effectiveFrom: value.effectiveFrom, retentionYears: value.retentionYears },
+          { category: Number(value.category), facilityId: value.facilityId, effectiveFrom: value.effectiveFrom, retentionYears: value.retentionYears },
           crypto.randomUUID(),
         );
 
