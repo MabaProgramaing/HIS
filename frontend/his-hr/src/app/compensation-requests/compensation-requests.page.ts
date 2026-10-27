@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent,
   statusBadgeTone, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { SelectModule } from 'primeng/select';
 import { HrNavComponent } from '../shared/hr-nav.component';
 import { Employee } from '../employees/employee.models';
 import { EmployeeService } from '../employees/employee.service';
@@ -17,7 +17,7 @@ import { CompensationRequestService } from './compensation-requests.service';
   selector: 'his-hr-compensation-requests-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    AppShellLayoutComponent, ButtonComponent, InputComponent, ReactiveFormsModule, SelectModule,
+    AppShellLayoutComponent, ButtonComponent, DynamicFormComponent,
     DataTableCellDirective, DataTableComponent, HrNavComponent, TranslatePipe,
   ],
   template: `
@@ -31,64 +31,10 @@ import { CompensationRequestService } from './compensation-requests.service';
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'compensationRequests.list.newTitle' | translate }}</h2>
 
-            <form [formGroup]="form" (ngSubmit)="create()" class="master-data-page__form">
-              <label class="master-data-page__field" for="compensation-employee">
-                {{ 'compensationRequests.list.employee' | translate }} <span aria-hidden="true">*</span>
-                <p-select
-                  inputId="compensation-employee"
-                  formControlName="employeeId"
-                  [options]="employeeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'compensationRequests.list.selectEmployeePlaceholder' | translate"
-                  [filter]="true"
-                  fluid
-                />
-              </label>
-
-              <label class="master-data-page__field" for="compensation-change-type">
-                {{ 'compensationRequests.list.changeType' | translate }}
-                <p-select
-                  inputId="compensation-change-type"
-                  formControlName="changeType"
-                  [options]="changeTypeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  fluid
-                />
-              </label>
-
-              <gl-input [label]="'compensationRequests.list.proposedSalary' | translate" type="number" formControlName="proposedSalary" [required]="true" />
-              <gl-input
-                [label]="'compensationRequests.list.effectiveDate' | translate"
-                type="date"
-                placeholder="YYYY-MM-DD"
-                formControlName="effectiveDate"
-                [required]="true"
-              />
-              <gl-input
-                [label]="'compensationRequests.list.justification' | translate"
-                formControlName="justification"
-                [placeholder]="'compensationRequests.list.optionalPlaceholder' | translate"
-              />
-
-              <div class="eval-page__row">
-                <gl-input
-                  [label]="'compensationRequests.list.performanceScore' | translate"
-                  type="number"
-                  formControlName="performanceScore"
-                  [placeholder]="'compensationRequests.list.optionalPlaceholder' | translate"
-                />
-                <gl-input
-                  [label]="'compensationRequests.list.departmentBudgetAmount' | translate"
-                  type="number"
-                  formControlName="departmentBudgetAmount"
-                  [placeholder]="'compensationRequests.list.optionalPlaceholder' | translate"
-                />
-              </div>
-
+            <form (ngSubmit)="create()" class="master-data-page__form">
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
               <div class="master-data-page__form-actions">
-                <gl-button [loading]="creating()" [disabled]="form.invalid" (pressed)="create()">
+                <gl-button [loading]="creating()" [disabled]="!formState.valid()" (pressed)="create()">
                   {{ 'compensationRequests.list.createRequest' | translate }}
                 </gl-button>
               </div>
@@ -121,7 +67,6 @@ export class CompensationRequestsPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly changeTypeOptions = computed(() => {
@@ -129,8 +74,10 @@ export class CompensationRequestsPage {
     return COMPENSATION_CHANGE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`compensationRequests.changeTypes.${t.translationKey}`) }));
   });
   protected readonly badgeTone = statusBadgeTone;
+  protected readonly changeTypeFieldOptions = computed<readonly FieldOption[]>(() => this.changeTypeOptions().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly employeeOptions = computed(() => this.employees().map((e) => ({ label: `${e.employeeNumber} — ${e.fullName}`, value: e.id })));
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: `${e.employeeNumber} — ${e.fullName}` })));
   protected readonly requests = signal<CompensationChangeRequest[]>([]);
   protected readonly creating = signal(false);
 
@@ -146,17 +93,37 @@ export class CompensationRequestsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    changeType: [0],
-    proposedSalary: [0, Validators.required],
-    effectiveDate: ['', Validators.required],
-    justification: [''],
-    performanceScore: [null as number | null],
-    departmentBudgetAmount: [null as number | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'changeType', fieldType: 'select' },
+    { key: 'proposedSalary', fieldType: 'number', required: true },
+    { key: 'effectiveDate', fieldType: 'date', required: true },
+    { key: 'justification', fieldType: 'text' },
+    { key: 'performanceScore', fieldType: 'number' },
+    { key: 'departmentBudgetAmount', fieldType: 'number' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'compensation-request', fields: CompensationRequestsPage.FIELDS }, { changeType: '0', proposedSalary: 0 });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'compensation-request',
+      fields: [
+        { ...CompensationRequestsPage.FIELDS[0], label: this.translate.instant('compensationRequests.list.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('compensationRequests.list.selectEmployeePlaceholder') } },
+        { ...CompensationRequestsPage.FIELDS[1], label: this.translate.instant('compensationRequests.list.changeType'), props: { options: this.changeTypeFieldOptions() } },
+        { ...CompensationRequestsPage.FIELDS[2], label: this.translate.instant('compensationRequests.list.proposedSalary') },
+        { ...CompensationRequestsPage.FIELDS[3], label: this.translate.instant('compensationRequests.list.effectiveDate') },
+        { ...CompensationRequestsPage.FIELDS[4], label: this.translate.instant('compensationRequests.list.justification'), props: { placeholder: this.translate.instant('compensationRequests.list.optionalPlaceholder') } },
+        { ...CompensationRequestsPage.FIELDS[5], label: this.translate.instant('compensationRequests.list.performanceScore'), props: { placeholder: this.translate.instant('compensationRequests.list.optionalPlaceholder') } },
+        { ...CompensationRequestsPage.FIELDS[6], label: this.translate.instant('compensationRequests.list.departmentBudgetAmount'), props: { placeholder: this.translate.instant('compensationRequests.list.optionalPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadRequests();
   }
@@ -178,7 +145,7 @@ export class CompensationRequestsPage {
       .create(
         {
           employeeId: value.employeeId,
-          changeType: value.changeType,
+          changeType: Number(value.changeType),
           proposedSalary: value.proposedSalary,
           effectiveDate: value.effectiveDate,
           justification: value.justification || null,
