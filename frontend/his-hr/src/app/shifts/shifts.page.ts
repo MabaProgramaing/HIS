@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective, InputComponent, ToastService,
   type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
@@ -27,7 +29,7 @@ type ShiftsTab = 'templates' | 'assignments';
     DataTableComponent,
     DataTableFiltersDirective,
     InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
     SelectModule,
@@ -56,54 +58,11 @@ type ShiftsTab = 'templates' | 'assignments';
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'shifts.form.newTitle' | translate }}</h2>
 
-              <form [formGroup]="shiftForm" (ngSubmit)="createShift()" class="master-data-page__form">
-                <label class="master-data-page__field" for="shift-facility">
-                  {{ 'common.facility' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="shift-facility"
-                    formControlName="facilityId"
-                    [options]="facilities()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'shifts.form.selectFacility' | translate"
-                    fluid
-                  />
-                </label>
-                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" placeholder="e.g. DAY-8" />
-                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" placeholder="e.g. Day Shift" />
-                <label class="master-data-page__field" for="shift-type">
-                  {{ 'common.type' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="shift-type"
-                    formControlName="type"
-                    [options]="types()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <div class="eval-page__row">
-                  <gl-input [label]="'shifts.form.startTime' | translate" type="text" placeholder="HH:mm:ss" formControlName="startTime" [required]="true" />
-                  <gl-input [label]="'shifts.form.endTime' | translate" type="text" placeholder="HH:mm:ss" formControlName="endTime" [required]="true" />
-                </div>
-                <label class="master-data-page__field" for="shift-crosses-midnight">
-                  <p-checkbox inputId="shift-crosses-midnight" [binary]="true" formControlName="crossesMidnight" />
-                  {{ 'shifts.form.crossesMidnight' | translate }}
-                </label>
-                <div class="eval-page__row">
-                  <gl-input [label]="'shifts.form.breakMinutes' | translate" type="number" formControlName="breakMinutes" />
-                  <gl-input [label]="'shifts.form.gracePeriodMinutes' | translate" type="number" formControlName="gracePeriodMinutes" />
-                </div>
-                <div class="eval-page__row">
-                  <gl-input [label]="'shifts.form.minimumHours' | translate" type="number" formControlName="minimumHours" [required]="true" />
-                  <gl-input [label]="'shifts.form.maximumHours' | translate" type="number" formControlName="maximumHours" [required]="true" />
-                </div>
-                <div class="eval-page__row">
-                  <gl-input [label]="'shifts.form.nightWindowStart' | translate" type="text" [placeholder]="'shifts.form.timePlaceholderOptional' | translate" formControlName="nightWindowStart" />
-                  <gl-input [label]="'shifts.form.nightWindowEnd' | translate" type="text" [placeholder]="'shifts.form.timePlaceholderOptional' | translate" formControlName="nightWindowEnd" />
-                </div>
+              <form (ngSubmit)="createShift()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="shiftFormDefinition()" [form]="shiftForm" />
+
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingShift()" [disabled]="shiftForm.invalid" (pressed)="createShift()">{{ 'shifts.form.addButton' | translate }}</gl-button>
+                  <gl-button [loading]="creatingShift()" [disabled]="!shiftFormState.valid()" (pressed)="createShift()">{{ 'shifts.form.addButton' | translate }}</gl-button>
                 </div>
               </form>
             </section>
@@ -199,15 +158,16 @@ export class ShiftsPage {
   private readonly facilityService = inject(FacilityService);
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly types = computed(() => {
     this.translate.currentLang();
     return SHIFT_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`shifts.types.${t.translationKey}`) }));
   });
+  protected readonly typeFieldOptions = computed<readonly FieldOption[]>(() => this.types().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly activeTab = signal<ShiftsTab>('templates');
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly employees = signal<Employee[]>([]);
   protected readonly shifts = signal<Shift[]>([]);
   protected readonly activeShiftOptions = computed(() =>
@@ -252,20 +212,48 @@ export class ShiftsPage {
   protected assignShiftIdInput: string | null = null;
   protected assignEffectiveFromInput = '';
 
-  protected readonly shiftForm = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null, Validators.required],
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    type: [1, Validators.required],
-    startTime: ['', Validators.required],
-    endTime: ['', Validators.required],
-    crossesMidnight: [false],
-    breakMinutes: [0],
-    gracePeriodMinutes: [0],
-    minimumHours: [8, Validators.required],
-    maximumHours: [8, Validators.required],
-    nightWindowStart: [null as string | null],
-    nightWindowEnd: [null as string | null],
+  private static readonly SHIFT_FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select', required: true },
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'startTime', fieldType: 'text', required: true },
+    { key: 'endTime', fieldType: 'text', required: true },
+    { key: 'crossesMidnight', fieldType: 'checkbox' },
+    { key: 'breakMinutes', fieldType: 'number' },
+    { key: 'gracePeriodMinutes', fieldType: 'number' },
+    { key: 'minimumHours', fieldType: 'number', required: true },
+    { key: 'maximumHours', fieldType: 'number', required: true },
+    { key: 'nightWindowStart', fieldType: 'text' },
+    { key: 'nightWindowEnd', fieldType: 'text' },
+  ];
+
+  protected readonly shiftForm = buildFormGroup(
+    { id: 'shift', fields: ShiftsPage.SHIFT_FIELDS },
+    { type: '1', crossesMidnight: false, breakMinutes: 0, gracePeriodMinutes: 0, minimumHours: 8, maximumHours: 8 },
+  );
+  protected readonly shiftFormState = trackFormInstanceState(this.shiftForm);
+
+  protected readonly shiftFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'shift',
+      fields: [
+        { ...ShiftsPage.SHIFT_FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), placeholder: this.translate.instant('shifts.form.selectFacility') } },
+        { ...ShiftsPage.SHIFT_FIELDS[1], label: this.translate.instant('common.code'), props: { placeholder: 'e.g. DAY-8' } },
+        { ...ShiftsPage.SHIFT_FIELDS[2], label: this.translate.instant('common.name'), props: { placeholder: 'e.g. Day Shift' } },
+        { ...ShiftsPage.SHIFT_FIELDS[3], label: this.translate.instant('common.type'), props: { options: this.typeFieldOptions() } },
+        { ...ShiftsPage.SHIFT_FIELDS[4], label: this.translate.instant('shifts.form.startTime'), props: { placeholder: 'HH:mm:ss' } },
+        { ...ShiftsPage.SHIFT_FIELDS[5], label: this.translate.instant('shifts.form.endTime'), props: { placeholder: 'HH:mm:ss' } },
+        { ...ShiftsPage.SHIFT_FIELDS[6], label: this.translate.instant('shifts.form.crossesMidnight') },
+        { ...ShiftsPage.SHIFT_FIELDS[7], label: this.translate.instant('shifts.form.breakMinutes') },
+        { ...ShiftsPage.SHIFT_FIELDS[8], label: this.translate.instant('shifts.form.gracePeriodMinutes') },
+        { ...ShiftsPage.SHIFT_FIELDS[9], label: this.translate.instant('shifts.form.minimumHours') },
+        { ...ShiftsPage.SHIFT_FIELDS[10], label: this.translate.instant('shifts.form.maximumHours') },
+        { ...ShiftsPage.SHIFT_FIELDS[11], label: this.translate.instant('shifts.form.nightWindowStart'), props: { placeholder: this.translate.instant('shifts.form.timePlaceholderOptional') } },
+        { ...ShiftsPage.SHIFT_FIELDS[12], label: this.translate.instant('shifts.form.nightWindowEnd'), props: { placeholder: this.translate.instant('shifts.form.timePlaceholderOptional') } },
+      ],
+    };
   });
 
   protected onTabChange(value: string | number | undefined): void {
@@ -275,6 +263,7 @@ export class ShiftsPage {
   }
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe((page) => this.employees.set([...page.items]));
     this.loadShifts();
@@ -304,7 +293,7 @@ export class ShiftsPage {
           facilityId: value.facilityId,
           code: value.code,
           name: value.name,
-          type: value.type,
+          type: Number(value.type),
           startTime: normalizeTime(value.startTime),
           endTime: normalizeTime(value.endTime),
           crossesMidnight: value.crossesMidnight,
@@ -321,7 +310,7 @@ export class ShiftsPage {
         next: () => {
           this.toastService.success(this.translate.instant('shifts.toast.added'));
           this.creatingShift.set(false);
-          this.shiftForm.reset({ type: 1, crossesMidnight: false, breakMinutes: 0, gracePeriodMinutes: 0, minimumHours: 8, maximumHours: 8 });
+          this.shiftForm.reset({ type: '1', crossesMidnight: false, breakMinutes: 0, gracePeriodMinutes: 0, minimumHours: 8, maximumHours: 8 });
           this.loadShifts();
         },
         error: () => {
