@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  FormDialogComponent, InputComponent, SelectComponent, ToastService, type DataTableColumn,
+  FormDialogComponent, ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -20,10 +21,8 @@ import { BiometricDeviceService } from './biometric-device.service';
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    SelectComponent,
     FormDialogComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     DataTableCellDirective,
     DataTableComponent,
     DataTableFiltersDirective,
@@ -68,13 +67,13 @@ import { BiometricDeviceService } from './biometric-device.service';
         (visibleChange)="showDialog.set($event)"
         [header]="(isEditMode() ? 'biometricDevices.form.editTitle' : 'biometricDevices.form.newTitle') | translate"
         [saving]="saving()"
-        [saveDisabled]="form.invalid"
+        [saveDisabled]="!formState.valid()"
         [saveLabel]="'common.save' | translate"
         [cancelLabel]="'common.cancel' | translate"
         (save)="save()"
         (cancelled)="showDialog.set(false)"
       >
-        <form [formGroup]="form" class="contract-list__dialog-form">
+        <div class="contract-list__dialog-form">
           @if (isEditMode()) {
             <div class="contract-list__dialog-status">
               <p-tag [severity]="isActive() ? 'success' : 'secondary'" [value]="(isActive() ? 'common.active' : 'common.inactive') | translate" />
@@ -84,52 +83,8 @@ import { BiometricDeviceService } from './biometric-device.service';
             </div>
           }
 
-          <div class="contract-list__dialog-row">
-            <gl-select
-              [label]="'common.facility' | translate"
-              formControlName="facilityId"
-              [required]="true"
-              [options]="facilities()"
-              optionLabel="name"
-              optionValue="id"
-              [placeholder]="'biometricDevices.form.selectFacility' | translate"
-            />
-            <gl-select
-              [label]="'biometricDevices.form.orgUnit' | translate"
-              formControlName="orgUnitId"
-              [options]="orgUnits()"
-              optionLabel="name"
-              optionValue="id"
-              [placeholder]="'biometricDevices.form.noneOption' | translate"
-              [showClear]="true"
-            />
-          </div>
-
-          <div class="contract-list__dialog-row">
-            <gl-input
-              [label]="'biometricDevices.form.deviceSerial' | translate"
-              formControlName="deviceSerial"
-              [required]="true"
-              [placeholder]="'biometricDevices.form.deviceSerialPlaceholder' | translate"
-            />
-            <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" [placeholder]="'biometricDevices.form.namePlaceholder' | translate" />
-          </div>
-
-          <div class="contract-list__dialog-row">
-            <gl-select [label]="'common.type' | translate" formControlName="type" [required]="true" [options]="deviceTypes()" optionLabel="label" optionValue="value" />
-            <gl-input
-              [label]="'biometricDevices.form.vendorName' | translate"
-              formControlName="vendorName"
-              [required]="true"
-              [placeholder]="'biometricDevices.form.vendorNamePlaceholder' | translate"
-            />
-          </div>
-
-          <div class="contract-list__dialog-row">
-            <gl-input [label]="'biometricDevices.form.ipAddress' | translate" formControlName="ipAddress" [placeholder]="'biometricDevices.form.ipAddressPlaceholder' | translate" />
-            <gl-input [label]="'biometricDevices.form.location' | translate" formControlName="location" [placeholder]="'biometricDevices.form.locationPlaceholder' | translate" />
-          </div>
-        </form>
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
+        </div>
       </gl-form-dialog>
     </gl-app-shell-layout>
   `,
@@ -140,7 +95,6 @@ export class BiometricDeviceListPage {
   private readonly facilityService = inject(FacilityService);
   private readonly orgUnitService = inject(OrgUnitService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   protected readonly translate = inject(TranslateService);
 
   protected readonly devices = signal<BiometricDevice[]>([]);
@@ -165,8 +119,11 @@ export class BiometricDeviceListPage {
     this.translate.currentLang();
     return DEVICE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`biometricDevices.types.${t.translationKey}`) }));
   });
+  protected readonly deviceTypeFieldOptions = computed<readonly FieldOption[]>(() => this.deviceTypes().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly facilities = signal<Facility[]>([]);
+  protected readonly facilityFieldOptions = computed<readonly FieldOption[]>(() => this.facilities().map((f) => ({ id: f.id, label: f.name })));
   protected readonly orgUnits = signal<OrgUnit[]>([]);
+  protected readonly orgUnitFieldOptions = computed<readonly FieldOption[]>(() => this.orgUnits().map((u) => ({ id: u.id, label: u.name })));
 
   protected readonly showDialog = signal(false);
   protected readonly isEditMode = signal(false);
@@ -176,20 +133,41 @@ export class BiometricDeviceListPage {
 
   private editingId: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    facilityId: [null as string | null, Validators.required],
-    orgUnitId: [null as string | null],
-    deviceSerial: ['', Validators.required],
-    name: ['', Validators.required],
-    type: [1, Validators.required],
-    vendorName: ['', Validators.required],
-    ipAddress: [null as string | null],
-    location: [null as string | null],
+  private static readonly FIELDS: readonly FieldDefinition[] = [
+    { key: 'facilityId', fieldType: 'select', required: true },
+    { key: 'orgUnitId', fieldType: 'select' },
+    { key: 'deviceSerial', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'vendorName', fieldType: 'text', required: true },
+    { key: 'ipAddress', fieldType: 'text' },
+    { key: 'location', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'biometric-device', fields: BiometricDeviceListPage.FIELDS }, { type: '1' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'biometric-device',
+      fields: [
+        { ...BiometricDeviceListPage.FIELDS[0], label: this.translate.instant('common.facility'), props: { options: this.facilityFieldOptions(), placeholder: this.translate.instant('biometricDevices.form.selectFacility') } },
+        { ...BiometricDeviceListPage.FIELDS[1], label: this.translate.instant('biometricDevices.form.orgUnit'), props: { options: this.orgUnitFieldOptions(), showClear: true, placeholder: this.translate.instant('biometricDevices.form.noneOption') } },
+        { ...BiometricDeviceListPage.FIELDS[2], label: this.translate.instant('biometricDevices.form.deviceSerial'), props: { placeholder: this.translate.instant('biometricDevices.form.deviceSerialPlaceholder') } },
+        { ...BiometricDeviceListPage.FIELDS[3], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('biometricDevices.form.namePlaceholder') } },
+        { ...BiometricDeviceListPage.FIELDS[4], label: this.translate.instant('common.type'), props: { options: this.deviceTypeFieldOptions() } },
+        { ...BiometricDeviceListPage.FIELDS[5], label: this.translate.instant('biometricDevices.form.vendorName'), props: { placeholder: this.translate.instant('biometricDevices.form.vendorNamePlaceholder') } },
+        { ...BiometricDeviceListPage.FIELDS[6], label: this.translate.instant('biometricDevices.form.ipAddress'), props: { placeholder: this.translate.instant('biometricDevices.form.ipAddressPlaceholder') } },
+        { ...BiometricDeviceListPage.FIELDS[7], label: this.translate.instant('biometricDevices.form.location'), props: { placeholder: this.translate.instant('biometricDevices.form.locationPlaceholder') } },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.load();
-    this.form.controls.facilityId.valueChanges.subscribe((facilityId) => this.onFacilityChange(facilityId));
+    this.form.controls['facilityId'].valueChanges.subscribe((facilityId) => this.onFacilityChange(facilityId as string | null));
   }
 
   protected toggleShowInactive(): void {
@@ -205,9 +183,9 @@ export class BiometricDeviceListPage {
   protected openCreate(): void {
     this.editingId = null;
     this.isEditMode.set(false);
-    this.form.reset({ facilityId: null, orgUnitId: null, deviceSerial: '', name: '', type: 1, vendorName: '', ipAddress: null, location: null });
-    this.form.controls.facilityId.enable();
-    this.form.controls.deviceSerial.enable();
+    this.form.reset({ facilityId: null, orgUnitId: null, deviceSerial: '', name: '', type: '1', vendorName: '', ipAddress: null, location: null });
+    this.form.controls['facilityId'].enable();
+    this.form.controls['deviceSerial'].enable();
     this.orgUnits.set([]);
     this.facilityService.list(null, null, false, 1, 200).subscribe((page) => this.facilities.set([...page.items]));
     this.showDialog.set(true);
@@ -225,13 +203,13 @@ export class BiometricDeviceListPage {
       orgUnitId: device.orgUnitId,
       deviceSerial: device.deviceSerial,
       name: device.name,
-      type: DEVICE_TYPES.find((t) => t.name === device.type)?.value ?? 1,
+      type: String(DEVICE_TYPES.find((t) => t.name === device.type)?.value ?? 1),
       vendorName: device.vendorName,
       ipAddress: device.ipAddress,
       location: device.location,
     });
-    this.form.controls.facilityId.disable();
-    this.form.controls.deviceSerial.disable();
+    this.form.controls['facilityId'].disable();
+    this.form.controls['deviceSerial'].disable();
     this.showDialog.set(true);
   }
 
@@ -270,7 +248,7 @@ export class BiometricDeviceListPage {
         .update({
           id: this.editingId,
           name: value.name,
-          type: value.type,
+          type: Number(value.type),
           vendorName: value.vendorName,
           ipAddress: value.ipAddress,
           location: value.location,
@@ -302,7 +280,7 @@ export class BiometricDeviceListPage {
           orgUnitId: value.orgUnitId,
           deviceSerial: value.deviceSerial,
           name: value.name,
-          type: value.type,
+          type: Number(value.type),
           vendorName: value.vendorName,
           ipAddress: value.ipAddress,
           location: value.location,
@@ -324,7 +302,7 @@ export class BiometricDeviceListPage {
   }
 
   private onFacilityChange(facilityId: string | null): void {
-    this.form.controls.orgUnitId.setValue(null);
+    this.form.controls['orgUnitId'].setValue(null);
     this.orgUnits.set([]);
 
     if (facilityId) {
