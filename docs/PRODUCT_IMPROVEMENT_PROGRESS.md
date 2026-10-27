@@ -6,6 +6,34 @@ Newest session first. Status values: `VERIFIED` (built, tested, exercised in a b
 real API + Postgres), `DONE` (built and tested, browser check pending), `IN PROGRESS`,
 `DECISION NEEDED`, `NOT STARTED`.
 
+## 2026-10-27 — New Visit body map uses the physiotherapy body chart (`DONE`)
+
+The product owner asked for New Visit's body map to look and work like the physiotherapy assessment's body
+chart, with the rest of the assessment staying in the patient chart.
+
+- **Shared component.** The body chart moved to `app/body-chart/` and is now shared by both screens:
+  - `BodyChartComponent`, plus `body-chart.models.ts` (`BodyChartView`, `BODY_VIEWS`, `regionAt`, `ChartPoint`,
+    `BodyChartMark`, `mirrorPoint`);
+  - the drawings moved from `public/physio/` to `public/body-chart/`;
+  - the view labels moved to `emr.bodyChart.*`.
+- **New Visit.** The injury step shows the four traced views instead of the front-only silhouette:
+  - a click anywhere places a numbered circle;
+  - `injuryRegionAt` names the visit's region and side from the chart's finer region;
+  - the arrow keys move the circle;
+  - changing the side mirrors the circle;
+  - each added injury keeps its numbered circle, and the injury chips carry the same number.
+- **Region list kept.** The region list stays under the chart, as the keyboard path and the quick one; a region
+  picked from it is drawn at a default point that the chart itself names as that region.
+- **No backend change.** What is saved is unchanged: an anatomical finding with structure and side. The circle's
+  position is only how the injury is marked while the visit is written.
+- **Out of scope.** The overview's injury card still shows the old silhouette: the overview's content is kept
+  as the product owner asked.
+- **Verified:**
+  - specs for the region mapping (every view, both sides, every list default) and for the map component
+    (four views, click → region/side/spot, structure missing from the master is ignored, numbered circles);
+  - lint, 114 tests, build;
+  - a browser run of New Visit: a click on the left knee picks Leg / Left, and the visit and its finding post.
+
 ## 2026-10-26 — Physiotherapy assessment and MMSE / Modified Ashworth reverted (on request)
 
 * **Reverted on request:** #201 (New Visit step 3 as the physiotherapy assessment) and #203 (its source images,

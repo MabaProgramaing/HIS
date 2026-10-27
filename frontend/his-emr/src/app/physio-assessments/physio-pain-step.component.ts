@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { FormsModule } from '@angular/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChoiceOption, PhysioChipsComponent, PhysioChoiceComponent, PhysioScaleComponent } from './physio-controls';
-import { ChartPoint, PhysioBodyChartComponent } from './physio-body-chart.component';
+import { BodyChartComponent } from '../body-chart/body-chart.component';
+import { ChartPoint } from '../body-chart/body-chart.models';
 import {
   DurationUnit,
   PHYSIO_CATALOGS,
@@ -28,7 +29,7 @@ const DEFAULT_SIZE = 0.035;
 @Component({
   selector: 'his-emr-pa-pain-step',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, FormsModule, PhysioBodyChartComponent, PhysioChipsComponent, PhysioChoiceComponent, PhysioScaleComponent],
+  imports: [TranslatePipe, FormsModule, BodyChartComponent, PhysioChipsComponent, PhysioChoiceComponent, PhysioScaleComponent],
   template: `
     <div class="pa-stack">
       <div class="pa-card pa-row pa-row--between">
@@ -45,7 +46,7 @@ const DEFAULT_SIZE = 0.035;
       @if (!pain().notApplicable) {
         <div class="pa-split">
           <section class="pa-card pa-split__chart">
-            <his-emr-pa-body-chart [sites]="sites()" [selected]="selected()" [readonly]="readonly()" (add)="addSite($event)" (siteSelect)="selected.set($event)" (move)="moveSite($event.index, $event.point)" />
+            <his-emr-body-chart [sites]="sites()" [selected]="selected()" [readonly]="readonly()" (add)="addSite($event)" (siteSelect)="selected.set($event)" (move)="moveSite($event.index, $event.point)" />
             <div class="pa-row pa-divider">
               <span class="pa-label">{{ 'emr.pa.radiation' | translate }}</span>
               <his-emr-pa-choice [options]="yesNo()" [value]="pain().radiation" [label]="'emr.pa.radiation' | translate" (valueChange)="patch({ radiation: $event })" />

@@ -467,6 +467,20 @@
   list-style: none;
 }
 
+.new-visit__injury-number {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 6px;
+  border: 1.2px solid #c2410c;
+  border-radius: var(--gl-radius-full);
+  background: rgb(234 88 12 / 0.2);
+  color: #7c2d12;
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .new-visit__injury {
   display: inline-flex;
   align-items: center;

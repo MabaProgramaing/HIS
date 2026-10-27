@@ -1,21 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
-import { BODY_VIEWS, BodyChartView, PainSite } from './physio-assessment.models';
-
-export interface ChartPoint {
-  view: BodyChartView;
-  x: number;
-  y: number;
-}
+import { BODY_VIEWS, BodyChartMark, BodyChartView, ChartPoint } from './body-chart.models';
 
 /**
  * The body chart: the hospital form's four views (front, right side, left side, back), traced to vector so they
- * stay sharp at any size. Clicking a view places a pain site there; each site is a numbered circle, sized as a
+ * stay sharp at any size. Clicking a view places a site there; each site is a numbered circle, sized as a
  * fraction of the drawing's height so a circle covers the same area on every view. From the keyboard, Enter on a
  * view places a site at its centre and the arrow keys move the selected site.
  */
 @Component({
-  selector: 'his-emr-pa-body-chart',
+  selector: 'his-emr-body-chart',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe],
   template: `
@@ -27,7 +21,7 @@ export interface ChartPoint {
             [class.pa-chart__svg--readonly]="readonly()"
             [attr.viewBox]="'0 0 ' + view.width + ' ' + view.height"
             role="img"
-            [attr.aria-label]="('emr.pa.view' + view.view) | translate"
+            [attr.aria-label]="('emr.bodyChart.view' + view.view) | translate"
             [attr.data-view]="view.view"
             [attr.tabindex]="readonly() ? null : 0"
             (click)="place($event, view)"
@@ -43,7 +37,7 @@ export interface ChartPoint {
               </g>
             }
           </svg>
-          <figcaption>{{ ('emr.pa.view' + view.view) | translate }}</figcaption>
+          <figcaption>{{ ('emr.bodyChart.view' + view.view) | translate }}</figcaption>
         </figure>
       }
     </div>
@@ -60,8 +54,8 @@ export interface ChartPoint {
     .pa-chart__mark text { fill: #7c2d12; font-weight: 700; pointer-events: none; }
   `,
 })
-export class PhysioBodyChartComponent {
-  readonly sites = input<PainSite[]>([]);
+export class BodyChartComponent {
+  readonly sites = input<readonly BodyChartMark[]>([]);
   readonly selected = input<number | null>(null);
   readonly readonly = input(false);
 
@@ -115,7 +109,7 @@ export class PhysioBodyChartComponent {
       this.add.emit({ view: view.view, x: 0.5, y: 0.45 });
       return;
     }
-    const step = PhysioBodyChartComponent.STEPS[event.key];
+    const step = BodyChartComponent.STEPS[event.key];
     const index = this.selected();
     const site = index === null ? undefined : this.sites()[index];
     if (!step || index === null || !site || site.view !== view.view) {

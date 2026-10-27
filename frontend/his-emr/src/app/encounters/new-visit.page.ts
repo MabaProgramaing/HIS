@@ -23,6 +23,7 @@ import { AnatomicalFindingService } from '../anatomical-findings/anatomical-find
 import { Laterality } from '../anatomical-findings/anatomical-finding.models';
 import { AnatomicalStructureService } from '../anatomical-structures/anatomical-structure.service';
 import { BodyRegionPick, InjuryBodyMapComponent } from './new-visit/injury-body-map.component';
+import { ChartPoint, mirrorPoint } from '../body-chart/body-chart.models';
 import { SelectedPatient, SelectedPatientCardComponent } from './new-visit/selected-patient-card.component';
 import { VisitStep, VisitStepperComponent } from './new-visit/visit-stepper.component';
 import { PhoneInputComponent } from '../shared/phone-input.component';
@@ -35,6 +36,7 @@ import { VisitSummaryComponent, VisitSummaryDetails } from './new-visit/visit-su
 import {
   BodyRegion,
   INJURY_DESCRIPTION_MAX,
+  injuryMarks,
   INJURY_LATERALITIES,
   InjuryDraft,
   lateralityKey,
@@ -199,6 +201,11 @@ export class NewVisitPage {
   protected readonly injuries = signal<InjuryDraft[]>([]);
   protected readonly region = signal<BodyRegion | null>(null);
   protected readonly laterality = signal<Laterality>('NotApplicable');
+  /** Where the injury being written is marked on the body chart. */
+  protected readonly point = signal<ChartPoint | null>(null);
+  /** One circle per injury already added, then the one being written, numbered in that order. */
+  protected readonly injuryMarks = computed(() => injuryMarks([...this.injuries().map((injury) => injury.point), this.point()]));
+  protected readonly currentMark = computed(() => (this.point() ? this.injuries().length : null));
   protected readonly injuryType = signal<ClinicalLookupItem | null>(null);
   protected readonly painScore = signal<number | null>(null);
   protected readonly swelling = signal<boolean | null>(null);
@@ -413,6 +420,17 @@ export class NewVisitPage {
 
     this.region.set(pick.region);
     this.laterality.set(pick.laterality);
+    this.point.set(pick.point);
+  }
+
+  /** Changing the side moves the circle to the patient's other side, so the chart never contradicts the form. */
+  protected setLaterality(side: Laterality): void {
+    const point = this.point();
+    const crosses = (side === 'Left' && this.laterality() === 'Right') || (side === 'Right' && this.laterality() === 'Left');
+    if (point && crosses) {
+      this.point.set(mirrorPoint(point));
+    }
+    this.laterality.set(side);
   }
 
   protected addInjury(): void {
@@ -431,6 +449,7 @@ export class NewVisitPage {
   protected clearInjuryDraft(): void {
     this.region.set(null);
     this.laterality.set('NotApplicable');
+    this.point.set(null);
     this.resetInjuryFields();
   }
 
@@ -581,13 +600,15 @@ export class NewVisitPage {
     const painScore = this.painScore();
     const swelling = this.swelling();
     const rangeOfMotion = this.rangeOfMotion();
+    const point = this.point();
 
-    if (!this.injuryDraftComplete() || !region || !injuryType || painScore === null || swelling === null || !rangeOfMotion) {
+    if (!this.injuryDraftComplete() || !region || !point || !injuryType || painScore === null || swelling === null || !rangeOfMotion) {
       return null;
     }
 
     return {
       region,
+      point,
       laterality: region.lateral ? this.laterality() : 'NotApplicable',
       injuryType,
       painScore,
