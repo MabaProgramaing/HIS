@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
-  InputComponent, statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
+  statusBadgeTone, ToastService, type DataTableColumn, type DataTableRowAction,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
-import { SelectModule } from 'primeng/select';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { HrNavComponent } from '../shared/hr-nav.component';
@@ -51,11 +52,9 @@ const CREDENTIAL_CATEGORY_TRANSLATION_KEYS: Record<string, string> = {
   imports: [
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     CheckboxModule,
-    SelectModule,
     DataTableCellDirective,
     DataTableComponent,
     DataTableFiltersDirective,
@@ -85,26 +84,10 @@ const CREDENTIAL_CATEGORY_TRANSLATION_KEYS: Record<string, string> = {
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'privileges.list.newPrivilegeTitle' | translate }}</h2>
 
-              <form [formGroup]="catalogForm" (ngSubmit)="createCatalogEntry()" class="master-data-page__form">
-                <gl-input [label]="'common.code' | translate" formControlName="code" [required]="true" [placeholder]="'privileges.list.codePlaceholder' | translate" />
-                <gl-input [label]="'common.name' | translate" formControlName="name" [required]="true" [placeholder]="'privileges.list.namePlaceholder' | translate" />
-                <gl-input [label]="'privileges.list.specialty' | translate" formControlName="specialty" />
-                <label class="master-data-page__field" for="privilege-credential-category">
-                  {{ 'privileges.list.requiredCredentialCategory' | translate }}
-                  <p-select
-                    inputId="privilege-credential-category"
-                    formControlName="requiredCredentialCategory"
-                    [options]="credentialCategoryOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [placeholder]="'privileges.list.noneOption' | translate"
-                    [showClear]="true"
-                    fluid
-                  />
-                </label>
-                <gl-input [label]="'privileges.list.description' | translate" formControlName="description" />
+              <form (ngSubmit)="createCatalogEntry()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="catalogFormDefinition()" [form]="catalogForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingCatalogEntry()" [disabled]="catalogForm.invalid" (pressed)="createCatalogEntry()">
+                  <gl-button [loading]="creatingCatalogEntry()" [disabled]="!catalogFormState.valid()" (pressed)="createCatalogEntry()">
                     {{ 'privileges.list.addPrivilege' | translate }}
                   </gl-button>
                 </div>
@@ -147,48 +130,10 @@ const CREDENTIAL_CATEGORY_TRANSLATION_KEYS: Record<string, string> = {
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'privileges.list.newRequestTitle' | translate }}</h2>
 
-              <form [formGroup]="requestForm" (ngSubmit)="createRequest()" class="master-data-page__form">
-                <label class="master-data-page__field" for="privilege-request-employee">
-                  {{ 'privileges.list.employee' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="privilege-request-employee"
-                    formControlName="employeeId"
-                    [options]="employees()"
-                    optionLabel="fullName"
-                    optionValue="id"
-                    [placeholder]="'privileges.list.selectEmployee' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
-                <label class="master-data-page__field" for="privilege-request-privilege">
-                  {{ 'privileges.list.privilege' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="privilege-request-privilege"
-                    formControlName="clinicalPrivilegeId"
-                    [options]="activeCatalog()"
-                    optionLabel="name"
-                    optionValue="id"
-                    [placeholder]="'privileges.list.selectPrivilege' | translate"
-                    [filter]="true"
-                    fluid
-                  />
-                </label>
-                <label class="master-data-page__field" for="privilege-request-type">
-                  {{ 'common.type' | translate }} <span aria-hidden="true">*</span>
-                  <p-select
-                    inputId="privilege-request-type"
-                    formControlName="privilegeType"
-                    [options]="privilegeTypeOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    fluid
-                  />
-                </label>
-                <gl-input [label]="'privileges.list.justification' | translate" formControlName="justification" [required]="true" />
-                <gl-input [label]="'privileges.list.supportingEvidence' | translate" formControlName="supportingEvidence" />
+              <form (ngSubmit)="createRequest()" class="master-data-page__form">
+                <pf-dynamic-form [definition]="requestFormDefinition()" [form]="requestForm" />
                 <div class="master-data-page__form-actions">
-                  <gl-button [loading]="creatingRequest()" [disabled]="requestForm.invalid" (pressed)="createRequest()">
+                  <gl-button [loading]="creatingRequest()" [disabled]="!requestFormState.valid()" (pressed)="createRequest()">
                     {{ 'privileges.list.createRequest' | translate }}
                   </gl-button>
                 </div>
@@ -222,7 +167,6 @@ export class PrivilegesPage {
   private readonly employeeService = inject(EmployeeService);
   private readonly toastService = inject(ToastService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly credentialCategoryOptions = computed(() => {
@@ -232,34 +176,71 @@ export class PrivilegesPage {
       label: this.translate.instant(`privileges.credentialCategories.${CREDENTIAL_CATEGORY_TRANSLATION_KEYS[c.name] ?? c.name}`),
     }));
   });
+  protected readonly credentialCategoryFieldOptions = computed<readonly FieldOption[]>(() => this.credentialCategoryOptions().map((c) => ({ id: String(c.value), label: c.label })));
   protected readonly privilegeTypeOptions = computed(() => {
     this.translate.currentLang();
     return PRIVILEGE_TYPES.map((t) => ({ value: t.value, label: this.translate.instant(`privileges.types.${t.translationKey}`) }));
   });
+  protected readonly privilegeTypeFieldOptions = computed<readonly FieldOption[]>(() => this.privilegeTypeOptions().map((t) => ({ id: String(t.value), label: t.label })));
   protected readonly badgeTone = statusBadgeTone;
   protected readonly activeTab = signal<PrivilegesTab>('catalog');
   protected readonly catalog = signal<ClinicalPrivilege[]>([]);
   protected readonly activeCatalog = computed(() => this.catalog().filter((p) => p.isActive));
+  protected readonly activeCatalogFieldOptions = computed<readonly FieldOption[]>(() => this.activeCatalog().map((p) => ({ id: p.id, label: p.name })));
   protected readonly requests = signal<PrivilegeRequest[]>([]);
   protected readonly employees = signal<Employee[]>([]);
+  protected readonly employeeFieldOptions = computed<readonly FieldOption[]>(() => this.employees().map((e) => ({ id: e.id, label: e.fullName })));
   protected readonly showInactiveCatalog = signal(false);
   protected readonly creatingCatalogEntry = signal(false);
   protected readonly creatingRequest = signal(false);
 
-  protected readonly catalogForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    name: ['', Validators.required],
-    specialty: [null as string | null],
-    requiredCredentialCategory: [null as number | null],
-    description: [null as string | null],
+  private static readonly CATALOG_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'specialty', fieldType: 'text' },
+    { key: 'requiredCredentialCategory', fieldType: 'select' },
+    { key: 'description', fieldType: 'text' },
+  ];
+  private static readonly REQUEST_FIELDS: readonly FieldDefinition[] = [
+    { key: 'employeeId', fieldType: 'select', required: true },
+    { key: 'clinicalPrivilegeId', fieldType: 'select', required: true },
+    { key: 'privilegeType', fieldType: 'select', required: true },
+    { key: 'justification', fieldType: 'text', required: true },
+    { key: 'supportingEvidence', fieldType: 'text' },
+  ];
+
+  protected readonly catalogForm = buildFormGroup({ id: 'privilege-catalog', fields: PrivilegesPage.CATALOG_FIELDS });
+  protected readonly catalogFormState = trackFormInstanceState(this.catalogForm);
+
+  protected readonly catalogFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'privilege-catalog',
+      fields: [
+        { ...PrivilegesPage.CATALOG_FIELDS[0], label: this.translate.instant('common.code'), props: { placeholder: this.translate.instant('privileges.list.codePlaceholder') } },
+        { ...PrivilegesPage.CATALOG_FIELDS[1], label: this.translate.instant('common.name'), props: { placeholder: this.translate.instant('privileges.list.namePlaceholder') } },
+        { ...PrivilegesPage.CATALOG_FIELDS[2], label: this.translate.instant('privileges.list.specialty') },
+        { ...PrivilegesPage.CATALOG_FIELDS[3], label: this.translate.instant('privileges.list.requiredCredentialCategory'), props: { options: this.credentialCategoryFieldOptions(), showClear: true, placeholder: this.translate.instant('privileges.list.noneOption') } },
+        { ...PrivilegesPage.CATALOG_FIELDS[4], label: this.translate.instant('privileges.list.description') },
+      ],
+    };
   });
 
-  protected readonly requestForm = this.formBuilder.nonNullable.group({
-    employeeId: [null as string | null, Validators.required],
-    clinicalPrivilegeId: [null as string | null, Validators.required],
-    privilegeType: [1, Validators.required],
-    justification: ['', Validators.required],
-    supportingEvidence: [null as string | null],
+  protected readonly requestForm = buildFormGroup({ id: 'privilege-request', fields: PrivilegesPage.REQUEST_FIELDS }, { privilegeType: '1' });
+  protected readonly requestFormState = trackFormInstanceState(this.requestForm);
+
+  protected readonly requestFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'privilege-request',
+      fields: [
+        { ...PrivilegesPage.REQUEST_FIELDS[0], label: this.translate.instant('privileges.list.employee'), props: { options: this.employeeFieldOptions(), filter: true, placeholder: this.translate.instant('privileges.list.selectEmployee') } },
+        { ...PrivilegesPage.REQUEST_FIELDS[1], label: this.translate.instant('privileges.list.privilege'), props: { options: this.activeCatalogFieldOptions(), filter: true, placeholder: this.translate.instant('privileges.list.selectPrivilege') } },
+        { ...PrivilegesPage.REQUEST_FIELDS[2], label: this.translate.instant('common.type'), props: { options: this.privilegeTypeFieldOptions() } },
+        { ...PrivilegesPage.REQUEST_FIELDS[3], label: this.translate.instant('privileges.list.justification') },
+        { ...PrivilegesPage.REQUEST_FIELDS[4], label: this.translate.instant('privileges.list.supportingEvidence') },
+      ],
+    };
   });
 
   protected onTabChange(value: string | number | undefined): void {
@@ -269,6 +250,7 @@ export class PrivilegesPage {
   }
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.employeeService.list(null, null, null, false, 1, 200).subscribe({
       next: (page) => this.employees.set([...page.items]),
       error: () => this.toastService.error(this.translate.instant('privileges.toast.loadFailed')),
@@ -290,18 +272,23 @@ export class PrivilegesPage {
     const value = this.catalogForm.getRawValue();
     this.creatingCatalogEntry.set(true);
 
-    this.privilegeService.createCatalogEntry(value, crypto.randomUUID()).subscribe({
-      next: () => {
-        this.toastService.success(this.translate.instant('privileges.toast.privilegeAdded'));
-        this.creatingCatalogEntry.set(false);
-        this.catalogForm.reset({ requiredCredentialCategory: null });
-        this.loadCatalog();
-      },
-      error: () => {
-        this.toastService.error(this.translate.instant('privileges.toast.addPrivilegeFailed'));
-        this.creatingCatalogEntry.set(false);
-      },
-    });
+    this.privilegeService
+      .createCatalogEntry(
+        { ...value, requiredCredentialCategory: value.requiredCredentialCategory === null ? null : Number(value.requiredCredentialCategory) },
+        crypto.randomUUID(),
+      )
+      .subscribe({
+        next: () => {
+          this.toastService.success(this.translate.instant('privileges.toast.privilegeAdded'));
+          this.creatingCatalogEntry.set(false);
+          this.catalogForm.reset({ requiredCredentialCategory: null });
+          this.loadCatalog();
+        },
+        error: () => {
+          this.toastService.error(this.translate.instant('privileges.toast.addPrivilegeFailed'));
+          this.creatingCatalogEntry.set(false);
+        },
+      });
   }
 
   protected toggleCatalogActive(privilege: ClinicalPrivilege): void {
@@ -334,7 +321,7 @@ export class PrivilegesPage {
         {
           employeeId: value.employeeId,
           clinicalPrivilegeId: value.clinicalPrivilegeId,
-          privilegeType: value.privilegeType,
+          privilegeType: Number(value.privilegeType),
           justification: value.justification,
           supportingEvidence: value.supportingEvidence,
         },
