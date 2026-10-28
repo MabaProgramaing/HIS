@@ -1,13 +1,13 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
+import { ChangeDetectionStrategy, Component, computed, OnInit, inject, signal } from '@angular/core';
 import { TableModule } from 'primeng/table';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { BedInfo, Room, Ward } from './adt.models';
 import { AdtService } from './adt.service';
 import { EmrEnumPipe } from '../shared/enum-label';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 
 /**
  * Ward/room/bed structure admin (spec §8). Occupancy is read-only here — it changes only through
@@ -16,7 +16,7 @@ import { EmrEnumPipe } from '../shared/enum-label';
 @Component({
   selector: 'his-emr-adt-structure-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, AppShellLayoutComponent, EmrNavComponent],
+  imports: [EmrEnumPipe, TranslatePipe, DynamicFormComponent, ButtonComponent, TableModule, AppShellLayoutComponent, EmrNavComponent],
   template: `
     <gl-app-shell-layout>
       <div gl-sidebar-nav>
@@ -42,15 +42,9 @@ import { EmrEnumPipe } from '../shared/enum-label';
               </ng-template>
             </p-table>
 
-            <form [formGroup]="wardForm" (ngSubmit)="createWard()" class="adt-structure__form">
-              <gl-input [label]="'emr.s.code' | translate" formControlName="code" />
-              <gl-input [label]="'emr.s.nameEnglish' | translate" formControlName="nameEn" />
-              <gl-input [label]="'emr.s.nameArabic' | translate" formControlName="nameAr" />
-              <label class="adt-structure__field" for="adt-ward-care-level">
-                {{ 'emr.s.careLevel' | translate }}
-                <p-select inputId="adt-ward-care-level" formControlName="careLevel" [options]="careLevels" optionLabel="label" optionValue="value" />
-              </label>
-              <gl-button [loading]="saving()" [disabled]="wardForm.invalid" (pressed)="createWard()">{{ 'emr.s.addWard' | translate }}</gl-button>
+            <form (ngSubmit)="createWard()" class="adt-structure__form">
+              <pf-dynamic-form [definition]="wardFormDefinition()" [form]="wardForm" />
+              <gl-button [loading]="saving()" [disabled]="!wardFormState.valid()" (pressed)="createWard()">{{ 'emr.s.addWard' | translate }}</gl-button>
             </form>
           </section>
 
@@ -72,10 +66,9 @@ import { EmrEnumPipe } from '../shared/enum-label';
                 </ng-template>
               </p-table>
 
-              <form [formGroup]="roomForm" (ngSubmit)="createRoom()" class="adt-structure__form">
-                <gl-input [label]="'emr.s.code' | translate" formControlName="code" />
-                <gl-input [label]="'emr.s.name' | translate" formControlName="nameEn" />
-                <gl-button [loading]="saving()" [disabled]="roomForm.invalid" (pressed)="createRoom()">{{ 'emr.s.addRoom' | translate }}</gl-button>
+              <form (ngSubmit)="createRoom()" class="adt-structure__form">
+                <pf-dynamic-form [definition]="roomFormDefinition()" [form]="roomForm" />
+                <gl-button [loading]="saving()" [disabled]="!roomFormState.valid()" (pressed)="createRoom()">{{ 'emr.s.addRoom' | translate }}</gl-button>
               </form>
             }
           </section>
@@ -104,9 +97,9 @@ import { EmrEnumPipe } from '../shared/enum-label';
                 </ng-template>
               </p-table>
 
-              <form [formGroup]="bedForm" (ngSubmit)="createBed()" class="adt-structure__form">
-                <gl-input [label]="'emr.s.code' | translate" formControlName="code" />
-                <gl-button [loading]="saving()" [disabled]="bedForm.invalid" (pressed)="createBed()">{{ 'emr.s.addBed' | translate }}</gl-button>
+              <form (ngSubmit)="createBed()" class="adt-structure__form">
+                <pf-dynamic-form [definition]="bedFormDefinition()" [form]="bedForm" />
+                <gl-button [loading]="saving()" [disabled]="!bedFormState.valid()" (pressed)="createBed()">{{ 'emr.s.addBed' | translate }}</gl-button>
               </form>
             }
           </section>
@@ -119,7 +112,6 @@ export class AdtStructurePage implements OnInit {
   private readonly adtService = inject(AdtService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
-  private readonly formBuilder = inject(FormBuilder);
 
   protected readonly wards = signal<Ward[]>([]);
   protected readonly rooms = signal<Room[]>([]);
@@ -128,26 +120,69 @@ export class AdtStructurePage implements OnInit {
   protected readonly selectedRoom = signal<Room | null>(null);
   protected readonly saving = signal(false);
 
-  protected readonly wardForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    nameEn: ['', Validators.required],
-    nameAr: [''],
-    careLevel: ['General'],
+  private static readonly WARD_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'nameEn', fieldType: 'text', required: true },
+    { key: 'nameAr', fieldType: 'text' },
+    { key: 'careLevel', fieldType: 'select' },
+  ];
+
+  protected readonly wardForm = buildFormGroup({ id: 'adt-ward', fields: AdtStructurePage.WARD_FORM_FIELDS }, { careLevel: 'General' });
+  protected readonly wardFormState = trackFormInstanceState(this.wardForm);
+
+  protected readonly careLevelFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return (['General', 'HighDependency', 'IntensiveCare'] as const).map((value) => ({
+      id: value,
+      label: this.translate.instant(`emr.s.careLevel${value}`),
+    }));
   });
 
-  protected readonly careLevels = (['General', 'HighDependency', 'IntensiveCare'] as const).map((value) => ({
-    value,
-    label: this.translate.instant(`emr.s.careLevel${value}`),
-  }));
-
-  protected readonly roomForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
-    nameEn: [''],
+  protected readonly wardFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'adt-ward',
+      fields: [
+        { ...AdtStructurePage.WARD_FORM_FIELDS[0], label: this.translate.instant('emr.s.code') },
+        { ...AdtStructurePage.WARD_FORM_FIELDS[1], label: this.translate.instant('emr.s.nameEnglish') },
+        { ...AdtStructurePage.WARD_FORM_FIELDS[2], label: this.translate.instant('emr.s.nameArabic') },
+        { ...AdtStructurePage.WARD_FORM_FIELDS[3], label: this.translate.instant('emr.s.careLevel'), props: { options: this.careLevelFieldOptions() } },
+      ],
+    };
   });
 
-  protected readonly bedForm = this.formBuilder.nonNullable.group({
-    code: ['', Validators.required],
+  private static readonly ROOM_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'code', fieldType: 'text', required: true },
+    { key: 'nameEn', fieldType: 'text' },
+  ];
+
+  protected readonly roomForm = buildFormGroup({ id: 'adt-room', fields: AdtStructurePage.ROOM_FORM_FIELDS }, {});
+  protected readonly roomFormState = trackFormInstanceState(this.roomForm);
+
+  protected readonly roomFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'adt-room',
+      fields: [
+        { ...AdtStructurePage.ROOM_FORM_FIELDS[0], label: this.translate.instant('emr.s.code') },
+        { ...AdtStructurePage.ROOM_FORM_FIELDS[1], label: this.translate.instant('emr.s.name') },
+      ],
+    };
   });
+
+  private static readonly BED_FORM_FIELDS: readonly FieldDefinition[] = [{ key: 'code', fieldType: 'text', required: true }];
+
+  protected readonly bedForm = buildFormGroup({ id: 'adt-bed', fields: AdtStructurePage.BED_FORM_FIELDS }, {});
+  protected readonly bedFormState = trackFormInstanceState(this.bedForm);
+
+  protected readonly bedFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'adt-bed', fields: [{ ...AdtStructurePage.BED_FORM_FIELDS[0], label: this.translate.instant('emr.s.code') }] };
+  });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.loadWards();
