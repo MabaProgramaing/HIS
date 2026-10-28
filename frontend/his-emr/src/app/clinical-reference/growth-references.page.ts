@@ -1,16 +1,16 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   ApiClient,
   AppShellLayoutComponent,
   ButtonComponent,
   DataTableComponent,
-  InputComponent,
   PermissionService,
   ToastService,
   type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
 import { EmptyStateComponent } from '../shared/empty-state.component';
@@ -42,11 +42,10 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
   selector: 'his-emr-growth-references-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     AppShellLayoutComponent,
     ButtonComponent,
     DataTableComponent,
-    InputComponent,
     EmrNavComponent,
     SectionCardComponent,
     EmptyStateComponent,
@@ -78,13 +77,13 @@ const CSV_COLUMNS = ['sex', 'measure', 'ageMonths', 'p3', 'p15', 'p50', 'p85', '
 
         @if (canManage()) {
           <his-emr-section [heading]="'emr.s.importAStandard' | translate">
-            <form [formGroup]="form" (ngSubmit)="runImport()">
+            <form (ngSubmit)="runImport()">
               <label class="growth-refs__field" for="growth-import-file">
                 {{ 'emr.s.csvFile' | translate }}
                 <input id="growth-import-file" type="file" accept=".csv" (change)="onFile($event)" />
               </label>
 
-              <gl-input [label]="'emr.s.standardEGWhoChildGrowthStandards2006' | translate" formControlName="source" />
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="growth-refs__actions">
                 <gl-button [loading]="importing()" [disabled]="!canImport()" (pressed)="runImport()">
@@ -117,7 +116,6 @@ export class GrowthReferencesPage {
   private readonly apiClient = inject(ApiClient);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly csvColumns = CSV_COLUMNS;
@@ -139,11 +137,21 @@ export class GrowthReferencesPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    source: ['', Validators.required],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [{ key: 'source', fieldType: 'text', required: true }];
+
+  protected readonly form = buildFormGroup({ id: 'growth-reference-import', fields: GrowthReferencesPage.FORM_FIELDS }, {});
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'growth-reference-import',
+      fields: [{ ...GrowthReferencesPage.FORM_FIELDS[0], label: this.translate.instant('emr.s.standardEGWhoChildGrowthStandards2006') }],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.load();
   }
 

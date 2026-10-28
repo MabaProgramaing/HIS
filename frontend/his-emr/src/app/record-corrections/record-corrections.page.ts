@@ -2,14 +2,15 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent,
   ButtonComponent,
-  InputComponent,
   PermissionService,
   ToastService,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
 import { EmptyStateComponent } from '../shared/empty-state.component';
@@ -23,12 +24,11 @@ import { RecordCorrectionRequest, RecordCorrectionService } from './record-corre
 @Component({
   selector: 'his-emr-record-corrections-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
-    ReactiveFormsModule,
+  imports: [TranslatePipe,
+    DynamicFormComponent,
     DatePipe,
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     EmrNavComponent,
     SectionCardComponent,
     EmptyStateComponent,
@@ -88,8 +88,8 @@ import { RecordCorrectionRequest, RecordCorrectionService } from './record-corre
 
                   @if (canReview()) {
                     @if (deciding() === item.id) {
-                      <form class="record-corrections__form" [formGroup]="reviewForm" (ngSubmit)="submit(item, false)">
-                        <gl-input [label]="'emr.s.decisionNotesRequiredToReject' | translate" formControlName="notes" />
+                      <form class="record-corrections__form" (ngSubmit)="submit(item, false)">
+                        <pf-dynamic-form [definition]="reviewFormDefinition()" [form]="reviewForm" />
                         <div class="record-corrections__actions">
                           <gl-button [loading]="acting()" (pressed)="submit(item, true)">{{ 'emr.s.approve' | translate }}</gl-button>
                           <gl-button variant="danger" [loading]="acting()" [disabled]="!canReject()" (pressed)="submit(item, false)">{{ 'emr.s.reject' | translate }}</gl-button>
@@ -116,7 +116,6 @@ export class RecordCorrectionsPage {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<RecordCorrectionRequest[]>([]);
@@ -126,11 +125,23 @@ export class RecordCorrectionsPage {
 
   protected readonly canReview = computed(() => this.permissionService.hasPermission('emr:record-corrections:review'));
 
-  protected readonly reviewForm = this.formBuilder.nonNullable.group({
-    notes: ['', Validators.maxLength(2000)],
+  private static readonly REVIEW_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'notes', fieldType: 'text', validators: [Validators.maxLength(2000)] },
+  ];
+
+  protected readonly reviewForm = buildFormGroup({ id: 'record-correction-review', fields: RecordCorrectionsPage.REVIEW_FORM_FIELDS }, { notes: '' });
+  protected readonly reviewFormState = trackFormInstanceState(this.reviewForm);
+
+  protected readonly reviewFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'record-correction-review',
+      fields: [{ ...RecordCorrectionsPage.REVIEW_FORM_FIELDS[0], label: this.translate.instant('emr.s.decisionNotesRequiredToReject') }],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.load();
   }
 

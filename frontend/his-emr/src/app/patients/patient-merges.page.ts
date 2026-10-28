@@ -1,17 +1,18 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Validators } from '@angular/forms';
 import {
   ApiClient,
   AppShellLayoutComponent,
   AuthService,
   ButtonComponent,
   ConfirmDialogService,
-  InputComponent,
   PermissionService,
   ToastService,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
 import { StatusBadgeComponent } from '../shared/status-badge.component';
@@ -45,12 +46,11 @@ interface PatientMergeRequest {
 @Component({
   selector: 'his-emr-patient-merges-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
-    ReactiveFormsModule,
+  imports: [TranslatePipe,
+    DynamicFormComponent,
     DatePipe,
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     EmrNavComponent,
     SectionCardComponent,
     StatusBadgeComponent,
@@ -115,8 +115,8 @@ interface PatientMergeRequest {
                   <div class="patient-merges__actions">
                     @if (item.status === 'Requested' && canReview()) {
                       @if (deciding() === item.id) {
-                        <form [formGroup]="reviewForm" (ngSubmit)="review(item, false)" class="patient-merges__review">
-                          <gl-input [label]="'emr.s.notesRequiredToReject' | translate" formControlName="notes" />
+                        <form (ngSubmit)="review(item, false)" class="patient-merges__review">
+                          <pf-dynamic-form [definition]="reviewFormDefinition()" [form]="reviewForm" />
                           <gl-button [loading]="acting()" (pressed)="review(item, true)">{{ 'emr.s.approve' | translate }}</gl-button>
                           <gl-button variant="danger" [loading]="acting()" [disabled]="!canReject()" (pressed)="review(item, false)">{{ 'emr.s.reject' | translate }}</gl-button>
                           <gl-button variant="secondary" (pressed)="deciding.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
@@ -146,7 +146,6 @@ export class PatientMergesPage {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly translate = inject(TranslateService);
 
@@ -160,11 +159,23 @@ export class PatientMergesPage {
   protected readonly currentUserId = computed(() => this.authService.currentUser()?.userId ?? null);
   protected readonly canExecute = computed(() => this.permissionService.hasPermission('emr:patient-merge:execute'));
 
-  protected readonly reviewForm = this.formBuilder.nonNullable.group({
-    notes: ['', Validators.maxLength(2000)],
+  private static readonly REVIEW_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'notes', fieldType: 'text', validators: [Validators.maxLength(2000)] },
+  ];
+
+  protected readonly reviewForm = buildFormGroup({ id: 'patient-merge-review', fields: PatientMergesPage.REVIEW_FORM_FIELDS }, { notes: '' });
+  protected readonly reviewFormState = trackFormInstanceState(this.reviewForm);
+
+  protected readonly reviewFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'patient-merge-review',
+      fields: [{ ...PatientMergesPage.REVIEW_FORM_FIELDS[0], label: this.translate.instant('emr.s.notesRequiredToReject') }],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.load();
   }
 
