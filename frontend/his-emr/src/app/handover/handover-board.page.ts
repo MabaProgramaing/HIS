@@ -2,18 +2,18 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { Observable } from 'rxjs';
-import { TextareaModule } from 'primeng/textarea';
 import {
   AppShellLayoutComponent,
   ButtonComponent,
-  InputComponent,
   PermissionService,
   ToastService,
   localDateKey,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { Ward } from '../adt/adt.models';
 import { AdtService } from '../adt/adt.service';
 import { EmrNavComponent } from '../shared/emr-nav.component';
@@ -34,15 +34,13 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
 @Component({
   selector: 'his-emr-handover-board-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
-    ReactiveFormsModule,
+  imports: [TranslatePipe,
+    DynamicFormComponent,
     FormsModule,
     DatePipe,
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     SelectModule,
-    TextareaModule,
     EmrNavComponent,
     SectionCardComponent,
     EmptyStateComponent,
@@ -198,27 +196,11 @@ import { HandoverBoardItem, NURSING_SHIFT_OPTIONS, NursingShift, currentShift } 
                   }
 
                   @if (editing() === item.patientId) {
-                    <form class="handover__form" [formGroup]="form" (ngSubmit)="save(item)">
-                      <label class="handover__field handover__field--wide" for="handover-situation">
-                        {{ 'emr.s.situationWhyTheyAreHereAndWhatIsHappeningNow' | translate }}
-                        <textarea id="handover-situation" pTextarea formControlName="situation" rows="2"></textarea>
-                      </label>
-                      <label class="handover__field handover__field--wide" for="handover-background">
-                        {{ 'emr.s.background' | translate }}
-                        <textarea id="handover-background" pTextarea formControlName="background" rows="2"></textarea>
-                      </label>
-                      <label class="handover__field handover__field--wide" for="handover-assessment">
-                        {{ 'emr.s.assessment' | translate }}
-                        <textarea id="handover-assessment" pTextarea formControlName="assessment" rows="2"></textarea>
-                      </label>
-                      <label class="handover__field handover__field--wide" for="handover-recommendation">
-                        {{ 'emr.s.recommendationWhatTheNextShiftIsBeingAskedTo' | translate }}
-                        <textarea id="handover-recommendation" pTextarea formControlName="recommendation" rows="2"></textarea>
-                      </label>
-                      <gl-input [label]="'emr.s.watchThisShift' | translate" formControlName="watchItems" />
+                    <form class="handover__form" (ngSubmit)="save(item)">
+                      <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
                       <div class="handover__actions">
-                        <gl-button [loading]="acting()" [disabled]="form.invalid" (pressed)="save(item)">{{ 'emr.s.saveHandover' | translate }}</gl-button>
+                        <gl-button [loading]="acting()" [disabled]="!formState.valid()" (pressed)="save(item)">{{ 'emr.s.saveHandover' | translate }}</gl-button>
                         <gl-button variant="secondary" (pressed)="editing.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
                       </div>
                     </form>
@@ -238,7 +220,6 @@ export class HandoverBoardPage {
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
   private readonly router = inject(Router);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly items = signal<HandoverBoardItem[]>([]);
@@ -281,15 +262,34 @@ export class HandoverBoardPage {
     });
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    situation: ['', Validators.required],
-    background: [''],
-    assessment: [''],
-    recommendation: [''],
-    watchItems: [''],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'situation', fieldType: 'textarea', required: true },
+    { key: 'background', fieldType: 'textarea' },
+    { key: 'assessment', fieldType: 'textarea' },
+    { key: 'recommendation', fieldType: 'textarea' },
+    { key: 'watchItems', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'handover-sbar', fields: HandoverBoardPage.FORM_FIELDS }, {});
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'handover-sbar',
+      fields: [
+        { ...HandoverBoardPage.FORM_FIELDS[0], label: this.translate.instant('emr.s.situationWhyTheyAreHereAndWhatIsHappeningNow') },
+        { ...HandoverBoardPage.FORM_FIELDS[1], label: this.translate.instant('emr.s.background') },
+        { ...HandoverBoardPage.FORM_FIELDS[2], label: this.translate.instant('emr.s.assessment') },
+        { ...HandoverBoardPage.FORM_FIELDS[3], label: this.translate.instant('emr.s.recommendationWhatTheNextShiftIsBeingAskedTo') },
+        { ...HandoverBoardPage.FORM_FIELDS[4], label: this.translate.instant('emr.s.watchThisShift') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+
     this.adtService.listWards().subscribe({
       next: (wards) => this.wards.set(wards),
       error: () => this.wards.set([]),

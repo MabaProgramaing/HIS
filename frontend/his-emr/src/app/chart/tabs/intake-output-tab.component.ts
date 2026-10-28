@@ -1,12 +1,12 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
+import { FormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import {
   INTAKE_CATEGORY_OPTIONS,
   IntakeOutputRecord,
@@ -21,7 +21,7 @@ import { ClinicalLookupComponent } from '../../clinical-reference/clinical-looku
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
-import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrEnumPipe, enumLabel } from '../../shared/enum-label';
 import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
 interface ShiftTotals {
@@ -65,15 +65,12 @@ function localDate(value: string): string {
 @Component({
   selector: 'his-emr-intake-output-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe,
     InputTextModule,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     ButtonComponent,
-    InputComponent,
-    SelectModule,
     TableModule,
-    InputNumberModule,
     ClinicalLookupComponent,
     SectionCardComponent,
     EmptyStateComponent,
@@ -98,51 +95,17 @@ function localDate(value: string): string {
               {{ 'emr.s.fluidBalanceIsRecordedAgainstAnEncounterOpen' | translate }}
             </p>
           } @else {
-            <form class="intake-output-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
-              <label class="intake-output-tab__field" for="io-tab-encounter">
-                {{ 'emr.s.encounter' | translate }}
-                <p-select
-                  inputId="io-tab-encounter"
-                  formControlName="encounterId"
-                  [options]="encounterOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'emr.s.selectEncounter' | translate"
-                />
-              </label>
-
-              <label class="intake-output-tab__field" for="io-tab-type">
-                {{ 'emr.s.type' | translate }}
-                <p-select inputId="io-tab-type" formControlName="type" [options]="typeOptions" (onChange)="onTypeChange()">
-                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-                </p-select>
-              </label>
-
+            <form class="intake-output-tab__inline-form" (ngSubmit)="record()">
               <his-emr-clinical-lookup
                 [source]="categorySource"
                 [label]="'emr.s.categoryCatalog' | translate"
                 [item]="categoryItem()"
                 (itemChange)="categoryItem.set($event)"
               />
-              @if (!categoryItem()) {
-                <label class="intake-output-tab__field" for="io-tab-category">
-                  {{ 'emr.s.categoryOther' | translate }}
-                  <p-select inputId="io-tab-category" formControlName="category" [options]="categoryOptions()">
-                    <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                    <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-                  </p-select>
-                </label>
-              }
 
-              <label class="intake-output-tab__field" for="io-tab-amount">
-                {{ 'emr.s.amountMl' | translate }}
-                <p-inputnumber inputId="io-tab-amount" formControlName="amountMl" [min]="0" />
-              </label>
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
-              <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
-
-              <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">{{ 'emr.s.record' | translate }}</gl-button>
+              <gl-button [loading]="recording()" [disabled]="!formState.valid()" (pressed)="record()">{{ 'emr.s.record' | translate }}</gl-button>
             </form>
           }
         }
@@ -234,7 +197,6 @@ export class IntakeOutputTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
 
   protected readonly records = signal<IntakeOutputRecord[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
@@ -303,19 +265,62 @@ export class IntakeOutputTabComponent implements OnInit {
     }));
   });
 
+  protected readonly encounterFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.encounterOptions().map((option) => ({ id: option.value, label: option.label })),
+  );
+
+  protected readonly typeFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.typeOptions.map((type) => ({ id: type, label: enumLabel(this.translate, type) }));
+  });
+
   protected readonly categoryOptions = signal<string[]>(INTAKE_CATEGORY_OPTIONS);
+  protected readonly categoryFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.categoryOptions().map((category) => ({ id: category, label: enumLabel(this.translate, category) }));
+  });
   protected readonly categorySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'io-category' };
   protected readonly categoryItem = signal<ClinicalLookupItem | null>(null);
 
   private nextCursor: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    encounterId: [null as string | null, Validators.required],
-    type: ['Intake' as IntakeOutputType, Validators.required],
-    category: ['Oral', Validators.required],
-    amountMl: [0 as number, Validators.required],
-    notes: [''],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'encounterId', fieldType: 'select', required: true },
+    { key: 'type', fieldType: 'select', required: true },
+    { key: 'category', fieldType: 'select', required: true },
+    { key: 'amountMl', fieldType: 'number', required: true },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'intake-output-record', fields: IntakeOutputTabComponent.FORM_FIELDS },
+    { type: 'Intake' as IntakeOutputType, category: 'Oral', amountMl: 0 },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+
+    const fieldsByKey: Record<string, FieldDefinition> = {
+      encounterId: { ...IntakeOutputTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.encounter'), props: { options: this.encounterFieldOptions(), placeholder: this.translate.instant('emr.s.selectEncounter') } },
+      type: { ...IntakeOutputTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.type'), props: { options: this.typeFieldOptions() } },
+      category: { ...IntakeOutputTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.categoryOther'), props: { options: this.categoryFieldOptions() } },
+      amountMl: { ...IntakeOutputTabComponent.FORM_FIELDS[3], label: this.translate.instant('emr.s.amountMl') },
+      notes: { ...IntakeOutputTabComponent.FORM_FIELDS[4], label: this.translate.instant('emr.s.notes') },
+    };
+
+    const keys = this.categoryItem()
+      ? ['encounterId', 'type', 'amountMl', 'notes']
+      : ['encounterId', 'type', 'category', 'amountMl', 'notes'];
+
+    return { id: 'intake-output-record', fields: keys.map((key) => fieldsByKey[key]) };
   });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+
+    this.form.controls['type'].valueChanges.subscribe(() => this.onTypeChange());
+  }
 
   ngOnInit(): void {
     this.load(true);
@@ -352,10 +357,10 @@ export class IntakeOutputTabComponent implements OnInit {
   }
 
   protected onTypeChange(): void {
-    const type = this.form.controls.type.value;
+    const type = this.form.controls['type'].value;
     const options = type === 'Intake' ? INTAKE_CATEGORY_OPTIONS : OUTPUT_CATEGORY_OPTIONS;
     this.categoryOptions.set(options);
-    this.form.controls.category.setValue(options[0]);
+    this.form.controls['category'].setValue(options[0]);
   }
 
   protected record(): void {

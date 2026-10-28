@@ -1,10 +1,10 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal, viewChild } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { FileUpload, FileUploadModule, type FileSelectEvent } from 'primeng/fileupload';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   CLINICAL_DOCUMENT_TYPE_OPTIONS,
   ClinicalDocument,
@@ -18,13 +18,15 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
-import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrEnumPipe, enumLabel } from '../../shared/enum-label';
 import { EmrWhenPipe, localDay } from '../../shared/local-time';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 
 @Component({
   selector: 'his-emr-documents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, FileUploadModule, FormsModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, DynamicFormComponent, ButtonComponent, SelectModule, TableModule, FileUploadModule, FormsModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="documents-tab">
       <his-emr-section [heading]="'emr.s.patientDocuments' | translate" [count]="loading() ? null : filteredDocuments().length">
@@ -46,7 +48,7 @@ import { EmrWhenPipe, localDay } from '../../shared/local-time';
         </div>
 
         @if (formOpen()) {
-        <form class="documents-tab__inline-form" [formGroup]="form" (ngSubmit)="upload()">
+        <form class="documents-tab__inline-form" (ngSubmit)="upload()">
           <div class="documents-tab__field">
             <span>{{ 'emr.s.documentFileHint' | translate }}</span>
             <p-fileupload
@@ -61,40 +63,9 @@ import { EmrWhenPipe, localDay } from '../../shared/local-time';
             />
           </div>
 
-          <label class="documents-tab__field" for="documents-tab-type">
-            {{ 'emr.s.documentType' | translate }}
-            <p-select inputId="documents-tab-type" formControlName="documentType" [options]="documentTypeOptions">
-              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-            </p-select>
-          </label>
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
-          <label class="documents-tab__field" for="documents-tab-confidentiality">
-            {{ 'emr.s.confidentiality' | translate }}
-            <p-select inputId="documents-tab-confidentiality" formControlName="confidentialityLevel" [options]="confidentialityOptions">
-              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-            </p-select>
-          </label>
-
-          @if (encounters().length > 0) {
-            <label class="documents-tab__field" for="documents-tab-encounter">
-              {{ 'emr.s.encounterOptional' | translate }}
-              <p-select
-                inputId="documents-tab-encounter"
-                formControlName="encounterId"
-                [options]="encounterOptions()"
-                optionLabel="label"
-                optionValue="value"
-                [placeholder]="'emr.s.noSpecificEncounter' | translate"
-              />
-            </label>
-          }
-
-          <gl-input [label]="'emr.s.sourceFacility' | translate" formControlName="sourceFacility" />
-          <gl-input [label]="'emr.s.description' | translate" formControlName="description" />
-
-          <gl-button [loading]="uploading()" [disabled]="form.invalid || !selectedFile()" (pressed)="upload()">{{ 'emr.s.uploadDocument' | translate }}</gl-button>
+          <gl-button [loading]="uploading()" [disabled]="!formState.valid() || !selectedFile()" (pressed)="upload()">{{ 'emr.s.uploadDocument' | translate }}</gl-button>
         </form>
         }
 
@@ -155,7 +126,6 @@ export class DocumentsTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
 
   protected readonly documents = signal<ClinicalDocument[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
@@ -186,19 +156,58 @@ export class DocumentsTabComponent implements OnInit {
   protected readonly documentTypeOptions = CLINICAL_DOCUMENT_TYPE_OPTIONS;
   protected readonly confidentialityOptions = DOCUMENT_CONFIDENTIALITY_OPTIONS;
 
-  protected readonly encounterOptions = computed(() =>
-    this.encounters().map((encounter) => ({ label: `${localDay(encounter.startedAt)} — ${encounter.reason}`, value: encounter.id })),
+  protected readonly encounterFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.encounters().map((encounter) => ({ id: encounter.id, label: `${localDay(encounter.startedAt)} — ${encounter.reason}` })),
   );
+
+  protected readonly documentTypeFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.documentTypeOptions.map((type) => ({ id: type, label: enumLabel(this.translate, type) }));
+  });
+
+  protected readonly confidentialityFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.confidentialityOptions.map((level) => ({ id: level, label: enumLabel(this.translate, level) }));
+  });
 
   private nextCursor: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    documentType: ['Other' as ClinicalDocumentType, Validators.required],
-    confidentialityLevel: ['Normal' as DocumentConfidentialityLevel, Validators.required],
-    encounterId: [null as string | null],
-    sourceFacility: [''],
-    description: [''],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'documentType', fieldType: 'select', required: true },
+    { key: 'confidentialityLevel', fieldType: 'select', required: true },
+    { key: 'encounterId', fieldType: 'select' },
+    { key: 'sourceFacility', fieldType: 'text' },
+    { key: 'description', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'document-upload', fields: DocumentsTabComponent.FORM_FIELDS },
+    { documentType: 'Other' as ClinicalDocumentType, confidentialityLevel: 'Normal' as DocumentConfidentialityLevel },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+
+    const fieldsByKey: Record<string, FieldDefinition> = {
+      documentType: { ...DocumentsTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.documentType'), props: { options: this.documentTypeFieldOptions() } },
+      confidentialityLevel: { ...DocumentsTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.confidentiality'), props: { options: this.confidentialityFieldOptions() } },
+      encounterId: { ...DocumentsTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.encounterOptional'), props: { options: this.encounterFieldOptions(), placeholder: this.translate.instant('emr.s.noSpecificEncounter') } },
+      sourceFacility: { ...DocumentsTabComponent.FORM_FIELDS[3], label: this.translate.instant('emr.s.sourceFacility') },
+      description: { ...DocumentsTabComponent.FORM_FIELDS[4], label: this.translate.instant('emr.s.description') },
+    };
+
+    const keys =
+      this.encounters().length > 0
+        ? ['documentType', 'confidentialityLevel', 'encounterId', 'sourceFacility', 'description']
+        : ['documentType', 'confidentialityLevel', 'sourceFacility', 'description'];
+
+    return { id: 'document-upload', fields: keys.map((key) => fieldsByKey[key]) };
   });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.load(true);
