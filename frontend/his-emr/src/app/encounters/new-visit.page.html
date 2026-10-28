@@ -95,34 +95,18 @@
             </div>
           } @else {
             <h3 class="new-visit__subheading">{{ 'emr.s.registerNewPatient' | translate }}</h3>
-            <form [formGroup]="patientForm" class="new-visit__grid" (ngSubmit)="savePatient()">
-              <gl-input [label]="'emr.s.firstName' | translate" formControlName="firstName" [required]="true" />
-              <gl-input [label]="'emr.s.lastName' | translate" formControlName="lastName" [required]="true" />
-              <gl-input
-                [label]="'emr.s.dateOfBirth' | translate"
-                formControlName="dateOfBirth"
-                type="date"
-                [required]="true"
+            <form class="new-visit__grid" (ngSubmit)="savePatient()">
+              <pf-dynamic-form [definition]="patientFormDefinition()" [form]="patientForm" />
+              <his-emr-phone-input
+                [label]="'emr.s.phoneNumber' | translate"
+                [ngModel]="patientForm.controls['phoneNumber'].value"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="patientForm.controls['phoneNumber'].setValue($event)"
               />
-              <label class="new-visit__field" for="new-visit-sex">
-                <span class="new-visit__label">{{ 'emr.s.biologicalSex' | translate }} *</span>
-                <p-select
-                  inputId="new-visit-sex"
-                  formControlName="biologicalSex"
-                  [options]="sexOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'emr.s.select' | translate"
-                  appendTo="body"
-                  fluid
-                />
-              </label>
-              <gl-input [label]="'emr.s.nationalId' | translate" formControlName="nationalId" />
-              <his-emr-phone-input [label]="'emr.s.phoneNumber' | translate" formControlName="phoneNumber" />
             </form>
             <div class="new-visit__row-end">
               <p class="new-visit__hint">{{ 'emr.s.registerMinimalHint' | translate }}</p>
-              <gl-button [loading]="savingPatient()" [disabled]="patientForm.invalid" (pressed)="savePatient()">
+              <gl-button [loading]="savingPatient()" [disabled]="!patientFormState.valid()" (pressed)="savePatient()">
                 {{ 'emr.s.savePatient' | translate }}
               </gl-button>
             </div>
@@ -140,7 +124,7 @@
           </div>
         </div>
 
-        <form [formGroup]="visitForm" class="new-visit__grid new-visit__grid--two">
+        <form class="new-visit__grid new-visit__grid--two">
           <label class="new-visit__field" for="new-visit-type">
             <span class="new-visit__label">{{ 'emr.s.visitType' | translate }} *</span>
             <p-autocomplete
@@ -200,12 +184,14 @@
             <span class="new-visit__textarea">
               <textarea
                 id="new-visit-complaint"
-                formControlName="chiefComplaint"
+                [ngModel]="visitForm.controls['chiefComplaint'].value"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="visitForm.controls['chiefComplaint'].setValue($event)"
                 rows="3"
                 [attr.maxlength]="textMax"
                 [placeholder]="'emr.s.complaintPlaceholder' | translate"
               ></textarea>
-              <span class="new-visit__counter">{{ visitForm.controls.chiefComplaint.value.length }}/{{ textMax }}</span>
+              <span class="new-visit__counter">{{ visitForm.controls['chiefComplaint'].value.length }}/{{ textMax }}</span>
             </span>
           </label>
         </form>

@@ -1,8 +1,9 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { PathologyReport, PathologyReportSummary } from '../../pathology-reports/pathology-report.models';
 import { PathologyReportService } from '../../pathology-reports/pathology-report.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
@@ -13,7 +14,7 @@ import { EmrWhenPipe } from '../../shared/local-time';
 @Component({
   selector: 'his-emr-pathology-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, TranslatePipe, DynamicFormComponent, ButtonComponent, TableModule, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="pathology-tab">
       <his-emr-section [heading]="'emr.s.pathologyReports' | translate" [count]="loading() ? null : reports().length">
@@ -24,11 +25,9 @@ import { EmrWhenPipe } from '../../shared/local-time';
         }
 
         @if (formOpen()) {
-        <form class="pathology-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
-          <gl-input [label]="'emr.s.specimenDescription' | translate" formControlName="specimenDescription" />
-          <gl-input [label]="'emr.s.grossDescription' | translate" formControlName="grossDescription" />
-          <gl-input [label]="'emr.s.microscopicDescription' | translate" formControlName="microscopicDescription" />
-          <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="record()">{{ 'emr.s.recordReport2' | translate }}</gl-button>
+        <form class="pathology-tab__inline-form" (ngSubmit)="record()">
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
+          <gl-button [loading]="recording()" [disabled]="!formState.valid()" (pressed)="record()">{{ 'emr.s.recordReport2' | translate }}</gl-button>
         </form>
         }
 
@@ -102,19 +101,17 @@ import { EmrWhenPipe } from '../../shared/local-time';
           </div>
 
           @if (finalizing()) {
-            <form class="pathology-tab__inline-form" [formGroup]="finalizeForm" (ngSubmit)="submitFinalize(report.id)">
-              <gl-input [label]="'emr.s.diagnosis' | translate" formControlName="diagnosis" />
-              <gl-input [label]="'emr.s.finalInterpretation' | translate" formControlName="finalInterpretation" />
-              <gl-button [loading]="transitioning()" [disabled]="finalizeForm.invalid" (pressed)="submitFinalize(report.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <form class="pathology-tab__inline-form" (ngSubmit)="submitFinalize(report.id)">
+              <pf-dynamic-form [definition]="finalizeFormDefinition()" [form]="finalizeForm" />
+              <gl-button [loading]="transitioning()" [disabled]="!finalizeFormState.valid()" (pressed)="submitFinalize(report.id)">{{ 'emr.s.submit' | translate }}</gl-button>
               <gl-button variant="secondary" (pressed)="finalizing.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
 
           @if (amending()) {
-            <form class="pathology-tab__inline-form" [formGroup]="amendForm" (ngSubmit)="submitAmend(report.id)">
-              <gl-input [label]="'emr.s.amendedText' | translate" formControlName="amendedText" />
-              <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
-              <gl-button [loading]="transitioning()" [disabled]="amendForm.invalid" (pressed)="submitAmend(report.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+            <form class="pathology-tab__inline-form" (ngSubmit)="submitAmend(report.id)">
+              <pf-dynamic-form [definition]="amendFormDefinition()" [form]="amendForm" />
+              <gl-button [loading]="transitioning()" [disabled]="!amendFormState.valid()" (pressed)="submitAmend(report.id)">{{ 'emr.s.submit' | translate }}</gl-button>
               <gl-button variant="secondary" (pressed)="amending.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
@@ -130,7 +127,6 @@ export class PathologyTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
 
   protected readonly reports = signal<PathologyReportSummary[]>([]);
   protected readonly selectedReport = signal<PathologyReport | null>(null);
@@ -142,28 +138,75 @@ export class PathologyTabComponent implements OnInit {
   protected readonly finalizing = signal(false);
   protected readonly amending = signal(false);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    specimenDescription: ['', Validators.required],
-    grossDescription: [''],
-    microscopicDescription: [''],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'specimenDescription', fieldType: 'text', required: true },
+    { key: 'grossDescription', fieldType: 'text' },
+    { key: 'microscopicDescription', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'pathology-record', fields: PathologyTabComponent.FORM_FIELDS }, {});
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'pathology-record',
+      fields: [
+        { ...PathologyTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.specimenDescription') },
+        { ...PathologyTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.grossDescription') },
+        { ...PathologyTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.microscopicDescription') },
+      ],
+    };
   });
 
-  protected readonly finalizeForm = this.formBuilder.nonNullable.group({
-    diagnosis: ['', Validators.required],
-    finalInterpretation: [''],
+  private static readonly FINALIZE_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'diagnosis', fieldType: 'text', required: true },
+    { key: 'finalInterpretation', fieldType: 'text' },
+  ];
+
+  protected readonly finalizeForm = buildFormGroup({ id: 'pathology-finalize', fields: PathologyTabComponent.FINALIZE_FORM_FIELDS }, {});
+  protected readonly finalizeFormState = trackFormInstanceState(this.finalizeForm);
+
+  protected readonly finalizeFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'pathology-finalize',
+      fields: [
+        { ...PathologyTabComponent.FINALIZE_FORM_FIELDS[0], label: this.translate.instant('emr.s.diagnosis') },
+        { ...PathologyTabComponent.FINALIZE_FORM_FIELDS[1], label: this.translate.instant('emr.s.finalInterpretation') },
+      ],
+    };
   });
 
-  protected readonly amendForm = this.formBuilder.nonNullable.group({
-    amendedText: ['', Validators.required],
-    reason: ['', Validators.required],
+  private static readonly AMEND_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'amendedText', fieldType: 'text', required: true },
+    { key: 'reason', fieldType: 'text', required: true },
+  ];
+
+  protected readonly amendForm = buildFormGroup({ id: 'pathology-amend', fields: PathologyTabComponent.AMEND_FORM_FIELDS }, {});
+  protected readonly amendFormState = trackFormInstanceState(this.amendForm);
+
+  protected readonly amendFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'pathology-amend',
+      fields: [
+        { ...PathologyTabComponent.AMEND_FORM_FIELDS[0], label: this.translate.instant('emr.s.amendedText') },
+        { ...PathologyTabComponent.AMEND_FORM_FIELDS[1], label: this.translate.instant('emr.s.reason') },
+      ],
+    };
   });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.load();
   }
 
   protected record(): void {
-    if (this.form.invalid) {
+    if (!this.formState.valid()) {
       return;
     }
 
@@ -210,7 +253,7 @@ export class PathologyTabComponent implements OnInit {
   }
 
   protected submitFinalize(id: string): void {
-    if (this.finalizeForm.invalid) {
+    if (!this.finalizeFormState.valid()) {
       return;
     }
 
@@ -239,7 +282,7 @@ export class PathologyTabComponent implements OnInit {
   }
 
   protected submitAmend(id: string): void {
-    if (this.amendForm.invalid) {
+    if (!this.amendFormState.valid()) {
       return;
     }
 
