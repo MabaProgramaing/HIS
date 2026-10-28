@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { AppShellLayoutComponent, ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { AutoComplete, AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { SelectModule } from 'primeng/select';
 import { catchError, forkJoin, map, of, startWith, switchMap } from 'rxjs';
@@ -70,7 +72,6 @@ interface PatientOption extends PatientSearchResult {
     AppShellLayoutComponent,
     RouterLink,
     FormsModule,
-    ReactiveFormsModule,
     TranslatePipe,
     EmrNavComponent,
     PhoneInputComponent,
@@ -81,7 +82,7 @@ interface PatientOption extends PatientSearchResult {
     VisitStepperComponent,
     VisitSummaryComponent,
     ButtonComponent,
-    InputComponent,
+    DynamicFormComponent,
     AutoCompleteModule,
     SelectModule,
   ],
@@ -94,7 +95,6 @@ export class NewVisitPage {
   private readonly findingService = inject(AnatomicalFindingService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly adtService = inject(AdtService);
@@ -145,9 +145,9 @@ export class NewVisitPage {
     return ADMISSION_TYPE_OPTIONS.map((type) => ({ value: type, label: this.translate.instant(`emr.s.admissionType${type}`) }));
   });
 
-  protected readonly sexOptions = computed(() => {
+  protected readonly sexFieldOptions = computed<readonly FieldOption[]>(() => {
     this.translate.currentLang();
-    return BIOLOGICAL_SEX_OPTIONS.map((o) => ({ value: o.value, label: this.translate.instant(o.labelKey) }));
+    return BIOLOGICAL_SEX_OPTIONS.map((o) => ({ id: o.value, label: this.translate.instant(o.labelKey) }));
   });
   /** Visit types with labels in the UI language, for the searchable visit-type field. */
   protected readonly encounterTypeOptions = computed(() => {
@@ -164,24 +164,49 @@ export class NewVisitPage {
   protected readonly injuryTypeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'finding-type' };
   protected readonly rangeOfMotionSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'range-of-motion' };
 
-  protected readonly patientForm = this.formBuilder.nonNullable.group({
-    firstName: ['', Validators.required],
-    lastName: ['', Validators.required],
-    dateOfBirth: ['', Validators.required],
-    biologicalSex: [null as BiologicalSex | null, Validators.required],
-    nationalId: [''],
-    phoneNumber: [''],
+  private static readonly PATIENT_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'firstName', fieldType: 'text', required: true },
+    { key: 'lastName', fieldType: 'text', required: true },
+    { key: 'dateOfBirth', fieldType: 'date', required: true },
+    { key: 'biologicalSex', fieldType: 'select', required: true },
+    { key: 'nationalId', fieldType: 'text' },
+    { key: 'phoneNumber', fieldType: 'text' },
+  ];
+
+  protected readonly patientForm = buildFormGroup({ id: 'new-visit-patient', fields: NewVisitPage.PATIENT_FORM_FIELDS }, {});
+  protected readonly patientFormState = trackFormInstanceState(this.patientForm);
+
+  protected readonly patientFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'new-visit-patient',
+      fields: [
+        { ...NewVisitPage.PATIENT_FORM_FIELDS[0], label: this.translate.instant('emr.s.firstName') },
+        { ...NewVisitPage.PATIENT_FORM_FIELDS[1], label: this.translate.instant('emr.s.lastName') },
+        { ...NewVisitPage.PATIENT_FORM_FIELDS[2], label: this.translate.instant('emr.s.dateOfBirth') },
+        { ...NewVisitPage.PATIENT_FORM_FIELDS[3], label: this.translate.instant('emr.s.biologicalSex'), props: { options: this.sexFieldOptions() } },
+        { ...NewVisitPage.PATIENT_FORM_FIELDS[4], label: this.translate.instant('emr.s.nationalId') },
+      ],
+    };
   });
 
-  protected readonly visitForm = this.formBuilder.nonNullable.group({
-    encounterType: ['Outpatient' as EncounterType, Validators.required],
-    chiefComplaint: ['', [Validators.required, Validators.maxLength(INJURY_DESCRIPTION_MAX)]],
-  });
+  // encounterType is driven entirely by the visit-type autocomplete (selectEncounterType()) and
+  // chiefComplaint by its own textarea+counter below -- both live in this FormGroup for validity
+  // tracking but are never rendered by pf-dynamic-form, same treatment as a bed-picker-driven field.
+  private static readonly VISIT_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'encounterType', fieldType: 'select', required: true },
+    { key: 'chiefComplaint', fieldType: 'textarea', required: true, validators: [Validators.maxLength(INJURY_DESCRIPTION_MAX)] },
+  ];
+
+  protected readonly visitForm = buildFormGroup(
+    { id: 'new-visit-visit', fields: NewVisitPage.VISIT_FORM_FIELDS },
+    { encounterType: 'Outpatient' as EncounterType },
+  );
 
   private readonly visitFormValid = toSignal(
     this.visitForm.statusChanges.pipe(
       startWith(this.visitForm.status),
-      map(() => this.visitForm.valid && this.visitForm.controls.chiefComplaint.value.trim().length > 0),
+      map(() => this.visitForm.valid && this.visitForm.controls['chiefComplaint'].value.trim().length > 0),
     ),
     { initialValue: false },
   );
@@ -266,12 +291,12 @@ export class NewVisitPage {
   });
 
   protected readonly summaryDetails = computed<VisitSummaryDetails>(() => ({
-    encounterType: this.encounterTypeOption()?.label ?? this.visitForm.controls.encounterType.value,
+    encounterType: this.encounterTypeOption()?.label ?? this.visitForm.controls['encounterType'].value,
     department: this.department()?.nameEn ?? null,
     facility: this.facility()?.nameEn ?? null,
     physician: this.provider()?.nameEn ?? null,
     reason: this.reason()?.nameEn ?? null,
-    chiefComplaint: this.visitForm.controls.chiefComplaint.value.trim(),
+    chiefComplaint: this.visitForm.controls['chiefComplaint'].value.trim(),
     stay: this.stayLabel(),
   }));
 
@@ -295,6 +320,7 @@ export class NewVisitPage {
   );
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.prefillFromQuery();
   }
 
@@ -311,14 +337,14 @@ export class NewVisitPage {
   protected selectEncounterType(option: { value: EncounterType; label: string } | string | null): void {
     if (option && typeof option !== 'string') {
       this.encounterTypeValue.set(option.value);
-      this.visitForm.controls.encounterType.setValue(option.value);
+      this.visitForm.controls['encounterType'].setValue(option.value);
     }
   }
 
   protected setStay(stay: boolean): void {
     this.stay.set(stay);
 
-    if (stay && this.visitForm.controls.encounterType.value === 'Emergency') {
+    if (stay && this.visitForm.controls['encounterType'].value === 'Emergency') {
       this.admissionType.set('Emergency');
     }
 
@@ -380,7 +406,7 @@ export class NewVisitPage {
    * down with it.
    */
   protected savePatient(): void {
-    if (this.patientForm.invalid || this.savingPatient()) {
+    if (!this.patientFormState.valid() || this.savingPatient()) {
       return;
     }
 
