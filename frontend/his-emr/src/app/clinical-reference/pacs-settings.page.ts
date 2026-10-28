@@ -1,15 +1,14 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { CheckboxModule } from 'primeng/checkbox';
 import {
   ApiClient,
   AppShellLayoutComponent,
   ButtonComponent,
-  InputComponent,
   PermissionService,
   ToastService,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
 
@@ -29,12 +28,10 @@ interface PacsConfiguration {
 @Component({
   selector: 'his-emr-pacs-settings-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, 
-    ReactiveFormsModule,
-    CheckboxModule,
+  imports: [TranslatePipe,
+    DynamicFormComponent,
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
     EmrNavComponent,
     SectionCardComponent,
   ],
@@ -53,18 +50,12 @@ interface PacsConfiguration {
         </p>
 
         <his-emr-section [heading]="'emr.s.configuration' | translate" [subtitle]="configured() ? null : ('emr.s.noPacsConfigured' | translate)">
-          <form [formGroup]="form" (ngSubmit)="save()">
-            <gl-input [label]="'emr.s.viewerUrlTemplate' | translate" formControlName="urlTemplate" />
-            <gl-input [label]="'emr.s.displayNameEGThePacsProductName' | translate" formControlName="displayName" />
-
-            <label class="pacs-settings__field pacs-settings__field--inline" for="pacs-enabled">
-              <p-checkbox inputId="pacs-enabled" formControlName="isEnabled" [binary]="true" />
-              {{ 'emr.s.enabledImagingTabsRenderTheViewerLink' | translate }}
-            </label>
+          <form (ngSubmit)="save()">
+            <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
             @if (canManage()) {
               <div class="pacs-settings__actions">
-                <gl-button [loading]="saving()" [disabled]="form.invalid" (pressed)="save()">{{ 'emr.s.save' | translate }}</gl-button>
+                <gl-button [loading]="saving()" [disabled]="!formState.valid()" (pressed)="save()">{{ 'emr.s.save' | translate }}</gl-button>
               </div>
             }
           </form>
@@ -77,7 +68,6 @@ export class PacsSettingsPage {
   private readonly apiClient = inject(ApiClient);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly saving = signal(false);
@@ -85,13 +75,29 @@ export class PacsSettingsPage {
 
   protected readonly canManage = computed(() => this.permissionService.hasPermission('emr:reference-data:manage'));
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    urlTemplate: ['', Validators.required],
-    displayName: [''],
-    isEnabled: [false],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'urlTemplate', fieldType: 'text', required: true },
+    { key: 'displayName', fieldType: 'text' },
+    { key: 'isEnabled', fieldType: 'checkbox' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'pacs-settings', fields: PacsSettingsPage.FORM_FIELDS }, { isEnabled: false });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'pacs-settings',
+      fields: [
+        { ...PacsSettingsPage.FORM_FIELDS[0], label: this.translate.instant('emr.s.viewerUrlTemplate') },
+        { ...PacsSettingsPage.FORM_FIELDS[1], label: this.translate.instant('emr.s.displayNameEGThePacsProductName') },
+        { ...PacsSettingsPage.FORM_FIELDS[2], label: this.translate.instant('emr.s.enabledImagingTabsRenderTheViewerLink') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.apiClient.get<PacsConfiguration | null>('/emr/imaging-studies/pacs-configuration').subscribe({
       next: (configuration) => {
         if (configuration) {
