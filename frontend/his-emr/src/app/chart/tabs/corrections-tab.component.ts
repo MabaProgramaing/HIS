@@ -1,17 +1,17 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
+import { ButtonComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, ConfirmDialogService, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { RecordCorrectionRequest, RecordCorrectionService } from '../../record-corrections/record-correction.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
-import { EmrEnumPipe } from '../../shared/enum-label';
+import { enumLabel } from '../../shared/enum-label';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 
 /** The kinds of record a correction can be raised against — the ones that get signed. */
 const TARGET_TYPES = [
@@ -37,12 +37,10 @@ const TARGET_TYPES = [
 @Component({
   selector: 'his-emr-corrections-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
-    ReactiveFormsModule,
+  imports: [TranslatePipe,
+    DynamicFormComponent,
     DatePipe,
     ButtonComponent,
-    InputComponent,
-    SelectModule,
     TableModule,
     ClinicalLookupComponent,
     SectionCardComponent,
@@ -59,19 +57,8 @@ const TARGET_TYPES = [
         }
 
         @if (formOpen()) {
-          <form class="corrections-tab__inline-form" [formGroup]="form" (ngSubmit)="submit()">
-            <label class="corrections-tab__field" for="corrections-tab-type">
-              {{ 'emr.s.kindOfRecord' | translate }}
-              <p-select inputId="corrections-tab-type" formControlName="targetEntityType" [options]="targetTypes">
-                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-              </p-select>
-            </label>
-
-            <gl-input [label]="'emr.s.whichRecordId' | translate" formControlName="targetEntityId" />
-            <gl-input [label]="'emr.s.howItReadsToday' | translate" formControlName="targetDescription" />
-            <gl-input [label]="'emr.s.whatIsWrong' | translate" formControlName="whatIsWrong" />
-            <gl-input [label]="'emr.s.whatItShouldSay' | translate" formControlName="proposedCorrection" />
+          <form class="corrections-tab__inline-form" (ngSubmit)="submit()">
+            <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
             <his-emr-clinical-lookup
               [source]="reasonSource"
@@ -80,7 +67,7 @@ const TARGET_TYPES = [
               (itemChange)="reasonItem.set($event)"
             />
 
-            <gl-button [loading]="acting()" [disabled]="form.invalid" (pressed)="submit()">{{ 'emr.s.raiseRequest' | translate }}</gl-button>
+            <gl-button [loading]="acting()" [disabled]="!formState.valid()" (pressed)="submit()">{{ 'emr.s.raiseRequest' | translate }}</gl-button>
           </form>
         }
 
@@ -140,7 +127,7 @@ export class CorrectionsTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly requests = signal<RecordCorrectionRequest[]>([]);
   protected readonly loading = signal(false);
@@ -150,16 +137,41 @@ export class CorrectionsTabComponent implements OnInit {
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:record-corrections:write'));
 
   protected readonly targetTypes = TARGET_TYPES;
+  protected readonly targetTypeFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.targetTypes.map((type) => ({ id: type, label: enumLabel(this.translate, type) }));
+  });
   protected readonly reasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-amendment' };
   protected readonly reasonItem = signal<ClinicalLookupItem | null>(null);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    targetEntityType: ['ClinicalNote', Validators.required],
-    targetEntityId: ['', Validators.required],
-    targetDescription: [''],
-    whatIsWrong: ['', Validators.required],
-    proposedCorrection: ['', Validators.required],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'targetEntityType', fieldType: 'select', required: true },
+    { key: 'targetEntityId', fieldType: 'text', required: true },
+    { key: 'targetDescription', fieldType: 'text' },
+    { key: 'whatIsWrong', fieldType: 'text', required: true },
+    { key: 'proposedCorrection', fieldType: 'text', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'correction-request', fields: CorrectionsTabComponent.FORM_FIELDS }, { targetEntityType: 'ClinicalNote' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'correction-request',
+      fields: [
+        { ...CorrectionsTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.kindOfRecord'), props: { options: this.targetTypeFieldOptions() } },
+        { ...CorrectionsTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.whichRecordId') },
+        { ...CorrectionsTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.howItReadsToday') },
+        { ...CorrectionsTabComponent.FORM_FIELDS[3], label: this.translate.instant('emr.s.whatIsWrong') },
+        { ...CorrectionsTabComponent.FORM_FIELDS[4], label: this.translate.instant('emr.s.whatItShouldSay') },
+      ],
+    };
   });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.load();

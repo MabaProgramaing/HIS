@@ -1,10 +1,7 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
-import { InputTextModule } from 'primeng/inputtext';
+import { ButtonComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
 import {
   PROBLEM_CERTAINTY_OPTIONS,
   PROBLEM_CHRONICITY_OPTIONS,
@@ -19,7 +16,9 @@ import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-referen
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
-import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrEnumPipe, enumLabel } from '../../shared/enum-label';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 
 /**
  * Screen 07 -- the problem list. Split into what is being treated now and what has been closed,
@@ -30,12 +29,9 @@ import { EmrEnumPipe } from '../../shared/enum-label';
 @Component({
   selector: 'his-emr-problems-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, 
-    InputTextModule,
-    ReactiveFormsModule,
+  imports: [EmrEnumPipe, TranslatePipe,
+    DynamicFormComponent,
     ButtonComponent,
-    InputComponent,
-    SelectModule,
     TableModule,
     ClinicalLookupComponent,
     SectionCardComponent,
@@ -52,7 +48,7 @@ import { EmrEnumPipe } from '../../shared/enum-label';
         }
 
         @if (formOpen()) {
-          <form class="problems-tab__inline-form" [formGroup]="form" (ngSubmit)="addProblem()">
+          <form class="problems-tab__inline-form" (ngSubmit)="addProblem()">
             <his-emr-clinical-lookup
               [source]="diagnosisSource"
               [label]="'emr.s.problemIcdDiagnosis' | translate"
@@ -60,32 +56,9 @@ import { EmrEnumPipe } from '../../shared/enum-label';
               [item]="diagnosisItem()"
               (itemChange)="diagnosisItem.set($event)"
             />
-            @if (!diagnosisItem()) {
-              <gl-input [label]="'emr.s.descriptionOtherNotInCatalog' | translate" formControlName="description" />
-            }
 
-            <label class="problems-tab__field" for="problems-tab-chronicity">
-              {{ 'emr.s.chronicity' | translate }}
-              <p-select inputId="problems-tab-chronicity" formControlName="chronicity" [options]="chronicityOptions">
-                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-              </p-select>
-            </label>
+            <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
-            <label class="problems-tab__field" for="problems-tab-certainty">
-              {{ 'emr.s.certainty' | translate }}
-              <p-select inputId="problems-tab-certainty" formControlName="certainty" [options]="certaintyOptions">
-                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-              </p-select>
-            </label>
-
-            <label class="problems-tab__field">
-              {{ 'emr.s.onsetDate' | translate }}
-              <input pInputText type="date" formControlName="onsetDate" />
-            </label>
-
-            <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
             <gl-button [loading]="adding()" [disabled]="!canAdd()" (pressed)="addProblem()">{{ 'emr.s.addProblem' | translate }}</gl-button>
           </form>
         }
@@ -178,7 +151,7 @@ export class ProblemsTabComponent implements OnInit {
   private readonly problemService = inject(ProblemService);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly problems = signal<Problem[]>([]);
   protected readonly loading = signal(false);
@@ -198,17 +171,51 @@ export class ProblemsTabComponent implements OnInit {
 
   protected readonly chronicityOptions = PROBLEM_CHRONICITY_OPTIONS;
   protected readonly certaintyOptions = PROBLEM_CERTAINTY_OPTIONS;
+  protected readonly chronicityFieldOptions = computed(() => {
+    this.translate.currentLang();
+    return this.chronicityOptions.map((value) => ({ id: value, label: enumLabel(this.translate, value) }));
+  });
+  protected readonly certaintyFieldOptions = computed(() => {
+    this.translate.currentLang();
+    return this.certaintyOptions.map((value) => ({ id: value, label: enumLabel(this.translate, value) }));
+  });
 
   protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
   protected readonly diagnosisItem = signal<ClinicalLookupItem | null>(null);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    description: [''],
-    chronicity: ['Acute' as ProblemChronicity, Validators.required],
-    certainty: ['Confirmed' as ProblemCertainty, Validators.required],
-    onsetDate: [''],
-    notes: [''],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'description', fieldType: 'text' },
+    { key: 'chronicity', fieldType: 'select', required: true },
+    { key: 'certainty', fieldType: 'select', required: true },
+    { key: 'onsetDate', fieldType: 'date' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'problem-add', fields: ProblemsTabComponent.FORM_FIELDS },
+    { description: '', chronicity: 'Acute' as ProblemChronicity, certainty: 'Confirmed' as ProblemCertainty },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+
+    const fieldsByKey: Record<string, FieldDefinition> = {
+      description: { ...ProblemsTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.descriptionOtherNotInCatalog') },
+      chronicity: { ...ProblemsTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.chronicity'), props: { options: this.chronicityFieldOptions() } },
+      certainty: { ...ProblemsTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.certainty'), props: { options: this.certaintyFieldOptions() } },
+      onsetDate: { ...ProblemsTabComponent.FORM_FIELDS[3], label: this.translate.instant('emr.s.onsetDate') },
+      notes: { ...ProblemsTabComponent.FORM_FIELDS[4], label: this.translate.instant('emr.s.notes') },
+    };
+
+    const keys = this.diagnosisItem() ? ['chronicity', 'certainty', 'onsetDate', 'notes'] : ['description', 'chronicity', 'certainty', 'onsetDate', 'notes'];
+
+    return { id: 'problem-add', fields: keys.map((key) => fieldsByKey[key]) };
   });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.load();

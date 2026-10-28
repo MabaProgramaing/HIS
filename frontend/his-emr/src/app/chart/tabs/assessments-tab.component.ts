@@ -1,9 +1,9 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { Assessment } from '../../assessments/assessment.models';
 import { AssessmentService } from '../../assessments/assessment.service';
 
@@ -16,7 +16,7 @@ import { EmrWhenPipe } from '../../shared/local-time';
 @Component({
   selector: 'his-emr-assessments-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, InputNumberModule, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, TranslatePipe, DynamicFormComponent, ButtonComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, EmptyStateComponent],
   template: `
     <div class="assessments-tab">
       <his-emr-section [heading]="'emr.s.clinicalAssessments' | translate" [count]="loading() ? null : assessments().length">
@@ -43,23 +43,13 @@ import { EmrWhenPipe } from '../../shared/local-time';
             />
           </div>
         }
-        <form class="assessments-tab__inline-form" [formGroup]="form" (ngSubmit)="submit()">
+        <form class="assessments-tab__inline-form" (ngSubmit)="submit()">
           @if (!correcting()) {
             <his-emr-clinical-lookup [source]="assessmentTypeSource" [label]="'emr.s.assessmentType' | translate" [required]="true"
               [item]="assessmentTypeItem()" (itemChange)="assessmentTypeItem.set($event)" />
-            @if (!assessmentTypeItem()) {
-              <gl-input [label]="'emr.s.assessmentTypeOtherFreeText' | translate" formControlName="assessmentType" />
-            }
           }
 
-          <label class="assessments-tab__field" for="assessments-tab-score">
-            {{ 'emr.s.score' | translate }}
-            <p-inputnumber inputId="assessments-tab-score" formControlName="score" [minFractionDigits]="0" [maxFractionDigits]="2" />
-          </label>
-
-          <gl-input [label]="'emr.s.interpretationEGHighRisk' | translate" formControlName="interpretation" />
-          <gl-input [label]="'emr.s.findings' | translate" formControlName="findings" />
-          <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
           @if (correcting()) {
             <gl-button variant="secondary" (pressed)="closeForm()">{{ 'emr.s.cancel' | translate }}</gl-button>
@@ -158,7 +148,6 @@ export class AssessmentsTabComponent implements OnInit {
   private readonly assessmentService = inject(AssessmentService);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly assessments = signal<Assessment[]>([]);
@@ -177,13 +166,39 @@ export class AssessmentsTabComponent implements OnInit {
 
   private nextCursor: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    assessmentType: [''],
-    score: [null as number | null],
-    interpretation: [''],
-    findings: ['', Validators.required],
-    notes: [''],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'assessmentType', fieldType: 'text' },
+    { key: 'score', fieldType: 'number' },
+    { key: 'interpretation', fieldType: 'text' },
+    { key: 'findings', fieldType: 'text', required: true },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'assessment', fields: AssessmentsTabComponent.FORM_FIELDS }, { assessmentType: '' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+
+    const fieldsByKey: Record<string, FieldDefinition> = {
+      assessmentType: { ...AssessmentsTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.assessmentTypeOtherFreeText') },
+      score: { ...AssessmentsTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.score') },
+      interpretation: { ...AssessmentsTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.interpretationEGHighRisk') },
+      findings: { ...AssessmentsTabComponent.FORM_FIELDS[3], label: this.translate.instant('emr.s.findings') },
+      notes: { ...AssessmentsTabComponent.FORM_FIELDS[4], label: this.translate.instant('emr.s.notes') },
+    };
+
+    const keys =
+      !this.correcting() && !this.assessmentTypeItem()
+        ? ['assessmentType', 'score', 'interpretation', 'findings', 'notes']
+        : ['score', 'interpretation', 'findings', 'notes'];
+
+    return { id: 'assessment', fields: keys.map((key) => fieldsByKey[key]) };
   });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.load(true);
