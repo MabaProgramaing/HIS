@@ -1,10 +1,10 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { AnatomicalStructure } from '../../anatomical-structures/anatomical-structure.models';
 import { AnatomicalStructureService } from '../../anatomical-structures/anatomical-structure.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
@@ -30,8 +30,10 @@ import { BodyMapComponent } from '../body-map/body-map.component';
 import { BodyRegion } from '../body-map/body-map.models';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { localDateKey } from '../../appointments/appointment.models';
-import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrEnumPipe, enumLabel } from '../../shared/enum-label';
 import { localDay } from '../../shared/local-time';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 
 /**
  * v1 simplified body map (blueprint §6): AnteriorBody/PosteriorBody only. The structure
@@ -41,7 +43,7 @@ import { localDay } from '../../shared/local-time';
 @Component({
   selector: 'his-emr-anatomical-map-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, ReactiveFormsModule, FormsModule, ButtonComponent, InputComponent, BodyMapComponent, SelectModule, TableModule, SectionCardComponent, ClinicalLookupComponent],
+  imports: [EmrEnumPipe, TranslatePipe, InputTextModule, FormsModule, ButtonComponent, DynamicFormComponent, BodyMapComponent, SelectModule, TableModule, SectionCardComponent, ClinicalLookupComponent],
   template: `
     <div class="anatomical-map-tab">
       <his-emr-section [heading]="'emr.s.bodyMap' | translate" class="anatomical-map-tab__map">
@@ -82,24 +84,8 @@ import { localDay } from '../../shared/local-time';
       <his-emr-section [heading]="'emr.s.findingsForTheSelectedRegion' | translate" class="anatomical-map-tab__detail">
         @if (selectedStructureId()) {
           <h2>{{ 'emr.s.recordFinding' | translate }} — {{ selectedStructureName() }}</h2>
-          <form [formGroup]="form" (ngSubmit)="recordFinding()">
-            @if (selectedStructureSupportsLaterality()) {
-              <label class="anatomical-map-tab__field" for="anatomical-map-tab-laterality">
-                {{ 'emr.s.laterality' | translate }}
-                <p-select inputId="anatomical-map-tab-laterality" formControlName="laterality" [options]="lateralityOptions">
-                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-                </p-select>
-              </label>
-            }
-
-            <label class="anatomical-map-tab__field" for="anatomical-map-tab-category">
-              {{ 'emr.s.category' | translate }}
-              <p-select inputId="anatomical-map-tab-category" formControlName="findingCategory" [options]="categoryOptions">
-                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-              </p-select>
-            </label>
+          <form (ngSubmit)="recordFinding()">
+            <pf-dynamic-form [definition]="lateralityCategoryDefinition()" [form]="form" />
 
             <his-emr-clinical-lookup
               [source]="findingTypeSource"
@@ -107,35 +93,10 @@ import { localDay } from '../../shared/local-time';
               [item]="findingTypeItem()"
               (itemChange)="onFindingTypeChange($event)"
             />
-            @if (!findingTypeItem()) {
-              <gl-input [label]="'emr.s.findingTypeOtherNotInCatalog' | translate" formControlName="findingType" />
-            }
-            <gl-input [label]="'emr.s.description' | translate" formControlName="description" />
 
-            <label class="anatomical-map-tab__field" for="anatomical-map-tab-severity">
-              {{ 'emr.s.severity' | translate }}
-              <p-select inputId="anatomical-map-tab-severity" formControlName="severity" [options]="severityOptions">
-                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-              </p-select>
-            </label>
+            <pf-dynamic-form [definition]="detailFieldsDefinition()" [form]="form" />
 
-            <label class="anatomical-map-tab__field" for="anatomical-map-tab-verification">
-              {{ 'emr.s.verification' | translate }}
-              <p-select inputId="anatomical-map-tab-verification" formControlName="verificationStatus" [options]="verificationOptions">
-                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-              </p-select>
-            </label>
-
-            <label class="anatomical-map-tab__field">
-              {{ 'emr.s.onsetDate' | translate }}
-              <input pInputText type="date" formControlName="onsetDate" />
-            </label>
-
-            <gl-input [label]="'emr.s.clinicianNotes' | translate" formControlName="clinicianNotes" />
-
-            <gl-button [loading]="recording()" [disabled]="form.invalid" (pressed)="recordFinding()">{{ 'emr.s.recordFinding' | translate }}</gl-button>
+            <gl-button [loading]="recording()" [disabled]="!formState.valid()" (pressed)="recordFinding()">{{ 'emr.s.recordFinding' | translate }}</gl-button>
           </form>
         } @else {
           <p class="anatomical-map-tab__empty">{{ 'emr.s.clickARegionOnTheBodyMapOrSearchTheStructure' | translate }}</p>
@@ -261,7 +222,6 @@ export class AnatomicalMapTabComponent implements OnInit {
   private readonly annotationService = inject(AnatomicalAnnotationService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly permissionService = inject(PermissionService);
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:anatomical-findings:write'));
@@ -302,20 +262,79 @@ export class AnatomicalMapTabComponent implements OnInit {
   protected readonly verificationOptions = FINDING_VERIFICATION_STATUS_OPTIONS;
   protected readonly lateralityOptions: Laterality[] = ['Left', 'Right', 'Bilateral'];
 
+  protected readonly lateralityFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.lateralityOptions.map((value) => ({ id: value, label: enumLabel(this.translate, value) }));
+  });
+  protected readonly categoryFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.categoryOptions.map((value) => ({ id: value, label: enumLabel(this.translate, value) }));
+  });
+  protected readonly severityFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.severityOptions.map((value) => ({ id: value, label: enumLabel(this.translate, value) }));
+  });
+  protected readonly verificationFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.verificationOptions.map((value) => ({ id: value, label: enumLabel(this.translate, value) }));
+  });
+
   protected readonly structurePickerValue = signal<string | null>(null);
   protected readonly structureOptions = computed(() =>
     this.structures().map((structure) => ({ label: structure.displayName, value: structure.id })),
   );
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    laterality: ['NotApplicable' as Laterality, Validators.required],
-    findingCategory: ['Symptom' as FindingCategory, Validators.required],
-    findingType: [''],
-    description: ['', Validators.required],
-    severity: ['Unknown' as FindingSeverity, Validators.required],
-    verificationStatus: ['Unconfirmed' as FindingVerificationStatus, Validators.required],
-    onsetDate: [''],
-    clinicianNotes: [''],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'laterality', fieldType: 'select', required: true },
+    { key: 'findingCategory', fieldType: 'select', required: true },
+    { key: 'findingType', fieldType: 'text' },
+    { key: 'description', fieldType: 'text', required: true },
+    { key: 'severity', fieldType: 'select', required: true },
+    { key: 'verificationStatus', fieldType: 'select', required: true },
+    { key: 'onsetDate', fieldType: 'date' },
+    { key: 'clinicianNotes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'anatomical-finding', fields: AnatomicalMapTabComponent.FORM_FIELDS },
+    {
+      laterality: 'NotApplicable' as Laterality,
+      findingCategory: 'Symptom' as FindingCategory,
+      findingType: '',
+      description: '',
+      severity: 'Unknown' as FindingSeverity,
+      verificationStatus: 'Unconfirmed' as FindingVerificationStatus,
+      onsetDate: '',
+      clinicianNotes: '',
+    },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  private readonly fieldsByKey = computed<Record<string, FieldDefinition>>(() => {
+    this.translate.currentLang();
+
+    return {
+      laterality: { ...AnatomicalMapTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.laterality'), props: { options: this.lateralityFieldOptions() } },
+      findingCategory: { ...AnatomicalMapTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.category'), props: { options: this.categoryFieldOptions() } },
+      findingType: { ...AnatomicalMapTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.findingTypeOtherNotInCatalog') },
+      description: { ...AnatomicalMapTabComponent.FORM_FIELDS[3], label: this.translate.instant('emr.s.description') },
+      severity: { ...AnatomicalMapTabComponent.FORM_FIELDS[4], label: this.translate.instant('emr.s.severity'), props: { options: this.severityFieldOptions() } },
+      verificationStatus: { ...AnatomicalMapTabComponent.FORM_FIELDS[5], label: this.translate.instant('emr.s.verification'), props: { options: this.verificationFieldOptions() } },
+      onsetDate: { ...AnatomicalMapTabComponent.FORM_FIELDS[6], label: this.translate.instant('emr.s.onsetDate') },
+      clinicianNotes: { ...AnatomicalMapTabComponent.FORM_FIELDS[7], label: this.translate.instant('emr.s.clinicianNotes') },
+    };
+  });
+
+  protected readonly lateralityCategoryDefinition = computed<FormDefinition>(() => {
+    const keys = this.selectedStructureSupportsLaterality() ? ['laterality', 'findingCategory'] : ['findingCategory'];
+    return { id: 'anatomical-finding-main', fields: keys.map((key) => this.fieldsByKey()[key]) };
+  });
+
+  protected readonly detailFieldsDefinition = computed<FormDefinition>(() => {
+    const keys = this.findingTypeItem()
+      ? ['description', 'severity', 'verificationStatus', 'onsetDate', 'clinicianNotes']
+      : ['findingType', 'description', 'severity', 'verificationStatus', 'onsetDate', 'clinicianNotes'];
+    return { id: 'anatomical-finding-detail', fields: keys.map((key) => this.fieldsByKey()[key]) };
   });
 
   protected findingStructureCodes(): Set<string> {
@@ -333,6 +352,10 @@ export class AnatomicalMapTabComponent implements OnInit {
 
   protected selectedStructureSupportsLaterality(): boolean {
     return this.structures().find((s) => s.id === this.selectedStructureId())?.supportsLaterality ?? false;
+  }
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
   }
 
   ngOnInit(): void {
@@ -385,14 +408,14 @@ export class AnatomicalMapTabComponent implements OnInit {
     this.findingTypeItem.set(item);
 
     if (item) {
-      this.form.controls.findingType.setValue('');
+      this.form.controls['findingType'].setValue('');
     }
   }
 
   protected recordFinding(): void {
     const structureId = this.selectedStructureId();
 
-    if (!structureId || this.form.invalid) {
+    if (!structureId || !this.formState.valid()) {
       return;
     }
 
