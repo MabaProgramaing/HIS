@@ -3,10 +3,11 @@ import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from 'primeng/select';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, output, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
+import { ButtonComponent, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { FollowUp, FollowUpService } from '../../follow-ups/follow-up.service';
 import { AppointmentService } from '../../appointments/appointment.service';
 import { Appointment, localDateKey as clinicDateKey, localTime } from '../../appointments/appointment.models';
@@ -23,7 +24,7 @@ import { OutcomeRecordRequests } from '../../outcome-measures/outcome-record-req
 @Component({
   selector: 'his-emr-follow-ups-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslatePipe, FormsModule, SelectModule, InputTextModule, ReactiveFormsModule, ButtonComponent, InputComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent, InstrumentPickerComponent],
+  imports: [TranslatePipe, FormsModule, SelectModule, InputTextModule, DynamicFormComponent, ButtonComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent, InstrumentPickerComponent],
   template: `
     <div class="follow-ups-tab">
       <his-emr-section [heading]="'emr.s.plannedFollowUp' | translate" [count]="loading() ? null : openFollowUps().length">
@@ -34,20 +35,11 @@ import { OutcomeRecordRequests } from '../../outcome-measures/outcome-record-req
         }
 
         @if (formOpen()) {
-        <form class="follow-ups-tab__inline-form" [formGroup]="form" (ngSubmit)="create()">
+        <form class="follow-ups-tab__inline-form" (ngSubmit)="create()">
           <his-emr-clinical-lookup [source]="specialtySource" [label]="'emr.s.specialty' | translate" [required]="true"
             [item]="specialtyItem()" (itemChange)="specialtyItem.set($event)" />
-          @if (!specialtyItem()) {
-            <gl-input [label]="'emr.s.specialtyOtherFreeText' | translate" formControlName="specialty" />
-          }
 
-          <label class="follow-ups-tab__field">
-            {{ 'emr.s.recommendedDate' | translate }}
-            <input pInputText type="date" formControlName="recommendedDate" />
-          </label>
-
-          <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
-          <gl-input [label]="'emr.s.instructions' | translate" formControlName="instructions" />
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
           @if (instruments().length > 0) {
             <div class="follow-ups-tab__field follow-ups-tab__measures">
@@ -218,7 +210,6 @@ export class FollowUpsTabComponent implements OnInit {
   private readonly followUpService = inject(FollowUpService);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly appointmentService = inject(AppointmentService);
   private readonly router = inject(Router);
   private readonly translate = inject(TranslateService);
@@ -266,13 +257,33 @@ export class FollowUpsTabComponent implements OnInit {
   protected readonly specialtySource: ClinicalLookupSource = { kind: 'catalog', catalog: 'specialty' };
   protected readonly specialtyItem = signal<ClinicalLookupItem | null>(null);
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    specialty: [''],
-    recommendedDate: ['', Validators.required],
-    reason: [''],
-    instructions: [''],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'specialty', fieldType: 'text' },
+    { key: 'recommendedDate', fieldType: 'date', required: true },
+    { key: 'reason', fieldType: 'text' },
+    { key: 'instructions', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'follow-up-create', fields: FollowUpsTabComponent.FORM_FIELDS }, { specialty: '' });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const fieldsByKey: Record<string, FieldDefinition> = {
+      specialty: { ...FollowUpsTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.specialtyOtherFreeText') },
+      recommendedDate: { ...FollowUpsTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.recommendedDate') },
+      reason: { ...FollowUpsTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.reason') },
+      instructions: { ...FollowUpsTabComponent.FORM_FIELDS[3], label: this.translate.instant('emr.s.instructions') },
+    };
+
+    const keys = this.specialtyItem() ? ['recommendedDate', 'reason', 'instructions'] : ['specialty', 'recommendedDate', 'reason', 'instructions'];
+
+    return { id: 'follow-up-create', fields: keys.map((key) => fieldsByKey[key]) };
   });
 
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.load();
