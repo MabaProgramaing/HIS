@@ -1,9 +1,7 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { CONSULTATION_PRIORITY_OPTIONS, Consultation, ConsultationPriority } from '../../consultations/consultation.models';
 import { ConsultationService } from '../../consultations/consultation.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
@@ -13,13 +11,15 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
-import { EmrEnumPipe } from '../../shared/enum-label';
+import { enumLabel } from '../../shared/enum-label';
 import { EmrWhenPipe, localDay } from '../../shared/local-time';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 
 @Component({
   selector: 'his-emr-consultations-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, TranslatePipe, DynamicFormComponent, ButtonComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="consultations-tab">
       <his-emr-section [heading]="'emr.s.awaitingAnAnswer' | translate" [count]="loading() ? null : openConsultations().length">
@@ -35,33 +35,13 @@ import { EmrWhenPipe, localDay } from '../../shared/local-time';
             {{ 'emr.s.aConsultationBelongsToAnEncounterOpenAnEncou' | translate }}
           </p>
         } @else {
-          <form class="consultations-tab__inline-form" [formGroup]="form" (ngSubmit)="request()">
-            <label class="consultations-tab__field" for="consultations-tab-encounter">
-              {{ 'emr.s.encounter' | translate }}
-              <p-select
-                inputId="consultations-tab-encounter"
-                formControlName="encounterId"
-                [options]="encounterOptions()"
-                optionLabel="label"
-                optionValue="value"
-                [placeholder]="'emr.s.selectEncounter' | translate"
-              />
-            </label>
+          <form class="consultations-tab__inline-form" (ngSubmit)="request()">
+            <pf-dynamic-form [definition]="encounterFieldDefinition()" [form]="form" />
 
             <his-emr-clinical-lookup [source]="specialtySource" [label]="'emr.s.requestedSpecialty' | translate" [required]="true"
               [item]="specialtyItem()" (itemChange)="specialtyItem.set($event)" />
-            @if (!specialtyItem()) {
-              <gl-input [label]="'emr.s.specialtyOtherFreeText' | translate" formControlName="requestedSpecialty" />
-            }
-            <gl-input [label]="'emr.s.clinicalQuestion' | translate" formControlName="clinicalQuestion" />
 
-            <label class="consultations-tab__field" for="consultations-tab-priority">
-              {{ 'emr.s.priority' | translate }}
-              <p-select inputId="consultations-tab-priority" formControlName="priority" [options]="priorityOptions">
-                <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-              </p-select>
-            </label>
+            <pf-dynamic-form [definition]="requestDetailDefinition()" [form]="form" />
 
             <gl-button [loading]="requesting()" [disabled]="!canRequest()" (pressed)="request()">{{ 'emr.s.requestConsultation' | translate }}</gl-button>
           </form>
@@ -148,7 +128,7 @@ import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
       @if (acceptingConsultation(); as consultation) {
         <his-emr-section [heading]="'emr.s.acceptConsultationHeading' | translate: { specialty: consultation.requestedSpecialty }">
-          <form class="consultations-tab__inline-form" [formGroup]="acceptForm" (ngSubmit)="submitAccept(consultation.id)">
+          <form class="consultations-tab__inline-form" (ngSubmit)="submitAccept(consultation.id)">
             <his-emr-clinical-lookup
               [source]="userSource"
               [label]="'emr.s.consultant' | translate"
@@ -166,12 +146,10 @@ import { EmrWhenPipe, localDay } from '../../shared/local-time';
         <his-emr-section
           [heading]="(reasonAction() === 'decline' ? 'emr.s.declineConsultationHeading' : 'emr.s.cancelConsultationHeading') | translate: { specialty: target.requestedSpecialty }"
         >
-          <form class="consultations-tab__inline-form" [formGroup]="reasonForm" (ngSubmit)="submitReason(target.id)">
+          <form class="consultations-tab__inline-form" (ngSubmit)="submitReason(target.id)">
             <his-emr-clinical-lookup [source]="reasonSource" [label]="'emr.s.reason' | translate" [required]="true"
               [item]="reasonItem()" (itemChange)="reasonItem.set($event)" />
-            @if (!reasonItem()) {
-              <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
-            }
+            <pf-dynamic-form [definition]="reasonFieldDefinition()" [form]="reasonForm" />
             <gl-button [loading]="submittingReason()" [disabled]="!canSubmitReason()" (pressed)="submitReason(target.id)">{{ 'emr.s.submit' | translate }}</gl-button>
             <gl-button variant="secondary" (pressed)="reasonTarget.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
@@ -180,11 +158,9 @@ import { EmrWhenPipe, localDay } from '../../shared/local-time';
 
       @if (completingConsultation(); as consultation) {
         <his-emr-section [heading]="'emr.s.answerConsultationHeading' | translate: { specialty: consultation.requestedSpecialty }">
-          <form class="consultations-tab__inline-form" [formGroup]="completeForm" (ngSubmit)="submitComplete(consultation.id)">
-            <gl-input [label]="'emr.s.response' | translate" formControlName="response" />
-            <gl-input [label]="'emr.s.recommendations' | translate" formControlName="recommendations" />
-            <gl-input [label]="'emr.s.followUpInstructions' | translate" formControlName="followUpInstructions" />
-            <gl-button [loading]="completing()" [disabled]="completeForm.invalid" (pressed)="submitComplete(consultation.id)">{{ 'emr.s.submit' | translate }}</gl-button>
+          <form class="consultations-tab__inline-form" (ngSubmit)="submitComplete(consultation.id)">
+            <pf-dynamic-form [definition]="completeFormDefinition()" [form]="completeForm" />
+            <gl-button [loading]="completing()" [disabled]="!completeFormState.valid()" (pressed)="submitComplete(consultation.id)">{{ 'emr.s.submit' | translate }}</gl-button>
             <gl-button variant="secondary" (pressed)="completingConsultation.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
@@ -200,7 +176,6 @@ export class ConsultationsTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
 
   protected readonly consultations = signal<Consultation[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
@@ -235,32 +210,87 @@ export class ConsultationsTabComponent implements OnInit {
   protected readonly encounterOptions = computed(() =>
     this.encounters().map((encounter) => ({ label: `${localDay(encounter.startedAt)} — ${encounter.reason}`, value: encounter.id })),
   );
+  protected readonly encounterFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.encounterOptions().map((option) => ({ id: option.value, label: option.label })),
+  );
+  protected readonly priorityFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.priorityOptions.map((value) => ({ id: value, label: enumLabel(this.translate, value) }));
+  });
 
   private nextCursor: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    encounterId: [null as string | null, Validators.required],
-    requestedSpecialty: [''],
-    clinicalQuestion: ['', Validators.required],
-    priority: ['Routine' as ConsultationPriority, Validators.required],
+  private static readonly REQUEST_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'encounterId', fieldType: 'select', required: true },
+    { key: 'requestedSpecialty', fieldType: 'text' },
+    { key: 'clinicalQuestion', fieldType: 'text', required: true },
+    { key: 'priority', fieldType: 'select', required: true },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'consultation-request', fields: ConsultationsTabComponent.REQUEST_FORM_FIELDS },
+    { encounterId: null as string | null, requestedSpecialty: '', priority: 'Routine' as ConsultationPriority },
+  );
+
+  private readonly requestFieldsByKey = computed<Record<string, FieldDefinition>>(() => {
+    this.translate.currentLang();
+
+    return {
+      encounterId: { ...ConsultationsTabComponent.REQUEST_FORM_FIELDS[0], label: this.translate.instant('emr.s.encounter'), props: { options: this.encounterFieldOptions(), placeholder: this.translate.instant('emr.s.selectEncounter') } },
+      requestedSpecialty: { ...ConsultationsTabComponent.REQUEST_FORM_FIELDS[1], label: this.translate.instant('emr.s.specialtyOtherFreeText') },
+      clinicalQuestion: { ...ConsultationsTabComponent.REQUEST_FORM_FIELDS[2], label: this.translate.instant('emr.s.clinicalQuestion') },
+      priority: { ...ConsultationsTabComponent.REQUEST_FORM_FIELDS[3], label: this.translate.instant('emr.s.priority'), props: { options: this.priorityFieldOptions() } },
+    };
   });
 
-  protected readonly completeForm = this.formBuilder.nonNullable.group({
-    response: ['', Validators.required],
-    recommendations: [''],
-    followUpInstructions: [''],
+  protected readonly encounterFieldDefinition = computed<FormDefinition>(() => ({
+    id: 'consultation-request-encounter',
+    fields: [this.requestFieldsByKey()['encounterId']],
+  }));
+
+  protected readonly requestDetailDefinition = computed<FormDefinition>(() => {
+    const keys = this.specialtyItem() ? ['clinicalQuestion', 'priority'] : ['requestedSpecialty', 'clinicalQuestion', 'priority'];
+    return { id: 'consultation-request-detail', fields: keys.map((key) => this.requestFieldsByKey()[key]) };
   });
 
-  protected readonly reasonForm = this.formBuilder.nonNullable.group({
-    reason: [''],
+  private static readonly COMPLETE_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'response', fieldType: 'text', required: true },
+    { key: 'recommendations', fieldType: 'text' },
+    { key: 'followUpInstructions', fieldType: 'text' },
+  ];
+
+  protected readonly completeForm = buildFormGroup({ id: 'consultation-complete', fields: ConsultationsTabComponent.COMPLETE_FORM_FIELDS }, {});
+  protected readonly completeFormState = trackFormInstanceState(this.completeForm);
+
+  protected readonly completeFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+
+    return {
+      id: 'consultation-complete',
+      fields: [
+        { ...ConsultationsTabComponent.COMPLETE_FORM_FIELDS[0], label: this.translate.instant('emr.s.response') },
+        { ...ConsultationsTabComponent.COMPLETE_FORM_FIELDS[1], label: this.translate.instant('emr.s.recommendations') },
+        { ...ConsultationsTabComponent.COMPLETE_FORM_FIELDS[2], label: this.translate.instant('emr.s.followUpInstructions') },
+      ],
+    };
+  });
+
+  private static readonly REASON_FORM_FIELDS: readonly FieldDefinition[] = [{ key: 'reason', fieldType: 'text' }];
+
+  protected readonly reasonForm = buildFormGroup({ id: 'consultation-reason', fields: ConsultationsTabComponent.REASON_FORM_FIELDS }, {});
+
+  protected readonly reasonFieldDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    const field: FieldDefinition = { ...ConsultationsTabComponent.REASON_FORM_FIELDS[0], label: this.translate.instant('emr.s.reasonOtherFreeText') };
+    return { id: 'consultation-reason', fields: this.reasonItem() ? [] : [field] };
   });
 
   protected readonly consultantItem = signal<ClinicalLookupItem | null>(null);
   protected readonly userSource: ClinicalLookupSource = { kind: 'users' };
 
-  protected readonly acceptForm = this.formBuilder.nonNullable.group({
-    consultantId: [''],
-  });
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   protected canRequest(): boolean {
     const hasSpecialty = this.specialtyItem() !== null || this.form.getRawValue().requestedSpecialty.trim().length > 0;
@@ -321,7 +351,6 @@ export class ConsultationsTabComponent implements OnInit {
   }
 
   protected openAcceptForm(consultation: Consultation): void {
-    this.acceptForm.reset({ consultantId: '' });
     this.consultantItem.set(null);
     this.acceptingConsultation.set(consultation);
     this.reasonTarget.set(null);
@@ -394,7 +423,7 @@ export class ConsultationsTabComponent implements OnInit {
   }
 
   protected submitComplete(id: string): void {
-    if (this.completeForm.invalid) {
+    if (!this.completeFormState.valid()) {
       return;
     }
 

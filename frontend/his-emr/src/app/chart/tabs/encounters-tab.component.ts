@@ -1,9 +1,7 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, output, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import {
   ENCOUNTER_DISPOSITION_OPTIONS,
   ENCOUNTER_TYPE_OPTIONS,
@@ -21,6 +19,8 @@ import { EmptyStateComponent } from '../../shared/empty-state.component';
 import { EmrWhenPipe } from '../../shared/local-time';
 import { OutcomeInstrumentEntry, OutcomeMeasure, bandByCode, bilingual } from '../../outcome-measures/outcome-measure.models';
 import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.service';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 
 /**
  * Screen 06 -- the encounter history. The encounter the patient is in right now is a different
@@ -30,11 +30,9 @@ import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.se
 @Component({
   selector: 'his-emr-encounters-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, TranslatePipe, 
-    ReactiveFormsModule,
+  imports: [EmrWhenPipe, TranslatePipe,
+    DynamicFormComponent,
     ButtonComponent,
-    InputComponent,
-    SelectModule,
     TableModule,
     ClinicalLookupComponent,
     SectionCardComponent,
@@ -51,11 +49,8 @@ import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.se
         }
 
         @if (formOpen()) {
-          <form class="encounters-tab__inline-form" [formGroup]="form" (ngSubmit)="openEncounter()">
-            <label class="encounters-tab__field" for="encounters-tab-type">
-              {{ 'emr.s.type' | translate }}
-              <p-select inputId="encounters-tab-type" formControlName="encounterType" [options]="encounterTypeOptions()" optionLabel="label" optionValue="value" />
-            </label>
+          <form class="encounters-tab__inline-form" (ngSubmit)="openEncounter()">
+            <pf-dynamic-form [definition]="encounterTypeDefinition()" [form]="form" />
             <his-emr-clinical-lookup
               [source]="departmentSource"
               [label]="'emr.s.department' | translate"
@@ -76,7 +71,7 @@ import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.se
             @if (facilityMissing()) {
               <p class="encounters-tab__meta">{{ 'emr.s.facilityNotConfigured' | translate }}</p>
             }
-            <gl-input [label]="'emr.s.chiefComplaint' | translate" formControlName="chiefComplaint" />
+            <pf-dynamic-form [definition]="chiefComplaintDefinition()" [form]="form" />
             <gl-button [loading]="opening()" [disabled]="!canOpen()" (pressed)="openEncounter()">{{ 'emr.s.openEncounter' | translate }}</gl-button>
           </form>
         }
@@ -184,7 +179,7 @@ import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.se
 
       @if (cancellingEncounter(); as encounter) {
         <his-emr-section [heading]="'emr.s.cancelEncounterHeading' | translate: { reason: encounter.reason }">
-          <form class="encounters-tab__inline-form" [formGroup]="cancelForm" (ngSubmit)="submitCancel(encounter.id)">
+          <form class="encounters-tab__inline-form" (ngSubmit)="submitCancel(encounter.id)">
             <his-emr-clinical-lookup
               [source]="cancelReasonSource"
               [label]="'emr.s.reason' | translate"
@@ -192,9 +187,7 @@ import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.se
               [item]="cancelReasonItem()"
               (itemChange)="cancelReasonItem.set($event)"
             />
-            @if (!cancelReasonItem()) {
-              <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
-            }
+            <pf-dynamic-form [definition]="cancelFieldDefinition()" [form]="cancelForm" />
             <gl-button variant="danger" [loading]="cancelling()" [disabled]="!canCancel()" (pressed)="submitCancel(encounter.id)">{{ 'emr.s.cancelEncounter' | translate }}</gl-button>
             <gl-button variant="secondary" (pressed)="cancellingEncounter.set(null)">{{ 'emr.s.keepEncounter' | translate }}</gl-button>
           </form>
@@ -206,11 +199,9 @@ import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.se
           [heading]="'emr.s.transferEncounter' | translate"
           [subtitle]="(encounter.department || ('emr.s.unassigned' | translate)) + ' / ' + (encounter.location || ('emr.s.unassigned' | translate))"
         >
-          <form class="encounters-tab__inline-form" [formGroup]="transferForm" (ngSubmit)="submitTransfer(encounter.id)">
-            <gl-input [label]="'emr.s.newDepartment' | translate" formControlName="department" />
-            <gl-input [label]="'emr.s.newLocation' | translate" formControlName="location" />
-            <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
-            <gl-button [loading]="transferring()" [disabled]="transferForm.invalid" (pressed)="submitTransfer(encounter.id)">{{ 'emr.s.transfer' | translate }}</gl-button>
+          <form class="encounters-tab__inline-form" (ngSubmit)="submitTransfer(encounter.id)">
+            <pf-dynamic-form [definition]="transferFormDefinition()" [form]="transferForm" />
+            <gl-button [loading]="transferring()" [disabled]="!transferFormState.valid()" (pressed)="submitTransfer(encounter.id)">{{ 'emr.s.transfer' | translate }}</gl-button>
             <gl-button variant="secondary" (pressed)="transferringEncounter.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
         </his-emr-section>
@@ -218,12 +209,8 @@ import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.se
 
       @if (completingEncounter(); as encounter) {
         <his-emr-section [heading]="'emr.s.completeEncounterHeading' | translate: { reason: encounter.reason }">
-          <form class="encounters-tab__inline-form" [formGroup]="completeForm" (ngSubmit)="submitComplete(encounter.id)">
-            <label class="encounters-tab__field" for="encounters-tab-disposition">
-              {{ 'emr.s.disposition' | translate }}
-              <p-select inputId="encounters-tab-disposition" formControlName="disposition" [options]="dispositionOptions()" optionLabel="label" optionValue="value" />
-            </label>
-            <gl-input [label]="'emr.s.dispositionNotes' | translate" formControlName="dispositionNotes" />
+          <form class="encounters-tab__inline-form" (ngSubmit)="submitComplete(encounter.id)">
+            <pf-dynamic-form [definition]="completeFormDefinition()" [form]="completeForm" />
             <gl-button [loading]="completing()" (pressed)="submitComplete(encounter.id)">{{ 'emr.s.completeEncounter' | translate }}</gl-button>
             <gl-button variant="secondary" (pressed)="completingEncounter.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
           </form>
@@ -271,7 +258,6 @@ export class EncountersTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
 
   protected readonly encounters = signal<Encounter[]>([]);
   protected readonly loading = signal(false);
@@ -301,17 +287,38 @@ export class EncountersTabComponent implements OnInit {
     this.translate.currentLang();
     return ENCOUNTER_TYPE_OPTIONS.map((value) => ({ value, label: this.translate.instant(`emr.s.encounterType${value}`) }));
   });
+  protected readonly encounterTypeFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.encounterTypeOptions().map((option) => ({ id: option.value, label: option.label })),
+  );
   protected readonly dispositionOptions = computed(() => {
     this.translate.currentLang();
     return ENCOUNTER_DISPOSITION_OPTIONS.map((value) => ({ value, label: this.dispositionLabel(value) }));
   });
+  protected readonly dispositionFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.dispositionOptions().map((option) => ({ id: option.value, label: option.label })),
+  );
 
   private nextCursor: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    encounterType: ['Outpatient' as EncounterType, Validators.required],
-    chiefComplaint: [''],
-  });
+  private static readonly OPEN_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'encounterType', fieldType: 'select', required: true },
+    { key: 'chiefComplaint', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'encounter-open', fields: EncountersTabComponent.OPEN_FORM_FIELDS },
+    { encounterType: 'Outpatient' as EncounterType, chiefComplaint: '' },
+  );
+
+  protected readonly encounterTypeDefinition = computed<FormDefinition>(() => ({
+    id: 'encounter-open-type',
+    fields: [{ ...EncountersTabComponent.OPEN_FORM_FIELDS[0], label: this.translate.instant('emr.s.type'), props: { options: this.encounterTypeFieldOptions() } }],
+  }));
+
+  protected readonly chiefComplaintDefinition = computed<FormDefinition>(() => ({
+    id: 'encounter-open-chief-complaint',
+    fields: [{ ...EncountersTabComponent.OPEN_FORM_FIELDS[1], label: this.translate.instant('emr.s.chiefComplaint') }],
+  }));
 
   protected readonly department = signal<ClinicalLookupItem | null>(null);
   /** Fixed: the hospital has one facility (see encounter-defaults). */
@@ -340,20 +347,54 @@ export class EncountersTabComponent implements OnInit {
     this.reason.set(null);
   }
 
-  protected readonly cancelForm = this.formBuilder.nonNullable.group({
-    reason: [''],
+  private static readonly CANCEL_FORM_FIELDS: readonly FieldDefinition[] = [{ key: 'reason', fieldType: 'text' }];
+
+  protected readonly cancelForm = buildFormGroup({ id: 'encounter-cancel', fields: EncountersTabComponent.CANCEL_FORM_FIELDS }, {});
+
+  protected readonly cancelFieldDefinition = computed<FormDefinition>(() => {
+    const field: FieldDefinition = { ...EncountersTabComponent.CANCEL_FORM_FIELDS[0], label: this.translate.instant('emr.s.reasonOtherFreeText') };
+    return { id: 'encounter-cancel', fields: this.cancelReasonItem() ? [] : [field] };
   });
 
-  protected readonly transferForm = this.formBuilder.nonNullable.group({
-    department: [''],
-    location: [''],
-    reason: ['', Validators.required],
-  });
+  private static readonly TRANSFER_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'department', fieldType: 'text' },
+    { key: 'location', fieldType: 'text' },
+    { key: 'reason', fieldType: 'text', required: true },
+  ];
 
-  protected readonly completeForm = this.formBuilder.nonNullable.group({
-    disposition: ['' as EncounterDispositionType | ''],
-    dispositionNotes: [''],
-  });
+  protected readonly transferForm = buildFormGroup({ id: 'encounter-transfer', fields: EncountersTabComponent.TRANSFER_FORM_FIELDS }, {});
+  protected readonly transferFormState = trackFormInstanceState(this.transferForm);
+
+  protected readonly transferFormDefinition = computed<FormDefinition>(() => ({
+    id: 'encounter-transfer',
+    fields: [
+      { ...EncountersTabComponent.TRANSFER_FORM_FIELDS[0], label: this.translate.instant('emr.s.newDepartment') },
+      { ...EncountersTabComponent.TRANSFER_FORM_FIELDS[1], label: this.translate.instant('emr.s.newLocation') },
+      { ...EncountersTabComponent.TRANSFER_FORM_FIELDS[2], label: this.translate.instant('emr.s.reason') },
+    ],
+  }));
+
+  private static readonly COMPLETE_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'disposition', fieldType: 'select' },
+    { key: 'dispositionNotes', fieldType: 'text' },
+  ];
+
+  protected readonly completeForm = buildFormGroup(
+    { id: 'encounter-complete', fields: EncountersTabComponent.COMPLETE_FORM_FIELDS },
+    { disposition: '' as EncounterDispositionType | '' },
+  );
+
+  protected readonly completeFormDefinition = computed<FormDefinition>(() => ({
+    id: 'encounter-complete',
+    fields: [
+      { ...EncountersTabComponent.COMPLETE_FORM_FIELDS[0], label: this.translate.instant('emr.s.disposition'), props: { options: this.dispositionFieldOptions() } },
+      { ...EncountersTabComponent.COMPLETE_FORM_FIELDS[1], label: this.translate.instant('emr.s.dispositionNotes') },
+    ],
+  }));
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.load(true);
@@ -506,7 +547,7 @@ export class EncountersTabComponent implements OnInit {
   }
 
   protected submitTransfer(id: string): void {
-    if (this.transferForm.invalid) {
+    if (!this.transferFormState.valid()) {
       return;
     }
 
