@@ -1,11 +1,13 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 import { InputTextModule } from 'primeng/inputtext';
 import {
-  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent,
+  AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent,
   ToastService, type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
@@ -40,12 +42,11 @@ interface DesignerField {
 @Component({
   selector: 'his-emr-note-templates-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe,
     ClinicalLookupComponent,
     AppShellLayoutComponent,
     ButtonComponent,
-    InputComponent,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     FormsModule,
     InputTextModule,
     CheckboxModule,
@@ -70,16 +71,8 @@ interface DesignerField {
           <section class="note-templates__card">
             <h2 class="note-templates__card-title">{{ 'emr.s.newTemplate' | translate }}</h2>
 
-            <form [formGroup]="createForm" (ngSubmit)="create()" class="note-templates__form">
-              <gl-input [label]="'emr.s.name' | translate" formControlName="name" [required]="true" [placeholder]="'emr.s.templateNamePlaceholder' | translate" />
-
-              <label class="note-templates__field" for="note-template-type">
-                {{ 'emr.s.noteType' | translate }}
-                <p-select inputId="note-template-type" formControlName="noteType" [options]="noteTypes" fluid>
-                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-                </p-select>
-              </label>
+            <form (ngSubmit)="create()" class="note-templates__form">
+              <pf-dynamic-form [definition]="createFormDefinition()" [form]="createForm" />
 
               <!-- Specialty and department come from their catalogs (structured-data policy §1). -->
               <his-emr-clinical-lookup [source]="specialtySource" [label]="'emr.s.specialty' | translate"
@@ -87,13 +80,8 @@ interface DesignerField {
               <his-emr-clinical-lookup [source]="departmentSource" [label]="'emr.s.department' | translate"
                 [item]="departmentItem()" (itemChange)="departmentItem.set($event)" />
 
-              <label class="note-templates__field note-templates__field--inline" for="note-template-cosign">
-                <p-checkbox inputId="note-template-cosign" [binary]="true" formControlName="requiresCosignature" />
-                {{ 'emr.s.requiresCoSignature' | translate }}
-              </label>
-
               <div class="note-templates__form-actions">
-                <gl-button [loading]="creating()" [disabled]="createForm.invalid" (pressed)="create()">{{ 'emr.s.createTemplate' | translate }}</gl-button>
+                <gl-button [loading]="creating()" [disabled]="!createFormState.valid()" (pressed)="create()">{{ 'emr.s.createTemplate' | translate }}</gl-button>
               </div>
             </form>
           </section>
@@ -221,7 +209,6 @@ interface DesignerField {
 export class NoteTemplatesPage {
   private readonly templateService = inject(ClinicalNoteTemplateService);
   private readonly toastService = inject(ToastService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly noteTypes = CLINICAL_NOTE_TYPE_OPTIONS;
@@ -255,13 +242,37 @@ export class NoteTemplatesPage {
     ];
   });
 
-  protected readonly createForm = this.formBuilder.nonNullable.group({
-    name: ['', Validators.required],
-    noteType: ['ProgressNote' as ClinicalNoteType, Validators.required],
-    requiresCosignature: [false],
+  protected readonly noteTypeFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.noteTypes.map((type) => ({ id: type, label: enumLabel(this.translate, type) }));
+  });
+
+  private static readonly CREATE_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'name', fieldType: 'text', required: true },
+    { key: 'noteType', fieldType: 'select', required: true },
+    { key: 'requiresCosignature', fieldType: 'checkbox' },
+  ];
+
+  protected readonly createForm = buildFormGroup(
+    { id: 'note-template-create', fields: NoteTemplatesPage.CREATE_FORM_FIELDS },
+    { noteType: 'ProgressNote' as ClinicalNoteType, requiresCosignature: false },
+  );
+  protected readonly createFormState = trackFormInstanceState(this.createForm);
+
+  protected readonly createFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'note-template-create',
+      fields: [
+        { ...NoteTemplatesPage.CREATE_FORM_FIELDS[0], label: this.translate.instant('emr.s.name'), props: { placeholder: this.translate.instant('emr.s.templateNamePlaceholder') } },
+        { ...NoteTemplatesPage.CREATE_FORM_FIELDS[1], label: this.translate.instant('emr.s.noteType'), props: { options: this.noteTypeFieldOptions() } },
+        { ...NoteTemplatesPage.CREATE_FORM_FIELDS[2], label: this.translate.instant('emr.s.requiresCoSignature') },
+      ],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.load();
   }
 
