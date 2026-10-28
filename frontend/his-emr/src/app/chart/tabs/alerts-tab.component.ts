@@ -1,8 +1,9 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { TableModule } from 'primeng/table';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { ClinicalAlert } from '../../clinical-alerts/clinical-alert.models';
 import { ClinicalAlertService } from '../../clinical-alerts/clinical-alert.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
@@ -22,11 +23,10 @@ import { EmrWhenPipe } from '../../shared/local-time';
 @Component({
   selector: 'his-emr-alerts-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe,
     ButtonComponent,
     TableModule,
-    ReactiveFormsModule,
-    InputComponent,
+    DynamicFormComponent,
     ClinicalLookupComponent,
     SectionCardComponent,
     StatusBadgeComponent,
@@ -147,7 +147,7 @@ import { EmrWhenPipe } from '../../shared/local-time';
 
       @if (overridingAlert(); as alert) {
         <his-emr-section [heading]="'emr.s.overrideAlert' | translate" [subtitle]="alert.message">
-          <form class="alerts-tab__inline-form" [formGroup]="overrideForm" (ngSubmit)="submitOverride(alert.id)">
+          <form class="alerts-tab__inline-form" (ngSubmit)="submitOverride(alert.id)">
             <his-emr-clinical-lookup
               [source]="overrideReasonSource"
               [label]="'emr.s.overrideReason' | translate"
@@ -156,7 +156,7 @@ import { EmrWhenPipe } from '../../shared/local-time';
               (itemChange)="overrideReasonItem.set($event)"
             />
             @if (!overrideReasonItem()) {
-              <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
+              <pf-dynamic-form [definition]="overrideFormDefinition()" [form]="overrideForm" />
             }
             <gl-button variant="danger" [loading]="overriding()" [disabled]="!canOverride()" (pressed)="submitOverride(alert.id)">{{ 'emr.s.override' | translate }}</gl-button>
             <gl-button variant="secondary" (pressed)="overridingAlert.set(null)">{{ 'emr.s.cancel' | translate }}</gl-button>
@@ -172,7 +172,7 @@ export class AlertsTabComponent implements OnInit {
   private readonly alertService = inject(ClinicalAlertService);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly overrideReasonSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'reason-alert-override' };
   protected readonly overrideReasonItem = signal<ClinicalLookupItem | null>(null);
@@ -182,8 +182,17 @@ export class AlertsTabComponent implements OnInit {
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:alerts:write'));
 
-  protected readonly overrideForm = this.formBuilder.nonNullable.group({
-    reason: [''],
+  private static readonly OVERRIDE_FORM_FIELDS: readonly FieldDefinition[] = [{ key: 'reason', fieldType: 'text' }];
+
+  protected readonly overrideForm = buildFormGroup({ id: 'alert-override', fields: AlertsTabComponent.OVERRIDE_FORM_FIELDS }, { reason: '' });
+  protected readonly overrideFormState = trackFormInstanceState(this.overrideForm);
+
+  protected readonly overrideFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'alert-override',
+      fields: [{ ...AlertsTabComponent.OVERRIDE_FORM_FIELDS[0], label: this.translate.instant('emr.s.reasonOtherFreeText') }],
+    };
   });
 
   protected readonly alerts = signal<ClinicalAlert[]>([]);
@@ -201,6 +210,10 @@ export class AlertsTabComponent implements OnInit {
   protected readonly resolved = computed(() => this.alerts().filter((alert) => alert.status !== 'Active'));
 
   private nextCursor: string | null = null;
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.load(true);

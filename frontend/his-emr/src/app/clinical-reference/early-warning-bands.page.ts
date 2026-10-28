@@ -1,17 +1,17 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   ApiClient,
   AppShellLayoutComponent,
   ButtonComponent,
   DataTableCellDirective,
   DataTableComponent,
-  InputComponent,
   PermissionService,
   ToastService,
   type DataTableColumn,
 } from '@greenland/his-shared';
+import type { FieldDefinition, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { EmrNavComponent } from '../shared/emr-nav.component';
 import { SectionCardComponent } from '../shared/section-card.component';
 import { EmptyStateComponent } from '../shared/empty-state.component';
@@ -39,12 +39,11 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
   selector: 'his-emr-early-warning-bands-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TranslatePipe,
-    ReactiveFormsModule,
+    DynamicFormComponent,
     AppShellLayoutComponent,
     ButtonComponent,
     DataTableCellDirective,
     DataTableComponent,
-    InputComponent,
     EmrNavComponent,
     SectionCardComponent,
     EmptyStateComponent,
@@ -84,13 +83,13 @@ const CSV_COLUMNS = ['parameter', 'min', 'max', 'text', 'points'];
 
         @if (canManage()) {
           <his-emr-section [heading]="'emr.s.importAStandard' | translate">
-            <form [formGroup]="form" (ngSubmit)="runImport()">
+            <form (ngSubmit)="runImport()">
               <label class="growth-refs__field" for="ews-import-file">
                 {{ 'emr.s.csvFile' | translate }}
                 <input id="ews-import-file" type="file" accept=".csv" (change)="onFile($event)" />
               </label>
 
-              <gl-input [label]="'emr.s.standardEGNews2Rcp2017' | translate" formControlName="source" />
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <div class="growth-refs__actions">
                 <gl-button [loading]="importing()" [disabled]="!canImport()" (pressed)="runImport()">
@@ -113,7 +112,6 @@ export class EarlyWarningBandsPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
 
   protected readonly csvColumns = CSV_COLUMNS;
   protected readonly bands = signal<EarlyWarningBand[]>([]);
@@ -133,11 +131,21 @@ export class EarlyWarningBandsPage {
     ];
   });
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    source: ['', Validators.required],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [{ key: 'source', fieldType: 'text', required: true }];
+
+  protected readonly form = buildFormGroup({ id: 'early-warning-band-import', fields: EarlyWarningBandsPage.FORM_FIELDS }, {});
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'early-warning-band-import',
+      fields: [{ ...EarlyWarningBandsPage.FORM_FIELDS[0], label: this.translate.instant('emr.s.standardEGNews2Rcp2017') }],
+    };
   });
 
   constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
     this.load();
   }
 
