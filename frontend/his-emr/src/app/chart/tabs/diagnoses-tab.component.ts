@@ -1,9 +1,7 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { DiagnosisStatus, DIAGNOSIS_TYPE_OPTIONS, Diagnosis, DiagnosisType } from '../../diagnoses/diagnosis.models';
 import { DiagnosisService } from '../../diagnoses/diagnosis.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
@@ -13,8 +11,10 @@ import { EncounterService } from '../../encounters/encounter.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
-import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrEnumPipe, enumLabel } from '../../shared/enum-label';
 import { EmrWhenPipe, localDay } from '../../shared/local-time';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 
 /**
  * Screen 08 -- encounter diagnoses. Distinct from the problem list: these are what was concluded
@@ -25,11 +25,9 @@ import { EmrWhenPipe, localDay } from '../../shared/local-time';
 @Component({
   selector: 'his-emr-diagnoses-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
-    ReactiveFormsModule,
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe,
+    DynamicFormComponent,
     ButtonComponent,
-    InputComponent,
-    SelectModule,
     TableModule,
     ClinicalLookupComponent,
     SectionCardComponent,
@@ -51,27 +49,7 @@ import { EmrWhenPipe, localDay } from '../../shared/local-time';
               {{ 'emr.s.aDiagnosisBelongsToAnEncounterOpenAnEncounte' | translate }}
             </p>
           } @else {
-            <form class="diagnoses-tab__inline-form" [formGroup]="form" (ngSubmit)="addDiagnosis()">
-              <label class="diagnoses-tab__field" for="diagnoses-tab-encounter">
-                {{ 'emr.s.encounter' | translate }}
-                <p-select
-                  inputId="diagnoses-tab-encounter"
-                  formControlName="encounterId"
-                  [options]="encounterOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'emr.s.selectEncounter' | translate"
-                />
-              </label>
-
-              <label class="diagnoses-tab__field" for="diagnoses-tab-type">
-                {{ 'emr.s.diagnosisType' | translate }}
-                <p-select inputId="diagnoses-tab-type" formControlName="diagnosisType" [options]="diagnosisTypeOptions">
-                  <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-                  <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-                </p-select>
-              </label>
-
+            <form class="diagnoses-tab__inline-form" (ngSubmit)="addDiagnosis()">
               <his-emr-clinical-lookup
                 [source]="diagnosisSource"
                 [label]="'emr.s.diagnosisIcd' | translate"
@@ -79,12 +57,8 @@ import { EmrWhenPipe, localDay } from '../../shared/local-time';
                 [item]="diagnosisItem()"
                 (itemChange)="diagnosisItem.set($event)"
               />
-              @if (!diagnosisItem()) {
-                <gl-input [label]="'emr.s.codeSystemOtherEGIcd11' | translate" formControlName="codeSystem" />
-                <gl-input [label]="'emr.s.codeOther' | translate" formControlName="code" />
-                <gl-input [label]="'emr.s.codeDisplayOther' | translate" formControlName="codeDisplay" />
-              }
-              <gl-input [label]="'emr.s.clinicalText' | translate" formControlName="clinicalText" />
+
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <gl-button [loading]="adding()" [disabled]="!canAdd()" (pressed)="addDiagnosis()">{{ 'emr.s.addDiagnosis' | translate }}</gl-button>
             </form>
@@ -176,7 +150,7 @@ export class DiagnosesTabComponent implements OnInit {
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly diagnoses = signal<Diagnosis[]>([]);
   protected readonly encounters = signal<Encounter[]>([]);
@@ -192,6 +166,10 @@ export class DiagnosesTabComponent implements OnInit {
   protected readonly closedDiagnoses = computed(() => this.diagnoses().filter((diagnosis) => diagnosis.status !== 'Active'));
 
   protected readonly diagnosisTypeOptions = DIAGNOSIS_TYPE_OPTIONS;
+  protected readonly diagnosisTypeFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.diagnosisTypeOptions.map((value) => ({ id: value, label: enumLabel(this.translate, value) }));
+  });
 
   protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
   protected readonly diagnosisItem = signal<ClinicalLookupItem | null>(null);
@@ -201,17 +179,46 @@ export class DiagnosesTabComponent implements OnInit {
       value: encounter.id,
     })),
   );
+  protected readonly encounterFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.encounterOptions().map((option) => ({ id: option.value, label: option.label })),
+  );
 
   private nextCursor: string | null = null;
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    encounterId: [null as string | null, Validators.required],
-    diagnosisType: ['Working' as DiagnosisType, Validators.required],
-    codeSystem: [''],
-    code: [''],
-    codeDisplay: [''],
-    clinicalText: ['', Validators.required],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'encounterId', fieldType: 'select', required: true },
+    { key: 'diagnosisType', fieldType: 'select', required: true },
+    { key: 'codeSystem', fieldType: 'text' },
+    { key: 'code', fieldType: 'text' },
+    { key: 'codeDisplay', fieldType: 'text' },
+    { key: 'clinicalText', fieldType: 'text', required: true },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'diagnosis-add', fields: DiagnosesTabComponent.FORM_FIELDS }, { diagnosisType: 'Working' as DiagnosisType });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+
+    const fieldsByKey: Record<string, FieldDefinition> = {
+      encounterId: { ...DiagnosesTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.encounter'), props: { options: this.encounterFieldOptions(), placeholder: this.translate.instant('emr.s.selectEncounter') } },
+      diagnosisType: { ...DiagnosesTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.diagnosisType'), props: { options: this.diagnosisTypeFieldOptions() } },
+      codeSystem: { ...DiagnosesTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.codeSystemOtherEGIcd11') },
+      code: { ...DiagnosesTabComponent.FORM_FIELDS[3], label: this.translate.instant('emr.s.codeOther') },
+      codeDisplay: { ...DiagnosesTabComponent.FORM_FIELDS[4], label: this.translate.instant('emr.s.codeDisplayOther') },
+      clinicalText: { ...DiagnosesTabComponent.FORM_FIELDS[5], label: this.translate.instant('emr.s.clinicalText') },
+    };
+
+    const keys = this.diagnosisItem()
+      ? ['encounterId', 'diagnosisType', 'clinicalText']
+      : ['encounterId', 'diagnosisType', 'codeSystem', 'code', 'codeDisplay', 'clinicalText'];
+
+    return { id: 'diagnosis-add', fields: keys.map((key) => fieldsByKey[key]) };
   });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.load(true);

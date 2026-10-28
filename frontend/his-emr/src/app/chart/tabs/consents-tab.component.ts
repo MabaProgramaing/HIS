@@ -1,22 +1,22 @@
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
 import { ConsentGivenBy, ConsentService, PatientConsent } from '../../consents/consent.service';
 import { ClinicalLookupComponent } from '../../clinical-reference/clinical-lookup.component';
 import { ClinicalLookupItem, ClinicalLookupSource } from '../../clinical-reference/clinical-reference.service';
 import { SectionCardComponent } from '../../shared/section-card.component';
 import { StatusBadgeComponent } from '../../shared/status-badge.component';
 import { EmptyStateComponent } from '../../shared/empty-state.component';
-import { EmrEnumPipe } from '../../shared/enum-label';
+import { EmrEnumPipe, enumLabel } from '../../shared/enum-label';
 import { EmrWhenPipe } from '../../shared/local-time';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 
 @Component({
   selector: 'his-emr-consents-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, ReactiveFormsModule, ButtonComponent, InputComponent, SelectModule, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, DynamicFormComponent, ButtonComponent, TableModule, ClinicalLookupComponent, SectionCardComponent, StatusBadgeComponent, EmptyStateComponent],
   template: `
     <div class="consents-tab">
       <his-emr-section [heading]="'emr.s.consentsInForce' | translate" [count]="loading() ? null : activeConsents().length">
@@ -27,28 +27,11 @@ import { EmrWhenPipe } from '../../shared/local-time';
         }
 
         @if (formOpen()) {
-        <form class="consents-tab__inline-form" [formGroup]="form" (ngSubmit)="capture()">
+        <form class="consents-tab__inline-form" (ngSubmit)="capture()">
           <his-emr-clinical-lookup [source]="consentTypeSource" [label]="'emr.s.consentType' | translate" [required]="true"
             [item]="consentTypeItem()" (itemChange)="consentTypeItem.set($event)" />
-          @if (!consentTypeItem()) {
-            <gl-input [label]="'emr.s.consentTypeOtherNotInCatalog' | translate" formControlName="consentTypeName" />
-          }
 
-          <label class="consents-tab__field" for="consents-tab-given-by">
-            {{ 'emr.s.givenBy2' | translate }}
-            <p-select inputId="consents-tab-given-by" formControlName="givenBy" [options]="givenByOptions">
-              <ng-template #item let-option>{{ option | emrEnum }}</ng-template>
-              <ng-template #selectedItem let-option>{{ option | emrEnum }}</ng-template>
-            </p-select>
-          </label>
-
-          @if (form.value.givenBy === 'Guardian') {
-            <gl-input [label]="'emr.s.guardianName' | translate" formControlName="guardianName" />
-          }
-
-          <gl-input [label]="'emr.s.witnessName' | translate" formControlName="witnessName" />
-          <gl-input [label]="'emr.s.signatureReference' | translate" formControlName="signatureReference" />
-          <gl-input [label]="'emr.s.notes' | translate" formControlName="notes" />
+          <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
           <gl-button [loading]="acting()" [disabled]="!canCapture()" (pressed)="capture()">{{ 'emr.s.captureConsent' | translate }}</gl-button>
         </form>
@@ -128,7 +111,7 @@ export class ConsentsTabComponent implements OnInit {
   private readonly consentService = inject(ConsentService);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
+  private readonly translate = inject(TranslateService);
 
   protected readonly consents = signal<PatientConsent[]>([]);
   protected readonly loading = signal(false);
@@ -140,17 +123,54 @@ export class ConsentsTabComponent implements OnInit {
   protected readonly acting = signal(false);
 
   protected readonly givenByOptions: ConsentGivenBy[] = ['Patient', 'Guardian'];
+  protected readonly givenByFieldOptions = computed<readonly FieldOption[]>(() => {
+    this.translate.currentLang();
+    return this.givenByOptions.map((value) => ({ id: value, label: enumLabel(this.translate, value) }));
+  });
   protected readonly consentTypeSource: ClinicalLookupSource = { kind: 'catalog', catalog: 'consent-type' };
   protected readonly consentTypeItem = signal<ClinicalLookupItem | null>(null);
+  protected readonly givenByValue = signal<ConsentGivenBy>('Patient');
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    consentTypeName: [''],
-    givenBy: ['Patient' as ConsentGivenBy, Validators.required],
-    guardianName: [''],
-    witnessName: [''],
-    signatureReference: [''],
-    notes: [''],
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'consentTypeName', fieldType: 'text' },
+    { key: 'givenBy', fieldType: 'select', required: true },
+    { key: 'guardianName', fieldType: 'text' },
+    { key: 'witnessName', fieldType: 'text' },
+    { key: 'signatureReference', fieldType: 'text' },
+    { key: 'notes', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup({ id: 'consent-capture', fields: ConsentsTabComponent.FORM_FIELDS }, { givenBy: 'Patient' as ConsentGivenBy });
+  protected readonly formState = trackFormInstanceState(this.form);
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+
+    const fieldsByKey: Record<string, FieldDefinition> = {
+      consentTypeName: { ...ConsentsTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.consentTypeOtherNotInCatalog') },
+      givenBy: { ...ConsentsTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.givenBy2'), props: { options: this.givenByFieldOptions() } },
+      guardianName: { ...ConsentsTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.guardianName') },
+      witnessName: { ...ConsentsTabComponent.FORM_FIELDS[3], label: this.translate.instant('emr.s.witnessName') },
+      signatureReference: { ...ConsentsTabComponent.FORM_FIELDS[4], label: this.translate.instant('emr.s.signatureReference') },
+      notes: { ...ConsentsTabComponent.FORM_FIELDS[5], label: this.translate.instant('emr.s.notes') },
+    };
+
+    const keys = [
+      ...(this.consentTypeItem() ? [] : ['consentTypeName']),
+      'givenBy',
+      ...(this.givenByValue() === 'Guardian' ? ['guardianName'] : []),
+      'witnessName',
+      'signatureReference',
+      'notes',
+    ];
+
+    return { id: 'consent-capture', fields: keys.map((key) => fieldsByKey[key]) };
   });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+    this.form.controls['givenBy'].valueChanges.subscribe((value) => this.givenByValue.set(value));
+  }
 
   ngOnInit(): void {
     this.load();

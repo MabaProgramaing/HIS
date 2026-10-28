@@ -1,11 +1,9 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { CheckboxModule } from 'primeng/checkbox';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TriageAssessment, TriageService } from '../../triage/triage.service';
 import { Encounter } from '../../encounters/encounter.models';
 import { EncounterService } from '../../encounters/encounter.service';
@@ -34,13 +32,9 @@ const ACUITY_LABELS: Record<number, string> = {
 @Component({
   selector: 'his-emr-triage-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, TranslatePipe, 
-    ReactiveFormsModule,
+  imports: [EmrWhenPipe, TranslatePipe,
+    DynamicFormComponent,
     ButtonComponent,
-    InputComponent,
-    SelectModule,
-    InputNumberModule,
-    CheckboxModule,
     TableModule,
     ClinicalLookupComponent,
     SectionCardComponent,
@@ -90,18 +84,8 @@ const ACUITY_LABELS: Record<number, string> = {
               {{ 'emr.s.triageIsRecordedAgainstAnEncounterOpenAnEmer' | translate }}
             </p>
           } @else {
-            <form class="triage-tab__inline-form" [formGroup]="form" (ngSubmit)="record()">
-              <label class="triage-tab__field" for="triage-tab-encounter">
-                {{ 'emr.s.encounter' | translate }}
-                <p-select
-                  inputId="triage-tab-encounter"
-                  formControlName="encounterId"
-                  [options]="encounterOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [placeholder]="'emr.s.selectEncounter' | translate"
-                />
-              </label>
+            <form class="triage-tab__inline-form" (ngSubmit)="record()">
+              <pf-dynamic-form [definition]="encounterFieldDefinition()" [form]="form" />
 
               <fieldset class="triage-tab__acuity-picker">
                 <legend>{{ 'emr.s.acuity' | translate }}</legend>
@@ -127,14 +111,6 @@ const ACUITY_LABELS: Record<number, string> = {
                 [item]="complaintItem()"
                 (itemChange)="complaintItem.set($event)"
               />
-              @if (!complaintItem()) {
-                <gl-input [label]="'emr.s.presentingComplaintOtherFreeText' | translate" formControlName="presentingComplaint" />
-              }
-
-              <label class="triage-tab__field" for="triage-tab-pain">
-                {{ 'emr.s.painScore010' | translate }}
-                <p-inputnumber inputId="triage-tab-pain" formControlName="painScore" [min]="0" [max]="10" />
-              </label>
 
               <his-emr-clinical-lookup
                 [source]="consciousnessSource"
@@ -143,16 +119,7 @@ const ACUITY_LABELS: Record<number, string> = {
                 (itemChange)="consciousnessItem.set($event)"
               />
 
-              <gl-input [label]="'emr.s.immediateRisks' | translate" formControlName="immediateRisks" />
-
-              <label class="triage-tab__field triage-tab__field--inline" for="triage-tab-isolation">
-                <p-checkbox inputId="triage-tab-isolation" formControlName="isolationRequired" [binary]="true" />
-                {{ 'emr.s.isolationRequired' | translate }}
-              </label>
-
-              @if (form.value.isolationRequired) {
-                <gl-input [label]="'emr.s.isolationReason' | translate" formControlName="isolationReason" />
-              }
+              <pf-dynamic-form [definition]="formDefinition()" [form]="form" />
 
               <gl-button [loading]="recording()" [disabled]="!canRecord()" (pressed)="record()">{{ 'emr.s.recordTriage' | translate }}</gl-button>
             </form>
@@ -196,7 +163,6 @@ export class TriageTabComponent implements OnInit {
   private readonly encounterService = inject(EncounterService);
   private readonly toastService = inject(ToastService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly assessments = signal<TriageAssessment[]>([]);
@@ -229,16 +195,60 @@ export class TriageTabComponent implements OnInit {
       value: encounter.id,
     })),
   );
+  protected readonly encounterFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.encounterOptions().map((option) => ({ id: option.value, label: option.label })),
+  );
 
-  protected readonly form = this.formBuilder.nonNullable.group({
-    encounterId: [null as string | null, Validators.required],
-    acuityLevel: [3, Validators.required],
-    presentingComplaint: [''],
-    painScore: [null as number | null],
-    immediateRisks: [''],
-    isolationRequired: [false],
-    isolationReason: [''],
+  private static readonly ENCOUNTER_FIELD: readonly FieldDefinition[] = [{ key: 'encounterId', fieldType: 'select', required: true }];
+
+  private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'presentingComplaint', fieldType: 'text' },
+    { key: 'painScore', fieldType: 'number' },
+    { key: 'immediateRisks', fieldType: 'text' },
+    { key: 'isolationRequired', fieldType: 'checkbox' },
+    { key: 'isolationReason', fieldType: 'text' },
+  ];
+
+  protected readonly form = buildFormGroup(
+    { id: 'triage-record', fields: [...TriageTabComponent.ENCOUNTER_FIELD, ...TriageTabComponent.FORM_FIELDS, { key: 'acuityLevel', fieldType: 'number' }] },
+    { acuityLevel: 3 },
+  );
+  protected readonly formState = trackFormInstanceState(this.form);
+  protected readonly isolationRequiredValue = signal(false);
+
+  protected readonly encounterFieldDefinition = computed<FormDefinition>(() => ({
+    id: 'triage-encounter',
+    fields: [
+      { ...TriageTabComponent.ENCOUNTER_FIELD[0], label: this.translate.instant('emr.s.encounter'), props: { options: this.encounterFieldOptions(), placeholder: this.translate.instant('emr.s.selectEncounter') } },
+    ],
+  }));
+
+  protected readonly formDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+
+    const fieldsByKey: Record<string, FieldDefinition> = {
+      presentingComplaint: { ...TriageTabComponent.FORM_FIELDS[0], label: this.translate.instant('emr.s.presentingComplaintOtherFreeText') },
+      painScore: { ...TriageTabComponent.FORM_FIELDS[1], label: this.translate.instant('emr.s.painScore010') },
+      immediateRisks: { ...TriageTabComponent.FORM_FIELDS[2], label: this.translate.instant('emr.s.immediateRisks') },
+      isolationRequired: { ...TriageTabComponent.FORM_FIELDS[3], label: this.translate.instant('emr.s.isolationRequired') },
+      isolationReason: { ...TriageTabComponent.FORM_FIELDS[4], label: this.translate.instant('emr.s.isolationReason') },
+    };
+
+    const keys = [
+      ...(this.complaintItem() ? [] : ['presentingComplaint']),
+      'painScore',
+      'immediateRisks',
+      'isolationRequired',
+      ...(this.isolationRequiredValue() ? ['isolationReason'] : []),
+    ];
+
+    return { id: 'triage-record', fields: keys.map((key) => fieldsByKey[key]) };
   });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+    this.form.controls['isolationRequired'].valueChanges.subscribe((value) => this.isolationRequiredValue.set(value));
+  }
 
   ngOnInit(): void {
     this.load();
