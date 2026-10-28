@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Observable, of } from 'rxjs';
+import { DatePicker } from 'primeng/datepicker';
 import { TranslateLoader, TranslationObject, provideTranslateService } from '@ngx-translate/core';
 import { PermissionService, ToastService } from '@greenland/his-shared';
 import { ClinicalLookupComponent } from '../clinical-reference/clinical-lookup.component';
@@ -129,6 +130,42 @@ export function type(element: HTMLElement, selector: string, value: string): voi
   input.value = value;
   input.dispatchEvent(new Event('input'));
   input.dispatchEvent(new Event('change'));
+}
+
+/**
+ * Types into a `@greenland/forms` field found by its visible label text, as the user would --
+ * `pf-field-shell` gives each field a generated, non-deterministic `id`, so `type()`'s CSS
+ * selector can't target it directly; this walks the label -> `for` -> input instead.
+ */
+export function typeByLabel(element: HTMLElement, labelText: string, value: string): void {
+  const label = Array.from(element.querySelectorAll<HTMLLabelElement>('.pf-field-shell__label')).find((candidate) =>
+    (candidate.textContent ?? '').trim().startsWith(labelText),
+  );
+  if (!label) {
+    throw new Error(`No field label starting with "${labelText}".`);
+  }
+  const input = element.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${label.htmlFor}`);
+  if (!input) {
+    throw new Error(`Label "${labelText}" has no matching input for id "${label.htmlFor}".`);
+  }
+  input.value = value;
+  input.dispatchEvent(new Event('input'));
+  input.dispatchEvent(new Event('change'));
+}
+
+/**
+ * Sets a `@greenland/forms` date field's value, as picking a date from the calendar panel would.
+ * `pf-date-field`'s underlying `p-datepicker` has `readonlyInput`, so it never parses a raw DOM
+ * `input` event -- go through `onModelChange` directly, the same path the forms library's own
+ * `date-field.component.spec.ts` uses.
+ */
+export function typeDate<T>(fixture: ComponentFixture<T>, value: string): void {
+  const pickers = fixture.debugElement.queryAll(By.directive(DatePicker));
+  if (pickers.length !== 1) {
+    throw new Error(`Expected exactly one date picker, found ${pickers.length}.`);
+  }
+  (pickers[0].componentInstance as unknown as { onModelChange: (next: unknown) => void }).onModelChange(value);
+  fixture.detectChanges();
 }
 
 export function catalogItem(code: string, nameEn: string, id = `id-${code}`): ClinicalLookupItem {

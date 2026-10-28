@@ -10,7 +10,7 @@ import { FollowUp, FollowUpService } from '../../follow-ups/follow-up.service';
 import { OutcomeInstrument, OutcomeMeasure } from '../../outcome-measures/outcome-measure.models';
 import { OutcomeMeasureService } from '../../outcome-measures/outcome-measure.service';
 import { OutcomeRecordRequests } from '../../outcome-measures/outcome-record-request.service';
-import { buttons, page, press, renderChartTab, type } from '../../testing/chart-test-harness';
+import { buttons, page, press, renderChartTab, type, typeByLabel, typeDate } from '../../testing/chart-test-harness';
 import { CarePlansTabComponent } from './care-plans-tab.component';
 import { EncountersTabComponent } from './encounters-tab.component';
 import { FollowUpsTabComponent } from './follow-ups-tab.component';
@@ -108,8 +108,8 @@ describe('follow-ups ask for outcome measures', () => {
 
     press(tab.element, 'Plan follow-up');
     await tab.settle();
-    type(tab.element, 'gl-input[formControlName="specialty"] input', 'Physiotherapy');
-    type(tab.element, 'input[formControlName="recommendedDate"]', '2099-12-01');
+    typeByLabel(tab.element, 'Specialty (other', 'Physiotherapy');
+    typeDate(tab.fixture, '2099-12-01');
     tab.element.querySelector<HTMLButtonElement>('form [data-instrument="BERG"]')?.click();
     await tab.settle();
     press(tab.element, 'Plan Follow-Up');

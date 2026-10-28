@@ -8,7 +8,7 @@ import { ClinicalNoteService } from '../../clinical-notes/clinical-note.service'
 import { ClinicalOrderService } from '../../clinical-orders/clinical-order.service';
 import { ConsultationService } from '../../consultations/consultation.service';
 import { LaboratoryResultService } from '../../laboratory-results/laboratory-result.service';
-import { ChartTab, buttons, catalogItem, page, pick, press, renderChartTab, type } from '../../testing/chart-test-harness';
+import { ChartTab, buttons, catalogItem, page, pick, press, renderChartTab, typeByLabel } from '../../testing/chart-test-harness';
 import { AdmissionsTabComponent } from './admissions-tab.component';
 
 /**
@@ -171,7 +171,7 @@ describe('AdmissionsTabComponent (ADT)', () => {
     const submit = buttons(tab.element, 'Cancel admission').at(-1) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
 
-    type(tab.element, 'gl-input[formControlName="reason"] input', 'Admitted to the wrong patient record');
+    typeByLabel(tab.element, 'Reason', 'Admitted to the wrong patient record');
     await tab.settle();
     submit.click();
     await tab.settle();
