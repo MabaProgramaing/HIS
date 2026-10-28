@@ -1,11 +1,10 @@
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { SlicePipe } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { SelectModule } from 'primeng/select';
-import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
-import { ButtonComponent, ConfirmDialogService, InputComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { ButtonComponent, ConfirmDialogService, PermissionService, ToastService } from '@greenland/his-shared';
+import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
+import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import {
   ADMISSION_SOURCE_OPTIONS,
   ADMISSION_TYPE_OPTIONS,
@@ -48,13 +47,10 @@ interface ReadinessItem {
 @Component({
   selector: 'his-emr-admissions-tab',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe, 
-    InputTextModule,
-    ReactiveFormsModule,
+  imports: [EmrWhenPipe, EmrEnumPipe, TranslatePipe,
+    DynamicFormComponent,
     ButtonComponent,
-    InputComponent,
     SlicePipe,
-    SelectModule,
     TableModule,
     ClinicalLookupComponent,
     SectionCardComponent,
@@ -94,20 +90,20 @@ interface ReadinessItem {
           </dl>
 
           @if (showTransferForm()) {
-            <form class="admissions-tab__inline-form" [formGroup]="transferForm" (ngSubmit)="submitTransfer(admission.id)">
+            <form class="admissions-tab__inline-form" (ngSubmit)="submitTransfer(admission.id)">
               <p class="admissions-tab__transfer-from">
                 {{ 'emr.s.from' | translate }} <strong>{{ admission.wardNameEn }} · {{ admission.roomCode }} · {{ admission.bedCode }}</strong> {{ 'emr.s.transferToColon' | translate }}
               </p>
-              <his-emr-bed-picker idPrefix="admissions-tab-to-bed" (bedChange)="transferForm.controls.toBedId.setValue($event?.bedId ?? null)" />
+              <his-emr-bed-picker idPrefix="admissions-tab-to-bed" (bedChange)="transferForm.controls['toBedId'].setValue($event?.bedId ?? null)" />
               <his-emr-clinical-lookup
                 [source]="transferReasonSource"
                 [label]="'emr.s.transferReason' | translate"
                 [item]="transferReasonItem()"
                 (itemChange)="transferReasonItem.set($event)"
               />
-              @if (!transferReasonItem()) {
-                <gl-input [label]="'emr.s.reasonOtherFreeText' | translate" formControlName="reason" />
-              }
+
+              <pf-dynamic-form [definition]="transferFormDefinition()" [form]="transferForm" />
+
               @if (outstandingSummary(); as summary) {
                 <p class="admissions-tab__gap-notice">{{ 'emr.s.outstandingDuringTransfer' | translate: { summary: summary } }}</p>
               }
@@ -117,22 +113,16 @@ interface ReadinessItem {
           }
 
           @if (showPlanForm()) {
-            <form class="admissions-tab__inline-form" [formGroup]="planForm" (ngSubmit)="submitPlan(admission.id)">
-              <label class="admissions-tab__field">
-                {{ 'emr.s.expectedDischargeDate' | translate }}
-                <input pInputText type="date" formControlName="plannedDischargeAt" />
-              </label>
-              <gl-button [loading]="acting()" [disabled]="planForm.invalid" (pressed)="submitPlan(admission.id)">{{ 'emr.s.saveExpectedDate' | translate }}</gl-button>
+            <form class="admissions-tab__inline-form" (ngSubmit)="submitPlan(admission.id)">
+              <pf-dynamic-form [definition]="planFormDefinition()" [form]="planForm" />
+              <gl-button [loading]="acting()" [disabled]="!planFormState.valid()" (pressed)="submitPlan(admission.id)">{{ 'emr.s.saveExpectedDate' | translate }}</gl-button>
               <gl-button variant="secondary" (pressed)="showPlanForm.set(false)">{{ 'emr.s.cancel' | translate }}</gl-button>
             </form>
           }
 
           @if (showDischargeForm()) {
-            <form class="admissions-tab__inline-form" [formGroup]="dischargeForm" (ngSubmit)="submitDischarge(admission.id)">
-              <label class="admissions-tab__field" for="admissions-tab-disposition">
-                {{ 'emr.s.disposition' | translate }}
-                <p-select inputId="admissions-tab-disposition" formControlName="disposition" [options]="dispositionOptions()" optionLabel="label" optionValue="value" />
-              </label>
+            <form class="admissions-tab__inline-form" (ngSubmit)="submitDischarge(admission.id)">
+              <pf-dynamic-form [definition]="dischargeFormDefinition()" [form]="dischargeForm" />
               @if (blockingItems().length > 0) {
                 <p class="admissions-tab__gap-notice">
                   {{ 'emr.s.notReadyToDischarge' | translate: { summary: outstandingSummary() } }}
@@ -144,12 +134,12 @@ interface ReadinessItem {
           }
 
           @if (showCancelForm()) {
-            <form class="admissions-tab__inline-form" [formGroup]="cancelForm" (ngSubmit)="submitCancel(admission.id)">
-              <gl-input [label]="'emr.s.reason' | translate" formControlName="reason" />
+            <form class="admissions-tab__inline-form" (ngSubmit)="submitCancel(admission.id)">
+              <pf-dynamic-form [definition]="cancelFormDefinition()" [form]="cancelForm" />
               <gl-button
                 variant="danger"
                 [loading]="acting()"
-                [disabled]="cancelForm.invalid"
+                [disabled]="!cancelFormState.valid()"
                 (pressed)="submitCancel(admission.id)"
               >{{ 'emr.s.cancelAdmission' | translate }}</gl-button>
               <gl-button variant="secondary" (pressed)="showCancelForm.set(false)">{{ 'emr.s.keepAdmission' | translate }}</gl-button>
@@ -198,18 +188,10 @@ interface ReadinessItem {
           @if (!canWrite()) {
             <his-emr-empty [message]="'emr.s.thisPatientIsNotCurrentlyAdmitted' | translate" />
           } @else {
-            <form class="admissions-tab__inline-form" [formGroup]="admitForm" (ngSubmit)="admit()">
-              <label class="admissions-tab__field" for="admissions-tab-type">
-                {{ 'emr.s.admissionType' | translate }}
-                <p-select inputId="admissions-tab-type" formControlName="admissionType" [options]="typeOptions()" optionLabel="label" optionValue="value" />
-              </label>
+            <form class="admissions-tab__inline-form" (ngSubmit)="admit()">
+              <pf-dynamic-form [definition]="admitTypeSourceFieldDefinition()" [form]="admitForm" />
 
-              <label class="admissions-tab__field" for="admissions-tab-source">
-                {{ 'emr.s.source' | translate }}
-                <p-select inputId="admissions-tab-source" formControlName="source" [options]="sourceOptions()" optionLabel="label" optionValue="value" />
-              </label>
-
-              <his-emr-bed-picker idPrefix="admissions-tab-bed" (bedChange)="admitForm.controls.bedId.setValue($event?.bedId ?? null)" />
+              <his-emr-bed-picker idPrefix="admissions-tab-bed" (bedChange)="admitForm.controls['bedId'].setValue($event?.bedId ?? null)" />
 
               <his-emr-clinical-lookup
                 [source]="diagnosisSource"
@@ -217,11 +199,10 @@ interface ReadinessItem {
                 [item]="diagnosisItem()"
                 (itemChange)="diagnosisItem.set($event)"
               />
-              @if (!diagnosisItem()) {
-                <gl-input [label]="'emr.s.admittingDiagnosisOtherFreeText' | translate" formControlName="admittingDiagnosisText" />
-              }
 
-              <gl-button [loading]="acting()" [disabled]="admitForm.invalid" (pressed)="admit()">{{ 'emr.s.admit' | translate }}</gl-button>
+              <pf-dynamic-form [definition]="admitDiagnosisFieldDefinition()" [form]="admitForm" />
+
+              <gl-button [loading]="acting()" [disabled]="!admitFormState.valid()" (pressed)="admit()">{{ 'emr.s.admit' | translate }}</gl-button>
             </form>
           }
         </his-emr-section>
@@ -271,7 +252,6 @@ export class AdmissionsTabComponent implements OnInit {
   private readonly toastService = inject(ToastService);
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly permissionService = inject(PermissionService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
 
   protected readonly admissions = signal<Admission[]>([]);
@@ -293,17 +273,17 @@ export class AdmissionsTabComponent implements OnInit {
 
   protected readonly canWrite = computed(() => this.permissionService.hasPermission('emr:adt:write'));
 
-  protected readonly typeOptions = computed(() => {
+  protected readonly typeFieldOptions = computed<readonly FieldOption[]>(() => {
     this.translate.currentLang();
-    return ADMISSION_TYPE_OPTIONS.map((value) => ({ value, label: this.translate.instant(`emr.s.admissionType${value}`) }));
+    return ADMISSION_TYPE_OPTIONS.map((value) => ({ id: value, label: this.translate.instant(`emr.s.admissionType${value}`) }));
   });
-  protected readonly sourceOptions = computed(() => {
+  protected readonly sourceFieldOptions = computed<readonly FieldOption[]>(() => {
     this.translate.currentLang();
-    return ADMISSION_SOURCE_OPTIONS.map((value) => ({ value, label: this.translate.instant(`emr.s.admissionSource${value}`) }));
+    return ADMISSION_SOURCE_OPTIONS.map((value) => ({ id: value, label: this.translate.instant(`emr.s.admissionSource${value}`) }));
   });
-  protected readonly dispositionOptions = computed(() => {
+  protected readonly dispositionFieldOptions = computed<readonly FieldOption[]>(() => {
     this.translate.currentLang();
-    return DISCHARGE_DISPOSITION_OPTIONS.map((value) => ({ value, label: this.dispositionLabel(value) }));
+    return DISCHARGE_DISPOSITION_OPTIONS.map((value) => ({ id: value, label: this.dispositionLabel(value) }));
   });
 
   protected readonly diagnosisSource: ClinicalLookupSource = { kind: 'diagnoses' };
@@ -365,29 +345,94 @@ export class AdmissionsTabComponent implements OnInit {
     return blocking.length === 0 ? null : blocking.map((item) => item.detail.toLowerCase()).join('; ');
   });
 
-  protected readonly admitForm = this.formBuilder.nonNullable.group({
-    admissionType: ['Emergency' as AdmissionType, Validators.required],
-    source: ['EmergencyDepartment' as AdmissionSource, Validators.required],
-    bedId: [null as string | null, Validators.required],
-    admittingDiagnosisText: [''],
+  private static readonly ADMIT_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'admissionType', fieldType: 'select', required: true },
+    { key: 'source', fieldType: 'select', required: true },
+    { key: 'bedId', fieldType: 'text', required: true },
+    { key: 'admittingDiagnosisText', fieldType: 'text' },
+  ];
+
+  protected readonly admitForm = buildFormGroup(
+    { id: 'admission-admit', fields: AdmissionsTabComponent.ADMIT_FORM_FIELDS },
+    { admissionType: 'Emergency' as AdmissionType, source: 'EmergencyDepartment' as AdmissionSource },
+  );
+  protected readonly admitFormState = trackFormInstanceState(this.admitForm);
+
+  protected readonly admitTypeSourceFieldDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'admission-admit',
+      fields: [
+        { ...AdmissionsTabComponent.ADMIT_FORM_FIELDS[0], label: this.translate.instant('emr.s.admissionType'), props: { options: this.typeFieldOptions() } },
+        { ...AdmissionsTabComponent.ADMIT_FORM_FIELDS[1], label: this.translate.instant('emr.s.source'), props: { options: this.sourceFieldOptions() } },
+      ],
+    };
   });
 
-  protected readonly transferForm = this.formBuilder.nonNullable.group({
-    toBedId: [null as string | null],
-    reason: [''],
+  protected readonly admitDiagnosisFieldDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'admission-admit',
+      fields: this.diagnosisItem()
+        ? []
+        : [{ ...AdmissionsTabComponent.ADMIT_FORM_FIELDS[3], label: this.translate.instant('emr.s.admittingDiagnosisOtherFreeText') }],
+    };
   });
 
-  protected readonly dischargeForm = this.formBuilder.nonNullable.group({
-    disposition: ['Home', Validators.required],
+  private static readonly TRANSFER_FORM_FIELDS: readonly FieldDefinition[] = [
+    { key: 'toBedId', fieldType: 'text' },
+    { key: 'reason', fieldType: 'text' },
+  ];
+
+  protected readonly transferForm = buildFormGroup({ id: 'admission-transfer', fields: AdmissionsTabComponent.TRANSFER_FORM_FIELDS }, {});
+  protected readonly transferFormState = trackFormInstanceState(this.transferForm);
+
+  protected readonly transferFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'admission-transfer',
+      fields: this.transferReasonItem()
+        ? []
+        : [{ ...AdmissionsTabComponent.TRANSFER_FORM_FIELDS[1], label: this.translate.instant('emr.s.reasonOtherFreeText') }],
+    };
   });
 
-  protected readonly planForm = this.formBuilder.nonNullable.group({
-    plannedDischargeAt: ['', Validators.required],
+  private static readonly DISCHARGE_FORM_FIELDS: readonly FieldDefinition[] = [{ key: 'disposition', fieldType: 'select', required: true }];
+
+  protected readonly dischargeForm = buildFormGroup({ id: 'admission-discharge', fields: AdmissionsTabComponent.DISCHARGE_FORM_FIELDS }, { disposition: 'Home' });
+  protected readonly dischargeFormState = trackFormInstanceState(this.dischargeForm);
+
+  protected readonly dischargeFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return {
+      id: 'admission-discharge',
+      fields: [{ ...AdmissionsTabComponent.DISCHARGE_FORM_FIELDS[0], label: this.translate.instant('emr.s.disposition'), props: { options: this.dispositionFieldOptions() } }],
+    };
   });
 
-  protected readonly cancelForm = this.formBuilder.nonNullable.group({
-    reason: ['', Validators.required],
+  private static readonly PLAN_FORM_FIELDS: readonly FieldDefinition[] = [{ key: 'plannedDischargeAt', fieldType: 'date', required: true }];
+
+  protected readonly planForm = buildFormGroup({ id: 'admission-plan', fields: AdmissionsTabComponent.PLAN_FORM_FIELDS }, {});
+  protected readonly planFormState = trackFormInstanceState(this.planForm);
+
+  protected readonly planFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'admission-plan', fields: [{ ...AdmissionsTabComponent.PLAN_FORM_FIELDS[0], label: this.translate.instant('emr.s.expectedDischargeDate') }] };
   });
+
+  private static readonly CANCEL_FORM_FIELDS: readonly FieldDefinition[] = [{ key: 'reason', fieldType: 'text', required: true }];
+
+  protected readonly cancelForm = buildFormGroup({ id: 'admission-cancel', fields: AdmissionsTabComponent.CANCEL_FORM_FIELDS }, {});
+  protected readonly cancelFormState = trackFormInstanceState(this.cancelForm);
+
+  protected readonly cancelFormDefinition = computed<FormDefinition>(() => {
+    this.translate.currentLang();
+    return { id: 'admission-cancel', fields: [{ ...AdmissionsTabComponent.CANCEL_FORM_FIELDS[0], label: this.translate.instant('emr.s.reason') }] };
+  });
+
+  constructor() {
+    registerDefaultFields(inject(FieldRegistryService));
+  }
 
   ngOnInit(): void {
     this.load();
@@ -423,7 +468,7 @@ export class AdmissionsTabComponent implements OnInit {
   }
 
   protected admit(): void {
-    if (this.admitForm.invalid) {
+    if (!this.admitFormState.valid()) {
       return;
     }
 
@@ -498,7 +543,7 @@ export class AdmissionsTabComponent implements OnInit {
   }
 
   protected submitPlan(admissionId: string): void {
-    if (this.planForm.invalid) {
+    if (!this.planFormState.valid()) {
       return;
     }
 
@@ -556,7 +601,7 @@ export class AdmissionsTabComponent implements OnInit {
   }
 
   protected submitCancel(admissionId: string): void {
-    if (this.cancelForm.invalid) {
+    if (!this.cancelFormState.valid()) {
       return;
     }
 
