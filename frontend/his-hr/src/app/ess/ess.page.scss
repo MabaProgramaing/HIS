@@ -350,8 +350,43 @@
   @include layout.card;
 }
 
+.master-data-page__card--full {
+  grid-column: 1 / -1;
+}
+
+// A card that holds a second section (leave balances then the request form, a ticket's detail under
+// the form) separates it with a rule, so the two read as parts rather than one long form.
+.master-data-page__card > .master-data-page__card-title:not(:first-child),
+.master-data-page__card > .master-data-page__card-header:not(:first-child) {
+  padding-top: var(--gl-space-4);
+  border-top: 1px solid var(--gl-color-border);
+}
+
 .master-data-page__card-header {
   @include layout.card-header;
+  align-items: flex-end;
+  flex-wrap: wrap;
+
+  .master-data-page__card-title {
+    align-self: center;
+  }
+
+  .master-data-page__field {
+    min-width: 11rem;
+  }
+}
+
+.master-data-page__pager {
+  @include layout.pager;
+}
+
+.master-data-page__pager-label {
+  @include layout.pager-label;
+}
+
+.master-data-page__meta {
+  @include layout.empty-note;
+  margin: 0;
 }
 
 .master-data-page__card-title {
@@ -370,6 +405,10 @@
   @include forms.field-label;
 }
 
+.master-data-page__required {
+  @include forms.field-required;
+}
+
 // A filter sitting straight in a card (not inside a form) narrows a list; it has no reason to span it.
 .master-data-page__card > .master-data-page__field {
   max-width: 20rem;
@@ -379,36 +418,26 @@
   @include forms.select-control;
 }
 
+// Every "nothing here yet" in a card reads the same: a quiet centred panel, not a stray line of text.
 .master-data-page__empty {
   @include layout.empty-note;
 }
 
+.master-data-page__card .master-data-page__empty {
+  margin: 0;
+  padding: var(--gl-space-6) var(--gl-space-4);
+  text-align: center;
+  border: 1px dashed var(--gl-color-border);
+  border-radius: var(--gl-radius);
+  background: var(--gl-color-surface);
+}
+
 .master-data-page__table-wrap {
-  overflow-x: auto;
+  @include layout.table-wrap;
 }
 
 .master-data-page__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--gl-font-size-sm);
-
-  th,
-  td {
-    text-align: left;
-    padding: var(--gl-space-3);
-    border-bottom: 1px solid var(--gl-color-border);
-    vertical-align: middle;
-  }
-
-  th {
-    color: var(--gl-color-text-muted);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  tbody tr:hover {
-    background: var(--gl-color-surface);
-  }
+  @include layout.table;
 }
 
 .master-data-page__row {
