@@ -220,34 +220,29 @@ const TRAINING_ENROLLMENT_STATUSES = [
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.profile.identityTitle' | translate }}</h2>
               @if (profile(); as p) {
-                <p>{{ p.employeeNumber }} — {{ p.fullName }}</p>
-                <p class="master-data-page__empty">
-                  {{ p.currentPositionCode }} · {{ p.currentJobName }} · {{ employmentStatusLabel(p.employmentStatus) }} ·
-                  {{ 'ess.profile.fte' | translate }} {{ p.fte }}
-                </p>
-                <p class="master-data-page__empty">
-                  {{ 'ess.profile.manager' | translate }}: {{ p.currentManagerName ?? '—' }} ·
-                  {{ 'ess.profile.hired' | translate }} {{ p.hireDate }}
-                </p>
+                <dl class="ess-facts">
+                  <dt>{{ 'ess.common.number' | translate }}</dt><dd>{{ p.employeeNumber }}</dd>
+                  <dt>{{ 'ess.profile.position' | translate }}</dt><dd>{{ p.currentJobName }} · {{ p.currentPositionCode }}</dd>
+                  <dt>{{ 'common.status' | translate }}</dt><dd>{{ employmentStatusLabel(p.employmentStatus) }}</dd>
+                  <dt>{{ 'ess.profile.fte' | translate }}</dt><dd>{{ p.fte }}</dd>
+                  <dt>{{ 'ess.profile.manager' | translate }}</dt><dd>{{ p.currentManagerName ?? '—' }}</dd>
+                  <dt>{{ 'ess.profile.hired' | translate }}</dt><dd>{{ p.hireDate }}</dd>
+                </dl>
               }
             </section>
 
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.profile.contactTitle' | translate }}</h2>
               <form (ngSubmit)="saveContact()" class="master-data-page__form">
-                <div class="employee-detail__row">
+                <div class="ess-fields">
                   <gl-input [label]="'ess.profile.phone' | translate" [(ngModel)]="contactPhone" [ngModelOptions]="{ standalone: true }" />
                   <gl-input [label]="'ess.profile.mobile' | translate" [(ngModel)]="contactMobile" [ngModelOptions]="{ standalone: true }" />
-                </div>
-                <div class="employee-detail__row">
                   <gl-input [label]="'ess.profile.personalEmail' | translate" type="email" [(ngModel)]="contactPersonalEmail" [ngModelOptions]="{ standalone: true }" />
                   <gl-input [label]="'ess.profile.workEmail' | translate" type="email" [(ngModel)]="contactWorkEmail" [ngModelOptions]="{ standalone: true }" />
-                </div>
-                <div class="employee-detail__row">
                   <gl-input [label]="'common.address' | translate" [(ngModel)]="contactAddressLine" [ngModelOptions]="{ standalone: true }" />
                   <gl-input [label]="'common.city' | translate" [(ngModel)]="contactCity" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [label]="'common.country' | translate" [(ngModel)]="contactCountry" [ngModelOptions]="{ standalone: true }" />
                 </div>
-                <gl-input [label]="'common.country' | translate" [(ngModel)]="contactCountry" [ngModelOptions]="{ standalone: true }" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="savingContact()" (pressed)="saveContact()">{{ 'ess.profile.saveContact' | translate }}</gl-button>
                 </div>
@@ -258,7 +253,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
 
         <!-- Documents & Contracts -->
         @if (activeTab() === 'documents') {
-          <div class="master-data-page__grid">
+          <div class="master-data-page__grid master-data-page__grid--even">
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.documents.title' | translate }}</h2>
               <label class="master-data-page__field">
@@ -315,18 +310,16 @@ const TRAINING_ENROLLMENT_STATUSES = [
 
         <!-- Attendance -->
         @if (activeTab() === 'attendance') {
-          <div class="master-data-page__grid">
+          <div class="master-data-page__stack">
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.attendance.title' | translate }}</h2>
-              <div class="eval-page__row">
+              <div class="ess-filters">
                 <gl-input type="date" [label]="'ess.common.from' | translate" [(ngModel)]="attDateFrom" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 <gl-input type="date" [label]="'ess.common.to' | translate" [(ngModel)]="attDateTo" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-              </div>
-              <label class="master-data-page__toggle">
-                <input type="checkbox" [(ngModel)]="attExceptionsOnly" [ngModelOptions]="{ standalone: true }" />
-                {{ 'ess.attendance.exceptionsOnly' | translate }}
-              </label>
-              <div class="master-data-page__form-actions">
+                <label class="master-data-page__toggle">
+                  <input type="checkbox" [(ngModel)]="attExceptionsOnly" [ngModelOptions]="{ standalone: true }" />
+                  {{ 'ess.attendance.exceptionsOnly' | translate }}
+                </label>
                 <gl-button [disabled]="!attDateFrom || !attDateTo" (pressed)="loadAttendance()">{{ 'ess.attendance.load' | translate }}</gl-button>
               </div>
               @if (attendance().length === 0) {
@@ -344,7 +337,9 @@ const TRAINING_ENROLLMENT_STATUSES = [
                 </div>
               }
             </section>
+          </div>
 
+          <div class="master-data-page__grid">
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.attendance.correctionTitle' | translate }}</h2>
               <form (ngSubmit)="submitCorrection()" class="master-data-page__form">
@@ -364,7 +359,9 @@ const TRAINING_ENROLLMENT_STATUSES = [
                   </gl-button>
                 </div>
               </form>
+            </section>
 
+            <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.attendance.correctionsTitle' | translate }}</h2>
               <label class="master-data-page__field">
                 {{ 'common.status' | translate }}
@@ -393,7 +390,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
 
         <!-- Roster & Shifts -->
         @if (activeTab() === 'roster') {
-          <div class="master-data-page__grid">
+          <div class="master-data-page__grid master-data-page__grid--even">
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.roster.periodTitle' | translate }}</h2>
               <label class="master-data-page__field">
@@ -421,7 +418,9 @@ const TRAINING_ENROLLMENT_STATUSES = [
                   </table>
                 </div>
               }
+            </section>
 
+            <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.roster.openShiftsTitle' | translate }}</h2>
               <gl-input [label]="'ess.roster.claimReason' | translate" [(ngModel)]="claimReasonInput" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
               @if (openShifts().length === 0) {
@@ -439,7 +438,9 @@ const TRAINING_ENROLLMENT_STATUSES = [
                 </div>
               }
             </section>
+          </div>
 
+          <div class="master-data-page__grid">
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.roster.swapTitle' | translate }}</h2>
               <form (ngSubmit)="createSwap()" class="master-data-page__form">
@@ -467,7 +468,9 @@ const TRAINING_ENROLLMENT_STATUSES = [
                   </gl-button>
                 </div>
               </form>
+            </section>
 
+            <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.roster.mySwapsTitle' | translate }}</h2>
               @if (shiftSwapRequests().length === 0) {
                 <p class="master-data-page__empty">{{ 'ess.roster.mySwapsEmpty' | translate }}</p>
@@ -709,7 +712,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
 
         <!-- Benefits & Dependents -->
         @if (activeTab() === 'benefits') {
-          <div class="master-data-page__grid">
+          <div class="master-data-page__grid master-data-page__grid--even">
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.benefits.enrollmentsTitle' | translate }}</h2>
               @if (benefits().length === 0) {
