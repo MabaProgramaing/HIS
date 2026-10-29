@@ -172,13 +172,60 @@
 // Tab bar -- icon + label pills, replacing the underline tab strip every other master-data page uses.
 .ess-hero__tabs {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--gl-space-2);
-  flex-wrap: wrap;
   padding: var(--gl-space-2);
   border-radius: var(--gl-radius-lg);
   background: var(--gl-color-surface);
   border: 1px solid var(--gl-color-border);
+}
+
+.ess-hero__groups,
+.ess-hero__subtabs {
+  display: flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  flex-wrap: wrap;
+}
+
+.ess-hero__subtabs {
+  padding-top: var(--gl-space-2);
+  border-top: 1px solid var(--gl-color-border);
+}
+
+// Second level: underlined text rather than filled pills, so it reads as belonging to the group above.
+.ess-hero__subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  appearance: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  padding: 0.4rem 0.75rem;
+  font-family: inherit;
+  font-size: var(--gl-font-size-sm);
+  font-weight: 500;
+  color: var(--gl-color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--gl-transition-fast),
+    border-color var(--gl-transition-fast);
+
+  i {
+    font-size: 0.9em;
+  }
+
+  &:hover {
+    color: var(--gl-color-text);
+  }
+}
+
+.ess-hero__subtab--active {
+  color: var(--gl-color-primary);
+  border-bottom-color: var(--gl-color-primary);
+  font-weight: 600;
 }
 
 .ess-hero__tab {
