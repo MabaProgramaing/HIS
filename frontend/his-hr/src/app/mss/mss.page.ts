@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -87,6 +88,16 @@ const TAB_ICONS: Record<MssTab, string> = {
   'salary-reviews': 'pi-dollar',
 };
 
+// Same shape as the ESS page: a handful of groups up front, each group's tabs one click away.
+// Approvals stands alone because it is the one a manager opens daily, and it carries the count.
+const TAB_GROUPS: { id: string; icon: string; tabs: MssTab[] }[] = [
+  { id: 'team', icon: 'pi-users', tabs: ['profile', 'documents', 'probation'] },
+  { id: 'time', icon: 'pi-calendar-clock', tabs: ['attendance', 'roster'] },
+  { id: 'approvals', icon: 'pi-check-square', tabs: ['approvals'] },
+  { id: 'growth', icon: 'pi-chart-line', tabs: ['performance', 'goals', 'training', 'credentials'] },
+  { id: 'planning', icon: 'pi-sitemap', tabs: ['workforce', 'requisitions', 'salary-reviews'] },
+];
+
 
 const REQUISITION_STATUS_OPTIONS = REQUISITION_STATUSES.map((label, index) => ({ value: index + 1, label }));
 
@@ -172,7 +183,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
 @Component({
   selector: 'his-hr-mss-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DatePipe, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -209,22 +220,41 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
           </div>
         </section>
 
-        <div class="ess-hero__tabs" role="tablist">
-          @for (tab of tabs(); track tab.id) {
-            <button
-              type="button"
-              role="tab"
-              class="ess-hero__tab"
-              [class.ess-hero__tab--active]="activeTab() === tab.id"
-              [attr.aria-selected]="activeTab() === tab.id"
-              (click)="setTab(tab.id)"
-            >
-              <i class="pi {{ tab.icon }}" aria-hidden="true"></i>
-              {{ tab.label }}
-              @if (tab.id === 'approvals' && pendingApprovalsCount() > 0) {
-                <span class="ess-hero__tab-count">{{ pendingApprovalsCount() }}</span>
+        <div class="ess-hero__tabs">
+          <div class="ess-hero__groups" role="tablist">
+            @for (group of tabGroups; track group.id) {
+              <button
+                type="button"
+                role="tab"
+                class="ess-hero__tab"
+                [class.ess-hero__tab--active]="activeGroup().id === group.id"
+                [attr.aria-selected]="activeGroup().id === group.id"
+                (click)="setTab(group.tabs[0])"
+              >
+                <i class="pi {{ group.icon }}" aria-hidden="true"></i>
+                {{ ('mss.tabGroups.' + group.id) | translate }}
+                @if (group.id === 'approvals' && pendingApprovalsCount() > 0) {
+                  <span class="ess-hero__tab-count">{{ pendingApprovalsCount() }}</span>
+                }
+              </button>
+            }
+          </div>
+          @if (activeGroupTabs().length > 1) {
+            <div class="ess-hero__subtabs" role="tablist">
+              @for (tab of activeGroupTabs(); track tab.id) {
+                <button
+                  type="button"
+                  role="tab"
+                  class="ess-hero__subtab"
+                  [class.ess-hero__subtab--active]="activeTab() === tab.id"
+                  [attr.aria-selected]="activeTab() === tab.id"
+                  (click)="setTab(tab.id)"
+                >
+                  <i class="pi {{ tab.icon }}" aria-hidden="true"></i>
+                  {{ tab.label }}
+                </button>
               }
-            </button>
+            </div>
           }
         </div>
 
@@ -253,15 +283,13 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
         @if (activeTab() === 'attendance') {
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'mss.attendance.title' | translate }}</h2>
-            <div class="eval-page__row">
+            <div class="ess-filters">
               <gl-input type="date" [label]="'mss.attendance.dateFrom' | translate" [(ngModel)]="attDateFrom" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
               <gl-input type="date" [label]="'mss.attendance.dateTo' | translate" [(ngModel)]="attDateTo" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-            </div>
-            <label class="master-data-page__toggle">
-              <input type="checkbox" [(ngModel)]="attExceptionsOnly" [ngModelOptions]="{ standalone: true }" />
-              {{ 'mss.attendance.exceptionsOnly' | translate }}
-            </label>
-            <div class="master-data-page__form-actions">
+              <label class="master-data-page__toggle">
+                <input type="checkbox" [(ngModel)]="attExceptionsOnly" [ngModelOptions]="{ standalone: true }" />
+                {{ 'mss.attendance.exceptionsOnly' | translate }}
+              </label>
               <gl-button [disabled]="!attDateFrom || !attDateTo" (pressed)="loadTeamAttendance()">{{ 'mss.attendance.load' | translate }}</gl-button>
             </div>
             @if (teamAttendance().length === 0) {
@@ -272,7 +300,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.fields.date' | translate }}</th><th>{{ 'mss.attendance.columnCheckIn' | translate }}</th><th>{{ 'mss.attendance.columnCheckOut' | translate }}</th><th>{{ 'mss.attendance.columnLateMinutes' | translate }}</th></tr></thead>
                   <tbody>
                     @for (a of teamAttendance(); track a.id) {
-                      <tr><td>{{ a.employeeName }}</td><td>{{ a.attendanceDate }}</td><td>{{ a.checkInAt ?? '—' }}</td><td>{{ a.checkOutAt ?? '—' }}</td><td>{{ a.lateMinutes }}</td></tr>
+                      <tr><td>{{ a.employeeName }}</td><td>{{ a.attendanceDate }}</td><td>{{ (a.checkInAt | date: 'HH:mm') ?? '—' }}</td><td>{{ (a.checkOutAt | date: 'HH:mm') ?? '—' }}</td><td>{{ a.lateMinutes }}</td></tr>
                     }
                   </tbody>
                 </table>
@@ -284,14 +312,16 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
         <!-- Team Roster -->
         @if (activeTab() === 'roster') {
           <section class="master-data-page__card">
-            <h2 class="master-data-page__card-title">{{ 'mss.roster.title' | translate }}</h2>
-            <label class="master-data-page__field">
-              {{ 'mss.roster.period' | translate }}
-              <select class="master-data-page__select" [ngModel]="selectedPeriodId()" (ngModelChange)="onPeriodChange($event)">
-                <option [ngValue]="null">{{ 'mss.roster.selectPeriod' | translate }}</option>
-                @for (p of rosterPeriodOptions(); track p.id) { <option [ngValue]="p.id">{{ p.periodStart }} → {{ p.periodEnd }} ({{ p.statusLabel }})</option> }
-              </select>
-            </label>
+            <div class="master-data-page__card-header">
+              <h2 class="master-data-page__card-title">{{ 'mss.roster.title' | translate }}</h2>
+              <label class="master-data-page__field">
+                {{ 'mss.roster.period' | translate }}
+                <select class="master-data-page__select" [ngModel]="selectedPeriodId()" (ngModelChange)="onPeriodChange($event)">
+                  <option [ngValue]="null">{{ 'mss.roster.selectPeriod' | translate }}</option>
+                  @for (p of rosterPeriodOptions(); track p.id) { <option [ngValue]="p.id">{{ p.periodStart }} → {{ p.periodEnd }} ({{ p.statusLabel }})</option> }
+                </select>
+              </label>
+            </div>
             @if (rosterEntries().length === 0) {
               <p class="master-data-page__empty">{{ 'mss.roster.empty' | translate }}</p>
             } @else {
@@ -311,21 +341,21 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
 
         <!-- Approvals -->
         @if (activeTab() === 'approvals') {
-          <div class="master-data-page__grid">
+          <div class="master-data-page__grid master-data-page__grid--even">
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'mss.approvals.pendingLeaveTitle' | translate }}</h2>
-              <gl-input [label]="'mss.approvals.rejectionReasonLabel' | translate" [(ngModel)]="leaveRejectReasonInput" [ngModelOptions]="{ standalone: true }" />
               @if (pendingLeave().length === 0) {
                 <p class="master-data-page__empty">{{ 'mss.approvals.nothingPending' | translate }}</p>
               } @else {
+                <gl-input [label]="'mss.approvals.rejectionReasonLabel' | translate" [(ngModel)]="leaveRejectReasonInput" [ngModelOptions]="{ standalone: true }" />
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'mss.approvals.columnDates' | translate }}</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'mss.approvals.columnDates' | translate }}</th><th class="master-data-page__actions-col"></th></tr></thead>
                     <tbody>
                       @for (r of pendingLeave(); track r.id) {
                         <tr>
                           <td>{{ r.employeeName }}</td><td>{{ r.leaveTypeName }}</td><td>{{ r.startDate }} → {{ r.endDate }}</td>
-                          <td>
+                          <td class="master-data-page__actions-col">
                             <gl-button variant="ghost" (pressed)="approveLeave(r)">{{ 'mss.approvals.approve' | translate }}</gl-button>
                             <gl-button variant="ghost" [disabled]="!leaveRejectReasonInput" (pressed)="rejectLeave(r)">{{ 'mss.approvals.reject' | translate }}</gl-button>
                           </td>
@@ -335,19 +365,21 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   </table>
                 </div>
               }
+            </section>
 
+            <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'mss.approvals.pendingOvertimeTitle' | translate }}</h2>
               @if (pendingOvertime().length === 0) {
                 <p class="master-data-page__empty">{{ 'mss.approvals.nothingPending' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.fields.date' | translate }}</th><th>{{ 'mss.approvals.columnHours' | translate }}</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.fields.date' | translate }}</th><th>{{ 'mss.approvals.columnHours' | translate }}</th><th class="master-data-page__actions-col"></th></tr></thead>
                     <tbody>
                       @for (o of pendingOvertime(); track o.id) {
                         <tr>
                           <td>{{ o.employeeName }}</td><td>{{ o.overtimeDate }}</td><td>{{ o.requestedHours }}</td>
-                          <td>
+                          <td class="master-data-page__actions-col">
                             <gl-button variant="ghost" (pressed)="approveOvertime(o)">{{ 'mss.approvals.approve' | translate }}</gl-button>
                             <gl-button variant="ghost" (pressed)="rejectOvertime(o)">{{ 'mss.approvals.reject' | translate }}</gl-button>
                           </td>
@@ -366,12 +398,12 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.fields.date' | translate }}</th><th>{{ 'common.type' | translate }}</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'mss.fields.date' | translate }}</th><th>{{ 'common.type' | translate }}</th><th class="master-data-page__actions-col"></th></tr></thead>
                     <tbody>
                       @for (c of pendingCorrectionRows(); track c.id) {
                         <tr>
                           <td>{{ c.employeeName }}</td><td>{{ c.attendanceDate }}</td><td>{{ c.adjustmentTypeLabel }}</td>
-                          <td>
+                          <td class="master-data-page__actions-col">
                             <gl-button variant="ghost" (pressed)="approveCorrection(c)">{{ 'mss.approvals.approve' | translate }}</gl-button>
                             <gl-button variant="ghost" (pressed)="rejectCorrection(c)">{{ 'mss.approvals.reject' | translate }}</gl-button>
                           </td>
@@ -381,19 +413,21 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                   </table>
                 </div>
               }
+            </section>
 
+            <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'mss.approvals.pendingSwapsTitle' | translate }}</h2>
               @if (pendingSwaps().length === 0) {
                 <p class="master-data-page__empty">{{ 'mss.approvals.nothingPending' | translate }}</p>
               } @else {
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
-                    <thead><tr><th>{{ 'mss.approvals.columnRequester' | translate }}</th><th>{{ 'mss.approvals.columnTarget' | translate }}</th><th></th></tr></thead>
+                    <thead><tr><th>{{ 'mss.approvals.columnRequester' | translate }}</th><th>{{ 'mss.approvals.columnTarget' | translate }}</th><th class="master-data-page__actions-col"></th></tr></thead>
                     <tbody>
                       @for (s of pendingSwaps(); track s.id) {
                         <tr>
                           <td>{{ s.requesterEmployeeName }}</td><td>{{ s.targetEmployeeName }}</td>
-                          <td>
+                          <td class="master-data-page__actions-col">
                             <gl-button variant="ghost" (pressed)="approveSwap(s)">{{ 'mss.approvals.approve' | translate }}</gl-button>
                             <gl-button variant="ghost" (pressed)="rejectSwap(s)">{{ 'mss.approvals.reject' | translate }}</gl-button>
                           </td>
@@ -506,9 +540,11 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
                       <tr>
                         <td>{{ row.employeeName }}</td>
                         <td>
-                          @for (c of row.courses; track c.courseId) {
-                            <span>{{ c.courseName }}: <span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(c.status)">{{ c.statusLabel }}</span>@if (!$last) { , }</span>
-                          }
+                          <div class="ess-chips">
+                            @for (c of row.courses; track c.courseId) {
+                              <span class="ess-chip">{{ c.courseName }} <span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(c.status)">{{ c.statusLabel }}</span></span>
+                            }
+                          </div>
                         </td>
                       </tr>
                     }
@@ -523,8 +559,8 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
         @if (activeTab() === 'credentials') {
           <section class="master-data-page__card">
             <h2 class="master-data-page__card-title">{{ 'mss.credentials.title' | translate }}</h2>
-            <gl-input [label]="'mss.credentials.daysAhead' | translate" type="number" [(ngModel)]="credentialDaysAhead" [ngModelOptions]="{ standalone: true }" />
-            <div class="master-data-page__form-actions">
+            <div class="ess-filters">
+              <gl-input [label]="'mss.credentials.daysAhead' | translate" type="number" [(ngModel)]="credentialDaysAhead" [ngModelOptions]="{ standalone: true }" />
               <gl-button (pressed)="loadCredentialExpiry()">{{ 'mss.credentials.refresh' | translate }}</gl-button>
             </div>
             @if (credentialExpiryRows().length === 0) {
@@ -546,16 +582,15 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
 
         <!-- Headcount & Cost -->
         @if (activeTab() === 'workforce') {
-          <div class="master-data-page__grid">
-            <section class="master-data-page__card" style="grid-column: 1 / -1;">
-              <div class="eval-page__row">
-                <gl-input type="date" [label]="'mss.workforce.periodStart' | translate" [(ngModel)]="workforcePeriodStart" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-                <gl-input type="date" [label]="'mss.workforce.periodEnd' | translate" [(ngModel)]="workforcePeriodEnd" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
-              </div>
-              <div class="master-data-page__form-actions">
-                <gl-button [disabled]="!workforcePeriodStart || !workforcePeriodEnd" (pressed)="loadWorkforce()">{{ 'mss.workforce.load' | translate }}</gl-button>
-              </div>
-            </section>
+          <section class="master-data-page__card">
+            <div class="ess-filters">
+              <gl-input type="date" [label]="'mss.workforce.periodStart' | translate" [(ngModel)]="workforcePeriodStart" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-input type="date" [label]="'mss.workforce.periodEnd' | translate" [(ngModel)]="workforcePeriodEnd" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
+              <gl-button [disabled]="!workforcePeriodStart || !workforcePeriodEnd" (pressed)="loadWorkforce()">{{ 'mss.workforce.load' | translate }}</gl-button>
+            </div>
+          </section>
+
+          <div class="master-data-page__grid master-data-page__grid--even">
 
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'mss.workforce.headcountTitle' | translate }}</h2>
@@ -657,7 +692,8 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
       </div>
     </gl-app-shell-layout>
   `,
-  styleUrl: './mss.page.scss',
+  // One stylesheet for both self-service pages, so the manager's view cannot drift from the employee's.
+  styleUrl: '../ess/ess.page.scss',
 })
 export class MssPage {
   private readonly mssService = inject(MssService);
@@ -668,7 +704,10 @@ export class MssPage {
     this.translate.currentLang();
     return TAB_IDS.map((id) => ({ id, label: this.translate.instant(`mss.tabs.${TAB_TRANSLATION_KEYS[id]}`), icon: TAB_ICONS[id] }));
   });
+  protected readonly tabGroups = TAB_GROUPS;
   protected readonly activeTab = signal<MssTab>('profile');
+  protected readonly activeGroup = computed(() => TAB_GROUPS.find((g) => g.tabs.includes(this.activeTab())) ?? TAB_GROUPS[0]);
+  protected readonly activeGroupTabs = computed(() => this.activeGroup().tabs.flatMap((id) => this.tabs().filter((t) => t.id === id)));
   private readonly loadedTabs = new Set<MssTab>();
 
   protected readonly requisitionStatuses = computed(() => {

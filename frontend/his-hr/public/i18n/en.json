@@ -6289,6 +6289,13 @@
       "requisitions": "Open Requisitions",
       "salaryReviews": "Salary Reviews"
     },
+    "tabGroups": {
+      "team": "My Team",
+      "time": "Time & Roster",
+      "approvals": "Approvals",
+      "growth": "Performance & Compliance",
+      "planning": "Planning & Cost"
+    },
     "fields": {
       "employee": "Employee",
       "date": "Date",

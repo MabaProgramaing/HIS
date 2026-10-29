@@ -301,7 +301,9 @@
 }
 
 .master-data-page__grid--even {
-  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  // Wide enough that a table with an actions column never clips its buttons -- two per row on a
+  // desktop, one on anything narrower.
+  grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr));
 }
 
 .master-data-page__stack {
@@ -327,6 +329,24 @@
   .master-data-page__toggle {
     padding-bottom: 0.6rem;
   }
+}
+
+.ess-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gl-space-2);
+}
+
+.ess-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gl-space-2);
+  padding-block: 0.2rem;
+  padding-inline: 0.6rem 0.25rem;
+  border: 1px solid var(--gl-color-border);
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-color-surface);
+  white-space: nowrap;
 }
 
 .ess-facts {
