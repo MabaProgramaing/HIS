@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, ToastService, type DataTableColumn, statusBadgeTone } from '@greenland/his-shared';
 import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
 import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -87,7 +87,7 @@ export class GrievancesPage {
       },
       { key: 'category', header: this.translate.instant('grievances.list.category'), cell: (row) => this.translate.instant(this.categoryKey(row.category)) },
       { key: 'filedDate', header: this.translate.instant('grievances.list.filedDate'), cell: (row) => row.filedDate },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.statusKey(row.status)) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.statusKey(row.status)), tone: (row) => statusBadgeTone(row.status) },
     ];
   });
 

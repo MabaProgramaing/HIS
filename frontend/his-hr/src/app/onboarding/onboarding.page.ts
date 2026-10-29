@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn, type DataTableRowAction,
+  statusBadgeTone,
 } from '@greenland/his-shared';
 import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
 import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
@@ -166,7 +167,7 @@ export class OnboardingPage {
       { key: 'employee', header: this.translate.instant('onboarding.list.employee'), alwaysVisible: true, cell: (row) => `${row.employeeName} (${row.employeeNumber})` },
       { key: 'template', header: this.translate.instant('onboarding.list.template'), cell: (row) => row.templateName },
       { key: 'progress', header: this.translate.instant('onboarding.list.progress'), cell: (row) => `${row.completedTaskCount} / ${row.totalTaskCount}` },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant('onboarding.instanceStatuses.' + this.statusKey(row.status)) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant('onboarding.instanceStatuses.' + this.statusKey(row.status)), tone: (row) => statusBadgeTone(row.status) },
     ];
   });
 

@@ -1,8 +1,12 @@
+import type { StatusBadgeTone } from '../status-badge.util';
+
 export interface DataTableColumn<T> {
   key: string;
   header: string;
   sortable?: boolean;
   cell?: (row: T) => string;
+  /** Renders the cell as a colored status pill in this tone instead of plain text -- e.g. `(row) => statusBadgeTone(row.status)`. */
+  tone?: (row: T) => StatusBadgeTone;
   /** Column stays out of the Columns picker and can never be hidden (e.g. an identity column). Default false. */
   alwaysVisible?: boolean;
   /** Whether the column starts visible, before any saved preference is applied. Default true. */

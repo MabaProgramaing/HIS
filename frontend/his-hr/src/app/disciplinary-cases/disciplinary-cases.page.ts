@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, ToastService, type DataTableColumn } from '@greenland/his-shared';
+import { AppShellLayoutComponent, ButtonComponent, DataTableComponent, ToastService, type DataTableColumn, statusBadgeTone } from '@greenland/his-shared';
 import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
 import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -75,7 +75,7 @@ export class DisciplinaryCasesPage {
       { key: 'employee', header: this.translate.instant('disciplinaryCases.list.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
       { key: 'incidentDate', header: this.translate.instant('disciplinaryCases.list.incidentDate'), cell: (row) => row.incidentDate },
       { key: 'severity', header: this.translate.instant('disciplinaryCases.list.severity'), cell: (row) => this.translate.instant(this.severityKey(row.severity)) },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.statusKey(row.status)) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.statusKey(row.status)), tone: (row) => statusBadgeTone(row.status) },
     ];
   });
 

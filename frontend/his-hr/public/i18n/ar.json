@@ -38,7 +38,17 @@
     "noRecordsFound": "لا توجد سجلات.",
     "description": "الوصف",
     "yes": "نعم",
-    "no": "لا"
+    "no": "لا",
+    "table": {
+      "columns": "الأعمدة",
+      "statusFilter": "موجود / محذوف",
+      "filters": "التصفية",
+      "searchPlaceholder": "بحث...",
+      "filterColumn": "تصفية",
+      "existing": "موجود",
+      "deleted": "محذوف",
+      "all": "الكل"
+    }
   },
   "navGroup": {
     "selfService": "الخدمة الذاتية",

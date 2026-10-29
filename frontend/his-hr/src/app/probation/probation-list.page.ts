@@ -4,6 +4,7 @@ import { FormsModule, Validators } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn,
+  statusBadgeTone,
 } from '@greenland/his-shared';
 import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
 import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
@@ -114,7 +115,7 @@ export class ProbationListPage {
       { key: 'start', header: this.translate.instant('probation.list.startColumn'), cell: (row) => row.startDate },
       { key: 'currentEnd', header: this.translate.instant('probation.list.currentEnd'), cell: (row) => row.currentEndDate },
       { key: 'extensions', header: this.translate.instant('probation.list.extensions'), cell: (row) => String(row.extensionCount) },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant('probation.statuses.' + this.statusKey(row.status)) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant('probation.statuses.' + this.statusKey(row.status)), tone: (row) => statusBadgeTone(row.status) },
     ];
   });
 

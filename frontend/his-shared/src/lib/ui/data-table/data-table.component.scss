@@ -1,3 +1,5 @@
+@use '../styles/layout.scss' as layout;
+
 :host ::ng-deep {
   // The type size for the data itself. Without this the table inherited the page's body size,
   // which is set for reading a paragraph rather than scanning a grid -- so a row of six short
@@ -95,6 +97,19 @@
   padding: var(--gl-card-padding, 1.5rem);
 }
 
+// A page that already put the table in one of its own cards (a `*__card` section beside a form, say)
+// gets one frame, not a card drawn inside a card with two sets of padding eating the width.
+:host-context([class$='__card']),
+:host-context([class*='__card ']) {
+  .gl-data-table-card {
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+}
+
 .gl-data-table__header-cell {
   display: flex;
   align-items: center;
@@ -106,4 +121,14 @@
   display: inline-flex;
   align-items: center;
   gap: var(--gl-space-1, 0.25rem);
+}
+
+.gl-data-table__badge {
+  @include layout.badge;
+}
+
+@each $tone in success, warning, danger, info, neutral {
+  .gl-data-table__badge--#{$tone} {
+    @include layout.badge-tone($tone);
+  }
 }

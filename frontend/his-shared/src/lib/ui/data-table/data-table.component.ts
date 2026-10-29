@@ -148,6 +148,8 @@ import type { DataTableColumn, DataTableRowAction, RecordStatusFilter, SortChang
               <td>
                 @if (cellTemplateFor(column); as tpl) {
                   <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row, row: row }" />
+                } @else if (column.tone) {
+                  <span class="gl-data-table__badge" [class]="'gl-data-table__badge--' + column.tone(row)">{{ cellValue(row, column) }}</span>
                 } @else {
                   {{ cellValue(row, column) }}
                 }

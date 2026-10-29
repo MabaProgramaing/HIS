@@ -272,7 +272,7 @@ export class PayrollRunDetailPage {
       { key: 'grossEarnings', header: this.translate.instant('payrollRuns.detail.columnGrossEarnings'), cell: (row) => String(row.grossEarnings) },
       { key: 'deductions', header: this.translate.instant('payrollRuns.detail.columnDeductions'), cell: (row) => String(row.totalDeductions) },
       { key: 'netPay', header: this.translate.instant('payrollRuns.detail.columnNetPay'), cell: (row) => String(row.netPay) },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => row.status },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => row.status, tone: (row) => statusBadgeTone(row.status) },
     ];
   });
 

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, DataTableFiltersDirective,
   InputComponent, ToastService, type DataTableColumn,
+  statusBadgeTone,
 } from '@greenland/his-shared';
 import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
 import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
@@ -200,7 +201,7 @@ export class OccupationalHealthPage {
       { key: 'employee', header: this.translate.instant('occupationalHealth.list.columnEmployee'), alwaysVisible: true, cell: (row) => row.employeeName },
       { key: 'type', header: this.translate.instant('common.type'), cell: (row) => this.assessmentTypeLabel(row.assessmentType) },
       { key: 'scheduled', header: this.translate.instant('occupationalHealth.list.columnScheduled'), cell: (row) => row.scheduledDate },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.assessmentStatusLabel(row.status) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.assessmentStatusLabel(row.status), tone: (row) => statusBadgeTone(row.status) },
       { key: 'fitness', header: this.translate.instant('occupationalHealth.list.columnFitness'), cell: (row) => this.fitnessStatusLabel(row.fitnessStatus) },
       { key: 'actions', header: this.translate.instant('common.actions'), exportable: false },
     ];

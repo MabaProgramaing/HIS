@@ -378,3 +378,12 @@
 body {
   font-family: var(--gl-font-family);
 }
+
+// PrimeNG measures the tab underline's offset as offsetLeft (from the physical left) but applies it
+// as inset-inline-start, which under RTL counts from the right -- so every Arabic tab strip drew
+// its underline at the far end, under no tab at all. Pin it to the physical side it was measured from.
+[dir='rtl'] .p-tablist-active-bar {
+  inset-inline-start: auto;
+  left: var(--px-active-bar-left);
+  right: auto;
+}

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableComponent, InputComponent, ToastService,
   type DataTableColumn, type DataTableRowAction,
+  statusBadgeTone,
 } from '@greenland/his-shared';
 import type { FieldDefinition, FieldOption, FormDefinition } from '@greenland/forms';
 import { DynamicFormComponent, FieldRegistryService, buildFormGroup, registerDefaultFields, trackFormInstanceState } from '@greenland/forms';
@@ -186,6 +187,7 @@ export class BenefitsPage {
         key: 'status',
         header: this.translate.instant('common.status'),
         cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive'),
+        tone: (row) => (row.isActive ? 'success' : 'neutral'),
       },
     ];
   });
@@ -227,7 +229,7 @@ export class BenefitsPage {
         header: this.translate.instant('benefits.enrollments.columnEffective'),
         cell: (row) => (row.effectiveTo ? `${row.effectiveFrom} – ${row.effectiveTo}` : row.effectiveFrom),
       },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.enrollmentStatusLabel(row.status) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.enrollmentStatusLabel(row.status), tone: (row) => statusBadgeTone(row.status) },
     ];
   });
 

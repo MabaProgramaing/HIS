@@ -184,7 +184,7 @@ export class ShiftsPage {
       { key: 'name', header: this.translate.instant('common.name'), cell: (row) => row.name },
       { key: 'facility', header: this.translate.instant('common.facility'), cell: (row) => row.facilityName },
       { key: 'hours', header: this.translate.instant('shifts.list.columnHours'), cell: (row) => `${row.startTime.substring(0, 5)}–${row.endTime.substring(0, 5)}` },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive') },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive'), tone: (row) => (row.isActive ? 'success' : 'neutral') },
     ];
   });
 
