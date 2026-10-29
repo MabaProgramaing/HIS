@@ -83,7 +83,7 @@ export class DisciplinaryCasesPage {
     { key: 'employeeId', fieldType: 'select', required: true },
     { key: 'reportedBy', fieldType: 'text', required: true },
     { key: 'incidentDate', fieldType: 'date', required: true },
-    { key: 'description', fieldType: 'text', required: true },
+    { key: 'description', fieldType: 'textarea', required: true },
     { key: 'severity', fieldType: 'select' },
   ];
 

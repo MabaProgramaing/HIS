@@ -118,7 +118,7 @@ export class LeaveRequestsPage {
     { key: 'startDate', fieldType: 'date', required: true },
     { key: 'endDate', fieldType: 'date', required: true },
     { key: 'isHalfDay', fieldType: 'checkbox' },
-    { key: 'reason', fieldType: 'text' },
+    { key: 'reason', fieldType: 'textarea' },
     { key: 'attachmentDocumentId', fieldType: 'text' },
   ];
 

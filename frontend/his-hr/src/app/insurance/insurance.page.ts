@@ -209,7 +209,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                     }
                     @if (actingType() === 'reject') {
                       <div class="master-data-page__card-title">{{ 'insurance.enrollments.rejectTitle' | translate: { plan: e.planName } }}</div>
-                      <gl-input [label]="'insurance.enrollments.reason' | translate" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
+                      <gl-input [multiline]="true" [label]="'insurance.enrollments.reason' | translate" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" [required]="true" />
                       <div class="master-data-page__form-actions">
                         <gl-button variant="secondary" (pressed)="cancelAction()">{{ 'common.cancel' | translate }}</gl-button>
                         <gl-button variant="danger" [disabled]="!rejectReasonInput" [loading]="actionLoading()" (pressed)="confirmReject()">
@@ -227,7 +227,7 @@ type EnrollmentActionType = 'approve' | 'reject' | 'terminate';
                           [(ngModel)]="terminateEndDateInput"
                           [ngModelOptions]="{ standalone: true }"
                         />
-                        <gl-input
+                        <gl-input [multiline]="true"
                           [label]="'insurance.enrollments.reason' | translate"
                           [(ngModel)]="terminateReasonInput"
                           [ngModelOptions]="{ standalone: true }"
@@ -366,7 +366,7 @@ export class InsurancePage {
     { key: 'coverageType', fieldType: 'select' },
     { key: 'defaultEmployeeContribution', fieldType: 'number', required: true },
     { key: 'defaultEmployerContribution', fieldType: 'number', required: true },
-    { key: 'coverageDetails', fieldType: 'text' },
+    { key: 'coverageDetails', fieldType: 'textarea' },
   ];
   private static readonly ENROLL_FIELDS: readonly FieldDefinition[] = [
     { key: 'insurancePlanId', fieldType: 'select', required: true },

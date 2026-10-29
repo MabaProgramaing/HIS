@@ -192,7 +192,7 @@ export class WorkAuthorizationListPage {
     { key: 'sponsorName', fieldType: 'text' },
     { key: 'issueDate', fieldType: 'date' },
     { key: 'expirationDate', fieldType: 'date' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
   ];
 
   protected readonly form = buildFormGroup({ id: 'work-authorization', fields: WorkAuthorizationListPage.FIELDS }, { authorizationType: '1' });

@@ -101,7 +101,7 @@ import { DocumentService } from '../documents/document.service';
                   fluid
                 />
               </label>
-              <gl-input [label]="'credentials.form.evidenceNotes' | translate" [(ngModel)]="evidenceNotesInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [multiline]="true" [label]="'credentials.form.evidenceNotes' | translate" [(ngModel)]="evidenceNotesInput" [ngModelOptions]="{ standalone: true }" />
               <label class="contract-form__field" for="credential-psv-verified">
                 <p-checkbox
                   inputId="credential-psv-verified"
@@ -231,8 +231,8 @@ export class CredentialFormPage {
     { key: 'issuingCountry', fieldType: 'text' },
     { key: 'issueDate', fieldType: 'date' },
     { key: 'expiryDate', fieldType: 'date' },
-    { key: 'notes', fieldType: 'text' },
-    { key: 'restrictions', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
+    { key: 'restrictions', fieldType: 'textarea' },
   ];
   private static readonly RENEW_FIELDS: readonly FieldDefinition[] = [
     { key: 'credentialNumber', fieldType: 'text', required: true },

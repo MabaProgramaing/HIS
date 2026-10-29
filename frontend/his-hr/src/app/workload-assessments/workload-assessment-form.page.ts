@@ -72,7 +72,7 @@ export class WorkloadAssessmentFormPage {
     { key: 'periodEnd', fieldType: 'date', required: true },
   ];
   private static readonly METRIC_FIELDS: readonly FieldDefinition[] = WORKLOAD_ASSESSMENT_METRIC_FIELDS.map((f) => ({ key: f.key, fieldType: 'number' }));
-  private static readonly NOTES_FIELD: FieldDefinition = { key: 'notes', fieldType: 'text' };
+  private static readonly NOTES_FIELD: FieldDefinition = { key: 'notes', fieldType: 'textarea' };
 
   protected readonly form = buildFormGroup({
     id: 'workload-assessment',

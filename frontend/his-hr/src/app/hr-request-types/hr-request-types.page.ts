@@ -101,7 +101,7 @@ export class HrRequestTypesPage {
     { key: 'arabicName', fieldType: 'text', props: { dir: 'rtl' } },
     { key: 'allowedInitiator', fieldType: 'select', required: true },
     { key: 'requiresAttachment', fieldType: 'checkbox' },
-    { key: 'description', fieldType: 'text' },
+    { key: 'description', fieldType: 'textarea' },
   ];
 
   protected readonly form = buildFormGroup({ id: 'hr-request-type', fields: HrRequestTypesPage.FIELDS }, { allowedInitiator: '1', requiresAttachment: false });

@@ -46,7 +46,7 @@ import { LoanService } from './loans.service';
                 <p>{{ 'loans.detail.approverNotLinked' | translate }}</p>
               }
               <div class="contract-form__row">
-                <gl-input
+                <gl-input [multiline]="true"
                   [label]="'loans.detail.rejectionReason' | translate"
                   [(ngModel)]="rejectReasonInput"
                   [ngModelOptions]="{ standalone: true }"
@@ -63,7 +63,7 @@ import { LoanService } from './loans.service';
           @if (isCancellable(l.status)) {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'loans.detail.cancelReasonTitle' | translate }}</div>
-              <gl-input [label]="'loans.detail.reason' | translate" [required]="true" [(ngModel)]="cancelReasonInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [multiline]="true" [label]="'loans.detail.reason' | translate" [required]="true" [(ngModel)]="cancelReasonInput" [ngModelOptions]="{ standalone: true }" />
             </section>
           }
 

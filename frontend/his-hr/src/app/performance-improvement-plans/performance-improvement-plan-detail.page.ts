@@ -56,7 +56,7 @@ const OPEN_OUTCOMES = ['InProgress', 'Extended'];
                   [ngModelOptions]="{ standalone: true }"
                   placeholder="YYYY-MM-DD"
                 />
-                <gl-input
+                <gl-input [multiline]="true"
                   [label]="'performanceImprovementPlans.detail.closureNotesFieldLabel' | translate"
                   [(ngModel)]="closureNotesInput"
                   [ngModelOptions]="{ standalone: true }"
@@ -152,7 +152,7 @@ export class PerformanceImprovementPlanDetailPage {
   protected closureNotesInput = '';
 
   private static readonly OBJECTIVE_FIELDS: readonly FieldDefinition[] = [
-    { key: 'description', fieldType: 'text', required: true },
+    { key: 'description', fieldType: 'textarea', required: true },
     { key: 'targetDate', fieldType: 'date', required: true },
   ];
 

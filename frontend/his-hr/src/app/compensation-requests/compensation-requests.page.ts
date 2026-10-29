@@ -98,7 +98,7 @@ export class CompensationRequestsPage {
     { key: 'changeType', fieldType: 'select' },
     { key: 'proposedSalary', fieldType: 'number', required: true },
     { key: 'effectiveDate', fieldType: 'date', required: true },
-    { key: 'justification', fieldType: 'text' },
+    { key: 'justification', fieldType: 'textarea' },
     { key: 'performanceScore', fieldType: 'number' },
     { key: 'departmentBudgetAmount', fieldType: 'number' },
   ];

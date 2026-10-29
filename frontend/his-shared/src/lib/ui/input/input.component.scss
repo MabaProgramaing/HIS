@@ -59,6 +59,12 @@
     opacity: 0.7;
   }
 
+  &--multiline {
+    min-height: calc(var(--gl-field-height) * 2);
+    line-height: 1.5;
+    resize: vertical;
+  }
+
   &[dir='rtl'] {
     text-align: right;
   }

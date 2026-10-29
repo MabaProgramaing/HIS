@@ -93,7 +93,7 @@ import { ComplianceExceptionService } from './compliance-exception.service';
                           @if (exception.status === 'Active') {
                             @if (revokingId() === exception.id) {
                               <div style="display: flex; align-items: center; gap: var(--gl-space-2);">
-                                <gl-input
+                                <gl-input [multiline]="true"
                                   [placeholder]="'complianceExceptions.list.revocationReasonPlaceholder' | translate"
                                   [ngModel]="revokeReasonInput()"
                                   [ngModelOptions]="{ standalone: true }"
@@ -149,11 +149,11 @@ export class ComplianceExceptionsPage {
   protected readonly revokeReasonInput = signal('');
 
   private static readonly FIELDS: readonly FieldDefinition[] = [
-    { key: 'requirement', fieldType: 'text', required: true },
-    { key: 'reason', fieldType: 'text', required: true },
+    { key: 'requirement', fieldType: 'textarea', required: true },
+    { key: 'reason', fieldType: 'textarea', required: true },
     { key: 'approverEmployeeId', fieldType: 'select', required: true },
-    { key: 'riskDescription', fieldType: 'text' },
-    { key: 'compensatingControl', fieldType: 'text' },
+    { key: 'riskDescription', fieldType: 'textarea' },
+    { key: 'compensatingControl', fieldType: 'textarea' },
     { key: 'startDate', fieldType: 'date', required: true },
     { key: 'expirationDate', fieldType: 'date', required: true },
   ];

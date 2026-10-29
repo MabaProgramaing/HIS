@@ -383,7 +383,7 @@ export class TrainingPage {
     { key: 'code', fieldType: 'text', required: true },
     { key: 'name', fieldType: 'text', required: true },
     { key: 'category', fieldType: 'select', required: true },
-    { key: 'description', fieldType: 'text' },
+    { key: 'description', fieldType: 'textarea' },
     { key: 'durationHours', fieldType: 'number' },
     { key: 'validityMonths', fieldType: 'number' },
     { key: 'isMandatory', fieldType: 'checkbox' },
@@ -462,7 +462,7 @@ export class TrainingPage {
     { key: 'completionDate', fieldType: 'date', required: true },
     { key: 'score', fieldType: 'number' },
     { key: 'certificateReference', fieldType: 'text' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
   ];
 
   protected readonly enrollmentOutcomeForm = buildFormGroup({ id: 'training-enrollment-outcome', fields: TrainingPage.ENROLLMENT_OUTCOME_FORM_FIELDS }, {});

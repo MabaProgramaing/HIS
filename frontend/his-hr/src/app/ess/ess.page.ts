@@ -357,7 +357,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                   <gl-input type="time" [label]="'ess.attendance.requestedCheckIn' | translate" [(ngModel)]="correctionCheckIn" [ngModelOptions]="{ standalone: true }" />
                   <gl-input type="time" [label]="'ess.attendance.requestedCheckOut' | translate" [(ngModel)]="correctionCheckOut" [ngModelOptions]="{ standalone: true }" />
                 </div>
-                <gl-input [label]="'ess.common.reason' | translate" [(ngModel)]="correctionReason" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'ess.common.reason' | translate" [(ngModel)]="correctionReason" [ngModelOptions]="{ standalone: true }" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingCorrection()" [disabled]="!correctionDate || !correctionReason" (pressed)="submitCorrection()">
                     {{ 'ess.attendance.submitCorrection' | translate }}
@@ -429,7 +429,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
 
             <section class="master-data-page__card">
               <h2 class="master-data-page__card-title">{{ 'ess.roster.openShiftsTitle' | translate }}</h2>
-              <gl-input [label]="'ess.roster.claimReason' | translate" [(ngModel)]="claimReasonInput" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
+              <gl-input [multiline]="true" [label]="'ess.roster.claimReason' | translate" [(ngModel)]="claimReasonInput" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
               @if (openShifts().length === 0) {
                 <p class="master-data-page__empty">{{ 'ess.roster.openShiftsEmpty' | translate }}</p>
               } @else {
@@ -468,7 +468,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                   </select>
                 </label>
                 <gl-input [label]="'ess.roster.colleagueEntryId' | translate" [(ngModel)]="swapTargetEntryId" [ngModelOptions]="{ standalone: true }" placeholder="GUID" />
-                <gl-input [label]="'ess.common.reason' | translate" [(ngModel)]="swapReason" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
+                <gl-input [multiline]="true" [label]="'ess.common.reason' | translate" [(ngModel)]="swapReason" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingSwap()" [disabled]="!swapRequesterEntryId || !swapTargetEmployeeId || !swapTargetEntryId" (pressed)="createSwap()">
                     {{ 'ess.roster.requestSwap' | translate }}
@@ -544,7 +544,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                   <input type="checkbox" [(ngModel)]="leaveIsHalfDay" [ngModelOptions]="{ standalone: true }" />
                   {{ 'ess.leave.halfDay' | translate }}
                 </label>
-                <gl-input [label]="'ess.common.reason' | translate" [(ngModel)]="leaveReason" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
+                <gl-input [multiline]="true" [label]="'ess.common.reason' | translate" [(ngModel)]="leaveReason" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingLeave()" [disabled]="!leaveTypeId || !leaveStartDate || !leaveEndDate" (pressed)="createLeaveRequest()">
                     {{ 'ess.leave.submitRequest' | translate }}
@@ -606,7 +606,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                 </label>
                 <gl-input type="date" [label]="'ess.overtime.date' | translate" [(ngModel)]="overtimeDate" [ngModelOptions]="{ standalone: true }" placeholder="YYYY-MM-DD" />
                 <gl-input [label]="'ess.overtime.hours' | translate" type="number" [(ngModel)]="overtimeHours" [ngModelOptions]="{ standalone: true }" />
-                <gl-input [label]="'ess.common.reason' | translate" [(ngModel)]="overtimeReason" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
+                <gl-input [multiline]="true" [label]="'ess.common.reason' | translate" [(ngModel)]="overtimeReason" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingOvertime()" [disabled]="!overtimeDate || overtimeHours <= 0" (pressed)="createOvertime()">
                     {{ 'ess.overtime.submitRequest' | translate }}
@@ -648,7 +648,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                   [ngModelOptions]="{ standalone: true }"
                   placeholder="YYYY-MM-DD"
                 />
-                <gl-input
+                <gl-input [multiline]="true"
                   [label]="'ess.common.reason' | translate"
                   [(ngModel)]="resignationReason"
                   [ngModelOptions]="{ standalone: true }"
@@ -826,7 +826,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                 </label>
                 <gl-input [label]="'ess.expenses.amount' | translate" type="number" [(ngModel)]="expenseLineAmount" [ngModelOptions]="{ standalone: true }" />
                 <gl-input [label]="'ess.common.currency' | translate" [(ngModel)]="expenseLineCurrency" [ngModelOptions]="{ standalone: true }" placeholder="e.g. USD" />
-                <gl-input [label]="'ess.common.description' | translate" [(ngModel)]="expenseLineDescription" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
+                <gl-input [multiline]="true" [label]="'ess.common.description' | translate" [(ngModel)]="expenseLineDescription" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.common.optional' | translate" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="addingExpenseLine()" [disabled]="!expenseLineClaimId || expenseLineAmount <= 0 || !expenseLineCurrency" (pressed)="addExpenseLine()">
                     {{ 'ess.expenses.addLine' | translate }}
@@ -987,7 +987,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                       [ngModelOptions]="{ standalone: true }"
                     />
                   </div>
-                  <gl-input
+                  <gl-input [multiline]="true"
                     [label]="'ess.performance.selfAssessmentComments' | translate"
                     [(ngModel)]="selfAssessmentComments"
                     [ngModelOptions]="{ standalone: true }"
@@ -1154,7 +1154,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                   </select>
                 </label>
                 <gl-input [label]="'ess.tickets.subject' | translate" [(ngModel)]="ticketSubject" [ngModelOptions]="{ standalone: true }" />
-                <gl-input [label]="'ess.common.description' | translate" [(ngModel)]="ticketDescription" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'ess.common.description' | translate" [(ngModel)]="ticketDescription" [ngModelOptions]="{ standalone: true }" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingTicket()" [disabled]="!ticketSubject || !ticketDescription" (pressed)="submitTicket()">
                     {{ 'ess.tickets.submitTicket' | translate }}
@@ -1171,7 +1171,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                 <p>{{ t.description }}</p>
                 @if (t.resolutionNotes) { <p>{{ 'ess.tickets.resolution' | translate }}: {{ t.resolutionNotes }}</p> }
                 <form (ngSubmit)="addTicketComment(t)" class="master-data-page__form">
-                  <gl-input [label]="'ess.tickets.addComment' | translate" [(ngModel)]="newTicketCommentInput" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [multiline]="true" [label]="'ess.tickets.addComment' | translate" [(ngModel)]="newTicketCommentInput" [ngModelOptions]="{ standalone: true }" />
                   <div class="master-data-page__form-actions">
                     <gl-button [loading]="addingTicketComment()" [disabled]="!newTicketCommentInput" (pressed)="addTicketComment(t)">{{ 'ess.tickets.addComment' | translate }}</gl-button>
                   </div>

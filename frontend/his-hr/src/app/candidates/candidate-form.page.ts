@@ -55,7 +55,7 @@ import { CandidateService } from './candidate.service';
                   {{ 'candidates.form.removeBlacklist' | translate }}
                 </gl-button>
               } @else {
-                <gl-input
+                <gl-input [multiline]="true"
                   [label]="'candidates.form.blacklistReason' | translate"
                   [(ngModel)]="blacklistReasonInput"
                   [ngModelOptions]="{ standalone: true }"
@@ -251,10 +251,10 @@ export class CandidateFormPage {
     { key: 'noticePeriodDays', fieldType: 'number' },
     { key: 'availabilityDate', fieldType: 'date' },
     { key: 'specialty', fieldType: 'text' },
-    { key: 'skillsSummary', fieldType: 'text' },
-    { key: 'licensesSummary', fieldType: 'text' },
-    { key: 'certificationsSummary', fieldType: 'text' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'skillsSummary', fieldType: 'textarea' },
+    { key: 'licensesSummary', fieldType: 'textarea' },
+    { key: 'certificationsSummary', fieldType: 'textarea' },
+    { key: 'notes', fieldType: 'textarea' },
     { key: 'recruitmentSource', fieldType: 'select', required: true },
     { key: 'referredByEmployeeId', fieldType: 'select' },
   ];
@@ -344,7 +344,7 @@ export class CandidateFormPage {
     { key: 'startDate', fieldType: 'date', required: true },
     { key: 'endDate', fieldType: 'date' },
     { key: 'isCurrent', fieldType: 'checkbox' },
-    { key: 'responsibilities', fieldType: 'text' },
+    { key: 'responsibilities', fieldType: 'textarea' },
   ];
 
   protected readonly historyForm = buildFormGroup({ id: 'candidate-history', fields: CandidateFormPage.HISTORY_FORM_FIELDS }, { isCurrent: false });

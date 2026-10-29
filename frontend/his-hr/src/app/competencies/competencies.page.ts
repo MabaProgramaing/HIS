@@ -337,7 +337,7 @@ export class CompetenciesPage {
     { key: 'code', fieldType: 'text', required: true },
     { key: 'name', fieldType: 'text', required: true },
     { key: 'type', fieldType: 'select', required: true },
-    { key: 'description', fieldType: 'text' },
+    { key: 'description', fieldType: 'textarea' },
   ];
   private static readonly ASSESSMENT_FIELDS: readonly FieldDefinition[] = [
     { key: 'competencyId', fieldType: 'select', required: true },
@@ -347,7 +347,7 @@ export class CompetenciesPage {
     { key: 'score', fieldType: 'number' },
     { key: 'result', fieldType: 'select', required: true },
     { key: 'level', fieldType: 'select', required: true },
-    { key: 'evidence', fieldType: 'text' },
+    { key: 'evidence', fieldType: 'textarea' },
     { key: 'expiryDate', fieldType: 'date' },
     { key: 'reassessmentDate', fieldType: 'date' },
   ];

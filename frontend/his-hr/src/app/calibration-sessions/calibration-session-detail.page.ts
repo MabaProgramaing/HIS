@@ -123,7 +123,7 @@ export class CalibrationSessionDetailPage {
   private static readonly ADJUSTMENT_FIELDS: readonly FieldDefinition[] = [
     { key: 'performanceReviewId', fieldType: 'text', required: true },
     { key: 'adjustedScore', fieldType: 'number', required: true },
-    { key: 'reason', fieldType: 'text', required: true },
+    { key: 'reason', fieldType: 'textarea', required: true },
     { key: 'adjustedById', fieldType: 'select', required: true },
   ];
 

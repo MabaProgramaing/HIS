@@ -93,9 +93,9 @@ export class ExposureIncidentsPage {
     { key: 'employeeId', fieldType: 'select', required: true },
     { key: 'exposureType', fieldType: 'select' },
     { key: 'incidentDateTime', fieldType: 'text', required: true },
-    { key: 'description', fieldType: 'text', required: true },
-    { key: 'sourceDetails', fieldType: 'text' },
-    { key: 'immediateActionTaken', fieldType: 'text', required: true },
+    { key: 'description', fieldType: 'textarea', required: true },
+    { key: 'sourceDetails', fieldType: 'textarea' },
+    { key: 'immediateActionTaken', fieldType: 'textarea', required: true },
     { key: 'reportedBy', fieldType: 'text' },
   ];
 

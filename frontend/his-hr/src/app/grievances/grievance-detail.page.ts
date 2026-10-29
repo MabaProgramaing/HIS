@@ -116,7 +116,7 @@ import { GrievanceService } from './grievances.service';
             @if (g.status === 'UnderReview') {
               <section class="contract-form__card">
                 <div class="contract-form__section-title">{{ 'grievances.detail.escalate' | translate }}</div>
-                <gl-input [label]="'grievances.detail.reason' | translate" [(ngModel)]="escalationReasonInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'grievances.detail.reason' | translate" [(ngModel)]="escalationReasonInput" [ngModelOptions]="{ standalone: true }" />
               </section>
             }
 
@@ -124,8 +124,8 @@ import { GrievanceService } from './grievances.service';
               <section class="contract-form__card">
                 <div class="contract-form__section-title">{{ 'grievances.detail.resolve' | translate }}</div>
                 <div class="contract-form__row">
-                  <gl-input [label]="'grievances.detail.outcome' | translate" [(ngModel)]="resolutionOutcomeInput" [ngModelOptions]="{ standalone: true }" />
-                  <gl-input
+                  <gl-input [multiline]="true" [label]="'grievances.detail.outcome' | translate" [(ngModel)]="resolutionOutcomeInput" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [multiline]="true"
                     [label]="'grievances.detail.notes' | translate"
                     [(ngModel)]="resolutionNotesInput"
                     [ngModelOptions]="{ standalone: true }"
@@ -136,21 +136,21 @@ import { GrievanceService } from './grievances.service';
 
               <section class="contract-form__card">
                 <div class="contract-form__section-title">{{ 'grievances.detail.dismiss' | translate }}</div>
-                <gl-input [label]="'grievances.detail.reason' | translate" [(ngModel)]="dismissalReasonInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'grievances.detail.reason' | translate" [(ngModel)]="dismissalReasonInput" [ngModelOptions]="{ standalone: true }" />
               </section>
             }
 
             @if ((g.status === 'Resolved' || g.status === 'Dismissed') && !g.isAppealed) {
               <section class="contract-form__card">
                 <div class="contract-form__section-title">{{ 'grievances.detail.fileAppeal' | translate }}</div>
-                <gl-input [label]="'grievances.detail.reason' | translate" [(ngModel)]="appealReasonInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'grievances.detail.reason' | translate" [(ngModel)]="appealReasonInput" [ngModelOptions]="{ standalone: true }" />
               </section>
             }
 
             @if (g.isAppealed && !g.appealResolvedAt) {
               <section class="contract-form__card">
                 <div class="contract-form__section-title">{{ 'grievances.detail.resolveAppeal' | translate }}</div>
-                <gl-input [label]="'grievances.detail.outcome' | translate" [(ngModel)]="appealOutcomeInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'grievances.detail.outcome' | translate" [(ngModel)]="appealOutcomeInput" [ngModelOptions]="{ standalone: true }" />
               </section>
             }
 
@@ -191,7 +191,7 @@ import { GrievanceService } from './grievances.service';
               <div class="contract-form__section-title">{{ 'grievances.detail.addNote' | translate }}</div>
               <form (ngSubmit)="addNote(g)" class="master-data-page__form">
                 <div class="contract-form__row">
-                  <gl-input [label]="'grievances.detail.note' | translate" [(ngModel)]="newNoteInput" [ngModelOptions]="{ standalone: true }" name="newNote" />
+                  <gl-input [multiline]="true" [label]="'grievances.detail.note' | translate" [(ngModel)]="newNoteInput" [ngModelOptions]="{ standalone: true }" name="newNote" />
                   <gl-input
                     [label]="'grievances.detail.recordedBy' | translate"
                     [(ngModel)]="newNoteRecordedByInput"

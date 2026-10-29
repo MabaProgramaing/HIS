@@ -108,7 +108,7 @@ export class SafetyIncidentsPage {
     { key: 'severity', fieldType: 'select' },
     { key: 'incidentDateTime', fieldType: 'text', required: true },
     { key: 'location', fieldType: 'text' },
-    { key: 'description', fieldType: 'text', required: true },
+    { key: 'description', fieldType: 'textarea', required: true },
     { key: 'linkedExposureIncidentId', fieldType: 'text' },
   ];
 

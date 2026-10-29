@@ -39,7 +39,7 @@ import { AttendanceAdjustmentService } from './attendance-adjustment.service';
                 <p>{{ 'attendanceAdjustments.detail.approverNotLinked' | translate }}</p>
               }
               <div class="contract-form__row">
-                <gl-input [label]="'attendanceAdjustments.detail.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'attendanceAdjustments.detail.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
                 <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'attendanceAdjustments.detail.approve' | translate }}</gl-button>

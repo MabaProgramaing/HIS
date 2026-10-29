@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, forwardRef, input, signal } from '@
 import { ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
+import { TextareaModule } from 'primeng/textarea';
 
 let nextId = 0;
 
@@ -9,7 +10,7 @@ let nextId = 0;
 @Component({
   selector: 'gl-input',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InputTextModule, DatePickerModule, FormsModule],
+  imports: [InputTextModule, TextareaModule, DatePickerModule, FormsModule],
   template: `
     <div class="gl-input">
       @if (label()) {
@@ -40,6 +41,22 @@ let nextId = 0;
           (onBlur)="onTouched()"
           (onClear)="onDateChange('')"
         />
+      } @else if (multiline()) {
+        <textarea
+          pTextarea
+          [id]="id"
+          class="gl-input__control gl-input__control--multiline"
+          rows="3"
+          [autoResize]="true"
+          [invalid]="!!errorMessage()"
+          [placeholder]="placeholder()"
+          [value]="value()"
+          [disabled]="disabled()"
+          [dir]="dir()"
+          fluid
+          (input)="onInput($event)"
+          (blur)="onTouched()"
+        ></textarea>
       } @else {
         <input
           pInputText
@@ -79,6 +96,8 @@ export class InputComponent implements ControlValueAccessor {
   readonly errorMessage = input<string | null>(null);
   readonly dir = input<'ltr' | 'rtl' | 'auto'>('auto');
   readonly required = input(false);
+  /** Narrative text (a reason, a comment, a description): wraps onto new lines and grows with what is typed instead of scrolling it out of sight. */
+  readonly multiline = input(false);
 
   protected readonly value = signal('');
   protected readonly disabled = signal(false);
@@ -105,7 +124,7 @@ export class InputComponent implements ControlValueAccessor {
   }
 
   protected onInput(event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
+    const value = (event.target as HTMLInputElement | HTMLTextAreaElement).value;
     this.value.set(value);
     this.onChange(value);
   }

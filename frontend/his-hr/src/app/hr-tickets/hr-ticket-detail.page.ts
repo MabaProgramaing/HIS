@@ -75,14 +75,14 @@ const CLOSED_STATUSES = ['Resolved', 'Closed'];
 
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'hrTickets.detail.escalate' | translate }}</div>
-              <gl-input [label]="'hrTickets.detail.reason' | translate" [(ngModel)]="escalationReasonInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [multiline]="true" [label]="'hrTickets.detail.reason' | translate" [(ngModel)]="escalationReasonInput" [ngModelOptions]="{ standalone: true }" />
             </section>
           }
 
           @if (t.status === 'Assigned' || t.status === 'InProgress' || t.status === 'Escalated') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'hrTickets.detail.resolve' | translate }}</div>
-              <gl-input
+              <gl-input [multiline]="true"
                 [label]="'hrTickets.detail.resolutionNotes' | translate"
                 [(ngModel)]="resolutionNotesInput"
                 [ngModelOptions]="{ standalone: true }"
@@ -111,7 +111,7 @@ const CLOSED_STATUSES = ['Resolved', 'Closed'];
           <section class="contract-form__card">
             <div class="contract-form__section-title">{{ 'hrTickets.detail.addComment' | translate }}</div>
             <form (ngSubmit)="addComment(t)" class="master-data-page__form">
-              <gl-input
+              <gl-input [multiline]="true"
                 [label]="'hrTickets.detail.comment' | translate"
                 [(ngModel)]="newCommentInput"
                 [ngModelOptions]="{ standalone: true }"

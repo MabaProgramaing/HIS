@@ -59,7 +59,7 @@ import { PrivilegeService } from './privilege.service';
                 <p>{{ 'privileges.requestDetail.approverNotLinked' | translate }}</p>
               }
               <div class="contract-form__row">
-                <gl-input [label]="'privileges.requestDetail.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'privileges.requestDetail.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
                 <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'privileges.requestDetail.approveStage' | translate }}</gl-button>

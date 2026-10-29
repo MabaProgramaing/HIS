@@ -123,7 +123,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
                     [ngModelOptions]="{ standalone: true }"
                     [placeholder]="'disciplinaryCases.detail.datePlaceholder' | translate"
                   />
-                  <gl-input
+                  <gl-input [multiline]="true"
                     [label]="'disciplinaryCases.detail.hearingNotes' | translate"
                     [(ngModel)]="hearingNotesInput"
                     [ngModelOptions]="{ standalone: true }"
@@ -137,7 +137,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
               <section class="contract-form__card">
                 <div class="contract-form__section-title">{{ 'disciplinaryCases.detail.recordDecision' | translate }}</div>
                 <div class="contract-form__row">
-                  <gl-input
+                  <gl-input [multiline]="true"
                     [label]="'disciplinaryCases.detail.decisionSummary' | translate"
                     [(ngModel)]="decisionSummaryInput"
                     [ngModelOptions]="{ standalone: true }"
@@ -156,7 +156,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
             @if (c.status === 'DecisionMade') {
               <section class="contract-form__card">
                 <div class="contract-form__section-title">{{ 'disciplinaryCases.detail.closeCase' | translate }}</div>
-                <gl-input
+                <gl-input [multiline]="true"
                   [label]="'disciplinaryCases.detail.closureNotes' | translate"
                   [(ngModel)]="closureNotesInput"
                   [ngModelOptions]="{ standalone: true }"
@@ -200,7 +200,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
                     optionLabel="label"
                     optionValue="value"
                   />
-                  <gl-input
+                  <gl-input [multiline]="true"
                     [label]="'disciplinaryCases.detail.description' | translate"
                     [(ngModel)]="newActionDescriptionInput"
                     [ngModelOptions]="{ standalone: true }"
@@ -267,7 +267,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
                         </div>
                       } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'reject') {
                         <div class="contract-form__row">
-                          <gl-input [label]="'disciplinaryCases.detail.reason' | translate" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input [multiline]="true" [label]="'disciplinaryCases.detail.reason' | translate" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
                           <gl-button variant="danger" [loading]="rowActionLoading()" [disabled]="!rejectReasonInput" (pressed)="rejectAction(a)">
                             {{ 'disciplinaryCases.detail.confirm' | translate }}
                           </gl-button>
@@ -275,7 +275,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
                         </div>
                       } @else if (activeActionRowId() === a.id && activeActionRowKind() === 'appeal') {
                         <div class="contract-form__row">
-                          <gl-input
+                          <gl-input [multiline]="true"
                             [label]="'disciplinaryCases.detail.appealReason' | translate"
                             [(ngModel)]="appealReasonInput"
                             [ngModelOptions]="{ standalone: true }"
@@ -295,7 +295,7 @@ type ActionRowKind = 'approve' | 'reject' | 'appeal' | 'resolveAppeal';
                             optionLabel="label"
                             optionValue="value"
                           />
-                          <gl-input
+                          <gl-input [multiline]="true"
                             [label]="'disciplinaryCases.detail.notes' | translate"
                             [(ngModel)]="appealNotesInput"
                             [ngModelOptions]="{ standalone: true }"

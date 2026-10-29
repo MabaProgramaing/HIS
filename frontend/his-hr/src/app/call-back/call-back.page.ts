@@ -131,7 +131,7 @@ export class CallBackPage {
     { key: 'employeeId', fieldType: 'select', required: true },
     { key: 'calledByEmployeeId', fieldType: 'select', required: true },
     { key: 'callTime', fieldType: 'text', required: true },
-    { key: 'reason', fieldType: 'text', required: true },
+    { key: 'reason', fieldType: 'textarea', required: true },
   ];
 
   protected readonly form = buildFormGroup({ id: 'call-back', fields: CallBackPage.FIELDS });

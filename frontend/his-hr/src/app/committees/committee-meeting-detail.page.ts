@@ -105,7 +105,7 @@ import { CommitteeService } from './committee.service';
                   [placeholder]="'committees.meetingDetail.caseReferenceIdPlaceholder' | translate"
                 />
               </div>
-              <gl-input [label]="'committees.meetingDetail.decisionSummary' | translate" [(ngModel)]="decisionSummaryInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [multiline]="true" [label]="'committees.meetingDetail.decisionSummary' | translate" [(ngModel)]="decisionSummaryInput" [ngModelOptions]="{ standalone: true }" />
               <div class="contract-form__row">
                 <label class="master-data-page__field">
                   {{ 'committees.meetingDetail.outcome' | translate }}

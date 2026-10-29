@@ -140,7 +140,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
                       fluid
                     />
                   </label>
-                  <gl-input [label]="'applications.detail.overview.notesLabel' | translate" [(ngModel)]="moveStageNotes" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [multiline]="true" [label]="'applications.detail.overview.notesLabel' | translate" [(ngModel)]="moveStageNotes" [ngModelOptions]="{ standalone: true }" />
                 </div>
                 <div class="app-detail__actions">
                   <gl-button [loading]="actionLoading()" (pressed)="moveStage()">{{ 'applications.detail.overview.moveStageButton' | translate }}</gl-button>
@@ -148,7 +148,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
 
                 <div class="app-detail__section-title">{{ 'applications.detail.overview.rejectTitle' | translate }}</div>
                 <div class="app-detail__row">
-                  <gl-input [label]="'applications.detail.overview.reasonLabel' | translate" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input [multiline]="true" [label]="'applications.detail.overview.reasonLabel' | translate" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
                 </div>
                 <div class="app-detail__actions">
                   <gl-button variant="danger" [loading]="actionLoading()" (pressed)="reject()">{{ 'applications.detail.overview.rejectButton' | translate }}</gl-button>
@@ -221,7 +221,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
                             <gl-input [label]="'applications.detail.interviews.clinicalScoreLabel' | translate" type="number" [(ngModel)]="scorecardClinical" [ngModelOptions]="{ standalone: true }" />
                             <gl-input [label]="'applications.detail.interviews.overallScoreLabel' | translate" type="number" [(ngModel)]="scorecardOverall" [ngModelOptions]="{ standalone: true }" />
                           </div>
-                          <gl-input [label]="'applications.detail.interviews.commentsLabel' | translate" [(ngModel)]="scorecardComments" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input [multiline]="true" [label]="'applications.detail.interviews.commentsLabel' | translate" [(ngModel)]="scorecardComments" [ngModelOptions]="{ standalone: true }" />
                           <label class="app-detail__field" for="app-scorecard-recommendation">
                             {{ 'applications.detail.interviews.recommendationLabel' | translate }}
                             <p-select
@@ -267,7 +267,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
                   <gl-input [label]="'applications.detail.interviews.locationLabel' | translate" formControlName="location" />
                 </div>
                 <gl-input [label]="'applications.detail.interviews.videoLinkLabel' | translate" formControlName="videoLink" />
-                <gl-input [label]="'applications.detail.interviews.notesLabel' | translate" formControlName="notes" />
+                <gl-input [multiline]="true" [label]="'applications.detail.interviews.notesLabel' | translate" formControlName="notes" />
 
                 <div class="app-detail__section-title">{{ 'applications.detail.interviews.panelSectionTitle' | translate }}</div>
                 @for (member of panelMembers.controls; track member; let i = $index) {
@@ -419,7 +419,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
                               fluid
                             />
                           </label>
-                          <gl-input [label]="'applications.detail.preemployment.notesLabel' | translate" [(ngModel)]="checkNotesInput" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input [multiline]="true" [label]="'applications.detail.preemployment.notesLabel' | translate" [(ngModel)]="checkNotesInput" [ngModelOptions]="{ standalone: true }" />
                           <div class="app-detail__actions">
                             <gl-button [loading]="actionLoading()" (pressed)="recordCheckResult(check)">{{ 'applications.detail.preemployment.saveResultButton' | translate }}</gl-button>
                           </div>
@@ -618,8 +618,8 @@ export class ApplicationDetailPage {
     { key: 'allowancesTotal', fieldType: 'number' },
     { key: 'joiningDate', fieldType: 'date', required: true },
     { key: 'probationMonths', fieldType: 'number' },
-    { key: 'benefitsSummary', fieldType: 'text' },
-    { key: 'conditions', fieldType: 'text' },
+    { key: 'benefitsSummary', fieldType: 'textarea' },
+    { key: 'conditions', fieldType: 'textarea' },
     { key: 'expiryDate', fieldType: 'date' },
   ];
 

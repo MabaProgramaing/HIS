@@ -68,7 +68,7 @@ import { ExposureIncidentService } from './exposure-incidents.service';
           @if (i.status === 'Reported') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'exposureIncidents.detail.assess' | translate }}</div>
-              <gl-input
+              <gl-input [multiline]="true"
                 [label]="'exposureIncidents.detail.assessmentNotes' | translate"
                 [(ngModel)]="assessmentNotesInput"
                 [ngModelOptions]="{ standalone: true }"
@@ -84,7 +84,7 @@ import { ExposureIncidentService } from './exposure-incidents.service';
                 {{ 'exposureIncidents.detail.prophylaxisGiven' | translate }}
               </label>
               @if (prophylaxisGivenInput) {
-                <gl-input
+                <gl-input [multiline]="true"
                   [label]="'exposureIncidents.detail.prophylaxisDetails' | translate"
                   [(ngModel)]="prophylaxisDetailsInput"
                   [ngModelOptions]="{ standalone: true }"
@@ -97,7 +97,7 @@ import { ExposureIncidentService } from './exposure-incidents.service';
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'exposureIncidents.detail.applyWorkRestriction' | translate }}</div>
               <div class="contract-form__row">
-                <gl-input [label]="'exposureIncidents.detail.details' | translate" [(ngModel)]="restrictionDetailsInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'exposureIncidents.detail.details' | translate" [(ngModel)]="restrictionDetailsInput" [ngModelOptions]="{ standalone: true }" />
                 <gl-input
                   type="date"
                   [label]="'exposureIncidents.detail.startDate' | translate"
@@ -125,7 +125,7 @@ import { ExposureIncidentService } from './exposure-incidents.service';
           @if (i.status === 'UnderManagement' && i.clearedAt) {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'exposureIncidents.detail.closeIncident' | translate }}</div>
-              <gl-input
+              <gl-input [multiline]="true"
                 [label]="'exposureIncidents.detail.closureNotes' | translate"
                 [(ngModel)]="closureNotesInput"
                 [ngModelOptions]="{ standalone: true }"
@@ -168,7 +168,7 @@ import { ExposureIncidentService } from './exposure-incidents.service';
                 [ngModelOptions]="{ standalone: true }"
                 placeholder="YYYY-MM-DD"
               />
-              <gl-input
+              <gl-input [multiline]="true"
                 [label]="'exposureIncidents.detail.notes' | translate"
                 [(ngModel)]="newTestNotesInput"
                 [ngModelOptions]="{ standalone: true }"

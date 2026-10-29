@@ -49,7 +49,7 @@ import { JobDescriptionService } from './job-description.service';
               <h2 class="master-data-page__card-title">{{ 'jobDescriptions.form.newTitle' | translate }}</h2>
 
               <div class="master-data-page__ai-draft">
-                <gl-input
+                <gl-input [multiline]="true"
                   [label]="'jobDescriptions.form.aiContextLabel' | translate"
                   placeholder="e.g. night-shift ICU role, reports to the Nursing Director"
                   [(ngModel)]="aiContextInput"
@@ -158,21 +158,21 @@ export class JobDescriptionsPage {
   protected aiContextInput = '';
 
   private static readonly FORM_FIELDS: readonly FieldDefinition[] = [
-    { key: 'purpose', fieldType: 'text', required: true },
-    { key: 'duties', fieldType: 'text' },
-    { key: 'responsibilities', fieldType: 'text' },
-    { key: 'authorities', fieldType: 'text' },
-    { key: 'reportingRelationships', fieldType: 'text' },
-    { key: 'requiredEducation', fieldType: 'text' },
-    { key: 'requiredExperience', fieldType: 'text' },
-    { key: 'requiredSkills', fieldType: 'text' },
-    { key: 'requiredCertifications', fieldType: 'text' },
-    { key: 'requiredLicenses', fieldType: 'text' },
-    { key: 'requiredCompetencies', fieldType: 'text' },
-    { key: 'kpis', fieldType: 'text' },
-    { key: 'physicalRequirements', fieldType: 'text' },
-    { key: 'workingConditions', fieldType: 'text' },
-    { key: 'riskExposure', fieldType: 'text' },
+    { key: 'purpose', fieldType: 'textarea', required: true },
+    { key: 'duties', fieldType: 'textarea' },
+    { key: 'responsibilities', fieldType: 'textarea' },
+    { key: 'authorities', fieldType: 'textarea' },
+    { key: 'reportingRelationships', fieldType: 'textarea' },
+    { key: 'requiredEducation', fieldType: 'textarea' },
+    { key: 'requiredExperience', fieldType: 'textarea' },
+    { key: 'requiredSkills', fieldType: 'textarea' },
+    { key: 'requiredCertifications', fieldType: 'textarea' },
+    { key: 'requiredLicenses', fieldType: 'textarea' },
+    { key: 'requiredCompetencies', fieldType: 'textarea' },
+    { key: 'kpis', fieldType: 'textarea' },
+    { key: 'physicalRequirements', fieldType: 'textarea' },
+    { key: 'workingConditions', fieldType: 'textarea' },
+    { key: 'riskExposure', fieldType: 'textarea' },
   ];
 
   protected readonly createForm = buildFormGroup({ id: 'job-description', fields: JobDescriptionsPage.FORM_FIELDS }, {});

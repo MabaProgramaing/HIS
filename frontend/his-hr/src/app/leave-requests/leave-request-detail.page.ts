@@ -52,7 +52,7 @@ import { LeaveRequestService } from './leave-requests.service';
                 <p>{{ 'leaveRequests.fields.approverNotLinked' | translate }}</p>
               }
               <div class="contract-form__row">
-                <gl-input [label]="'leaveRequests.fields.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'leaveRequests.fields.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
                 <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'leaveRequests.detail.approve' | translate }}</gl-button>

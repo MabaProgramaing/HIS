@@ -96,7 +96,7 @@ export class GrievancesPage {
     { key: 'employeeId', fieldType: 'select' },
     { key: 'againstEmployeeId', fieldType: 'select' },
     { key: 'category', fieldType: 'select' },
-    { key: 'description', fieldType: 'text', required: true },
+    { key: 'description', fieldType: 'textarea', required: true },
     { key: 'filedDate', fieldType: 'date', required: true },
     { key: 'confidentialityLevel', fieldType: 'select' },
   ];

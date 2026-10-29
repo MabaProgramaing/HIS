@@ -77,7 +77,7 @@ import { RequisitionService } from './requisition.service';
               <p>{{ 'requisitions.form.approverNotLinked' | translate }}</p>
             }
             <div class="contract-form__row">
-              <gl-input [label]="'requisitions.form.comments' | translate" [(ngModel)]="approvalCommentsInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [multiline]="true" [label]="'requisitions.form.comments' | translate" [(ngModel)]="approvalCommentsInput" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="contract-form__status-actions">
               <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">
@@ -192,7 +192,7 @@ export class RequisitionFormPage {
   ];
   private static readonly REPLACEMENT_FIELD: FieldDefinition = { key: 'replacementEmployeeId', fieldType: 'select', required: true };
   private static readonly JUSTIFICATION_FIELDS: readonly FieldDefinition[] = [
-    { key: 'justification', fieldType: 'text', required: true },
+    { key: 'justification', fieldType: 'textarea', required: true },
     { key: 'hiringManagerId', fieldType: 'select', required: true },
     { key: 'recruiterId', fieldType: 'select' },
   ];

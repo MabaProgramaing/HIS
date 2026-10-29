@@ -199,14 +199,14 @@ export class PrivilegesPage {
     { key: 'name', fieldType: 'text', required: true },
     { key: 'specialty', fieldType: 'text' },
     { key: 'requiredCredentialCategory', fieldType: 'select' },
-    { key: 'description', fieldType: 'text' },
+    { key: 'description', fieldType: 'textarea' },
   ];
   private static readonly REQUEST_FIELDS: readonly FieldDefinition[] = [
     { key: 'employeeId', fieldType: 'select', required: true },
     { key: 'clinicalPrivilegeId', fieldType: 'select', required: true },
     { key: 'privilegeType', fieldType: 'select', required: true },
-    { key: 'justification', fieldType: 'text', required: true },
-    { key: 'supportingEvidence', fieldType: 'text' },
+    { key: 'justification', fieldType: 'textarea', required: true },
+    { key: 'supportingEvidence', fieldType: 'textarea' },
   ];
 
   protected readonly catalogForm = buildFormGroup({ id: 'privilege-catalog', fields: PrivilegesPage.CATALOG_FIELDS });
