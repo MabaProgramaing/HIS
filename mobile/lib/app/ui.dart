@@ -101,22 +101,32 @@ class InitialsAvatar extends StatelessWidget {
 }
 
 /// The HR app's logo: the hospital mark over "HR / Human Resources", as the designer exported it.
-/// The export has a white background, so it is clipped to a rounded tile -- invisible on the light
-/// theme's near-white page, a deliberate card on the dark one.
+/// The export has an opaque white background. On the light theme it is multiplied with the page
+/// colour, which turns that white into exactly the page's off-white (white x c = c) and leaves the
+/// blues as they are, so there is no visible box. Multiplying onto the dark page would darken the
+/// whole logo, so there it stays a white tile with rounded corners.
 class HrLogo extends StatelessWidget {
   const HrLogo({super.key, this.width = 240});
 
   final double width;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(Shape.cardRadius),
-        child: Image.asset(
-          'assets/brand/logo-hr.png',
-          width: width,
-          semanticLabel: 'Al-Rahma Hospital -- HR, Human Resources',
-        ),
-      );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+
+    final image = Image.asset(
+      'assets/brand/logo-hr.png',
+      width: width,
+      color: light ? theme.scaffoldBackgroundColor : null,
+      colorBlendMode: light ? BlendMode.multiply : null,
+      semanticLabel: 'Al-Rahma Hospital -- HR, Human Resources',
+    );
+
+    return light
+        ? image
+        : ClipRRect(borderRadius: BorderRadius.circular(Shape.cardRadius), child: image);
+  }
 }
 
 /// An icon set in a soft teal square: the mark every tile on the home screen leads with.
