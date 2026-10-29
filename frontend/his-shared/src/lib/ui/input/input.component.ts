@@ -74,7 +74,7 @@ export class InputComponent implements ControlValueAccessor {
   readonly id = `gl-input-${nextId++}`;
 
   readonly label = input<string>('');
-  readonly type = input<'text' | 'email' | 'password' | 'number' | 'date'>('text');
+  readonly type = input<'text' | 'email' | 'password' | 'number' | 'date' | 'time'>('text');
   readonly placeholder = input<string>('');
   readonly errorMessage = input<string | null>(null);
   readonly dir = input<'ltr' | 'rtl' | 'auto'>('auto');

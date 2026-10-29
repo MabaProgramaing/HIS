@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService, localDateKey } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -132,7 +133,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
 @Component({
   selector: 'his-hr-ess-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [AppShellLayoutComponent, ButtonComponent, DatePipe, InputComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -255,16 +256,18 @@ const TRAINING_ENROLLMENT_STATUSES = [
         @if (activeTab() === 'documents') {
           <div class="master-data-page__grid master-data-page__grid--even">
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'ess.documents.title' | translate }}</h2>
-              <label class="master-data-page__field">
-                {{ 'common.type' | translate }}
-                <select class="master-data-page__select" [ngModel]="docTypeFilter()" (ngModelChange)="onDocTypeFilterChange($event)">
-                  <option [ngValue]="null">{{ 'ess.common.allTypes' | translate }}</option>
-                  @for (t of documentTypeOptions(); track t.value) {
-                    <option [ngValue]="t.value">{{ t.label }}</option>
-                  }
-                </select>
-              </label>
+              <div class="master-data-page__card-header">
+                <h2 class="master-data-page__card-title">{{ 'ess.documents.title' | translate }}</h2>
+                <label class="master-data-page__field">
+                  {{ 'common.type' | translate }}
+                  <select class="master-data-page__select" [ngModel]="docTypeFilter()" (ngModelChange)="onDocTypeFilterChange($event)">
+                    <option [ngValue]="null">{{ 'ess.common.allTypes' | translate }}</option>
+                    @for (t of documentTypeOptions(); track t.value) {
+                      <option [ngValue]="t.value">{{ t.label }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
               @if (documents().length === 0) {
                 <p class="master-data-page__empty">{{ 'ess.documents.empty' | translate }}</p>
               } @else {
@@ -280,9 +283,9 @@ const TRAINING_ENROLLMENT_STATUSES = [
                 </div>
               }
               @if (docTotalCount() > 0) {
-                <div style="display:flex; align-items:center; gap: var(--gl-space-3);">
+                <div class="master-data-page__pager">
                   <gl-button variant="secondary" [disabled]="docPageNumber() === 1" (pressed)="pageDocs(-1)">{{ 'common.previous' | translate }}</gl-button>
-                  <span>{{ translate.instant('common.pageOf', { page: docPageNumber(), total: docTotalPages() }) }}</span>
+                  <span class="master-data-page__pager-label">{{ translate.instant('common.pageOf', { page: docPageNumber(), total: docTotalPages() }) }}</span>
                   <gl-button variant="secondary" [disabled]="docPageNumber() >= docTotalPages()" (pressed)="pageDocs(1)">{{ 'common.next' | translate }}</gl-button>
                 </div>
               }
@@ -330,7 +333,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     <thead><tr><th>{{ 'ess.common.date' | translate }}</th><th>{{ 'ess.attendance.shift' | translate }}</th><th>{{ 'ess.attendance.checkIn' | translate }}</th><th>{{ 'ess.attendance.checkOut' | translate }}</th><th>{{ 'ess.attendance.workedMinutes' | translate }}</th><th>{{ 'ess.attendance.lateMinutes' | translate }}</th></tr></thead>
                     <tbody>
                       @for (a of attendance(); track a.id) {
-                        <tr><td>{{ a.attendanceDate }}</td><td>{{ a.shiftName ?? '—' }}</td><td>{{ a.checkInAt ?? '—' }}</td><td>{{ a.checkOutAt ?? '—' }}</td><td>{{ a.workingMinutes }}</td><td>{{ a.lateMinutes }}</td></tr>
+                        <tr><td>{{ a.attendanceDate }}</td><td>{{ a.shiftName ?? '—' }}</td><td>{{ (a.checkInAt | date: 'HH:mm') ?? '—' }}</td><td>{{ (a.checkOutAt | date: 'HH:mm') ?? '—' }}</td><td>{{ a.workingMinutes }}</td><td>{{ a.lateMinutes }}</td></tr>
                       }
                     </tbody>
                   </table>
@@ -350,8 +353,10 @@ const TRAINING_ENROLLMENT_STATUSES = [
                     @for (t of adjustmentTypeOptions(); track t.value) { <option [ngValue]="t.value">{{ t.label }}</option> }
                   </select>
                 </label>
-                <gl-input [label]="'ess.attendance.requestedCheckIn' | translate" [(ngModel)]="correctionCheckIn" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.attendance.utcPlaceholder' | translate" />
-                <gl-input [label]="'ess.attendance.requestedCheckOut' | translate" [(ngModel)]="correctionCheckOut" [ngModelOptions]="{ standalone: true }" [placeholder]="'ess.attendance.utcPlaceholder' | translate" />
+                <div class="ess-fields">
+                  <gl-input type="time" [label]="'ess.attendance.requestedCheckIn' | translate" [(ngModel)]="correctionCheckIn" [ngModelOptions]="{ standalone: true }" />
+                  <gl-input type="time" [label]="'ess.attendance.requestedCheckOut' | translate" [(ngModel)]="correctionCheckOut" [ngModelOptions]="{ standalone: true }" />
+                </div>
                 <gl-input [label]="'ess.common.reason' | translate" [(ngModel)]="correctionReason" [ngModelOptions]="{ standalone: true }" />
                 <div class="master-data-page__form-actions">
                   <gl-button [loading]="submittingCorrection()" [disabled]="!correctionDate || !correctionReason" (pressed)="submitCorrection()">
@@ -362,14 +367,16 @@ const TRAINING_ENROLLMENT_STATUSES = [
             </section>
 
             <section class="master-data-page__card">
-              <h2 class="master-data-page__card-title">{{ 'ess.attendance.correctionsTitle' | translate }}</h2>
-              <label class="master-data-page__field">
-                {{ 'common.status' | translate }}
-                <select class="master-data-page__select" [ngModel]="correctionStatusFilter()" (ngModelChange)="onCorrectionStatusChange($event)">
-                  <option [ngValue]="null">{{ 'ess.common.allStatuses' | translate }}</option>
-                  @for (s of correctionStatusOptions(); track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
-                </select>
-              </label>
+              <div class="master-data-page__card-header">
+                <h2 class="master-data-page__card-title">{{ 'ess.attendance.correctionsTitle' | translate }}</h2>
+                <label class="master-data-page__field">
+                  {{ 'common.status' | translate }}
+                  <select class="master-data-page__select" [ngModel]="correctionStatusFilter()" (ngModelChange)="onCorrectionStatusChange($event)">
+                    <option [ngValue]="null">{{ 'ess.common.allStatuses' | translate }}</option>
+                    @for (s of correctionStatusOptions(); track s.value) { <option [ngValue]="s.value">{{ s.label }}</option> }
+                  </select>
+                </label>
+              </div>
               @if (corrections().length === 0) {
                 <p class="master-data-page__empty">{{ 'ess.attendance.correctionsEmpty' | translate }}</p>
               } @else {
@@ -445,7 +452,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
               <h2 class="master-data-page__card-title">{{ 'ess.roster.swapTitle' | translate }}</h2>
               <form (ngSubmit)="createSwap()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  {{ 'ess.roster.myShiftToOffer' | translate }} <span aria-hidden="true">*</span>
+                  <span class="master-data-page__required">{{ 'ess.roster.myShiftToOffer' | translate }}</span>
                   <select class="master-data-page__select" [(ngModel)]="swapRequesterEntryId" [ngModelOptions]="{ standalone: true }">
                     <option [ngValue]="null">{{ 'ess.roster.selectMyShift' | translate }}</option>
                     @for (e of myRosterEntries(); track e.id) {
@@ -454,7 +461,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                   </select>
                 </label>
                 <label class="master-data-page__field">
-                  {{ 'ess.roster.targetColleague' | translate }} <span aria-hidden="true">*</span>
+                  <span class="master-data-page__required">{{ 'ess.roster.targetColleague' | translate }}</span>
                   <select class="master-data-page__select" [(ngModel)]="swapTargetEmployeeId" [ngModelOptions]="{ standalone: true }">
                     <option [ngValue]="null">{{ 'ess.roster.selectColleague' | translate }}</option>
                     @for (e of employees(); track e.id) { <option [ngValue]="e.id">{{ e.fullName }}</option> }
@@ -523,7 +530,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
               <h2 class="master-data-page__card-title">{{ 'ess.leave.requestTitle' | translate }}</h2>
               <form (ngSubmit)="createLeaveRequest()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  {{ 'ess.leave.leaveType' | translate }} <span aria-hidden="true">*</span>
+                  <span class="master-data-page__required">{{ 'ess.leave.leaveType' | translate }}</span>
                   <select class="master-data-page__select" [(ngModel)]="leaveTypeId" [ngModelOptions]="{ standalone: true }">
                     <option [ngValue]="null">{{ 'ess.leave.selectLeaveType' | translate }}</option>
                     @for (t of leaveTypes(); track t.id) { <option [ngValue]="t.id">{{ t.name }}</option> }
@@ -575,9 +582,9 @@ const TRAINING_ENROLLMENT_STATUSES = [
                 </div>
               }
               @if (leaveTotalCount() > 0) {
-                <div style="display:flex; align-items:center; gap: var(--gl-space-3);">
+                <div class="master-data-page__pager">
                   <gl-button variant="secondary" [disabled]="leavePageNumber() === 1" (pressed)="pageLeave(-1)">{{ 'common.previous' | translate }}</gl-button>
-                  <span>{{ translate.instant('common.pageOf', { page: leavePageNumber(), total: leaveTotalPages() }) }}</span>
+                  <span class="master-data-page__pager-label">{{ translate.instant('common.pageOf', { page: leavePageNumber(), total: leaveTotalPages() }) }}</span>
                   <gl-button variant="secondary" [disabled]="leavePageNumber() >= leaveTotalPages()" (pressed)="pageLeave(1)">{{ 'common.next' | translate }}</gl-button>
                 </div>
               }
@@ -690,7 +697,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
         <!-- Payslips -->
         @if (activeTab() === 'payslips') {
           <div class="master-data-page__grid">
-            <section class="master-data-page__card" style="grid-column: 1 / -1;">
+            <section class="master-data-page__card master-data-page__card--full">
               <h2 class="master-data-page__card-title">{{ 'ess.payslips.title' | translate }}</h2>
               @if (payslips().length === 0) {
                 <p class="master-data-page__empty">{{ 'ess.payslips.empty' | translate }}</p>
@@ -754,7 +761,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
         <!-- Loans -->
         @if (activeTab() === 'loans') {
           <div class="master-data-page__grid">
-            <section class="master-data-page__card" style="grid-column: 1 / -1;">
+            <section class="master-data-page__card master-data-page__card--full">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">{{ 'ess.loans.title' | translate }}</h2>
                 <label class="master-data-page__field">
@@ -805,7 +812,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
               <h2 class="master-data-page__card-title">{{ 'ess.expenses.addLineTitle' | translate }}</h2>
               <form (ngSubmit)="addExpenseLine()" class="master-data-page__form">
                 <label class="master-data-page__field">
-                  {{ 'ess.expenses.claim' | translate }} <span aria-hidden="true">*</span>
+                  <span class="master-data-page__required">{{ 'ess.expenses.claim' | translate }}</span>
                   <select class="master-data-page__select" [(ngModel)]="expenseLineClaimId" [ngModelOptions]="{ standalone: true }">
                     <option [ngValue]="null">{{ 'ess.expenses.selectDraftClaim' | translate }}</option>
                     @for (c of draftExpenseClaims(); track c.id) { <option [ngValue]="c.id">{{ c.claimNumber }}</option> }
@@ -857,9 +864,9 @@ const TRAINING_ENROLLMENT_STATUSES = [
                 </div>
               }
               @if (expenseTotalCount() > 0) {
-                <div style="display:flex; align-items:center; gap: var(--gl-space-3);">
+                <div class="master-data-page__pager">
                   <gl-button variant="secondary" [disabled]="expensePageNumber() === 1" (pressed)="pageExpenses(-1)">{{ 'common.previous' | translate }}</gl-button>
-                  <span>{{ translate.instant('common.pageOf', { page: expensePageNumber(), total: expenseTotalPages() }) }}</span>
+                  <span class="master-data-page__pager-label">{{ translate.instant('common.pageOf', { page: expensePageNumber(), total: expenseTotalPages() }) }}</span>
                   <gl-button variant="secondary" [disabled]="expensePageNumber() >= expenseTotalPages()" (pressed)="pageExpenses(1)">{{ 'common.next' | translate }}</gl-button>
                 </div>
               }
@@ -870,7 +877,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
         <!-- Training -->
         @if (activeTab() === 'training') {
           <div class="master-data-page__grid">
-            <section class="master-data-page__card" style="grid-column: 1 / -1;">
+            <section class="master-data-page__card master-data-page__card--full">
               <div class="master-data-page__card-header">
                 <h2 class="master-data-page__card-title">{{ 'ess.training.title' | translate }}</h2>
                 <label class="master-data-page__field">
@@ -902,7 +909,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
         <!-- Credentials -->
         @if (activeTab() === 'credentials') {
           <div class="master-data-page__grid">
-            <section class="master-data-page__card" style="grid-column: 1 / -1;">
+            <section class="master-data-page__card master-data-page__card--full">
               <h2 class="master-data-page__card-title">{{ 'ess.credentials.title' | translate }}</h2>
               @if (credentials().length === 0) {
                 <p class="master-data-page__empty">{{ 'ess.credentials.empty' | translate }}</p>
@@ -925,7 +932,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
         <!-- Goals -->
         @if (activeTab() === 'goals') {
           <div class="master-data-page__grid">
-            <section class="master-data-page__card" style="grid-column: 1 / -1;">
+            <section class="master-data-page__card master-data-page__card--full">
               <h2 class="master-data-page__card-title">{{ 'ess.goals.title' | translate }}</h2>
               @if (goals().length === 0) {
                 <p class="master-data-page__empty">{{ 'ess.goals.empty' | translate }}</p>
@@ -949,7 +956,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
         @if (activeTab() === 'performance') {
           <div class="master-data-page__grid">
             @if (pendingSelfAssessmentReview(); as pending) {
-              <section class="master-data-page__card" style="grid-column: 1 / -1;">
+              <section class="master-data-page__card master-data-page__card--full">
                 <h2 class="master-data-page__card-title">{{ 'ess.performance.selfAssessmentTitle' | translate: { cycle: pending.cycleName } }}</h2>
                 <form (ngSubmit)="submitSelfAssessment(pending.id)" class="master-data-page__form">
                   <div class="eval-page__row">
@@ -995,7 +1002,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
               </section>
             }
 
-            <section class="master-data-page__card" style="grid-column: 1 / -1;">
+            <section class="master-data-page__card master-data-page__card--full">
               <h2 class="master-data-page__card-title">{{ 'ess.performance.title' | translate }}</h2>
               @if (performanceReviews().length === 0) {
                 <p class="master-data-page__empty">{{ 'ess.performance.empty' | translate }}</p>
@@ -1018,7 +1025,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
         <!-- Letters -->
         @if (activeTab() === 'letters') {
           <div class="master-data-page__grid">
-            <section class="master-data-page__card" style="grid-column: 1 / -1;">
+            <section class="master-data-page__card master-data-page__card--full">
               <h2 class="master-data-page__card-title">{{ 'ess.letters.title' | translate }}</h2>
               @if (letters().length === 0) {
                 <p class="master-data-page__empty">{{ 'ess.letters.empty' | translate }}</p>
@@ -1041,7 +1048,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
         <!-- My Surveys -->
         @if (activeTab() === 'surveys') {
           <div class="master-data-page__grid">
-            <section class="master-data-page__card" style="grid-column: 1 / -1;">
+            <section class="master-data-page__card master-data-page__card--full">
               <h2 class="master-data-page__card-title">{{ 'ess.surveys.openTitle' | translate }}</h2>
               @if (activeSurveys().length === 0) {
                 <p class="master-data-page__empty">{{ 'ess.surveys.empty' | translate }}</p>
@@ -1116,7 +1123,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                       />
                     }
                   }
-                  <div class="master-data-page__form-actions" style="gap: var(--gl-space-3);">
+                  <div class="master-data-page__form-actions">
                     <gl-button type="button" variant="secondary" (pressed)="cancelSurveyResponse()">{{ 'common.cancel' | translate }}</gl-button>
                     <gl-button [loading]="submittingSurveyResponse()" [disabled]="!canSubmitSurveyResponse()" (pressed)="submitSurveyResponse()">
                       {{ 'ess.surveys.submitResponse' | translate }}
@@ -1160,7 +1167,7 @@ const TRAINING_ENROLLMENT_STATUSES = [
                   {{ t.ticketNumber }} —
                   <span class="ess-hero__badge" [class]="'ess-hero__badge--' + badgeTone(t.status)">{{ ticketStatusLabel(t.status) }}</span>
                 </h2>
-                <p class="master-data-page__empty">{{ ticketCategoryLabel(t.category) }} · {{ ticketPriorityLabel(t.priority) }} · {{ 'ess.tickets.due' | translate }} {{ t.dueBy }}</p>
+                <p class="master-data-page__meta">{{ ticketCategoryLabel(t.category) }} · {{ ticketPriorityLabel(t.priority) }} · {{ 'ess.tickets.due' | translate }} {{ t.dueBy }}</p>
                 <p>{{ t.description }}</p>
                 @if (t.resolutionNotes) { <p>{{ 'ess.tickets.resolution' | translate }}: {{ t.resolutionNotes }}</p> }
                 <form (ngSubmit)="addTicketComment(t)" class="master-data-page__form">
@@ -1200,9 +1207,9 @@ const TRAINING_ENROLLMENT_STATUSES = [
                 </div>
               }
               @if (ticketTotalCount() > 0) {
-                <div style="display:flex; align-items:center; gap: var(--gl-space-3);">
+                <div class="master-data-page__pager">
                   <gl-button variant="secondary" [disabled]="ticketPageNumber() === 1" (pressed)="pageTickets(-1)">{{ 'common.previous' | translate }}</gl-button>
-                  <span>{{ translate.instant('common.pageOf', { page: ticketPageNumber(), total: ticketTotalPages() }) }}</span>
+                  <span class="master-data-page__pager-label">{{ translate.instant('common.pageOf', { page: ticketPageNumber(), total: ticketTotalPages() }) }}</span>
                   <gl-button variant="secondary" [disabled]="ticketPageNumber() >= ticketTotalPages()" (pressed)="pageTickets(1)">{{ 'common.next' | translate }}</gl-button>
                 </div>
               }
@@ -1804,12 +1811,20 @@ export class EssPage {
 
     this.submittingCorrection.set(true);
 
+    // The employee picks clock times on the attendance date, in their own zone; the API stores
+    // instants. A check-out earlier than the check-in is a night shift ending the next morning.
+    const checkIn = this.correctionCheckIn ? new Date(`${this.correctionDate}T${this.correctionCheckIn}`) : null;
+    const checkOut = this.correctionCheckOut ? new Date(`${this.correctionDate}T${this.correctionCheckOut}`) : null;
+    if (checkIn && checkOut && checkOut <= checkIn) {
+      checkOut.setDate(checkOut.getDate() + 1);
+    }
+
     this.essService
       .submitAttendanceCorrection({
         attendanceDate: this.correctionDate,
         adjustmentType: this.correctionType,
-        requestedCheckInAt: this.correctionCheckIn || null,
-        requestedCheckOutAt: this.correctionCheckOut || null,
+        requestedCheckInAt: checkIn?.toISOString() ?? null,
+        requestedCheckOutAt: checkOut?.toISOString() ?? null,
         reason: this.correctionReason,
       })
       .subscribe({
