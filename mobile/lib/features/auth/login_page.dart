@@ -88,19 +88,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: HospitalLogo()),
-                  const SizedBox(height: Gap.lg),
-                  // Which of the hospital's apps this is: the lockup above is the same on every one.
-                  Text(
-                    'HR',
-                    textAlign: TextAlign.center,
-                    textDirection: TextDirection.ltr,
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.5,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
+                  const Center(child: HrLogo()),
                   const SizedBox(height: Gap.lg),
                   Text(
                     l10n.signInTitle,

@@ -9,7 +9,6 @@ library;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../l10n/app_localizations.dart';
 import 'app_nav_bar.dart';
@@ -101,89 +100,23 @@ class InitialsAvatar extends StatelessWidget {
       );
 }
 
-/// The hospital's heart-and-cross mark, the same SVG the web modules serve from /brand/.
-const _hospitalMarkAsset = 'assets/brand/logo-mark.svg';
+/// The HR app's logo: the hospital mark over "HR / Human Resources", as the designer exported it.
+/// The export has a white background, so it is clipped to a rounded tile -- invisible on the light
+/// theme's near-white page, a deliberate card on the dark one.
+class HrLogo extends StatelessWidget {
+  const HrLogo({super.key, this.width = 240});
 
-/// The exported mark is 54.71 x 49.85.
-const _hospitalMarkAspect = 54.71 / 49.85;
-
-/// The app's mark: the hospital's own, set in a white disc.
-class BrandMark extends StatelessWidget {
-  const BrandMark({super.key, this.size = 96});
-
-  final double size;
+  final double width;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Theme.of(context).colorScheme.surface,
-          boxShadow: const [BoxShadow(color: Color(0x1A12403E), blurRadius: 24, offset: Offset(0, 6))],
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(Shape.cardRadius),
+        child: Image.asset(
+          'assets/brand/logo-hr.png',
+          width: width,
+          semanticLabel: 'Al-Rahma Hospital -- HR, Human Resources',
         ),
-        padding: EdgeInsets.all(size * 0.2),
-        child: SvgPicture.asset(_hospitalMarkAsset),
       );
-}
-
-/// The full hospital lockup the web shows in its sidebar and on its login page: the mark over the
-/// name, "(Mercy)", a sky-blue rule and the hospital's full name. The wordmark is the hospital's
-/// name in its own design, so it stays in English in both locales, as it does on the web.
-class HospitalLogo extends StatelessWidget {
-  const HospitalLogo({super.key, this.markHeight = 72});
-
-  final double markHeight;
-
-  static const _name = Color(0xFF3B82B6);
-  static const _rule = Color(0xFF76C0EC);
-
-  @override
-  Widget build(BuildContext context) {
-    final scale = markHeight / 50;
-    final ink = Theme.of(context).colorScheme.onSurface;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SvgPicture.asset(
-          _hospitalMarkAsset,
-          height: markHeight,
-          width: markHeight * _hospitalMarkAspect,
-          semanticsLabel: 'Al-Rahma (Mercy) Charitable Rehabilitation Hospital',
-        ),
-        SizedBox(height: 12 * scale),
-        ExcludeSemantics(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Al-Rahma',
-                textDirection: TextDirection.ltr,
-                style: TextStyle(fontSize: 24 * scale, fontWeight: FontWeight.w700, color: _name, height: 1.15),
-              ),
-              Text(
-                '(Mercy)',
-                textDirection: TextDirection.ltr,
-                style: TextStyle(fontSize: 14 * scale, color: _name, height: 1.15),
-              ),
-              Container(
-                width: 180 * scale,
-                height: 3 * scale,
-                margin: EdgeInsets.symmetric(vertical: 5 * scale),
-                decoration: BoxDecoration(color: _rule, borderRadius: BorderRadius.circular(2)),
-              ),
-              Text(
-                'Charitable Rehabilitation Hospital',
-                textDirection: TextDirection.ltr,
-                style: TextStyle(fontSize: 12 * scale, color: ink, height: 1.15),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// An icon set in a soft teal square: the mark every tile on the home screen leads with.

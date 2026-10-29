@@ -23,8 +23,6 @@ dependencies:
   path_provider: ^2.1.5
   flutter_secure_storage: ^10.3.1
   intl: any
-  # The hospital mark is the web's own SVG export, drawn as-is rather than redrawn in Dart.
-  flutter_svg: ^2.3.0
 
 dev_dependencies:
   flutter_test:
