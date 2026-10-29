@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
@@ -13,7 +14,7 @@ import { CallBackService } from './call-back.service';
 @Component({
   selector: 'his-hr-call-back-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [DatePipe, AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -46,7 +47,7 @@ import { CallBackService } from './call-back.service';
                   <div class="eval-page__item">
                     <button type="button" class="eval-page__item-header" (click)="toggleExpanded(ev.id)">
                       <span>{{ ev.employeeName }}</span>
-                      <span>{{ ev.callTime.substring(0, 16) }}</span>
+                      <span><bdi>{{ ev.callTime | date: 'yyyy-MM-dd HH:mm' }}</bdi></span>
                       <span>{{ ev.workedHours ?? '—' }}{{ 'callBack.list.hoursSuffix' | translate }}</span>
                       <span class="eval-page__status-badge" [class]="'eval-page__status-badge--' + badgeTone(ev.status)">{{ statusLabel(ev.status) }}</span>
                     </button>
@@ -57,8 +58,8 @@ import { CallBackService } from './call-back.service';
                         <p>{{ 'callBack.calledBy' | translate }}: {{ ev.calledByEmployeeName }}</p>
                         @if (ev.arrivalAt) {
                           <p>
-                            {{ 'callBack.list.arrivalLabel' | translate }}: {{ ev.arrivalAt.substring(0, 16) }} —
-                            {{ 'callBack.list.departureLabel' | translate }}: {{ ev.departureAt?.substring(0, 16) }}
+                            {{ 'callBack.list.arrivalLabel' | translate }}: <bdi>{{ ev.arrivalAt | date: 'yyyy-MM-dd HH:mm' }}</bdi> —
+                            {{ 'callBack.list.departureLabel' | translate }}: <bdi>{{ ev.departureAt | date: 'yyyy-MM-dd HH:mm' }}</bdi>
                           </p>
                         }
 

@@ -11,7 +11,7 @@ export interface FieldDefinition {
   readonly label?: string;
   readonly required?: boolean;
   readonly placeholder?: string;
-  /** Grid columns out of 12 this field spans. Defaults to 12 (a full row) when omitted. */
+  /** Grid columns out of 12 this field spans. Omitted, a textarea takes a full row and any other field flows by the form's width (one, two or three per row). */
   readonly colSpan?: number;
   /** Extra inputs passed straight through to the resolved field component (e.g. autocomplete-field's `source`). */
   readonly props?: Readonly<Record<string, unknown>>;

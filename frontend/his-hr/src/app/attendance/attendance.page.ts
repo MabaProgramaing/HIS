@@ -381,7 +381,7 @@ export class AttendancePage {
     return [
       { key: 'employee', header: this.translate.instant('attendance.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
       { key: 'date', header: this.translate.instant('attendance.backlog.columnDate'), cell: (row) => row.attendanceDate },
-      { key: 'detectedAt', header: this.translate.instant('attendance.backlog.columnDetectedAt'), cell: (row) => row.detectedAt.substring(0, 16) },
+      { key: 'detectedAt', header: this.translate.instant('attendance.backlog.columnDetectedAt'), cell: (row) => formatDate(row.detectedAt, 'yyyy-MM-dd HH:mm', 'en') },
     ];
   });
 

@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { AppShellLayoutComponent, ButtonComponent, ToastService } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -10,7 +11,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'his-hr-notifications-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, HrNavComponent, TranslatePipe],
+  imports: [DatePipe, AppShellLayoutComponent, ButtonComponent, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -63,7 +64,7 @@ const PAGE_SIZE = 20;
                         </td>
                         <td [style.font-weight]="n.isRead ? 'normal' : '600'">{{ n.subject }}</td>
                         <td>{{ n.body }}</td>
-                        <td>{{ (n.sentAt ?? n.createdAt).substring(0, 16).replace('T', ' ') }}</td>
+                        <td><bdi>{{ n.sentAt ?? n.createdAt | date: 'yyyy-MM-dd HH:mm' }}</bdi></td>
                         <td class="master-data-page__actions-col">
                           @if (!n.isRead) {
                             <gl-button variant="ghost" [loading]="markingId() === n.id" (pressed)="markRead(n)">

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { DecimalPipe, DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, statusBadgeTone, ToastService } from '@greenland/his-shared';
@@ -56,6 +56,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
   selector: 'his-hr-application-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DatePipe,
     AppShellLayoutComponent,
     ButtonComponent,
     InputComponent,
@@ -176,7 +177,7 @@ const EMPLOYEE_TYPE_TRANSLATION_KEYS: Record<string, string> = {
                     <div class="app-detail__item">
                       <div class="app-detail__item-header">
                         <span>
-                          <strong>{{ interviewTypeLabel(interview.interviewType) }}</strong> — {{ interview.scheduledAt.substring(0, 16).replace('T', ' ') }}
+                          <strong>{{ interviewTypeLabel(interview.interviewType) }}</strong> — <bdi>{{ interview.scheduledAt | date: 'yyyy-MM-dd HH:mm' }}</bdi>
                           ({{ interview.durationMinutes }}{{ 'applications.detail.interviews.minutesUnit' | translate }})
                         </span>
                         <span class="app-detail__status-badge" [class]="'app-detail__status-badge--' + badgeTone(interview.status)">{{ interviewStatusLabel(interview.status) }}</span>

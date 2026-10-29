@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -11,7 +12,7 @@ import { LeaveRequestService } from './leave-requests.service';
 @Component({
   selector: 'his-hr-leave-request-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, HrNavComponent, TranslatePipe],
+  imports: [DatePipe, AppShellLayoutComponent, ButtonComponent, InputComponent, SkeletonComponent, FormsModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -66,7 +67,7 @@ import { LeaveRequestService } from './leave-requests.service';
             @if (req.reason) { <p>{{ 'leaveRequests.fields.reason' | translate }}: {{ req.reason }}</p> }
             @if (req.attachmentDocumentId) { <p>{{ 'leaveRequests.detail.attachment' | translate }}: {{ req.attachmentDocumentId }}</p> }
             @if (req.rejectionReason) { <p>{{ 'leaveRequests.detail.rejectionReason' | translate }}: {{ req.rejectionReason }}</p> }
-            @if (req.cancelledAt) { <p>{{ 'leaveRequests.detail.cancelledAt' | translate }} {{ req.cancelledAt.substring(0, 16) }}@if (req.cancelledReason) { — {{ req.cancelledReason }} }</p> }
+            @if (req.cancelledAt) { <p>{{ 'leaveRequests.detail.cancelledAt' | translate }} <bdi>{{ req.cancelledAt | date: 'yyyy-MM-dd HH:mm' }}</bdi>@if (req.cancelledReason) { — {{ req.cancelledReason }} }</p> }
           </section>
 
           @if (approvals().length > 0) {
