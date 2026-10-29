@@ -5679,6 +5679,7 @@
     },
     "profile": {
       "identityTitle": "Identity",
+      "position": "Position",
       "fte": "FTE",
       "manager": "Manager",
       "hired": "Hired",

@@ -286,6 +286,9 @@
 // screen, kept local so ESS can carry its own hero/tab/badge styling above without affecting the
 // dozen other screens still sharing that file. ----
 
+// Every tab follows one rule: a form sits in the narrow first column and the records it creates take
+// the wide one; two lists of equal weight split evenly (--even); a list that needs the full width
+// sits in a stack above the grid.
 .master-data-page__grid {
   display: grid;
   grid-template-columns: minmax(18rem, 24rem) 1fr;
@@ -294,6 +297,52 @@
 
   @media (max-width: 900px) {
     grid-template-columns: 1fr;
+  }
+}
+
+.master-data-page__grid--even {
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+}
+
+.master-data-page__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gl-space-6);
+}
+
+.ess-fields {
+  @include forms.field-grid(16rem);
+}
+
+.ess-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gl-space-4);
+  flex-wrap: wrap;
+
+  > gl-input {
+    flex: 0 1 14rem;
+  }
+
+  .master-data-page__toggle {
+    padding-bottom: 0.6rem;
+  }
+}
+
+.ess-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--gl-space-3) var(--gl-space-4);
+  margin: 0;
+  font-size: var(--gl-font-size-sm);
+
+  dt {
+    color: var(--gl-color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 600;
   }
 }
 
@@ -319,6 +368,11 @@
 
 .master-data-page__field {
   @include forms.field-label;
+}
+
+// A filter sitting straight in a card (not inside a form) narrows a list; it has no reason to span it.
+.master-data-page__card > .master-data-page__field {
+  max-width: 20rem;
 }
 
 .master-data-page__select {
