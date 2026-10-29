@@ -88,7 +88,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: BrandMark(size: 88)),
+                  const Center(child: HospitalLogo()),
                   const SizedBox(height: Gap.xl),
                   Text(
                     l10n.signInTitle,

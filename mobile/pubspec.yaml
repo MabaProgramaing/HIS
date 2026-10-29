@@ -23,6 +23,8 @@ dependencies:
   path_provider: ^2.1.5
   flutter_secure_storage: ^10.3.1
   intl: any
+  # The hospital mark is the web's own SVG export, drawn as-is rather than redrawn in Dart.
+  flutter_svg: ^2.3.0
 
 dev_dependencies:
   flutter_test:
@@ -34,6 +36,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+
+  assets:
+    - assets/brand/
 
   # Bundled rather than fetched: Roboto has no Arabic, so the system fell back to a second face
   # mid-line wherever a Latin name ("Sara H", "ICU") sat inside Arabic text. One family draws both.

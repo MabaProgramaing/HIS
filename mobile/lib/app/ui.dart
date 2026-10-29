@@ -9,6 +9,7 @@ library;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../l10n/app_localizations.dart';
 import 'app_nav_bar.dart';
@@ -100,8 +101,13 @@ class InitialsAvatar extends StatelessWidget {
       );
 }
 
-/// The app's mark: a medical cross in two rings of teal. Drawn rather than shipped as an image so
-/// it is crisp at the two sizes it is used at, and it follows the theme.
+/// The hospital's heart-and-cross mark, the same SVG the web modules serve from /brand/.
+const _hospitalMarkAsset = 'assets/brand/logo-mark.svg';
+
+/// The exported mark is 54.71 x 49.85.
+const _hospitalMarkAspect = 54.71 / 49.85;
+
+/// The app's mark: the hospital's own, set in a white disc.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 96});
 
@@ -116,12 +122,68 @@ class BrandMark extends StatelessWidget {
           color: Theme.of(context).colorScheme.surface,
           boxShadow: const [BoxShadow(color: Color(0x1A12403E), blurRadius: 24, offset: Offset(0, 6))],
         ),
-        padding: EdgeInsets.all(size * 0.1),
-        child: Container(
-          decoration: const BoxDecoration(shape: BoxShape.circle, color: shiftFill),
-          child: Icon(Icons.local_hospital_rounded, size: size * 0.42, color: seedColor),
-        ),
+        padding: EdgeInsets.all(size * 0.2),
+        child: SvgPicture.asset(_hospitalMarkAsset),
       );
+}
+
+/// The full hospital lockup the web shows in its sidebar and on its login page: the mark over the
+/// name, "(Mercy)", a sky-blue rule and the hospital's full name. The wordmark is the hospital's
+/// name in its own design, so it stays in English in both locales, as it does on the web.
+class HospitalLogo extends StatelessWidget {
+  const HospitalLogo({super.key, this.markHeight = 72});
+
+  final double markHeight;
+
+  static const _name = Color(0xFF3B82B6);
+  static const _rule = Color(0xFF76C0EC);
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = markHeight / 50;
+    final ink = Theme.of(context).colorScheme.onSurface;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SvgPicture.asset(
+          _hospitalMarkAsset,
+          height: markHeight,
+          width: markHeight * _hospitalMarkAspect,
+          semanticsLabel: 'Al-Rahma (Mercy) Charitable Rehabilitation Hospital',
+        ),
+        SizedBox(height: 12 * scale),
+        ExcludeSemantics(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Al-Rahma',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 24 * scale, fontWeight: FontWeight.w700, color: _name, height: 1.15),
+              ),
+              Text(
+                '(Mercy)',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 14 * scale, color: _name, height: 1.15),
+              ),
+              Container(
+                width: 180 * scale,
+                height: 3 * scale,
+                margin: EdgeInsets.symmetric(vertical: 5 * scale),
+                decoration: BoxDecoration(color: _rule, borderRadius: BorderRadius.circular(2)),
+              ),
+              Text(
+                'Charitable Rehabilitation Hospital',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 12 * scale, color: ink, height: 1.15),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// An icon set in a soft teal square: the mark every tile on the home screen leads with.
