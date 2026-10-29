@@ -1230,8 +1230,8 @@ export class EssPage {
 
   protected readonly tabGroups = TAB_GROUPS;
   protected readonly activeTab = signal<EssTab>('profile');
-  protected readonly activeGroup = computed(() => TAB_GROUPS.find((g) => g.tabs.includes(this.activeTab()))!);
-  protected readonly activeGroupTabs = computed(() => this.activeGroup().tabs.map((id) => TABS.find((t) => t.id === id)!));
+  protected readonly activeGroup = computed(() => TAB_GROUPS.find((g) => g.tabs.includes(this.activeTab())) ?? TAB_GROUPS[0]);
+  protected readonly activeGroupTabs = computed(() => this.activeGroup().tabs.flatMap((id) => TABS.filter((t) => t.id === id)));
   private readonly loadedTabs = new Set<EssTab>();
 
   protected readonly documentTypeOptions = computed(() => {
