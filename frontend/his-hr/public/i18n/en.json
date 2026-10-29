@@ -5653,6 +5653,13 @@
       "surveys": "My Surveys",
       "tickets": "My Tickets"
     },
+    "tabGroups": {
+      "me": "My File",
+      "time": "Time & Leave",
+      "pay": "Pay & Benefits",
+      "growth": "Growth & Performance",
+      "requests": "Requests & Services"
+    },
     "common": {
       "from": "From",
       "to": "To",

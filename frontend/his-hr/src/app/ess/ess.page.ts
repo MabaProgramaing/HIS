@@ -80,6 +80,16 @@ const TABS: { id: EssTab; translationKey: string; icon: string }[] = [
   { id: 'tickets', translationKey: 'tickets', icon: 'pi-ticket' },
 ];
 
+// Eighteen tabs in one strip wrapped to two rows; grouping them puts five choices in front of the
+// employee and the rest one click away.
+const TAB_GROUPS: { id: string; icon: string; tabs: EssTab[] }[] = [
+  { id: 'me', icon: 'pi-user', tabs: ['profile', 'documents', 'credentials'] },
+  { id: 'time', icon: 'pi-calendar-clock', tabs: ['attendance', 'roster', 'leave', 'overtime'] },
+  { id: 'pay', icon: 'pi-wallet', tabs: ['payslips', 'benefits', 'loans', 'expenses'] },
+  { id: 'growth', icon: 'pi-chart-line', tabs: ['training', 'goals', 'performance'] },
+  { id: 'requests', icon: 'pi-inbox', tabs: ['letters', 'tickets', 'surveys', 'resignation'] },
+];
+
 
 /** Local option lists: `value` in each matches the corresponding GreenLand.Domain.Entities.Hr enum's int exactly
  * (verified against source). `translationKey` reuses the same i18n namespace as the entity's own feature area
@@ -171,20 +181,37 @@ const TRAINING_ENROLLMENT_STATUSES = [
           </div>
         </section>
 
-        <div class="ess-hero__tabs" role="tablist">
-          @for (tab of tabs; track tab.id) {
-            <button
-              type="button"
-              role="tab"
-              class="ess-hero__tab"
-              [class.ess-hero__tab--active]="activeTab() === tab.id"
-              [attr.aria-selected]="activeTab() === tab.id"
-              (click)="setTab(tab.id)"
-            >
-              <i class="pi {{ tab.icon }}" aria-hidden="true"></i>
-              {{ ('ess.tabs.' + tab.translationKey) | translate }}
-            </button>
-          }
+        <div class="ess-hero__tabs">
+          <div class="ess-hero__groups" role="tablist">
+            @for (group of tabGroups; track group.id) {
+              <button
+                type="button"
+                role="tab"
+                class="ess-hero__tab"
+                [class.ess-hero__tab--active]="activeGroup().id === group.id"
+                [attr.aria-selected]="activeGroup().id === group.id"
+                (click)="setTab(group.tabs[0])"
+              >
+                <i class="pi {{ group.icon }}" aria-hidden="true"></i>
+                {{ ('ess.tabGroups.' + group.id) | translate }}
+              </button>
+            }
+          </div>
+          <div class="ess-hero__subtabs" role="tablist">
+            @for (tab of activeGroupTabs(); track tab.id) {
+              <button
+                type="button"
+                role="tab"
+                class="ess-hero__subtab"
+                [class.ess-hero__subtab--active]="activeTab() === tab.id"
+                [attr.aria-selected]="activeTab() === tab.id"
+                (click)="setTab(tab.id)"
+              >
+                <i class="pi {{ tab.icon }}" aria-hidden="true"></i>
+                {{ ('ess.tabs.' + tab.translationKey) | translate }}
+              </button>
+            }
+          </div>
         </div>
 
         <!-- Profile -->
@@ -1191,8 +1218,10 @@ export class EssPage {
   private readonly toastService = inject(ToastService);
   protected readonly translate = inject(TranslateService);
 
-  protected readonly tabs = TABS;
+  protected readonly tabGroups = TAB_GROUPS;
   protected readonly activeTab = signal<EssTab>('profile');
+  protected readonly activeGroup = computed(() => TAB_GROUPS.find((g) => g.tabs.includes(this.activeTab()))!);
+  protected readonly activeGroupTabs = computed(() => this.activeGroup().tabs.map((id) => TABS.find((t) => t.id === id)!));
   private readonly loadedTabs = new Set<EssTab>();
 
   protected readonly documentTypeOptions = computed(() => {
