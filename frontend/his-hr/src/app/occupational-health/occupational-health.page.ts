@@ -113,7 +113,7 @@ type RowActionKind = 'complete' | 'cancel';
                       [required]="true"
                     />
                     @if (fitnessStatusInput === 2) {
-                      <gl-input
+                      <gl-input [multiline]="true"
                         [label]="'occupationalHealth.list.restrictionDetails' | translate"
                         [(ngModel)]="restrictionDetailsInput"
                         [ngModelOptions]="{ standalone: true }"
@@ -145,7 +145,7 @@ type RowActionKind = 'complete' | 'cancel';
                   </div>
                 } @else if (activeRowId() === a.id && activeActionKind() === 'cancel') {
                   <div class="contract-form__row">
-                    <gl-input
+                    <gl-input [multiline]="true"
                       [label]="'occupationalHealth.list.cancellationReason' | translate"
                       [(ngModel)]="cancellationReasonInput"
                       [ngModelOptions]="{ standalone: true }"
@@ -228,7 +228,7 @@ export class OccupationalHealthPage {
     { key: 'employeeId', fieldType: 'select', required: true },
     { key: 'assessmentType', fieldType: 'select' },
     { key: 'scheduledDate', fieldType: 'date', required: true },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
   ];
 
   protected readonly form = buildFormGroup({ id: 'occupational-health', fields: OccupationalHealthPage.FIELDS }, { assessmentType: '0' });

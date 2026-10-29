@@ -101,10 +101,10 @@ export class GoalsPage {
     { key: 'employeeId', fieldType: 'select', required: true },
     { key: 'cycleId', fieldType: 'select', required: true },
     { key: 'level', fieldType: 'select' },
-    { key: 'description', fieldType: 'text', required: true },
-    { key: 'measurement', fieldType: 'text', required: true },
+    { key: 'description', fieldType: 'textarea', required: true },
+    { key: 'measurement', fieldType: 'textarea', required: true },
     { key: 'target', fieldType: 'text', required: true },
-    { key: 'baseline', fieldType: 'text' },
+    { key: 'baseline', fieldType: 'textarea' },
     { key: 'weight', fieldType: 'number', required: true },
     { key: 'dueDate', fieldType: 'date', required: true },
   ];

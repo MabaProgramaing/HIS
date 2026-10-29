@@ -99,7 +99,7 @@ export class AttendanceAdjustmentsPage {
     { key: 'adjustmentType', fieldType: 'select', required: true },
     { key: 'requestedCheckInAt', fieldType: 'text' },
     { key: 'requestedCheckOutAt', fieldType: 'text' },
-    { key: 'reason', fieldType: 'text', required: true },
+    { key: 'reason', fieldType: 'textarea', required: true },
   ];
 
   protected readonly form = buildFormGroup({ id: 'attendance-adjustment', fields: AttendanceAdjustmentsPage.FIELDS }, { adjustmentType: '1' });

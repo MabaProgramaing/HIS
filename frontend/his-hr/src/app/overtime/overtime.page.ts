@@ -64,7 +64,7 @@ import { OvertimeService } from './overtime.service';
                             <p>{{ 'overtime.list.approverNotLinked' | translate }}</p>
                           }
                           <div class="eval-page__row">
-                            <gl-input [label]="'overtime.list.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
+                            <gl-input [multiline]="true" [label]="'overtime.list.comments' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
                           </div>
                           <div class="eval-page__actions">
                             <gl-button [disabled]="!myEmployeeId()" (pressed)="approve(r)">{{ 'overtime.list.approveButton' | translate }}</gl-button>
@@ -119,7 +119,7 @@ export class OvertimePage {
     { key: 'type', fieldType: 'select', required: true },
     { key: 'overtimeDate', fieldType: 'date', required: true },
     { key: 'requestedHours', fieldType: 'number', required: true },
-    { key: 'reason', fieldType: 'text' },
+    { key: 'reason', fieldType: 'textarea' },
   ];
 
   protected readonly form = buildFormGroup({ id: 'overtime', fields: OvertimePage.FIELDS }, { type: '1', requestedHours: 1 });

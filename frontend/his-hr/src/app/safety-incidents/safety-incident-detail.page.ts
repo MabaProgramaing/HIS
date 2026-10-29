@@ -75,9 +75,9 @@ import { SafetyIncidentService } from './safety-incidents.service';
           @if (i.status === 'UnderInvestigation') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'safetyIncidents.detail.recordActions' | translate }}</div>
-              <gl-input [label]="'safetyIncidents.detail.rootCause' | translate" [(ngModel)]="rootCauseInput" [ngModelOptions]="{ standalone: true }" />
-              <gl-input [label]="'safetyIncidents.detail.correctiveActions' | translate" [(ngModel)]="correctiveActionsInput" [ngModelOptions]="{ standalone: true }" />
-              <gl-input
+              <gl-input [multiline]="true" [label]="'safetyIncidents.detail.rootCause' | translate" [(ngModel)]="rootCauseInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [multiline]="true" [label]="'safetyIncidents.detail.correctiveActions' | translate" [(ngModel)]="correctiveActionsInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [multiline]="true"
                 [label]="'safetyIncidents.detail.preventiveActions' | translate"
                 [(ngModel)]="preventiveActionsInput"
                 [ngModelOptions]="{ standalone: true }"
@@ -102,7 +102,7 @@ import { SafetyIncidentService } from './safety-incidents.service';
           @if (i.status === 'ActionTaken') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'safetyIncidents.detail.closeIncident' | translate }}</div>
-              <gl-input
+              <gl-input [multiline]="true"
                 [label]="'safetyIncidents.detail.closureNotes' | translate"
                 [(ngModel)]="closureNotesInput"
                 [ngModelOptions]="{ standalone: true }"

@@ -83,7 +83,7 @@ export class SuccessionPlansPage {
     { key: 'positionId', fieldType: 'select', required: true },
     { key: 'currentHolderEmployeeId', fieldType: 'select' },
     { key: 'riskOfVacancy', fieldType: 'select' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
   ];
 
   protected readonly form = buildFormGroup({ id: 'succession-plan', fields: SuccessionPlansPage.FIELDS }, { riskOfVacancy: '1' });

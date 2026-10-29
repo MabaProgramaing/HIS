@@ -73,7 +73,7 @@ import { PerformanceReviewService } from './performance-reviews.service';
           @if (r.status === 'Submitted') {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'performanceReviews.detail.sectionAcknowledge' | translate }}</div>
-              <gl-input
+              <gl-input [multiline]="true"
                 [label]="'performanceReviews.ratings.employeeComments' | translate"
                 [(ngModel)]="employeeCommentsInput"
                 [ngModelOptions]="{ standalone: true }"
@@ -170,7 +170,7 @@ export class PerformanceReviewDetailPage {
     { key: 'competenciesScore', fieldType: 'number', required: true },
     { key: 'behaviorScore', fieldType: 'number', required: true },
     { key: 'attendanceScore', fieldType: 'number', required: true },
-    { key: 'managerComments', fieldType: 'text' },
+    { key: 'managerComments', fieldType: 'textarea' },
   ];
 
   protected readonly scoresForm = buildFormGroup({ id: 'review-scores', fields: PerformanceReviewDetailPage.SCORES_FIELDS });

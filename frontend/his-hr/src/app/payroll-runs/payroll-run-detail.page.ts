@@ -135,7 +135,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
                   <p>{{ 'payrollRuns.detail.approverNotLinked' | translate }}</p>
                 }
                 <div class="contract-form__row">
-                  <gl-input
+                  <gl-input [multiline]="true"
                     [label]="'payrollRuns.detail.commentsLabel' | translate"
                     [(ngModel)]="commentsInput"
                     [ngModelOptions]="{ standalone: true }"
@@ -153,7 +153,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
             @if (isCancellable(r.status)) {
               <section class="contract-form__card">
                 <div class="contract-form__section-title">{{ 'payrollRuns.detail.cancelReasonTitle' | translate }}</div>
-                <gl-input
+                <gl-input [multiline]="true"
                   [label]="'payrollRuns.detail.reasonLabel' | translate"
                   [required]="true"
                   [(ngModel)]="cancelReasonInput"
@@ -172,7 +172,7 @@ const REVERSIBLE_STATUSES = ['Locked', 'BankPaymentGenerated', 'Posted'];
                     [(ngModel)]="reversalRunNumberInput"
                     [ngModelOptions]="{ standalone: true }"
                   />
-                  <gl-input
+                  <gl-input [multiline]="true"
                     [label]="'payrollRuns.detail.reasonLabel' | translate"
                     [required]="true"
                     [(ngModel)]="reverseReasonInput"

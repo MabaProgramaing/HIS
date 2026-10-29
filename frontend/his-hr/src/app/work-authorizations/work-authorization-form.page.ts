@@ -122,7 +122,7 @@ export class WorkAuthorizationFormPage {
     { key: 'sponsorName', fieldType: 'text' },
     { key: 'issueDate', fieldType: 'date' },
     { key: 'expirationDate', fieldType: 'date' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
   ];
 
   protected readonly renewForm = buildFormGroup({ id: 'work-authorization-renew', fields: WorkAuthorizationFormPage.RENEW_FIELDS }, { authorizationType: '1' });

@@ -131,7 +131,7 @@ type BenefitsTab = 'plans' | 'enrollments';
                         [(ngModel)]="terminateEffectiveToInput"
                         [ngModelOptions]="{ standalone: true }"
                       />
-                      <gl-input
+                      <gl-input [multiline]="true"
                         [label]="'benefits.enrollments.reason' | translate"
                         [(ngModel)]="terminateReasonInput"
                         [ngModelOptions]="{ standalone: true }"
@@ -263,7 +263,7 @@ export class BenefitsPage {
     { key: 'planType', fieldType: 'select' },
     { key: 'employerCost', fieldType: 'number', required: true },
     { key: 'employeeCost', fieldType: 'number', required: true },
-    { key: 'description', fieldType: 'text' },
+    { key: 'description', fieldType: 'textarea' },
     { key: 'allowsDependents', fieldType: 'checkbox' },
   ];
   private static readonly ENROLL_FIELDS: readonly FieldDefinition[] = [

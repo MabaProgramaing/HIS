@@ -62,7 +62,7 @@ type DecisionKind = 'acknowledge' | 'reject';
                       <td class="master-data-page__actions-col">
                         @if (activeRowId() === r.id && activeRowKind()) {
                           <div class="contract-form__row">
-                            <gl-input
+                            <gl-input [multiline]="true"
                               [label]="'resignationRequests.detail.comments' | translate"
                               [(ngModel)]="commentsInput"
                               [ngModelOptions]="{ standalone: true }"

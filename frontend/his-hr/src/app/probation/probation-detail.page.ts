@@ -126,7 +126,7 @@ export class ProbationDetailPage {
     { key: 'reviewDate', fieldType: 'date', required: true },
     { key: 'reviewerId', fieldType: 'select', required: true },
     { key: 'rating', fieldType: 'number' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
     { key: 'outcome', fieldType: 'select' },
     { key: 'newEndDate', fieldType: 'date' },
   ];

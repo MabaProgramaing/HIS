@@ -60,8 +60,8 @@ import { OppeService } from './oppe.service';
 
                         @if (evaluation.status === 'InProgress') {
                           <div class="eval-page__row">
-                            <gl-input [label]="'oppe.detail.updateMetricsLabel' | translate" [(ngModel)]="metricsInput" [ngModelOptions]="{ standalone: true }" />
-                            <gl-input [label]="'oppe.form.notes' | translate" [(ngModel)]="notesInput" [ngModelOptions]="{ standalone: true }" />
+                            <gl-input [multiline]="true" [label]="'oppe.detail.updateMetricsLabel' | translate" [(ngModel)]="metricsInput" [ngModelOptions]="{ standalone: true }" />
+                            <gl-input [multiline]="true" [label]="'oppe.form.notes' | translate" [(ngModel)]="notesInput" [ngModelOptions]="{ standalone: true }" />
                           </div>
                           <div class="eval-page__actions">
                             <gl-button variant="secondary" (pressed)="updateMetrics(evaluation)">{{ 'oppe.detail.updateMetricsButton' | translate }}</gl-button>
@@ -138,8 +138,8 @@ export class OppePage {
     { key: 'employeeId', fieldType: 'select', required: true },
     { key: 'periodStart', fieldType: 'date', required: true },
     { key: 'periodEnd', fieldType: 'date', required: true },
-    { key: 'metricsSummary', fieldType: 'text' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'metricsSummary', fieldType: 'textarea' },
+    { key: 'notes', fieldType: 'textarea' },
   ];
 
   protected readonly createForm = buildFormGroup({ id: 'oppe-create', fields: OppePage.CREATE_FIELDS });

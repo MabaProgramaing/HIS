@@ -169,7 +169,7 @@ export class GoalDetailPage {
 
   private static readonly PROGRESS_FIELDS: readonly FieldDefinition[] = [
     { key: 'progressPercent', fieldType: 'number', required: true },
-    { key: 'evidence', fieldType: 'text' },
+    { key: 'evidence', fieldType: 'textarea' },
     { key: 'updatedById', fieldType: 'select', required: true },
   ];
 

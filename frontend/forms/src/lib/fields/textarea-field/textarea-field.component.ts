@@ -49,7 +49,8 @@ export class TextareaFieldComponent extends BaseFieldComponent<string> {
 
   readonly placeholder = input<string>('');
   readonly rows = input(3);
-  readonly autoResize = input(false);
+  /** On by default: a narrative that scrolls inside a fixed box hides what was already typed. */
+  readonly autoResize = input(true);
 
   protected readonly describedBy = computed(() => describedByErrorId(this.id, !!this.errorMessage()));
 

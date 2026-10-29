@@ -100,7 +100,7 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
                     fluid
                   />
                 </label>
-                <gl-input [label]="'rostering.periodDetail.reason' | translate" [(ngModel)]="reassignReasonInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'rostering.periodDetail.reason' | translate" [(ngModel)]="reassignReasonInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="eval-page__actions">
                 <gl-button (pressed)="confirmReassign()">{{ 'rostering.periodDetail.confirmReassign' | translate }}</gl-button>
@@ -142,7 +142,7 @@ const PERIOD_STATUS_TRANSLATION_KEYS: Record<string, string> = {
             </div>
             <div class="eval-page__row">
               <gl-input [label]="'rostering.periodDetail.entryDateLabel' | translate" type="date" placeholder="YYYY-MM-DD" [(ngModel)]="newEntryDateInput" [ngModelOptions]="{ standalone: true }" />
-              <gl-input [label]="'rostering.periodDetail.columns.notes' | translate" [(ngModel)]="newEntryNotesInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [multiline]="true" [label]="'rostering.periodDetail.columns.notes' | translate" [(ngModel)]="newEntryNotesInput" [ngModelOptions]="{ standalone: true }" />
             </div>
             <div class="master-data-page__form-actions">
               <gl-button [loading]="addingEntry()" [disabled]="!newEntryShiftIdInput || !newEntryDateInput" (pressed)="addEntry()">

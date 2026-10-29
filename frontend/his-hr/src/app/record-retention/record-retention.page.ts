@@ -292,7 +292,7 @@ export class RecordRetentionPage {
 
   private static readonly HOLD_FIELDS: readonly FieldDefinition[] = [
     { key: 'employeeId', fieldType: 'select', required: true },
-    { key: 'reason', fieldType: 'text', required: true },
+    { key: 'reason', fieldType: 'textarea', required: true },
     { key: 'caseReference', fieldType: 'text' },
   ];
 

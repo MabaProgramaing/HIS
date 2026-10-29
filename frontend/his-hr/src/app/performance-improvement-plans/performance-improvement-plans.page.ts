@@ -86,9 +86,9 @@ export class PerformanceImprovementPlansPage {
     { key: 'employeeId', fieldType: 'select', required: true },
     { key: 'managerId', fieldType: 'select', required: true },
     { key: 'hrRepresentativeId', fieldType: 'select' },
-    { key: 'issue', fieldType: 'text', required: true },
-    { key: 'expectedImprovement', fieldType: 'text', required: true },
-    { key: 'supportProvided', fieldType: 'text' },
+    { key: 'issue', fieldType: 'textarea', required: true },
+    { key: 'expectedImprovement', fieldType: 'textarea', required: true },
+    { key: 'supportProvided', fieldType: 'textarea' },
     { key: 'startDate', fieldType: 'date', required: true },
     { key: 'endDate', fieldType: 'date', required: true },
   ];

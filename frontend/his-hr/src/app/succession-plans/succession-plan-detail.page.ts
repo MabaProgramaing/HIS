@@ -96,7 +96,7 @@ import { SuccessionPlanService } from './succession-plans.service';
                   optionLabel="label"
                   optionValue="value"
                 />
-                <gl-input [label]="'successionPlans.fields.notes' | translate" [(ngModel)]="riskNotesInput" [ngModelOptions]="{ standalone: true }" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
+                <gl-input [multiline]="true" [label]="'successionPlans.fields.notes' | translate" [(ngModel)]="riskNotesInput" [ngModelOptions]="{ standalone: true }" [placeholder]="'successionPlans.fields.optionalPlaceholder' | translate" />
               </div>
               <div class="master-data-page__form-actions">
                 <gl-button [loading]="savingRisk()" (pressed)="saveRisk()">{{ 'successionPlans.detail.saveRiskButton' | translate }}</gl-button>
@@ -220,13 +220,13 @@ export class SuccessionPlanDetailPage {
     { key: 'readinessLevel', fieldType: 'select' },
     { key: 'potentialRating', fieldType: 'select' },
     { key: 'retentionRisk', fieldType: 'select' },
-    { key: 'developmentNeeds', fieldType: 'text' },
+    { key: 'developmentNeeds', fieldType: 'textarea' },
   ];
   private static readonly EDIT_FIELDS: readonly FieldDefinition[] = [
     { key: 'readinessLevel', fieldType: 'select' },
     { key: 'potentialRating', fieldType: 'select' },
     { key: 'retentionRisk', fieldType: 'select' },
-    { key: 'developmentNeeds', fieldType: 'text' },
+    { key: 'developmentNeeds', fieldType: 'textarea' },
   ];
 
   protected readonly candidateForm = buildFormGroup(

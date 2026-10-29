@@ -72,9 +72,9 @@ export class CareerDevelopmentPage {
 
   private static readonly FIELDS: readonly FieldDefinition[] = [
     { key: 'employeeId', fieldType: 'select', required: true },
-    { key: 'careerGoal', fieldType: 'text', required: true },
+    { key: 'careerGoal', fieldType: 'textarea', required: true },
     { key: 'targetPositionId', fieldType: 'select' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
   ];
 
   protected readonly form = buildFormGroup({ id: 'career-development', fields: CareerDevelopmentPage.FIELDS });

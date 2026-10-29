@@ -347,7 +347,7 @@ const TRAINING_COMPLIANCE_STATUS_ENTRIES = [
               @if (pendingLeave().length === 0) {
                 <p class="master-data-page__empty">{{ 'mss.approvals.nothingPending' | translate }}</p>
               } @else {
-                <gl-input [label]="'mss.approvals.rejectionReasonLabel' | translate" [(ngModel)]="leaveRejectReasonInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'mss.approvals.rejectionReasonLabel' | translate" [(ngModel)]="leaveRejectReasonInput" [ngModelOptions]="{ standalone: true }" />
                 <div class="master-data-page__table-wrap">
                   <table class="master-data-page__table">
                     <thead><tr><th>{{ 'mss.fields.employee' | translate }}</th><th>{{ 'common.type' | translate }}</th><th>{{ 'mss.approvals.columnDates' | translate }}</th><th class="master-data-page__actions-col"></th></tr></thead>

@@ -89,7 +89,7 @@ import { ContractService } from './contract.service';
                   [(ngModel)]="terminateDateInput"
                   [ngModelOptions]="{ standalone: true }"
                 />
-                <gl-input [label]="'contracts.form.reason' | translate" [(ngModel)]="terminateReasonInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'contracts.form.reason' | translate" [(ngModel)]="terminateReasonInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <gl-button variant="danger" [disabled]="!terminateDateInput" [loading]="actionLoading()" (pressed)="terminate()">
                 {{ 'contracts.form.terminateButton' | translate }}

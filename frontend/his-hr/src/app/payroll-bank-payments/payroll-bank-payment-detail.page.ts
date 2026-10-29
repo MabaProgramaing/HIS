@@ -60,7 +60,7 @@ import { PayrollBankPaymentService } from './payroll-bank-payments.service';
 
             @if (rejectingLineId()) {
               <div class="eval-page__row">
-                <gl-input [label]="'payrollBankPayments.detail.rejectionReason' | translate" [required]="true" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'payrollBankPayments.detail.rejectionReason' | translate" [required]="true" [(ngModel)]="rejectReasonInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="eval-page__actions">
                 <gl-button variant="danger" [disabled]="!rejectReasonInput" (pressed)="confirmReject()">{{ 'payrollBankPayments.detail.confirmReject' | translate }}</gl-button>

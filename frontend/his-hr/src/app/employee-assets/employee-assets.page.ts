@@ -127,7 +127,7 @@ const PAGE_SIZE = 20;
                     </select>
                   </label>
                 </div>
-                <gl-input
+                <gl-input [multiline]="true"
                   [label]="'employeeAssets.list.notes' | translate"
                   [(ngModel)]="returnNotesInput"
                   [ngModelOptions]="{ standalone: true }"
@@ -204,7 +204,7 @@ export class EmployeeAssetsPage {
     { key: 'issueDate', fieldType: 'date', required: true },
     { key: 'condition', fieldType: 'select' },
     { key: 'returnDueDate', fieldType: 'text' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
   ];
 
   protected readonly form = buildFormGroup({ id: 'employee-asset', fields: EmployeeAssetsPage.FIELDS }, { assetType: '1', condition: '1' });

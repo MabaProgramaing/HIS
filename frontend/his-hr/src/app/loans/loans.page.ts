@@ -105,7 +105,7 @@ export class LoansPage {
     { key: 'interestRate', fieldType: 'number' },
     { key: 'numberOfInstallments', fieldType: 'number', required: true },
     { key: 'startDate', fieldType: 'date', required: true },
-    { key: 'reason', fieldType: 'text' },
+    { key: 'reason', fieldType: 'textarea' },
   ];
 
   protected readonly form = buildFormGroup({ id: 'loan', fields: LoansPage.FIELDS }, { loanType: '0', principal: 0, numberOfInstallments: 1 });

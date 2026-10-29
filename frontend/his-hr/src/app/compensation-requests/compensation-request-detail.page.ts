@@ -56,7 +56,7 @@ import { CompensationRequestService } from './compensation-requests.service';
                 <p>{{ 'compensationRequests.detail.approverNotLinked' | translate }}</p>
               }
               <div class="contract-form__row">
-                <gl-input
+                <gl-input [multiline]="true"
                   [label]="'compensationRequests.detail.commentsOrRejectionReason' | translate"
                   [(ngModel)]="commentsInput"
                   [ngModelOptions]="{ standalone: true }"
@@ -76,7 +76,7 @@ import { CompensationRequestService } from './compensation-requests.service';
           @if (isCancellable(r.status)) {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'compensationRequests.detail.cancelReasonTitle' | translate }}</div>
-              <gl-input
+              <gl-input [multiline]="true"
                 [label]="'compensationRequests.detail.reason' | translate"
                 [(ngModel)]="cancelReasonInput"
                 [ngModelOptions]="{ standalone: true }"

@@ -88,7 +88,7 @@ import { LeaveBalanceService } from './leave-balances.service';
               <gl-input [label]="'leaveBalances.fields.policyYear' | translate" type="number" [(ngModel)]="adjustPolicyYear" [ngModelOptions]="{ standalone: true }" />
               <gl-input [label]="'leaveBalances.fields.signedAmount' | translate" type="number" [(ngModel)]="adjustSignedAmount" [ngModelOptions]="{ standalone: true }" />
             </div>
-            <gl-input [label]="'leaveBalances.fields.notes' | translate" [(ngModel)]="adjustNotes" [ngModelOptions]="{ standalone: true }" [required]="true" />
+            <gl-input [multiline]="true" [label]="'leaveBalances.fields.notes' | translate" [(ngModel)]="adjustNotes" [ngModelOptions]="{ standalone: true }" [required]="true" />
             <div class="master-data-page__form-actions">
               <gl-button [loading]="adjusting()" [disabled]="!adjustEmployeeId || !adjustLeaveTypeId || !adjustNotes" (pressed)="submitAdjustment()">
                 {{ 'leaveBalances.adjustment.submitButton' | translate }}

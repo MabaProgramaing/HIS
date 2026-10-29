@@ -105,7 +105,7 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
                 </label>
               }
             </div>
-            <gl-input [label]="'shiftMarketplace.reason' | translate" [(ngModel)]="reasonInput" [ngModelOptions]="{ standalone: true }" />
+            <gl-input [multiline]="true" [label]="'shiftMarketplace.reason' | translate" [(ngModel)]="reasonInput" [ngModelOptions]="{ standalone: true }" />
             <div class="master-data-page__form-actions">
               <gl-button [loading]="creating()" [disabled]="!requesterEntryIdInput || !targetEmployeeIdInput" (pressed)="create()">
                 {{ 'shiftMarketplace.form.submit' | translate }}
@@ -153,7 +153,7 @@ import { ShiftMarketplaceService } from './shift-marketplace.service';
                               fluid
                             />
                           </label>
-                          <gl-input [label]="'shiftMarketplace.list.comments' | translate" [(ngModel)]="decisionCommentsInput" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input [multiline]="true" [label]="'shiftMarketplace.list.comments' | translate" [(ngModel)]="decisionCommentsInput" [ngModelOptions]="{ standalone: true }" />
                         </div>
                         <div class="eval-page__actions">
                           <gl-button [disabled]="!deciderIdInput" (pressed)="approve(r)">{{ 'shiftMarketplace.list.approve' | translate }}</gl-button>

@@ -75,7 +75,7 @@ import { ExpenseClaimService } from './expense-claims.service';
                 <p>{{ 'expenseClaims.detail.approverNotLinked' | translate }}</p>
               }
               <div class="contract-form__row">
-                <gl-input [label]="'expenseClaims.detail.commentsLabel' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
+                <gl-input [multiline]="true" [label]="'expenseClaims.detail.commentsLabel' | translate" [(ngModel)]="commentsInput" [ngModelOptions]="{ standalone: true }" />
               </div>
               <div class="contract-form__status-actions">
                 <gl-button [disabled]="!myEmployeeId()" [loading]="actionLoading()" (pressed)="approve()">{{ 'expenseClaims.detail.approve' | translate }}</gl-button>
@@ -87,7 +87,7 @@ import { ExpenseClaimService } from './expense-claims.service';
           @if (isCancellable(c.status)) {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'expenseClaims.detail.cancelReasonTitle' | translate }}</div>
-              <gl-input
+              <gl-input [multiline]="true"
                 [label]="'expenseClaims.detail.reason' | translate"
                 [(ngModel)]="cancelReasonInput"
                 [ngModelOptions]="{ standalone: true }"
@@ -234,7 +234,7 @@ export class ExpenseClaimDetailPage {
     { key: 'category', fieldType: 'select' },
     { key: 'amount', fieldType: 'number', required: true },
     { key: 'currency', fieldType: 'text', required: true, validators: [Validators.minLength(3), Validators.maxLength(3)] },
-    { key: 'description', fieldType: 'text' },
+    { key: 'description', fieldType: 'textarea' },
   ];
 
   protected readonly lineForm = buildFormGroup({ id: 'expense-claim-line', fields: ExpenseClaimDetailPage.LINE_FIELDS }, { category: '0', amount: 0, currency: 'USD' });

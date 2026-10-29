@@ -382,7 +382,7 @@ export class WorkforcePlanningPage {
     { key: 'assumedAnnualAttritionRatePercent', fieldType: 'number', required: true, validators: [Validators.min(0)] },
     { key: 'plannedNetHeadcountChange', fieldType: 'number', required: true },
     { key: 'assumedAverageAnnualSalary', fieldType: 'number' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
   ];
 
   protected readonly scenarioForm = buildFormGroup(

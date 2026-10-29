@@ -173,7 +173,7 @@ export class HrTicketsPage {
     { key: 'category', fieldType: 'select' },
     { key: 'priority', fieldType: 'select' },
     { key: 'subject', fieldType: 'text', required: true },
-    { key: 'description', fieldType: 'text', required: true },
+    { key: 'description', fieldType: 'textarea', required: true },
   ];
 
   protected readonly form = buildFormGroup({ id: 'hr-ticket', fields: HrTicketsPage.FIELDS }, { category: '1', priority: '2' });

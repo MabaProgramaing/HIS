@@ -125,7 +125,7 @@ import { AbsenceService } from './absences.service';
                               fluid
                             />
                           </label>
-                          <gl-input [label]="'absences.list.reclassifyNotes' | translate" [(ngModel)]="reclassifyNotesInput" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input [multiline]="true" [label]="'absences.list.reclassifyNotes' | translate" [(ngModel)]="reclassifyNotesInput" [ngModelOptions]="{ standalone: true }" />
                         </div>
                         <div class="eval-page__actions">
                           <gl-button variant="secondary" (pressed)="reclassify(r)">{{ 'absences.list.reclassify' | translate }}</gl-button>
@@ -147,7 +147,7 @@ import { AbsenceService } from './absences.service';
                                 fluid
                               />
                             </label>
-                            <gl-input [label]="'absences.list.escalationNotes' | translate" [(ngModel)]="escalationNotesInput" [ngModelOptions]="{ standalone: true }" />
+                            <gl-input [multiline]="true" [label]="'absences.list.escalationNotes' | translate" [(ngModel)]="escalationNotesInput" [ngModelOptions]="{ standalone: true }" />
                           </div>
                           <div class="eval-page__actions">
                             <gl-button variant="danger" [disabled]="!escalatedByInput" (pressed)="escalate(r)">{{ 'absences.list.escalate' | translate }}</gl-button>

@@ -246,7 +246,7 @@ export class CareerDevelopmentDetailPage {
   protected gapPositionId: string | null = null;
 
   private static readonly ACTIVITY_FIELDS: readonly FieldDefinition[] = [
-    { key: 'description', fieldType: 'text', required: true },
+    { key: 'description', fieldType: 'textarea', required: true },
     { key: 'targetDate', fieldType: 'date', required: true },
     { key: 'trainingCourseId', fieldType: 'select' },
   ];

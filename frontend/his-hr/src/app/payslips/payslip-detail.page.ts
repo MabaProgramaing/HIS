@@ -49,7 +49,7 @@ const LEAVE_ENCASHMENT_SOURCE_EVENT_TYPE = 'LeaveEncashment';
           @if (isVoidable(p.status)) {
             <section class="contract-form__card">
               <div class="contract-form__section-title">{{ 'payslips.detail.voidReasonSection' | translate }}</div>
-              <gl-input [label]="'payslips.detail.reason' | translate" [required]="true" [(ngModel)]="voidReasonInput" [ngModelOptions]="{ standalone: true }" />
+              <gl-input [multiline]="true" [label]="'payslips.detail.reason' | translate" [required]="true" [(ngModel)]="voidReasonInput" [ngModelOptions]="{ standalone: true }" />
             </section>
           }
 

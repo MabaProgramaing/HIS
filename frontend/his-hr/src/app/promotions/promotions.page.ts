@@ -145,9 +145,9 @@ export class PromotionsPage {
     { key: 'newPositionId', fieldType: 'select', required: true },
     { key: 'newManagerId', fieldType: 'select' },
     { key: 'effectiveDate', fieldType: 'date', required: true },
-    { key: 'reason', fieldType: 'text' },
+    { key: 'reason', fieldType: 'textarea' },
     { key: 'proposedSalary', fieldType: 'number' },
-    { key: 'justification', fieldType: 'text' },
+    { key: 'justification', fieldType: 'textarea' },
     { key: 'departmentBudgetAmount', fieldType: 'number' },
   ];
 

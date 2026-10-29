@@ -192,7 +192,7 @@ export class VaccinationsPage {
     { key: 'administeredBy', fieldType: 'text' },
     { key: 'batchLotNumber', fieldType: 'text' },
     { key: 'boosterDueDate', fieldType: 'text' },
-    { key: 'notes', fieldType: 'text' },
+    { key: 'notes', fieldType: 'textarea' },
   ];
 
   protected readonly form = buildFormGroup({ id: 'vaccination', fields: VaccinationsPage.FIELDS }, { doseNumber: 1 });

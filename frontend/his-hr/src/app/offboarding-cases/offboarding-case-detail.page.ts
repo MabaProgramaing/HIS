@@ -120,13 +120,13 @@ type ClearanceRowKind = 'complete' | 'waive';
                   {{ 'offboardingCases.detail.rehireEligible' | translate }}
                 </label>
                 <div class="contract-form__row">
-                  <gl-input
+                  <gl-input [multiline]="true"
                     [label]="'offboardingCases.detail.rehireNotes' | translate"
                     [(ngModel)]="rehireNotesInput"
                     [ngModelOptions]="{ standalone: true }"
                     [placeholder]="'offboardingCases.detail.optionalPlaceholder' | translate"
                   />
-                  <gl-input
+                  <gl-input [multiline]="true"
                     [label]="'offboardingCases.detail.closureNotes' | translate"
                     [(ngModel)]="closureNotesInput"
                     [ngModelOptions]="{ standalone: true }"
@@ -193,7 +193,7 @@ type ClearanceRowKind = 'complete' | 'waive';
                                   [(ngModel)]="completedByInput"
                                   [ngModelOptions]="{ standalone: true }"
                                 />
-                                <gl-input
+                                <gl-input [multiline]="true"
                                   [label]="'offboardingCases.detail.notes' | translate"
                                   [(ngModel)]="completeNotesInput"
                                   [ngModelOptions]="{ standalone: true }"
@@ -221,7 +221,7 @@ type ClearanceRowKind = 'complete' | 'waive';
                                   [(ngModel)]="waivedByInput"
                                   [ngModelOptions]="{ standalone: true }"
                                 />
-                                <gl-input
+                                <gl-input [multiline]="true"
                                   [label]="'offboardingCases.detail.waiveReason' | translate"
                                   [(ngModel)]="waiveReasonInput"
                                   [ngModelOptions]="{ standalone: true }"
@@ -263,7 +263,7 @@ type ClearanceRowKind = 'complete' | 'waive';
               }
               @if (c.status !== 'Closed') {
                 <div class="contract-form__row">
-                  <gl-input
+                  <gl-input [multiline]="true"
                     [label]="'offboardingCases.detail.notes' | translate"
                     [(ngModel)]="exitInterviewNotesInput"
                     [ngModelOptions]="{ standalone: true }"
@@ -284,7 +284,7 @@ type ClearanceRowKind = 'complete' | 'waive';
               }
               @if (c.status !== 'Closed') {
                 <div class="contract-form__row">
-                  <gl-input
+                  <gl-input [multiline]="true"
                     [label]="'offboardingCases.detail.notes' | translate"
                     [(ngModel)]="knowledgeTransferNotesInput"
                     [ngModelOptions]="{ standalone: true }"

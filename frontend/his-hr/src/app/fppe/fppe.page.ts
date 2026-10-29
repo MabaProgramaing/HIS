@@ -62,9 +62,9 @@ import { FppeService } from './fppe.service';
                         @if (evaluation.status === 'InProgress') {
                           <div class="eval-page__row">
                             <gl-input [label]="'fppe.detail.casesReviewedLabel' | translate" type="number" [(ngModel)]="casesReviewedInput" [ngModelOptions]="{ standalone: true }" />
-                            <gl-input [label]="'fppe.detail.resultsLabel' | translate" [(ngModel)]="resultsInput" [ngModelOptions]="{ standalone: true }" />
+                            <gl-input [multiline]="true" [label]="'fppe.detail.resultsLabel' | translate" [(ngModel)]="resultsInput" [ngModelOptions]="{ standalone: true }" />
                           </div>
-                          <gl-input [label]="'fppe.detail.conditionsLabel' | translate" [(ngModel)]="conditionsInput" [ngModelOptions]="{ standalone: true }" />
+                          <gl-input [multiline]="true" [label]="'fppe.detail.conditionsLabel' | translate" [(ngModel)]="conditionsInput" [ngModelOptions]="{ standalone: true }" />
                           <div class="eval-page__actions">
                             <gl-button variant="secondary" (pressed)="recordProgress(evaluation)">{{ 'fppe.detail.recordProgressButton' | translate }}</gl-button>
                           </div>

@@ -401,7 +401,7 @@ export class EmployeeDetailPage {
     { key: 'newManagerId', fieldType: 'select' },
     { key: 'fte', fieldType: 'number', required: true, validators: [Validators.min(0.01), Validators.max(1)] },
     { key: 'effectiveDate', fieldType: 'date', required: true },
-    { key: 'reason', fieldType: 'text' },
+    { key: 'reason', fieldType: 'textarea' },
     { key: 'changeType', fieldType: 'select' },
   ];
 

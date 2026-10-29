@@ -47,7 +47,7 @@ import { OnboardingService } from './onboarding.service';
               [required]="true"
               [placeholder]="'onboarding.templateForm.namePlaceholder' | translate"
             />
-            <gl-input [label]="'onboarding.templateForm.description' | translate" formControlName="description" />
+            <gl-input [multiline]="true" [label]="'onboarding.templateForm.description' | translate" formControlName="description" />
           </div>
 
           <div class="template-form__section-title">{{ 'onboarding.templateForm.sectionScope' | translate }}</div>
@@ -131,10 +131,10 @@ import { OnboardingService } from './onboarding.service';
                     formControlName="dueDaysFromStart"
                     [required]="true"
                   />
-                  <gl-input [label]="'onboarding.templateForm.requiredEvidence' | translate" formControlName="requiredEvidence" />
+                  <gl-input [multiline]="true" [label]="'onboarding.templateForm.requiredEvidence' | translate" formControlName="requiredEvidence" />
                 </div>
                 <div class="template-form__row">
-                  <gl-input [label]="'onboarding.templateForm.description' | translate" formControlName="description" />
+                  <gl-input [multiline]="true" [label]="'onboarding.templateForm.description' | translate" formControlName="description" />
                   <label class="template-form__checkbox" [attr.for]="'onboarding-mandatory-' + i">
                     <p-checkbox [inputId]="'onboarding-mandatory-' + i" [binary]="true" formControlName="isMandatory" />
                     {{ 'onboarding.templateForm.mandatory' | translate }}

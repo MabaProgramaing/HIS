@@ -93,7 +93,7 @@ export class CommitteeListPage {
 
   private static readonly FIELDS: readonly FieldDefinition[] = [
     { key: 'name', fieldType: 'text', required: true },
-    { key: 'description', fieldType: 'text' },
+    { key: 'description', fieldType: 'textarea' },
   ];
 
   protected readonly form = buildFormGroup({ id: 'committee-create', fields: CommitteeListPage.FIELDS });
