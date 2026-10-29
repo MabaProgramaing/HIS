@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableCellDirective, DataTableComponent, InputComponent, SelectComponent,
   SkeletonComponent, ToastService, type DataTableColumn,
+  statusBadgeTone,
 } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
@@ -370,7 +371,7 @@ export class DisciplinaryCaseDetailPage {
     return [
       { key: 'type', header: this.translate.instant('common.type'), alwaysVisible: true, cell: (row) => this.translate.instant(this.actionTypeKey(row.actionType)) },
       { key: 'description', header: this.translate.instant('disciplinaryCases.detail.description'), exportable: false },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.actionStatusKey(row.status)) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.actionStatusKey(row.status)), tone: (row) => statusBadgeTone(row.status) },
       { key: 'actions', header: this.translate.instant('common.actions'), exportable: false },
     ];
   });

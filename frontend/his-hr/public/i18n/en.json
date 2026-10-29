@@ -38,7 +38,17 @@
     "noRecordsFound": "No records found.",
     "description": "Description",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "table": {
+      "columns": "Columns",
+      "statusFilter": "Existing / deleted",
+      "filters": "Filters",
+      "searchPlaceholder": "Search...",
+      "filterColumn": "Filter",
+      "existing": "Existing",
+      "deleted": "Deleted",
+      "all": "All"
+    }
   },
   "navGroup": {
     "selfService": "Self-Service",

@@ -103,7 +103,7 @@ export class AttendancePeriodsPage {
       { key: 'facility', header: this.translate.instant('common.facility'), alwaysVisible: true, cell: (row) => row.facilityName },
       { key: 'start', header: this.translate.instant('attendancePeriods.columns.start'), cell: (row) => row.periodStart },
       { key: 'end', header: this.translate.instant('attendancePeriods.columns.end'), cell: (row) => row.periodEnd },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabel(row.status) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabel(row.status), tone: (row) => statusBadgeTone(row.status) },
     ];
   });
 

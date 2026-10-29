@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import {
   AppShellLayoutComponent, ButtonComponent, DataTableComponent, DataTableFiltersDirective,
   ToastService, type DataTableColumn,
+  statusBadgeTone,
 } from '@greenland/his-shared';
 import { SelectModule } from 'primeng/select';
 import { FormsModule } from '@angular/forms';
@@ -126,7 +127,7 @@ export class EmployeeListPage {
       { key: 'position', header: this.translate.instant('employees.list.columnPosition'), cell: (row) => row.currentPositionCode },
       { key: 'job', header: this.translate.instant('employees.list.columnJob'), cell: (row) => row.currentJobName },
       { key: 'manager', header: this.translate.instant('employees.list.columnManager'), cell: (row) => row.currentManagerName || '—' },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.statusKey(row.employmentStatus)) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(this.statusKey(row.employmentStatus)), tone: (row) => statusBadgeTone(row.employmentStatus) },
     ];
   });
 

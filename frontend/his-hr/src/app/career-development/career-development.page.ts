@@ -98,7 +98,7 @@ export class CareerDevelopmentPage {
     return [
       { key: 'employee', header: this.translate.instant('careerDevelopment.list.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
       { key: 'careerGoal', header: this.translate.instant('careerDevelopment.list.careerGoal'), cell: (row) => row.careerGoal },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabel(row.status) },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabel(row.status), tone: (row) => statusBadgeTone(row.status) },
     ];
   });
 

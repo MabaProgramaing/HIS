@@ -111,7 +111,7 @@ export class ExpenseClaimsPage {
       { key: 'claimNumber', header: this.translate.instant('expenseClaims.list.claimNumber'), alwaysVisible: true, cell: (row) => row.claimNumber },
       { key: 'employee', header: this.translate.instant('expenseClaims.list.employee'), cell: (row) => row.employeeName },
       { key: 'total', header: this.translate.instant('expenseClaims.list.total'), cell: (row) => `${row.totalAmount} ${row.currency}` },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabels()[row.status] ?? row.status },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabels()[row.status] ?? row.status, tone: (row) => statusBadgeTone(row.status) },
       { key: 'reimbursement', header: this.translate.instant('expenseClaims.list.reimbursement'), cell: (row) => this.reimbursementStatusLabels()[row.reimbursementStatus] ?? row.reimbursementStatus },
     ];
   });

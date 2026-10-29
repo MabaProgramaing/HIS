@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -23,6 +24,18 @@ import {
 import { AttendanceService } from './attendance.service';
 
 type AttendanceTab = 'records' | 'raw' | 'backlog';
+
+// Hours:minutes rather than a bare minute count -- "655m" makes a reader do the division, and a zero
+// reads as the letter o in this font. Nothing late / no overtime shows as a dash like any empty cell.
+function hoursMinutes(minutes: number): string {
+  if (!minutes) return '—';
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+// Punches are stored in UTC; shown in the viewer's local time, as ESS shows the same records.
+function localTime(instant: string | null): string {
+  return instant ? formatDate(instant, 'HH:mm', 'en') : '—';
+}
 
 @Component({
   selector: 'his-hr-attendance-page',
@@ -318,11 +331,11 @@ export class AttendancePage {
       { key: 'employee', header: this.translate.instant('attendance.employee'), alwaysVisible: true, cell: (row) => row.employeeName },
       { key: 'date', header: this.translate.instant('attendance.records.columnDate'), cell: (row) => row.attendanceDate },
       { key: 'shift', header: this.translate.instant('attendance.records.columnShift'), cell: (row) => row.shiftName ?? '—' },
-      { key: 'checkIn', header: this.translate.instant('attendance.records.columnCheckIn'), cell: (row) => (row.checkInAt ? row.checkInAt.substring(11, 16) : '—') },
-      { key: 'checkOut', header: this.translate.instant('attendance.records.columnCheckOut'), cell: (row) => (row.checkOutAt ? row.checkOutAt.substring(11, 16) : '—') },
-      { key: 'working', header: this.translate.instant('attendance.records.columnWorking'), cell: (row) => `${row.workingMinutes}m` },
-      { key: 'late', header: this.translate.instant('attendance.records.columnLate'), cell: (row) => `${row.lateMinutes}m` },
-      { key: 'overtime', header: this.translate.instant('attendance.records.columnOvertime'), cell: (row) => `${row.overtimeMinutes}m` },
+      { key: 'checkIn', header: this.translate.instant('attendance.records.columnCheckIn'), cell: (row) => localTime(row.checkInAt) },
+      { key: 'checkOut', header: this.translate.instant('attendance.records.columnCheckOut'), cell: (row) => localTime(row.checkOutAt) },
+      { key: 'working', header: this.translate.instant('attendance.records.columnWorking'), cell: (row) => hoursMinutes(row.workingMinutes) },
+      { key: 'late', header: this.translate.instant('attendance.records.columnLate'), cell: (row) => hoursMinutes(row.lateMinutes) },
+      { key: 'overtime', header: this.translate.instant('attendance.records.columnOvertime'), cell: (row) => hoursMinutes(row.overtimeMinutes) },
       { key: 'flags', header: this.translate.instant('attendance.records.columnFlags'), exportable: false },
     ];
   });

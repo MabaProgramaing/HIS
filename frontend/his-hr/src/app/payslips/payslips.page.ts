@@ -112,7 +112,7 @@ export class PayslipsPage {
       { key: 'grossEarnings', header: this.translate.instant('payslips.list.grossEarnings'), cell: (row) => String(row.grossEarnings) },
       { key: 'deductions', header: this.translate.instant('payslips.list.deductions'), cell: (row) => String(row.totalDeductions) },
       { key: 'netPay', header: this.translate.instant('payslips.list.netPay'), cell: (row) => String(row.netPay) },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabels()[row.status] ?? row.status },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.statusLabels()[row.status] ?? row.status, tone: (row) => statusBadgeTone(row.status) },
     ];
   });
 

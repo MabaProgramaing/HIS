@@ -183,7 +183,7 @@ export class SalaryStructuresPage {
       { key: 'min', header: this.translate.instant('salaryStructures.min'), cell: (row) => String(row.minSalary) },
       { key: 'mid', header: this.translate.instant('salaryStructures.mid'), cell: (row) => String(row.midSalary) },
       { key: 'max', header: this.translate.instant('salaryStructures.max'), cell: (row) => String(row.maxSalary) },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive') },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive'), tone: (row) => (row.isActive ? 'success' : 'neutral') },
     ];
   });
 
@@ -200,7 +200,7 @@ export class SalaryStructuresPage {
     return [
       { key: 'step', header: this.translate.instant('salaryStructures.step'), alwaysVisible: true, cell: (row) => String(row.stepNumber) },
       { key: 'amount', header: this.translate.instant('salaryStructures.amount'), cell: (row) => String(row.amount) },
-      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive') },
+      { key: 'status', header: this.translate.instant('common.status'), cell: (row) => this.translate.instant(row.isActive ? 'common.active' : 'common.inactive'), tone: (row) => (row.isActive ? 'success' : 'neutral') },
     ];
   });
 
