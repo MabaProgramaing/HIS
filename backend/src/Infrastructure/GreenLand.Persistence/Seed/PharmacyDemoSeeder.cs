@@ -429,12 +429,14 @@ public static class PharmacyDemoSeeder
             if (list.Lines.Any(line => line.MedicationProductId == product.Product.Id && line.IsActive))
                 continue;
 
-            list.AddLine(
+            // A list left by an earlier run is already tracked, so a line handed to it would be
+            // inferred Modified rather than Added (HIS-104).
+            db.FloorStockListLines.Add(list.AddLine(
                 product.Product.Id,
                 product.Product.InventoryItemId,
                 level.Par,
                 level.Max,
-                requiresWitness: product.Concept.IsControlled);
+                requiresWitness: product.Concept.IsControlled));
 
             changed = true;
         }
@@ -623,13 +625,17 @@ public static class PharmacyDemoSeeder
         if (recalled is null)
             return;
 
-        var exists = await db.ProductRecalls.AnyAsync(r => r.ItemId == recalled.Item.Id, ct);
+        // Keyed on the number, which is what the unique index holds: which item comes first is not
+        // stable across runs, so an item-keyed check let a re-run collide with its own earlier row.
+        const string number = "RCL-DEMO-0001";
+
+        var exists = await db.ProductRecalls.IgnoreQueryFilters().AnyAsync(r => r.Number == number, ct);
 
         if (exists)
             return;
 
         db.ProductRecalls.Add(ProductRecall.Create(
-            _ => "RCL-DEMO-0001",
+            _ => number,
             recalled.Item.Id,
             RecallSource.Manufacturer,
             RecallClassification.ClassII,
