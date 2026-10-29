@@ -1,3 +1,7 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
 .pf-dynamic-form-grid {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
@@ -6,4 +10,23 @@
 
 .pf-dynamic-form-grid__cell {
   min-width: 0;
+}
+
+// A field with no colSpan of its own sizes to the room the form was given rather than the viewport:
+// one per row in a narrow side panel, two or three across a full-width detail card -- instead of
+// every field stretched across the whole card with half the page empty below it.
+.pf-dynamic-form-grid__cell--flow {
+  grid-column: span 12;
+}
+
+@container (min-width: 34rem) {
+  .pf-dynamic-form-grid__cell--flow {
+    grid-column: span 6;
+  }
+}
+
+@container (min-width: 52rem) {
+  .pf-dynamic-form-grid__cell--flow {
+    grid-column: span 4;
+  }
 }

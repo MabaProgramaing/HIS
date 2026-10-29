@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -223,8 +224,8 @@ export class PayrollAccountingPage {
       { key: 'payrollRun', header: this.translate.instant('payrollAccounting.journalEntries.columnPayrollRun'), alwaysVisible: true, cell: (row) => row.payrollRunNumber },
       { key: 'batchNumber', header: this.translate.instant('payrollAccounting.journalEntries.columnBatchNumber'), cell: (row) => row.batchNumber },
       { key: 'status', header: this.translate.instant('payrollAccounting.journalEntries.columnStatus'), exportable: false },
-      { key: 'postedAt', header: this.translate.instant('payrollAccounting.journalEntries.columnPostedAt'), cell: (row) => row.postedAt.substring(0, 16) },
-      { key: 'exportedAt', header: this.translate.instant('payrollAccounting.journalEntries.columnExportedAt'), cell: (row) => (row.exportedAt ? row.exportedAt.substring(0, 16) : '—') },
+      { key: 'postedAt', header: this.translate.instant('payrollAccounting.journalEntries.columnPostedAt'), cell: (row) => formatDate(row.postedAt, 'yyyy-MM-dd HH:mm', 'en') },
+      { key: 'exportedAt', header: this.translate.instant('payrollAccounting.journalEntries.columnExportedAt'), cell: (row) => (row.exportedAt ? formatDate(row.exportedAt, 'yyyy-MM-dd HH:mm', 'en') : '—') },
       { key: 'totalDebits', header: this.translate.instant('payrollAccounting.journalEntries.columnTotalDebits'), cell: (row) => String(row.totalDebits) },
       { key: 'totalCredits', header: this.translate.instant('payrollAccounting.journalEntries.columnTotalCredits'), cell: (row) => String(row.totalCredits) },
     ];

@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule, Validators } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService, localDateKey } from '@greenland/his-shared';
@@ -18,7 +19,7 @@ import { OnCallService } from './on-call.service';
 @Component({
   selector: 'his-hr-on-call-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [DatePipe, AppShellLayoutComponent, ButtonComponent, InputComponent, DynamicFormComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -89,7 +90,7 @@ import { OnCallService } from './on-call.service';
                     <button type="button" class="eval-page__item-header" (click)="toggleExpanded(a)">
                       <span>{{ a.employeeName }} ({{ 'onCall.form.priority' | translate }} {{ a.priority }})</span>
                       <span>{{ onCallTypeLabel(a.type) }} — {{ a.orgUnitName }}</span>
-                      <span>{{ a.scheduledStart.substring(0, 16) }} – {{ a.scheduledEnd.substring(11, 16) }}</span>
+                      <span><bdi>{{ a.scheduledStart | date: 'yyyy-MM-dd HH:mm' }} – {{ a.scheduledEnd | date: 'HH:mm' }}</bdi></span>
                       <span>{{ a.backupEmployeeName ? ('onCall.list.backup' | translate) + ': ' + a.backupEmployeeName : '' }}</span>
                     </button>
 
@@ -100,9 +101,9 @@ import { OnCallService } from './on-call.service';
                         } @else {
                           @for (act of activations(); track act.id) {
                             <p>
-                              {{ 'onCall.list.call' | translate }}: {{ act.callTime.substring(0, 16) }} ·
-                              {{ 'onCall.list.response' | translate }}: {{ act.responseTime ? act.responseTime.substring(11, 16) : '—' }} ·
-                              {{ 'onCall.list.arrival' | translate }}: {{ act.arrivalTime ? act.arrivalTime.substring(11, 16) : '—' }} ·
+                              {{ 'onCall.list.call' | translate }}: <bdi>{{ act.callTime | date: 'yyyy-MM-dd HH:mm' }}</bdi> ·
+                              {{ 'onCall.list.response' | translate }}: {{ act.responseTime ? (act.responseTime | date: 'HH:mm') : '—' }} ·
+                              {{ 'onCall.list.arrival' | translate }}: {{ act.arrivalTime ? (act.arrivalTime | date: 'HH:mm') : '—' }} ·
                               {{ 'onCall.list.duration' | translate }}: {{ act.workDurationMinutes ?? '—' }}{{ 'onCall.list.minutesSuffix' | translate }} ·
                               {{ 'onCall.list.allowance' | translate }}: {{ act.allowance ?? '—' }}
                             </p>

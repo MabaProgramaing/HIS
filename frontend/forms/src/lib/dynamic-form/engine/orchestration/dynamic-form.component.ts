@@ -14,7 +14,7 @@ import { DynamicFieldHostComponent } from './dynamic-field-host.component';
 
 interface ResolvedField {
   readonly key: string;
-  readonly colSpan: number;
+  readonly colSpan: number | null;
   readonly entry: FieldRegistryEntry;
   readonly definition: FieldDefinition;
 }
@@ -75,7 +75,7 @@ export class DynamicFormComponent {
       .filter((field) => ruleStates.get(field.key)?.visible !== false)
       .map((field) => ({
         key: field.key,
-        colSpan: field.colSpan ?? 12,
+        colSpan: field.colSpan ?? null,
         entry: this.registry.resolve(field.fieldType),
         definition: field,
       }));

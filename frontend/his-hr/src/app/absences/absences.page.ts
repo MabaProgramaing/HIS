@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppShellLayoutComponent, ButtonComponent, InputComponent, ToastService } from '@greenland/his-shared';
@@ -12,7 +13,7 @@ import { AbsenceService } from './absences.service';
 @Component({
   selector: 'his-hr-absences-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
+  imports: [DatePipe, AppShellLayoutComponent, ButtonComponent, InputComponent, FormsModule, SelectModule, HrNavComponent, TranslatePipe],
   template: `
     <gl-app-shell-layout [showThemeToggle]="true">
       <div gl-sidebar-nav>
@@ -109,7 +110,7 @@ import { AbsenceService } from './absences.service';
                       <div class="eval-page__item-body">
                         @if (r.notes) { <p>{{ 'absences.list.notes' | translate }}: {{ r.notes }}</p> }
                         @if (r.isEscalated) {
-                          <p>{{ translate.instant('absences.list.escalatedBySummary', { name: r.escalatedByName, at: r.escalatedAt?.substring(0, 16) }) }}@if (r.escalationNotes) { — {{ r.escalationNotes }} }</p>
+                          <p>{{ translate.instant('absences.list.escalatedBySummary', { name: r.escalatedByName, at: (r.escalatedAt | date: 'yyyy-MM-dd HH:mm') }) }}@if (r.escalationNotes) { — {{ r.escalationNotes }} }</p>
                         }
 
                         <div class="eval-page__row">
