@@ -14,7 +14,7 @@ concurrency:
 jobs:
   diagnose:
     name: Inspect containers
-    runs-on: [self-hosted, greenland-vm]
+    runs-on: [self-hosted, oracle]
     steps:
       - name: Compose state, api logs, disk
         uses: appleboy/ssh-action@v1.0.3

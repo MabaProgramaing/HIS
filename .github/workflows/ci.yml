@@ -69,7 +69,7 @@ jobs:
   # `nx affected`, so it compares against the same commit.
   changes:
     name: Changes
-    runs-on: [self-hosted, greenland-vm]
+    runs-on: [self-hosted, oracle]
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.diff.outputs.backend }}
@@ -106,7 +106,7 @@ jobs:
     name: Backend · Release build, Domain + Inventory tests
     needs: changes
     if: needs.changes.outputs.backend == 'true'
-    runs-on: [self-hosted, greenland-vm]
+    runs-on: [self-hosted, oracle]
     # 60 for every ordinary run. A manual whole-suite run gets 120: that step starts ~29 minutes in,
     # after the build and the scoped suites, and the whole Application suite alone takes ~48, so at 60
     # it was always cancelled by the job limit and never reported a result (run 369, 2026-10-05).
@@ -349,7 +349,7 @@ jobs:
     name: Frontend · affected projects lint, test, build
     needs: changes
     if: needs.changes.outputs.frontend == 'true'
-    runs-on: [self-hosted, greenland-vm]
+    runs-on: [self-hosted, oracle]
     timeout-minutes: 30
     defaults:
       run:
@@ -411,7 +411,7 @@ jobs:
   # packaging error on a feature branch first surfaced at the eventual merge to main, in the deploy.
   images:
     name: Images · api + frontend build as the deploy does
-    runs-on: [self-hosted, greenland-vm]
+    runs-on: [self-hosted, oracle]
     needs: [backend, frontend]
     # Not on an ordinary push to a feature branch (HIS-242): this is a deploy-shape check, and on a
     # serial box it spends ~15 minutes after waiting ~33 for the two jobs it needs -- which is what
