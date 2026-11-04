@@ -1,6 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  DataTableExpansionDirective,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -9,7 +18,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { MedicationConceptLookup } from '../medications/medication.models';
@@ -58,12 +66,14 @@ interface IngredientRow extends FormulaIngredientInput {
     PharmacyLookupComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
+    DataTableExpansionDirective,
     DialogModule,
     InputNumberModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -96,140 +106,72 @@ interface IngredientRow extends FormulaIngredientInput {
           />
         </div>
 
-        <p-table
-          [value]="formulas()"
-          dataKey="id"
+        <gl-data-table
+          [items]="formulas()"
+          [columns]="formulaColumns()"
           [loading]="loading()"
-          [rowHover]="true"
-          styleClass="pharmacy-table"
-          [expandedRowKeys]="expanded()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [expandable]="true"
+          [rowActions]="formulaRowActions()"
         >
-          <ng-template #header>
-            <tr>
-              <th style="width: 3rem"></th>
-              <th>{{ 'compounding.formulas.code' | translate }}</th>
-              <th>{{ 'common.name' | translate }}</th>
-              <th>{{ 'compounding.formulas.type' | translate }}</th>
-              <th>{{ 'compounding.formulas.publishedVersion' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+          <ng-template glCell="name" let-formula>
+            {{ formula.nameEn }}
+            @if (formula.nameAr) {
+              <div class="formulas__meta">{{ formula.nameAr }}</div>
+            }
           </ng-template>
-          <ng-template #body let-formula let-expandedRow="expanded">
-            <tr>
-              <td>
-                <p-button
-                  [text]="true"
-                  [icon]="expandedRow ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
-                  [ariaLabel]="'compounding.formulas.versions' | translate"
-                  (onClick)="toggle(formula)"
-                />
-              </td>
-              <td>{{ formula.code }}</td>
-              <td>
-                {{ formula.nameEn }}
-                @if (formula.nameAr) {
-                  <div class="formulas__meta">{{ formula.nameAr }}</div>
-                }
-              </td>
-              <td>
+          <ng-template glCell="type" let-formula>
+            <p-tag
+              [severity]="formula.isHazardous ? 'danger' : formula.requiresSterileFacility ? 'warn' : 'secondary'"
+              [value]="'compounding.types.' + formula.compoundingType | translate"
+            />
+          </ng-template>
+          <ng-template glCell="publishedVersion" let-formula>
+            @if (formula.publishedVersion !== null) {
+              v{{ formula.publishedVersion }}
+            } @else {
+              <span class="formulas__meta">{{ 'compounding.formulas.noPublishedVersion' | translate }}</span>
+            }
+          </ng-template>
+          <ng-template glExpansion let-formula>
+            <gl-data-table
+              [items]="formula.versions"
+              [columns]="versionColumns()"
+              [lazy]="false"
+              [rowKey]="'id'"
+              [rowActions]="versionActionsFor(formula)"
+            >
+              <ng-template glCell="version" let-version>v{{ version.version }}</ng-template>
+              <ng-template glCell="status" let-version>
                 <p-tag
-                  [severity]="formula.isHazardous ? 'danger' : formula.requiresSterileFacility ? 'warn' : 'secondary'"
-                  [value]="'compounding.types.' + formula.compoundingType | translate"
+                  [severity]="statusTone(version.status)"
+                  [value]="'compounding.versionStatuses.' + version.status | translate"
                 />
-              </td>
-              <td>
-                @if (formula.publishedVersion !== null) {
-                  v{{ formula.publishedVersion }}
+              </ng-template>
+              <ng-template glCell="expectedYield" let-version>
+                {{ version.expectedYield }}{{ version.yieldTolerancePercent !== null ? ' ± ' + version.yieldTolerancePercent + '%' : '' }}
+              </ng-template>
+              <ng-template glCell="beyondUse" let-version>
+                @if (version.beyondUseHours !== null) {
+                  {{ version.beyondUseHours }} {{ 'compounding.formulas.hours' | translate }}
                 } @else {
-                  <span class="formulas__meta">{{ 'compounding.formulas.noPublishedVersion' | translate }}</span>
+                  —
                 }
-              </td>
-              <td>
-                @if (canAuthor()) {
-                  <p-button [text]="true" [label]="'compounding.edit' | translate" (onClick)="openFormula(formula)" />
-                  <p-button
-                    [text]="true"
-                    [label]="'compounding.formulas.newVersion' | translate"
-                    (onClick)="openVersion(formula, null)"
-                  />
+              </ng-template>
+              <ng-template glCell="ingredients" let-version>
+                @for (ingredient of version.ingredients; track ingredient.id) {
+                  <div class="formulas__meta">
+                    {{ ingredient.medicationName }} · {{ ingredient.quantity }}{{ ingredient.unitName ? ' ' + ingredient.unitName : '' }}
+                    @if (ingredient.isBaseSolution) {
+                      <span> · {{ 'compounding.formulas.base' | translate }}</span>
+                    }
+                  </div>
                 }
-              </td>
-            </tr>
+              </ng-template>
+            </gl-data-table>
           </ng-template>
-          <ng-template #expandedrow let-formula>
-            <tr>
-              <td colspan="6">
-                <p-table [value]="formula.versions" styleClass="pharmacy-table pharmacy-table--nested">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'compounding.formulas.version' | translate }}</th>
-                      <th>{{ 'common.status' | translate }}</th>
-                      <th>{{ 'compounding.formulas.expectedYield' | translate }}</th>
-                      <th>{{ 'compounding.formulas.beyondUse' | translate }}</th>
-                      <th>{{ 'compounding.formulas.ingredients' | translate }}</th>
-                      <th>{{ 'common.actions' | translate }}</th>
-                    </tr>
-                  </ng-template>
-                  <ng-template #body let-version>
-                    <tr>
-                      <td>v{{ version.version }}</td>
-                      <td>
-                        <p-tag
-                          [severity]="statusTone(version.status)"
-                          [value]="'compounding.versionStatuses.' + version.status | translate"
-                        />
-                      </td>
-                      <td>{{ version.expectedYield }}{{ version.yieldTolerancePercent !== null ? ' ± ' + version.yieldTolerancePercent + '%' : '' }}</td>
-                      <td>
-                        @if (version.beyondUseHours !== null) {
-                          {{ version.beyondUseHours }} {{ 'compounding.formulas.hours' | translate }}
-                        } @else {
-                          —
-                        }
-                      </td>
-                      <td>
-                        @for (ingredient of version.ingredients; track ingredient.id) {
-                          <div class="formulas__meta">
-                            {{ ingredient.medicationName }} · {{ ingredient.quantity }}{{ ingredient.unitName ? ' ' + ingredient.unitName : '' }}
-                            @if (ingredient.isBaseSolution) {
-                              <span> · {{ 'compounding.formulas.base' | translate }}</span>
-                            }
-                          </div>
-                        }
-                      </td>
-                      <td>
-                        @if (version.status === 'Draft' && canAuthor()) {
-                          <p-button [text]="true" [label]="'compounding.edit' | translate" (onClick)="openVersion(formula, version)" />
-                        }
-                        @if (version.status === 'Draft' && canPublish()) {
-                          <p-button [text]="true" [label]="'compounding.formulas.publish' | translate" (onClick)="publish(version)" />
-                        }
-                        @if (version.status === 'Published' && canPublish()) {
-                          <p-button
-                            [text]="true"
-                            severity="danger"
-                            [label]="'compounding.formulas.retire' | translate"
-                            (onClick)="retire(version)"
-                          />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="6" class="formulas__empty">{{ 'compounding.formulas.noVersions' | translate }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="6" class="formulas__empty">{{ 'compounding.formulas.empty' | translate }}</td>
-            </tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
 
         <p-dialog
           [(visible)]="formulaVisible"
@@ -374,37 +316,7 @@ interface IngredientRow extends FormulaIngredientInput {
               />
             </div>
 
-            <p-table [value]="ingredients()" styleClass="pharmacy-table pharmacy-table--nested">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'products.medication' | translate }}</th>
-                  <th>{{ 'compounding.formulas.quantity' | translate }}</th>
-                  <th>{{ 'compounding.formulas.base' | translate }}</th>
-                  <th>{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-ingredient let-index="rowIndex">
-                <tr>
-                  <td>{{ ingredient.medicationName }}</td>
-                  <td>{{ ingredient.quantity }}{{ ingredient.unitName ? ' ' + ingredient.unitName : '' }}</td>
-                  <td>{{ ingredient.isBaseSolution ? ('common.yes' | translate) : '—' }}</td>
-                  <td>
-                    <p-button
-                      [text]="true"
-                      severity="danger"
-                      icon="pi pi-trash"
-                      [ariaLabel]="'compounding.remove' | translate"
-                      (onClick)="removeIngredient(index)"
-                    />
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="4" class="formulas__empty">{{ 'compounding.formulas.noIngredients' | translate }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table [items]="ingredientRows()" [columns]="ingredientColumns()" [lazy]="false" [rowKey]="'key'" [rowActions]="ingredientRowActions()" />
 
             <p class="formulas__hint">{{ 'compounding.formulas.baseHint' | translate }}</p>
 
@@ -434,7 +346,6 @@ export class FormulasPage {
   protected readonly units = signal<PharmacyUnitOfMeasure[]>([]);
   protected readonly loading = signal(false);
   protected readonly search = signal('');
-  protected readonly expanded = signal<Record<string, boolean>>({});
 
   protected readonly formulaVisible = signal(false);
   protected readonly formulaError = signal<string | null>(null);
@@ -472,6 +383,92 @@ export class FormulasPage {
     return COMPOUNDING_TYPES.map((value) => ({ value, label: this.translate.instant(`compounding.types.${value}`) }));
   });
 
+  protected readonly formulaColumns = computed<DataTableColumn<CompoundingFormula>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('compounding.formulas.code'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), exportable: false },
+      { key: 'type', header: this.translate.instant('compounding.formulas.type'), exportable: false },
+      { key: 'publishedVersion', header: this.translate.instant('compounding.formulas.publishedVersion'), exportable: false },
+    ];
+  });
+
+  protected readonly formulaRowActions = computed<DataTableRowAction<CompoundingFormula>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('compounding.edit'),
+        visible: () => this.canAuthor(),
+        onClick: (row) => this.openFormula(row),
+      },
+      {
+        icon: 'pi pi-plus',
+        label: this.translate.instant('compounding.formulas.newVersion'),
+        visible: () => this.canAuthor(),
+        onClick: (row) => this.openVersion(row, null),
+      },
+    ];
+  });
+
+  protected readonly versionColumns = computed<DataTableColumn<FormulaVersion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'version', header: this.translate.instant('compounding.formulas.version'), alwaysVisible: true, exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'expectedYield', header: this.translate.instant('compounding.formulas.expectedYield'), exportable: false },
+      { key: 'beyondUse', header: this.translate.instant('compounding.formulas.beyondUse'), exportable: false },
+      { key: 'ingredients', header: this.translate.instant('compounding.formulas.ingredients'), exportable: false },
+    ];
+  });
+
+  /** Each formula's row actions close over that formula, since a version by itself does not carry it. */
+  protected versionActionsFor(formula: CompoundingFormula): DataTableRowAction<FormulaVersion>[] {
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('compounding.edit'),
+        visible: (version) => version.status === 'Draft' && this.canAuthor(),
+        onClick: (version) => this.openVersion(formula, version),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('compounding.formulas.publish'),
+        visible: (version) => version.status === 'Draft' && this.canPublish(),
+        onClick: (version) => this.publish(version),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('compounding.formulas.retire'),
+        severity: 'danger',
+        visible: (version) => version.status === 'Published' && this.canPublish(),
+        onClick: (version) => this.retire(version),
+      },
+    ];
+  }
+
+  protected readonly ingredientRows = computed(() =>
+    this.ingredients().map((ingredient, index) => ({ ...ingredient, key: `${ingredient.medicationConceptId}-${index}` })),
+  );
+
+  protected readonly ingredientColumns = computed<DataTableColumn<IngredientRow & { key: string }>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true, cell: (row) => row.medicationName },
+      { key: 'quantity', header: this.translate.instant('compounding.formulas.quantity'), cell: (row) => `${row.quantity}${row.unitName ? ' ' + row.unitName : ''}` },
+      { key: 'base', header: this.translate.instant('compounding.formulas.base'), cell: (row) => (row.isBaseSolution ? this.translate.instant('common.yes') : '—') },
+    ];
+  });
+
+  protected readonly ingredientRowActions = computed<DataTableRowAction<IngredientRow & { key: string }>[]>(() => [
+    {
+      icon: 'pi pi-trash',
+      label: this.translate.instant('compounding.remove'),
+      severity: 'danger',
+      onClick: (row) => this.removeIngredient(row),
+    },
+  ]);
+
   constructor() {
     this.load();
     this.loadUnits();
@@ -491,19 +488,6 @@ export class FormulasPage {
   protected onSearch(value: string): void {
     this.search.set(value);
     this.load();
-  }
-
-  protected toggle(formula: CompoundingFormula): void {
-    const current = this.expanded();
-    const next = { ...current };
-
-    if (next[formula.id]) {
-      delete next[formula.id];
-    } else {
-      next[formula.id] = true;
-    }
-
-    this.expanded.set(next);
   }
 
   protected openFormula(formula: CompoundingFormula | null): void {
@@ -612,7 +596,8 @@ export class FormulasPage {
     this.ingredientIsBase.set(false);
   }
 
-  protected removeIngredient(index: number): void {
+  protected removeIngredient(row: { key: string }): void {
+    const index = Number(row.key.split('-').pop());
     this.ingredients.set(this.ingredients().filter((_, position) => position !== index));
   }
 
