@@ -1,8 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -11,7 +19,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { PharmacyLocation } from '../locations/location.models';
@@ -54,15 +61,15 @@ interface PreparationIngredientRow extends PreparationIngredientInput {
     FormsModule,
     PharmacyNavComponent,
     PharmacyLookupComponent,
-    RouterLink,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     InputNumberModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -114,157 +121,92 @@ interface PreparationIngredientRow extends PreparationIngredientInput {
 
         <h2 class="compounding__section">{{ 'compounding.queue' | translate }}</h2>
 
-        <p-table [value]="orders()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'compounding.number' | translate }}</th>
-              <th>{{ 'compounding.formula' | translate }}</th>
-              <th>{{ 'queue.patient' | translate }}</th>
-              <th>{{ 'compounding.quantity' | translate }}</th>
-              <th>{{ 'compounding.requiredBy' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table
+          [items]="orders()"
+          [columns]="orderColumns()"
+          [loading]="loading()"
+          [lazy]="false"
+          [rowKey]="'id'"
+          [rowClass]="orderRowClass"
+          [rowActions]="orderRowActions()"
+        >
+          <ng-template glCell="formula" let-order>
+            {{ order.formulaName }} · v{{ order.formulaVersion }}
+            <div class="compounding__meta">{{ 'compounding.types.' + order.compoundingType | translate }}</div>
           </ng-template>
-          <ng-template #body let-order>
-            <tr [class.compounding__row--overdue]="order.isOverdue">
-              <td>{{ order.number }}</td>
-              <td>
-                {{ order.formulaName }} · v{{ order.formulaVersion }}
-                <div class="compounding__meta">{{ 'compounding.types.' + order.compoundingType | translate }}</div>
-              </td>
-              <td>
-                @if (order.patientName) {
-                  {{ order.patientName }}
-                  <div class="compounding__meta">{{ order.patientMrn }}</div>
-                } @else {
-                  <span class="compounding__meta">{{ 'compounding.stockBatch' | translate }}</span>
-                }
-              </td>
-              <td>{{ order.requestedQuantity }}</td>
-              <td>
-                @if (order.requiredBy) {
-                  {{ order.requiredBy | date: 'short' }}
-                  @if (order.isOverdue) {
-                    <p-tag severity="danger" [value]="'compounding.overdue' | translate" />
-                  }
-                } @else {
-                  —
-                }
-              </td>
-              <td>
-                <p-tag
-                  [severity]="orderTone(order.status)"
-                  [value]="'compounding.orderStatuses.' + order.status | translate"
-                />
-              </td>
-              <td>
-                <a class="compounding__link" [routerLink]="['/compounding', order.id]">{{ 'compounding.open' | translate }}</a>
-                @if (canPrepare() && (order.status === 'Requested' || order.status === 'InPreparation')) {
-                  <p-button [text]="true" [label]="'compounding.record' | translate" (onClick)="openRecord(order)" />
-                  @if (order.status === 'Requested') {
-                    <p-button
-                      [text]="true"
-                      severity="danger"
-                      [label]="'compounding.cancel' | translate"
-                      (onClick)="cancelOrder(order)"
-                    />
-                  }
-                }
-              </td>
-            </tr>
+          <ng-template glCell="patient" let-order>
+            @if (order.patientName) {
+              {{ order.patientName }}
+              <div class="compounding__meta">{{ order.patientMrn }}</div>
+            } @else {
+              <span class="compounding__meta">{{ 'compounding.stockBatch' | translate }}</span>
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7" class="compounding__empty">{{ 'compounding.emptyQueue' | translate }}</td>
-            </tr>
+          <ng-template glCell="requiredBy" let-order>
+            @if (order.requiredBy) {
+              {{ order.requiredBy | date: 'short' }}
+              @if (order.isOverdue) {
+                <p-tag severity="danger" [value]="'compounding.overdue' | translate" />
+              }
+            } @else {
+              —
+            }
           </ng-template>
-        </p-table>
+          <ng-template glCell="status" let-order>
+            <p-tag
+              [severity]="orderTone(order.status)"
+              [value]="'compounding.orderStatuses.' + order.status | translate"
+            />
+          </ng-template>
+        </gl-data-table>
 
         <h2 class="compounding__section">{{ 'compounding.batches' | translate }}</h2>
 
-        <p-table [value]="preparations()" dataKey="id" [rowHover]="true" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'compounding.batch' | translate }}</th>
-              <th>{{ 'compounding.formula' | translate }}</th>
-              <th>{{ 'compounding.yield' | translate }}</th>
-              <th>{{ 'compounding.preparedBy' | translate }}</th>
-              <th>{{ 'compounding.beyondUseDate' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table [items]="preparations()" [columns]="preparationColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="preparationRowActions()">
+          <ng-template glCell="batch" let-preparation>
+            {{ preparation.batchNumber }}
+            <div class="compounding__meta">{{ preparation.compoundingOrderNumber }}</div>
           </ng-template>
-          <ng-template #body let-preparation>
-            <tr>
-              <td>
-                {{ preparation.batchNumber }}
-                <div class="compounding__meta">{{ preparation.compoundingOrderNumber }}</div>
-              </td>
-              <td>
-                {{ preparation.formulaName }} · v{{ preparation.formulaVersion }}
-                @for (ingredient of preparation.ingredients; track ingredient.id) {
-                  <div class="compounding__meta">
-                    {{ ingredient.productBrandName }} · {{ ingredient.quantity }}
-                    @if (ingredient.lotNumber) {
-                      <span> · {{ ingredient.lotNumber }}</span>
-                    }
-                  </div>
+          <ng-template glCell="formula" let-preparation>
+            {{ preparation.formulaName }} · v{{ preparation.formulaVersion }}
+            @for (ingredient of preparation.ingredients; track ingredient.id) {
+              <div class="compounding__meta">
+                {{ ingredient.productBrandName }} · {{ ingredient.quantity }}
+                @if (ingredient.lotNumber) {
+                  <span> · {{ ingredient.lotNumber }}</span>
                 }
-              </td>
-              <td>
-                {{ preparation.actualYield }} / {{ preparation.expectedYield }}
-                @if (!preparation.isYieldWithinTolerance) {
-                  <p-tag severity="warn" [value]="'compounding.outOfTolerance' | translate" />
-                }
-              </td>
-              <td>
-                {{ preparation.preparedByName }}
-                @if (preparation.checkedByName) {
-                  <div class="compounding__meta">↳ {{ preparation.checkedByName }}</div>
-                }
-              </td>
-              <td>
-                @if (preparation.beyondUseDate) {
-                  {{ preparation.beyondUseDate | date: 'short' }}
-                } @else {
-                  —
-                }
-              </td>
-              <td>
-                <p-tag
-                  [severity]="preparationTone(preparation.status)"
-                  [value]="'compounding.preparationStatuses.' + preparation.status | translate"
-                />
-                @if (preparation.rejectionReasonName) {
-                  <div class="compounding__meta">{{ preparation.rejectionReasonName }}</div>
-                }
-              </td>
-              <td>
-                @if (preparation.status === 'AwaitingCheck' && canRelease()) {
-                  <p-button [text]="true" [label]="'compounding.release' | translate" (onClick)="openRelease(preparation)" />
-                  <p-button
-                    [text]="true"
-                    severity="danger"
-                    [label]="'compounding.reject' | translate"
-                    (onClick)="openDecision(preparation, 'reject')"
-                  />
-                  <p-button
-                    [text]="true"
-                    severity="warn"
-                    [label]="'compounding.quarantine' | translate"
-                    (onClick)="openDecision(preparation, 'quarantine')"
-                  />
-                }
-              </td>
-            </tr>
+              </div>
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7" class="compounding__empty">{{ 'compounding.emptyBatches' | translate }}</td>
-            </tr>
+          <ng-template glCell="yield" let-preparation>
+            {{ preparation.actualYield }} / {{ preparation.expectedYield }}
+            @if (!preparation.isYieldWithinTolerance) {
+              <p-tag severity="warn" [value]="'compounding.outOfTolerance' | translate" />
+            }
           </ng-template>
-        </p-table>
+          <ng-template glCell="preparedBy" let-preparation>
+            {{ preparation.preparedByName }}
+            @if (preparation.checkedByName) {
+              <div class="compounding__meta">↳ {{ preparation.checkedByName }}</div>
+            }
+          </ng-template>
+          <ng-template glCell="beyondUseDate" let-preparation>
+            @if (preparation.beyondUseDate) {
+              {{ preparation.beyondUseDate | date: 'short' }}
+            } @else {
+              —
+            }
+          </ng-template>
+          <ng-template glCell="status" let-preparation>
+            <p-tag
+              [severity]="preparationTone(preparation.status)"
+              [value]="'compounding.preparationStatuses.' + preparation.status | translate"
+            />
+            @if (preparation.rejectionReasonName) {
+              <div class="compounding__meta">{{ preparation.rejectionReasonName }}</div>
+            }
+          </ng-template>
+        </gl-data-table>
 
         <p-dialog
           [(visible)]="requestVisible"
@@ -370,35 +312,7 @@ interface PreparationIngredientRow extends PreparationIngredientInput {
               />
             </div>
 
-            <p-table [value]="recordIngredients()" styleClass="pharmacy-table pharmacy-table--nested">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'products.title' | translate }}</th>
-                  <th>{{ 'compounding.quantity' | translate }}</th>
-                  <th>{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-ingredient let-index="rowIndex">
-                <tr>
-                  <td>{{ ingredient.productName }}</td>
-                  <td>{{ ingredient.quantity }}</td>
-                  <td>
-                    <p-button
-                      [text]="true"
-                      severity="danger"
-                      icon="pi pi-trash"
-                      [ariaLabel]="'compounding.remove' | translate"
-                      (onClick)="removeIngredient(index)"
-                    />
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="3" class="compounding__empty">{{ 'compounding.noIngredients' | translate }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table [items]="ingredientRows()" [columns]="ingredientColumns()" [lazy]="false" [rowKey]="'key'" [rowActions]="ingredientRowActions()" />
 
             <p class="compounding__hint">{{ 'compounding.ingredientHint' | translate }}</p>
 
@@ -500,6 +414,7 @@ export class CompoundingPage {
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly router = inject(Router);
 
   protected readonly orders = signal<CompoundingOrder[]>([]);
   protected readonly preparations = signal<CompoundedPreparation[]>([]);
@@ -558,6 +473,103 @@ export class CompoundingPage {
         .map((version) => ({ value: version.id, label: `${formula.nameEn} · v${version.version}` })),
     ),
   );
+
+  protected readonly orderColumns = computed<DataTableColumn<CompoundingOrder>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('compounding.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'formula', header: this.translate.instant('compounding.formula'), exportable: false },
+      { key: 'patient', header: this.translate.instant('queue.patient'), exportable: false },
+      { key: 'quantity', header: this.translate.instant('compounding.quantity'), cell: (row) => String(row.requestedQuantity) },
+      { key: 'requiredBy', header: this.translate.instant('compounding.requiredBy'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly orderRowClass = (row: CompoundingOrder): string => (row.isOverdue ? 'compounding__row--overdue' : '');
+
+  protected readonly orderRowActions = computed<DataTableRowAction<CompoundingOrder>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-external-link',
+        label: this.translate.instant('compounding.open'),
+        onClick: (row) => this.router.navigate(['/compounding', row.id]),
+      },
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('compounding.record'),
+        visible: (row) => this.canPrepare() && (row.status === 'Requested' || row.status === 'InPreparation'),
+        onClick: (row) => this.openRecord(row),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('compounding.cancel'),
+        severity: 'danger',
+        visible: (row) => this.canPrepare() && row.status === 'Requested',
+        onClick: (row) => this.cancelOrder(row),
+      },
+    ];
+  });
+
+  protected readonly preparationColumns = computed<DataTableColumn<CompoundedPreparation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'batch', header: this.translate.instant('compounding.batch'), alwaysVisible: true, exportable: false },
+      { key: 'formula', header: this.translate.instant('compounding.formula'), exportable: false },
+      { key: 'yield', header: this.translate.instant('compounding.yield'), exportable: false },
+      { key: 'preparedBy', header: this.translate.instant('compounding.preparedBy'), exportable: false },
+      { key: 'beyondUseDate', header: this.translate.instant('compounding.beyondUseDate'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly preparationRowActions = computed<DataTableRowAction<CompoundedPreparation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('compounding.release'),
+        visible: (row) => row.status === 'AwaitingCheck' && this.canRelease(),
+        onClick: (row) => this.openRelease(row),
+      },
+      {
+        icon: 'pi pi-times',
+        label: this.translate.instant('compounding.reject'),
+        severity: 'danger',
+        visible: (row) => row.status === 'AwaitingCheck' && this.canRelease(),
+        onClick: (row) => this.openDecision(row, 'reject'),
+      },
+      {
+        icon: 'pi pi-exclamation-triangle',
+        label: this.translate.instant('compounding.quarantine'),
+        severity: 'warn',
+        visible: (row) => row.status === 'AwaitingCheck' && this.canRelease(),
+        onClick: (row) => this.openDecision(row, 'quarantine'),
+      },
+    ];
+  });
+
+  protected readonly ingredientRows = computed(() =>
+    this.recordIngredients().map((ingredient, index) => ({ ...ingredient, key: `${ingredient.medicationProductId}-${index}` })),
+  );
+
+  protected readonly ingredientColumns = computed<DataTableColumn<PreparationIngredientRow & { key: string }>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'product', header: this.translate.instant('products.title'), alwaysVisible: true, cell: (row) => row.productName },
+      { key: 'quantity', header: this.translate.instant('compounding.quantity'), cell: (row) => String(row.quantity) },
+    ];
+  });
+
+  protected readonly ingredientRowActions = computed<DataTableRowAction<PreparationIngredientRow & { key: string }>[]>(() => [
+    {
+      icon: 'pi pi-trash',
+      label: this.translate.instant('compounding.remove'),
+      severity: 'danger',
+      onClick: (row) => this.removeIngredient(row),
+    },
+  ]);
 
   constructor() {
     this.loadLocations();
@@ -700,7 +712,8 @@ export class CompoundingPage {
     this.ingredientQuantity.set(null);
   }
 
-  protected removeIngredient(index: number): void {
+  protected removeIngredient(row: { key: string }): void {
+    const index = Number(row.key.split('-').pop());
     this.recordIngredients.set(this.recordIngredients().filter((_, position) => position !== index));
   }
 
