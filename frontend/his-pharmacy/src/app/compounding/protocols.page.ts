@@ -17,7 +17,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { MedicationConceptLookup } from '../medications/medication.models';
@@ -76,7 +75,6 @@ interface DayRow {
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -304,35 +302,7 @@ interface DayRow {
             <p-button [label]="'protocols.addBand' | translate" [disabled]="!canAddBand()" (onClick)="addBand()" />
           </div>
 
-          <p-table [value]="dayRows()" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'protocols.day' | translate }}</th>
-                <th>{{ 'products.medication' | translate }}</th>
-                <th>{{ 'protocols.basis' | translate }}</th>
-                <th class="protocols__num">{{ 'protocols.planned' | translate }}</th>
-                <th class="protocols__num">{{ 'protocols.band' | translate }}</th>
-                <th></th>
-              </tr>
-            </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>{{ row.dayNumber }}</td>
-                <td>{{ row.band.medicationName }}</td>
-                <td>{{ 'protocols.bases.' + row.band.basis | translate }}</td>
-                <td class="protocols__num">{{ row.band.plannedDose }} {{ row.band.unitName ?? '' }}</td>
-                <td class="protocols__num">{{ row.band.minimumDose ?? '—' }}–{{ row.band.maximumDose ?? '—' }}</td>
-                <td>
-                  <p-button icon="pi pi-times" [text]="true" severity="danger" [ariaLabel]="'common.remove' | translate" (onClick)="removeBand(row.dayNumber, row.band.medicationConceptId)" />
-                </td>
-              </tr>
-            </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6" class="protocols__empty">{{ 'protocols.noBands' | translate }}</td>
-              </tr>
-            </ng-template>
-          </p-table>
+          <gl-data-table [items]="dayRows()" [columns]="dayRowColumns()" [lazy]="false" [rowKey]="'key'" [rowActions]="dayRowActions()" />
 
           @if (dialogError(); as message) {
             <p-message severity="error" [closable]="false">{{ message }}</p-message>
@@ -396,8 +366,30 @@ export class OncologyProtocolsPage {
 
   /** Flattened for the table: one row per band, carrying the day it belongs to. */
   protected readonly dayRows = computed(() =>
-    this.days().flatMap((day) => day.bands.map((band) => ({ dayNumber: day.dayNumber, band }))),
+    this.days().flatMap((day) =>
+      day.bands.map((band) => ({ key: `${day.dayNumber}-${band.medicationConceptId}`, dayNumber: day.dayNumber, band })),
+    ),
   );
+
+  protected readonly dayRowColumns = computed<DataTableColumn<{ key: string; dayNumber: number; band: BandRow }>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'day', header: this.translate.instant('protocols.day'), alwaysVisible: true, cell: (row) => String(row.dayNumber) },
+      { key: 'medication', header: this.translate.instant('products.medication'), cell: (row) => row.band.medicationName },
+      { key: 'basis', header: this.translate.instant('protocols.basis'), cell: (row) => this.translate.instant('protocols.bases.' + row.band.basis) },
+      { key: 'planned', header: this.translate.instant('protocols.planned'), cell: (row) => `${row.band.plannedDose} ${row.band.unitName ?? ''}` },
+      { key: 'band', header: this.translate.instant('protocols.band'), cell: (row) => `${row.band.minimumDose ?? '—'}–${row.band.maximumDose ?? '—'}` },
+    ];
+  });
+
+  protected readonly dayRowActions = computed<DataTableRowAction<{ key: string; dayNumber: number; band: BandRow }>[]>(() => [
+    {
+      icon: 'pi pi-times',
+      label: this.translate.instant('common.remove'),
+      severity: 'danger',
+      onClick: (row) => this.removeBand(row.dayNumber, row.band.medicationConceptId),
+    },
+  ]);
 
   protected readonly versionColumns = computed<DataTableColumn<OncologyProtocolVersion>[]>(() => {
     this.translate.currentLang();
