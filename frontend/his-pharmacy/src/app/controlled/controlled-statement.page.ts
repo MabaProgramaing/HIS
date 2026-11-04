@@ -1,20 +1,18 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, PermissionService, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
 import { PharmacyLocation } from '../locations/location.models';
 import { LocationService } from '../locations/location.service';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
-import { ControlledPeriodStatement } from './controlled.models';
+import { ControlledPeriodStatement, ControlledStatementLine, ControlledStatementMismatch } from './controlled.models';
 import { ControlledDrugService } from './controlled.service';
 
 /**
@@ -31,6 +29,8 @@ import { ControlledDrugService } from './controlled.service';
   imports: [
     AppShellLayoutComponent,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     DecimalPipe,
     FormsModule,
@@ -38,8 +38,6 @@ import { ControlledDrugService } from './controlled.service';
     PharmacyLookupComponent,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
-    TagModule,
     TranslatePipe,
   ],
   template: `
@@ -117,80 +115,41 @@ import { ControlledDrugService } from './controlled.service';
             }
           </p>
 
-          <p-table [value]="report.lines" dataKey="medicationProductId" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'products.medication' | translate }}</th>
-                <th>{{ 'statement.schedule' | translate }}</th>
-                <th class="statement__num">{{ 'statement.opening' | translate }}</th>
-                <th class="statement__num">{{ 'statement.inbound' | translate }}</th>
-                <th class="statement__num">{{ 'statement.outbound' | translate }}</th>
-                <th class="statement__num">{{ 'statement.adjustments' | translate }}</th>
-                <th class="statement__num">{{ 'statement.closing' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="report.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'medicationProductId'">
+            <ng-template glCell="medication" let-line>
+              {{ line.medicationName }}
+              <div class="statement__meta">{{ line.productName }} · {{ line.entryCount }} {{ 'statement.entries' | translate }}</div>
             </ng-template>
-            <ng-template #body let-line>
-              <tr>
-                <td>
-                  {{ line.medicationName }}
-                  <div class="statement__meta">{{ line.productName }} · {{ line.entryCount }} {{ 'statement.entries' | translate }}</div>
-                </td>
-                <td>{{ line.controlledCategoryName ?? '—' }}</td>
-                <td class="statement__num">{{ line.openingBalance | number: '1.0-4' }}</td>
-                <td class="statement__num">
-                  {{ line.totalInbound | number: '1.0-4' }}
-                  <!-- The columns stay apart: 40 received and 40 wasted is not "nothing moved". -->
-                  <div class="statement__meta">
-                    {{ 'statement.received' | translate }} {{ line.received | number: '1.0-4' }} ·
-                    {{ 'statement.returned' | translate }} {{ line.returnedIn | number: '1.0-4' }} ·
-                    {{ 'statement.transferredIn' | translate }} {{ line.transferredIn | number: '1.0-4' }}
-                  </div>
-                </td>
-                <td class="statement__num">
-                  {{ line.totalOutbound | number: '1.0-4' }}
-                  <div class="statement__meta">
-                    {{ 'statement.issuedPatients' | translate }} {{ line.issuedToPatients | number: '1.0-4' }} ·
-                    {{ 'statement.issuedWards' | translate }} {{ line.issuedToWards | number: '1.0-4' }} ·
-                    {{ 'statement.wasted' | translate }} {{ line.wasted | number: '1.0-4' }} ·
-                    {{ 'statement.destroyed' | translate }} {{ line.destroyed | number: '1.0-4' }} ·
-                    {{ 'statement.transferredOut' | translate }} {{ line.transferredOut | number: '1.0-4' }}
-                  </div>
-                </td>
-                <td class="statement__num">{{ line.adjustments | number: '1.0-4' }}</td>
-                <td class="statement__num">{{ line.closingBalance | number: '1.0-4' }}</td>
-              </tr>
+            <ng-template glCell="inbound" let-line>
+              {{ line.totalInbound | number: '1.0-4' }}
+              <!-- The columns stay apart: 40 received and 40 wasted is not "nothing moved". -->
+              <div class="statement__meta">
+                {{ 'statement.received' | translate }} {{ line.received | number: '1.0-4' }} ·
+                {{ 'statement.returned' | translate }} {{ line.returnedIn | number: '1.0-4' }} ·
+                {{ 'statement.transferredIn' | translate }} {{ line.transferredIn | number: '1.0-4' }}
+              </div>
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="7" class="statement__empty">{{ 'statement.noLines' | translate }}</td>
-              </tr>
+            <ng-template glCell="outbound" let-line>
+              {{ line.totalOutbound | number: '1.0-4' }}
+              <div class="statement__meta">
+                {{ 'statement.issuedPatients' | translate }} {{ line.issuedToPatients | number: '1.0-4' }} ·
+                {{ 'statement.issuedWards' | translate }} {{ line.issuedToWards | number: '1.0-4' }} ·
+                {{ 'statement.wasted' | translate }} {{ line.wasted | number: '1.0-4' }} ·
+                {{ 'statement.destroyed' | translate }} {{ line.destroyed | number: '1.0-4' }} ·
+                {{ 'statement.transferredOut' | translate }} {{ line.transferredOut | number: '1.0-4' }}
+              </div>
             </ng-template>
-          </p-table>
+          </gl-data-table>
 
           @if (report.mismatches.length > 0) {
             <h2>{{ 'statement.mismatches' | translate }}</h2>
             <p class="statement__meta">{{ 'statement.mismatchesHint' | translate }}</p>
 
-            <p-table [value]="report.mismatches" dataKey="medicationProductId" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'products.medication' | translate }}</th>
-                  <th class="statement__num">{{ 'statement.register' | translate }}</th>
-                  <th class="statement__num">{{ 'statement.onHand' | translate }}</th>
-                  <th class="statement__num">{{ 'statement.difference' | translate }}</th>
-                  <th>{{ 'common.notes' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="report.mismatches" [columns]="mismatchColumns()" [lazy]="false" [rowKey]="'medicationProductId'">
+              <ng-template glCell="difference" let-mismatch>
+                <span class="statement__alert">{{ mismatch.difference | number: '1.0-4' }}</span>
               </ng-template>
-              <ng-template #body let-mismatch>
-                <tr>
-                  <td>{{ mismatch.productName }}</td>
-                  <td class="statement__num">{{ mismatch.registerClosingBalance | number: '1.0-4' }}</td>
-                  <td class="statement__num">{{ mismatch.inventoryOnHand | number: '1.0-4' }}</td>
-                  <td class="statement__num statement__alert">{{ mismatch.difference | number: '1.0-4' }}</td>
-                  <td>{{ mismatch.explanation }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            </gl-data-table>
           }
 
           @if (exportedHash(); as hash) {
@@ -206,6 +165,7 @@ import { ControlledDrugService } from './controlled.service';
     </gl-app-shell-layout>
   `,
   styleUrl: './controlled-statement.page.scss',
+  providers: [DecimalPipe],
 })
 export class ControlledStatementPage {
   private readonly controlledService = inject(ControlledDrugService);
@@ -213,6 +173,7 @@ export class ControlledStatementPage {
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly locations = signal<PharmacyLocation[]>([]);
   protected readonly statement = signal<ControlledPeriodStatement | null>(null);
@@ -225,6 +186,30 @@ export class ControlledStatementPage {
   protected readonly exportedHash = signal<string | null>(null);
 
   protected readonly canExport = computed(() => this.permissionService.hasPermission('pharmacy:controlled:export'));
+
+  protected readonly lineColumns = computed<DataTableColumn<ControlledStatementLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true, exportable: false },
+      { key: 'schedule', header: this.translate.instant('statement.schedule'), cell: (row) => row.controlledCategoryName ?? '—' },
+      { key: 'opening', header: this.translate.instant('statement.opening'), cell: (row) => this.decimalPipe.transform(row.openingBalance, '1.0-4') ?? '' },
+      { key: 'inbound', header: this.translate.instant('statement.inbound'), exportable: false },
+      { key: 'outbound', header: this.translate.instant('statement.outbound'), exportable: false },
+      { key: 'adjustments', header: this.translate.instant('statement.adjustments'), cell: (row) => this.decimalPipe.transform(row.adjustments, '1.0-4') ?? '' },
+      { key: 'closing', header: this.translate.instant('statement.closing'), cell: (row) => this.decimalPipe.transform(row.closingBalance, '1.0-4') ?? '' },
+    ];
+  });
+
+  protected readonly mismatchColumns = computed<DataTableColumn<ControlledStatementMismatch>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true, cell: (row) => row.productName },
+      { key: 'register', header: this.translate.instant('statement.register'), cell: (row) => this.decimalPipe.transform(row.registerClosingBalance, '1.0-4') ?? '' },
+      { key: 'onHand', header: this.translate.instant('statement.onHand'), cell: (row) => this.decimalPipe.transform(row.inventoryOnHand, '1.0-4') ?? '' },
+      { key: 'difference', header: this.translate.instant('statement.difference'), exportable: false },
+      { key: 'notes', header: this.translate.instant('common.notes'), cell: (row) => row.explanation },
+    ];
+  });
 
   constructor() {
     // Only locations authorized to hold controlled drugs can have a register to report on.

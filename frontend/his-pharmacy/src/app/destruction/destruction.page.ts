@@ -1,7 +1,15 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -10,7 +18,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { PharmacyLocation } from '../locations/location.models';
@@ -24,6 +31,7 @@ import {
   DISPOSAL_METHODS,
   DISPOSAL_REASONS,
   DestructionBatch,
+  DestructionBatchLine,
   DestructionBatchStatus,
   DestructionNextStep,
   DisposalMethod,
@@ -56,7 +64,8 @@ import { DestructionService } from './destruction.service';
     AppShellLayoutComponent,
     AutoCompleteModule,
     ButtonModule,
-    DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     FormsModule,
     InputNumberModule,
@@ -64,7 +73,6 @@ import { DestructionService } from './destruction.service';
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -103,51 +111,23 @@ import { DestructionService } from './destruction.service';
           <p-message severity="error" [closable]="false">{{ message }}</p-message>
         }
 
-        <p-table [value]="batches()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'destruction.batch' | translate }}</th>
-              <th>{{ 'destruction.location' | translate }}</th>
-              <th>{{ 'destruction.method' | translate }}</th>
-              <th class="destruction__num">{{ 'destruction.lines' | translate }}</th>
-              <th class="destruction__num">{{ 'destruction.quantity' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'destruction.waitingFor' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table [items]="batches()" [columns]="columns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'" [rowActions]="rowActions()">
+          <ng-template glCell="batch" let-batch>
+            {{ batch.number }}
+            <div class="destruction__meta">{{ batch.createdOn.slice(0, 10) }} · {{ batch.createdByName }}</div>
           </ng-template>
-          <ng-template #body let-batch>
-            <tr>
-              <td>
-                {{ batch.number }}
-                <div class="destruction__meta">{{ batch.createdOn.slice(0, 10) }} · {{ batch.createdByName }}</div>
-              </td>
-              <td>{{ batch.locationName }}</td>
-              <td>{{ 'destruction.methods.' + batch.method | translate }}</td>
-              <td class="destruction__num">{{ batch.lineCount }}</td>
-              <td class="destruction__num">{{ batch.totalQuantity | number: '1.0-2' }}</td>
-              <td>
-                <p-tag [severity]="statusSeverity(batch.status)" [value]="'destruction.statuses.' + batch.status | translate" />
-                @if (batch.witnessName) {
-                  <div class="destruction__meta">{{ 'returns.witness' | translate }} {{ batch.witnessName }}</div>
-                }
-              </td>
-              <td>
-                <span [class.destruction__alert]="nextStep(batch) === 'FileCertificate'">
-                  {{ 'destruction.steps.' + nextStep(batch) | translate }}
-                </span>
-              </td>
-              <td>
-                <p-button [text]="true" [label]="'destruction.review' | translate" (onClick)="select(batch)" />
-              </td>
-            </tr>
+          <ng-template glCell="status" let-batch>
+            <p-tag [severity]="statusSeverity(batch.status)" [value]="'destruction.statuses.' + batch.status | translate" />
+            @if (batch.witnessName) {
+              <div class="destruction__meta">{{ 'returns.witness' | translate }} {{ batch.witnessName }}</div>
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="8" class="destruction__empty">{{ 'destruction.none' | translate }}</td>
-            </tr>
+          <ng-template glCell="waitingFor" let-batch>
+            <span [class.destruction__alert]="nextStep(batch) === 'FileCertificate'">
+              {{ 'destruction.steps.' + nextStep(batch) | translate }}
+            </span>
           </ng-template>
-        </p-table>
+        </gl-data-table>
       </div>
 
       <!-- Raising a batch: the location decides which warehouse the stock leaves. -->
@@ -232,49 +212,29 @@ import { DestructionService } from './destruction.service';
               </p>
             }
 
-            <p-table [value]="batch.lines" dataKey="id" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'products.medication' | translate }}</th>
-                  <th>{{ 'review.lot' | translate }}</th>
-                  <th class="destruction__num">{{ 'destruction.quantity' | translate }}</th>
-                  <th>{{ 'destruction.reason' | translate }}</th>
-                  <th>{{ 'destruction.posted' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="batch.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'">
+              <ng-template glCell="lot" let-line>
+                {{ line.lotNumber ?? '—' }}
+                @if (line.expiryDate) {
+                  <div class="destruction__meta">{{ line.expiryDate }}</div>
+                }
               </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>{{ line.productName }}</td>
-                  <td>
-                    {{ line.lotNumber ?? '—' }}
-                    @if (line.expiryDate) {
-                      <div class="destruction__meta">{{ line.expiryDate }}</div>
-                    }
-                  </td>
-                  <td class="destruction__num">{{ line.quantity | number: '1.0-2' }}</td>
-                  <td>
-                    {{ 'destruction.reasons.' + line.reason | translate }}
-                    @if (line.reasonName) {
-                      <div class="destruction__meta">{{ line.reasonName }}</div>
-                    }
-                  </td>
-                  <td>
-                    <!-- The ledger row is the evidence the stock actually left, which is not the same as the
-                         batch saying Destroyed. -->
-                    @if (line.inventoryTransactionId) {
-                      <i class="pi pi-check" aria-hidden="true"></i>
-                    } @else {
-                      —
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="reason" let-line>
+                {{ 'destruction.reasons.' + line.reason | translate }}
+                @if (line.reasonName) {
+                  <div class="destruction__meta">{{ line.reasonName }}</div>
+                }
               </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="5" class="destruction__empty">{{ 'destruction.noLines' | translate }}</td>
-                </tr>
+              <ng-template glCell="posted" let-line>
+                <!-- The ledger row is the evidence the stock actually left, which is not the same as the
+                     batch saying Destroyed. -->
+                @if (line.inventoryTransactionId) {
+                  <i class="pi pi-check" aria-hidden="true"></i>
+                } @else {
+                  —
+                }
               </ng-template>
-            </p-table>
+            </gl-data-table>
 
             @if (batch.status === 'Draft' && canWrite()) {
               <section class="destruction__add">
@@ -413,6 +373,7 @@ import { DestructionService } from './destruction.service';
     </gl-app-shell-layout>
   `,
   styleUrl: './destruction.page.scss',
+  providers: [DecimalPipe],
 })
 export class DestructionPage {
   private readonly destructionService = inject(DestructionService);
@@ -422,6 +383,7 @@ export class DestructionPage {
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly batches = signal<DestructionBatch[]>([]);
   protected readonly locations = signal<PharmacyLocation[]>([]);
@@ -467,6 +429,41 @@ export class DestructionPage {
     label: `destruction.reasons.${value}`,
     value,
   }));
+
+  protected readonly columns = computed<DataTableColumn<DestructionBatch>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'batch', header: this.translate.instant('destruction.batch'), alwaysVisible: true, exportable: false },
+      { key: 'location', header: this.translate.instant('destruction.location'), cell: (row) => row.locationName },
+      { key: 'method', header: this.translate.instant('destruction.method'), cell: (row) => this.translate.instant('destruction.methods.' + row.method) },
+      { key: 'lines', header: this.translate.instant('destruction.lines'), cell: (row) => String(row.lineCount) },
+      { key: 'quantity', header: this.translate.instant('destruction.quantity'), cell: (row) => this.decimalPipe.transform(row.totalQuantity, '1.0-2') ?? '' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'waitingFor', header: this.translate.instant('destruction.waitingFor'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<DestructionBatch>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-eye',
+        label: this.translate.instant('destruction.review'),
+        onClick: (row) => this.select(row),
+      },
+    ];
+  });
+
+  protected readonly lineColumns = computed<DataTableColumn<DestructionBatchLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true, cell: (row) => row.productName },
+      { key: 'lot', header: this.translate.instant('review.lot'), exportable: false },
+      { key: 'quantity', header: this.translate.instant('destruction.quantity'), cell: (row) => this.decimalPipe.transform(row.quantity, '1.0-2') ?? '' },
+      { key: 'reason', header: this.translate.instant('destruction.reason'), exportable: false },
+      { key: 'posted', header: this.translate.instant('destruction.posted'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();

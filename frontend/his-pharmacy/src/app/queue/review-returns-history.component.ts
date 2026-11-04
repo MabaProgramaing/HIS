@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { TableModule } from 'primeng/table';
+import { DataTableComponent, type DataTableColumn } from '@greenland/his-shared';
 import { PharmacyReturn } from './queue.models';
 
 /**
@@ -13,30 +13,11 @@ import { PharmacyReturn } from './queue.models';
 @Component({
   selector: 'his-pharmacy-review-returns-history',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TableModule, TranslatePipe],
+  imports: [DataTableComponent, TranslatePipe],
   template: `
     <section class="review__section">
       <h2>{{ 'returns.historyTitle' | translate }}</h2>
-      <p-table [value]="returns()" dataKey="id" styleClass="pharmacy-table">
-        <ng-template #header>
-          <tr>
-            <th>{{ 'returns.number' | translate }}</th>
-            <th>{{ 'review.quantity' | translate }}</th>
-            <th>{{ 'returns.disposition' | translate }}</th>
-            <th>{{ 'returns.witness' | translate }}</th>
-            <th>{{ 'returns.receivedBy' | translate }}</th>
-          </tr>
-        </ng-template>
-        <ng-template #body let-pharmacyReturn>
-          <tr>
-            <td>{{ pharmacyReturn.number }}</td>
-            <td>{{ returnTotal(pharmacyReturn) }}</td>
-            <td>{{ dispositionSummary(pharmacyReturn) }}</td>
-            <td>{{ pharmacyReturn.witnessName || '—' }}</td>
-            <td>{{ pharmacyReturn.receivedByName }}</td>
-          </tr>
-        </ng-template>
-      </p-table>
+      <gl-data-table [items]="returns()" [columns]="columns()" [lazy]="false" [rowKey]="'id'" />
     </section>
   `,
   styleUrl: './order-review.page.scss',
@@ -45,6 +26,17 @@ export class ReviewReturnsHistoryComponent {
   private readonly translate = inject(TranslateService);
 
   readonly returns = input.required<PharmacyReturn[]>();
+
+  protected readonly columns = computed<DataTableColumn<PharmacyReturn>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('returns.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'quantity', header: this.translate.instant('review.quantity'), cell: (row) => String(this.returnTotal(row)) },
+      { key: 'disposition', header: this.translate.instant('returns.disposition'), cell: (row) => this.dispositionSummary(row) },
+      { key: 'witness', header: this.translate.instant('returns.witness'), cell: (row) => row.witnessName || '—' },
+      { key: 'receivedBy', header: this.translate.instant('returns.receivedBy'), cell: (row) => row.receivedByName },
+    ];
+  });
 
   protected returnTotal(pharmacyReturn: PharmacyReturn): number {
     return pharmacyReturn.lines.reduce((sum, line) => sum + line.quantity, 0);

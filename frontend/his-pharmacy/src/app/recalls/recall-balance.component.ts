@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { DataTableCellDirective, DataTableComponent, type DataTableColumn } from '@greenland/his-shared';
 import {
+  RecallExposureGroup,
   RecallTraceability,
   closureBlockers,
   exposureTone,
@@ -27,7 +28,7 @@ import {
 @Component({
   selector: 'his-pharmacy-recall-balance',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ButtonModule, FormsModule, InputTextModule, MessageModule, TableModule, TagModule, TranslatePipe],
+  imports: [ButtonModule, DataTableCellDirective, DataTableComponent, FormsModule, InputTextModule, MessageModule, TagModule, TranslatePipe],
   template: `
     @if (traceability(); as report) {
       <section class="recall-balance">
@@ -71,40 +72,11 @@ import {
           <p-message severity="success" [closable]="false">{{ 'recalls.balance.readyToClose' | translate }}</p-message>
         }
 
-        <p-table [value]="report.exposure" dataKey="exposureKind" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'recalls.balance.wentTo' | translate }}</th>
-              <th>{{ 'recalls.balance.ward' | translate }}</th>
-              <th>{{ 'recalls.balance.patients' | translate }}</th>
-              <th>{{ 'recalls.distributed' | translate }}</th>
-              <th>{{ 'recalls.balance.retrieved' | translate }}</th>
-              <th>{{ 'recalls.balance.unaccounted' | translate }}</th>
-            </tr>
+        <gl-data-table [items]="report.exposure" [columns]="columns()" [lazy]="false" [rowKey]="'exposureKind'">
+          <ng-template glCell="wentTo" let-group>
+            <p-tag [severity]="toneOf(group)" [value]="'recalls.exposure.' + group.exposureKind | translate" />
           </ng-template>
-
-          <ng-template #body let-group>
-            <tr>
-              <td>
-                <p-tag
-                  [severity]="toneOf(group)"
-                  [value]="'recalls.exposure.' + group.exposureKind | translate"
-                />
-              </td>
-              <td>{{ group.wardName ?? ('recalls.balance.noWard' | translate) }}</td>
-              <td>{{ group.patients }}</td>
-              <td>{{ group.distributed }}</td>
-              <td>{{ group.retrieved }}</td>
-              <td>{{ group.unaccounted }}</td>
-            </tr>
-          </ng-template>
-
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="6">{{ 'recalls.noFollowUps' | translate }}</td>
-            </tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
 
         @if (canManage() && report.status === 'Active') {
           <div class="recall-balance__actions">
@@ -137,6 +109,8 @@ import {
   styleUrl: './recall-balance.component.scss',
 })
 export class RecallBalanceComponent {
+  private readonly translate = inject(TranslateService);
+
   readonly traceability = input<RecallTraceability | null>(null);
   readonly canManage = input(false);
 
@@ -146,6 +120,18 @@ export class RecallBalanceComponent {
   protected readonly closureNote = signal('');
 
   protected readonly toneOf = exposureTone;
+
+  protected readonly columns = computed<DataTableColumn<RecallExposureGroup>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'wentTo', header: this.translate.instant('recalls.balance.wentTo'), alwaysVisible: true, exportable: false },
+      { key: 'ward', header: this.translate.instant('recalls.balance.ward'), cell: (row) => row.wardName ?? this.translate.instant('recalls.balance.noWard') },
+      { key: 'patients', header: this.translate.instant('recalls.balance.patients'), cell: (row) => String(row.patients) },
+      { key: 'distributed', header: this.translate.instant('recalls.distributed'), cell: (row) => String(row.distributed) },
+      { key: 'retrieved', header: this.translate.instant('recalls.balance.retrieved'), cell: (row) => String(row.retrieved) },
+      { key: 'unaccounted', header: this.translate.instant('recalls.balance.unaccounted'), cell: (row) => String(row.unaccounted) },
+    ];
+  });
 
   protected readonly blockers = computed(() => {
     const report = this.traceability();

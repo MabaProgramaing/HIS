@@ -1,10 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { PermissionService } from '@greenland/his-shared';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { GREENLAND_APP_CONFIG, PermissionService, type GreenLandAppConfig } from '@greenland/his-shared';
+import { MessageService } from 'primeng/api';
 import { provideTranslateService } from '@ngx-translate/core';
 import { Dispense } from './queue.models';
 import { ReviewDispenseHistoryComponent } from './review-dispense-history.component';
+
+const testConfig: GreenLandAppConfig = {
+  apiBaseUrl: 'http://localhost:5080/api/v1',
+  shellUrl: 'http://localhost:4200',
+  moduleCode: 'test',
+  production: false,
+};
 
 function dispense(overrides: Partial<Dispense> = {}): Dispense {
   return {
@@ -38,6 +48,10 @@ describe('ReviewDispenseHistoryComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: GREENLAND_APP_CONFIG, useValue: testConfig },
+        MessageService,
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
         { provide: PermissionService, useValue: { hasPermission: (code: string) => permissions.has(code) } },
       ],
@@ -50,9 +64,12 @@ describe('ReviewDispenseHistoryComponent', () => {
   }
 
   function buttonLabelled(fixture: ReturnType<typeof create>, label: string) {
-    return fixture.debugElement
-      .queryAll(By.css('p-button'))
-      .find((button) => (button.nativeElement as HTMLElement).textContent?.includes(label));
+    return fixture.debugElement.query(By.css(`p-button[aria-label="${label}"]`)) ?? undefined;
+  }
+
+  /** `gl-data-table`'s row-action handler calls `stopPropagation` before the row-click output. */
+  function click(button: ReturnType<typeof buttonLabelled>) {
+    button?.triggerEventHandler('onClick', { stopPropagation: jest.fn() });
   }
 
   beforeEach(() => {
@@ -89,9 +106,9 @@ describe('ReviewDispenseHistoryComponent', () => {
     fixture.componentInstance.recordReturn.subscribe((d) => seen.push(`return:${d.id}`));
     fixture.componentInstance.reverse.subscribe((d) => seen.push(`reverse:${d.id}`));
 
-    buttonLabelled(fixture, 'review.retryStockIssue')?.triggerEventHandler('onClick', {});
-    buttonLabelled(fixture, 'fulfilment.markDelivered')?.triggerEventHandler('onClick', {});
-    buttonLabelled(fixture, 'returns.record')?.triggerEventHandler('onClick', {});
+    click(buttonLabelled(fixture, 'review.retryStockIssue'));
+    click(buttonLabelled(fixture, 'fulfilment.markDelivered'));
+    click(buttonLabelled(fixture, 'returns.record'));
 
     expect(seen).toEqual(['retry:disp-1', 'deliver:disp-1', 'return:disp-1']);
   });
@@ -106,7 +123,7 @@ describe('ReviewDispenseHistoryComponent', () => {
     const finalized = create([dispense({ status: 'Finalized' })]);
     const seen: string[] = [];
     finalized.componentInstance.reverse.subscribe((d) => seen.push(d.id));
-    buttonLabelled(finalized, 'reversal.action')?.triggerEventHandler('onClick', {});
+    click(buttonLabelled(finalized, 'reversal.action'));
 
     expect(seen).toEqual(['disp-1']);
   });
