@@ -1,14 +1,21 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
@@ -19,6 +26,7 @@ import {
   ENVIRONMENTAL_PARAMETERS,
   EnvironmentalExcursion,
   EnvironmentalExcursionDecision,
+  EnvironmentalExcursionPreparation,
   EnvironmentalParameter,
 } from './clean-room.models';
 import { CleanRoomService } from './clean-room.service';
@@ -39,6 +47,8 @@ import { CleanRoomService } from './clean-room.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
@@ -46,7 +56,6 @@ import { CleanRoomService } from './clean-room.service';
     MessageModule,
     PharmacyLookupComponent,
     PharmacyNavComponent,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -79,135 +88,85 @@ import { CleanRoomService } from './clean-room.service';
         <section class="clean-room__section">
           <h2 class="clean-room__section-title">{{ 'cleanRoom.areas' | translate }}</h2>
 
-          <p-table [value]="areas()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'cleanRoom.area' | translate }}</th>
-                <th>{{ 'cleanRoom.location' | translate }}</th>
-                <th>{{ 'cleanRoom.limits' | translate }}</th>
-                <th>{{ 'cleanRoom.lastReading' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'common.actions' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="areas()" [columns]="areaColumns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'" [rowActions]="areaRowActions()">
+            <ng-template glCell="area" let-area>
+              {{ area.code }}
+              <div class="clean-room__meta">
+                {{ area.nameEn }}
+                @if (area.isoClass !== null) {
+                  · {{ 'cleanRoom.isoClass' | translate }} {{ area.isoClass }}
+                }
+              </div>
             </ng-template>
-            <ng-template #body let-area>
-              <tr>
-                <td>
-                  {{ area.code }}
-                  <div class="clean-room__meta">
-                    {{ area.nameEn }}
-                    @if (area.isoClass !== null) {
-                      · {{ 'cleanRoom.isoClass' | translate }} {{ area.isoClass }}
-                    }
-                  </div>
-                </td>
-                <td>{{ area.pharmacyLocationName }}</td>
-                <td>
-                  @for (limit of area.limits; track limit.id) {
-                    <div class="clean-room__meta">
-                      {{ 'cleanRoom.parameters.' + limit.parameter | translate }}:
-                      {{ limit.minimum === null ? '—' : (limit.minimum | number: '1.0-2') }} …
-                      {{ limit.maximum === null ? '—' : (limit.maximum | number: '1.0-2') }}
-                    </div>
-                  } @empty {
-                    <span class="clean-room__meta">{{ 'cleanRoom.noLimits' | translate }}</span>
-                  }
-                </td>
-                <td>
-                  @if (area.lastReadingAt) {
-                    {{ area.lastReadingAt.slice(0, 16).replace('T', ' ') }}
-                    <div class="clean-room__meta">
-                      {{ 'cleanRoom.validFor' | translate }} {{ area.readingValidityMinutes }} {{ 'cleanRoom.minutes' | translate }}
-                    </div>
-                  } @else {
-                    <span class="clean-room__alert">{{ 'cleanRoom.neverRead' | translate }}</span>
-                  }
-                </td>
-                <td>
-                  @if (area.hasOpenExcursion) {
-                    <p-tag severity="danger" [value]="'cleanRoom.inExcursion' | translate" />
-                  } @else if (area.lastReadingWithinLimits === false) {
-                    <p-tag severity="warn" [value]="'cleanRoom.outOfLimits' | translate" />
-                  } @else if (area.lastReadingWithinLimits === true) {
-                    <p-tag severity="success" [value]="'cleanRoom.inSpecification' | translate" />
-                  } @else {
-                    <p-tag severity="secondary" [value]="'cleanRoom.unknown' | translate" />
-                  }
-                  @if (area.blocksReleaseWithoutReading) {
-                    <div class="clean-room__meta">{{ 'cleanRoom.gatesReleases' | translate }}</div>
-                  }
-                </td>
-                <td>
-                  @if (canRecord()) {
-                    <p-button [text]="true" [label]="'cleanRoom.recordReading' | translate" (onClick)="openReading(area)" />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="limits" let-area>
+              @for (limit of area.limits; track limit.id) {
+                <div class="clean-room__meta">
+                  {{ 'cleanRoom.parameters.' + limit.parameter | translate }}:
+                  {{ limit.minimum === null ? '—' : (limit.minimum | number: '1.0-2') }} …
+                  {{ limit.maximum === null ? '—' : (limit.maximum | number: '1.0-2') }}
+                </div>
+              } @empty {
+                <span class="clean-room__meta">{{ 'cleanRoom.noLimits' | translate }}</span>
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6" class="clean-room__empty">{{ 'cleanRoom.noAreas' | translate }}</td>
-              </tr>
+            <ng-template glCell="lastReading" let-area>
+              @if (area.lastReadingAt) {
+                {{ area.lastReadingAt.slice(0, 16).replace('T', ' ') }}
+                <div class="clean-room__meta">
+                  {{ 'cleanRoom.validFor' | translate }} {{ area.readingValidityMinutes }} {{ 'cleanRoom.minutes' | translate }}
+                </div>
+              } @else {
+                <span class="clean-room__alert">{{ 'cleanRoom.neverRead' | translate }}</span>
+              }
             </ng-template>
-          </p-table>
+            <ng-template glCell="status" let-area>
+              @if (area.hasOpenExcursion) {
+                <p-tag severity="danger" [value]="'cleanRoom.inExcursion' | translate" />
+              } @else if (area.lastReadingWithinLimits === false) {
+                <p-tag severity="warn" [value]="'cleanRoom.outOfLimits' | translate" />
+              } @else if (area.lastReadingWithinLimits === true) {
+                <p-tag severity="success" [value]="'cleanRoom.inSpecification' | translate" />
+              } @else {
+                <p-tag severity="secondary" [value]="'cleanRoom.unknown' | translate" />
+              }
+              @if (area.blocksReleaseWithoutReading) {
+                <div class="clean-room__meta">{{ 'cleanRoom.gatesReleases' | translate }}</div>
+              }
+            </ng-template>
+          </gl-data-table>
         </section>
 
         <section class="clean-room__section">
           <h2 class="clean-room__section-title">{{ 'cleanRoom.excursions' | translate }}</h2>
 
-          <p-table [value]="excursions()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'cleanRoom.excursion' | translate }}</th>
-                <th>{{ 'cleanRoom.area' | translate }}</th>
-                <th>{{ 'cleanRoom.window' | translate }}</th>
-                <th class="clean-room__num">{{ 'cleanRoom.batchesCovered' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'common.actions' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="excursions()" [columns]="excursionColumns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'" [rowActions]="excursionRowActions()">
+            <ng-template glCell="area" let-excursion>
+              {{ excursion.workAreaCode }}
+              <div class="clean-room__meta">{{ excursion.workAreaName }}</div>
             </ng-template>
-            <ng-template #body let-excursion>
-              <tr>
-                <td>{{ excursion.excursionNumber }}</td>
-                <td>
-                  {{ excursion.workAreaCode }}
-                  <div class="clean-room__meta">{{ excursion.workAreaName }}</div>
-                </td>
-                <td>
-                  {{ excursion.startedAt.slice(0, 16).replace('T', ' ') }}
-                  <div class="clean-room__meta">
-                    @if (excursion.endedAt) {
-                      {{ 'cleanRoom.until' | translate }} {{ excursion.endedAt.slice(0, 16).replace('T', ' ') }}
-                    } @else {
-                      <span class="clean-room__alert">{{ 'cleanRoom.stillOpen' | translate }}</span>
-                    }
-                  </div>
-                </td>
-                <td class="clean-room__num">
-                  <span [class.clean-room__alert]="excursion.preparations.length > 0">{{ excursion.preparations.length }}</span>
-                </td>
-                <td>
-                  <p-tag [severity]="decisionSeverity(excursion.decision)" [value]="'cleanRoom.decisions.' + excursion.decision | translate" />
-                  @if (excursion.decidedByName) {
-                    <div class="clean-room__meta">{{ excursion.decidedByName }}</div>
-                  }
-                  @if (excursion.decisionNotes) {
-                    <div class="clean-room__meta">{{ excursion.decisionNotes }}</div>
-                  }
-                </td>
-                <td>
-                  @if (excursion.decision === 'Pending' && canDecide()) {
-                    <p-button [text]="true" [label]="'cleanRoom.judge' | translate" (onClick)="openDecision(excursion)" />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="window" let-excursion>
+              {{ excursion.startedAt.slice(0, 16).replace('T', ' ') }}
+              <div class="clean-room__meta">
+                @if (excursion.endedAt) {
+                  {{ 'cleanRoom.until' | translate }} {{ excursion.endedAt.slice(0, 16).replace('T', ' ') }}
+                } @else {
+                  <span class="clean-room__alert">{{ 'cleanRoom.stillOpen' | translate }}</span>
+                }
+              </div>
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6" class="clean-room__empty">{{ 'cleanRoom.noExcursions' | translate }}</td>
-              </tr>
+            <ng-template glCell="batchesCovered" let-excursion>
+              <span [class.clean-room__alert]="excursion.preparations.length > 0">{{ excursion.preparations.length }}</span>
             </ng-template>
-          </p-table>
+            <ng-template glCell="status" let-excursion>
+              <p-tag [severity]="decisionSeverity(excursion.decision)" [value]="'cleanRoom.decisions.' + excursion.decision | translate" />
+              @if (excursion.decidedByName) {
+                <div class="clean-room__meta">{{ excursion.decidedByName }}</div>
+              }
+              @if (excursion.decisionNotes) {
+                <div class="clean-room__meta">{{ excursion.decisionNotes }}</div>
+              }
+            </ng-template>
+          </gl-data-table>
         </section>
       </div>
 
@@ -282,27 +241,7 @@ import { CleanRoomService } from './clean-room.service';
               }
             </p>
 
-            <p-table [value]="excursion.preparations" dataKey="id" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'cleanRoom.batch' | translate }}</th>
-                  <th>{{ 'cleanRoom.statusAtSweep' | translate }}</th>
-                  <th>{{ 'cleanRoom.statusNow' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-preparation>
-                <tr>
-                  <td>{{ preparation.batchNumber }}</td>
-                  <td>{{ 'compounding.preparationStatuses.' + preparation.statusAtSweep | translate }}</td>
-                  <td>{{ 'compounding.preparationStatuses.' + preparation.currentStatus | translate }}</td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="3" class="clean-room__empty">{{ 'cleanRoom.noBatches' | translate }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table [items]="excursion.preparations" [columns]="preparationColumns()" [lazy]="false" [rowKey]="'id'" />
 
             <his-pharmacy-lookup
               catalog="reason-preparation-rejection"
@@ -370,6 +309,61 @@ export class CleanRoomPage {
   protected readonly canDecide = computed(() => this.permissionService.hasPermission('pharmacy:environment:decide'));
 
   protected readonly hasAnyValue = computed(() => Object.keys(this.readingValues()).length > 0);
+
+  protected readonly areaColumns = computed<DataTableColumn<CleanRoomWorkArea>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'area', header: this.translate.instant('cleanRoom.area'), alwaysVisible: true, exportable: false },
+      { key: 'location', header: this.translate.instant('cleanRoom.location'), cell: (row) => row.pharmacyLocationName },
+      { key: 'limits', header: this.translate.instant('cleanRoom.limits'), exportable: false },
+      { key: 'lastReading', header: this.translate.instant('cleanRoom.lastReading'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly areaRowActions = computed<DataTableRowAction<CleanRoomWorkArea>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('cleanRoom.recordReading'),
+        visible: () => this.canRecord(),
+        onClick: (row) => this.openReading(row),
+      },
+    ];
+  });
+
+  protected readonly excursionColumns = computed<DataTableColumn<EnvironmentalExcursion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'excursion', header: this.translate.instant('cleanRoom.excursion'), alwaysVisible: true, cell: (row) => row.excursionNumber },
+      { key: 'area', header: this.translate.instant('cleanRoom.area'), exportable: false },
+      { key: 'window', header: this.translate.instant('cleanRoom.window'), exportable: false },
+      { key: 'batchesCovered', header: this.translate.instant('cleanRoom.batchesCovered'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly excursionRowActions = computed<DataTableRowAction<EnvironmentalExcursion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-gavel',
+        label: this.translate.instant('cleanRoom.judge'),
+        visible: (row) => row.decision === 'Pending' && this.canDecide(),
+        onClick: (row) => this.openDecision(row),
+      },
+    ];
+  });
+
+  protected readonly preparationColumns = computed<DataTableColumn<EnvironmentalExcursionPreparation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'batch', header: this.translate.instant('cleanRoom.batch'), alwaysVisible: true, cell: (row) => row.batchNumber },
+      { key: 'statusAtSweep', header: this.translate.instant('cleanRoom.statusAtSweep'), cell: (row) => this.translate.instant('compounding.preparationStatuses.' + row.statusAtSweep) },
+      { key: 'statusNow', header: this.translate.instant('cleanRoom.statusNow'), cell: (row) => this.translate.instant('compounding.preparationStatuses.' + row.currentStatus) },
+    ];
+  });
 
   constructor() {
     this.load();
