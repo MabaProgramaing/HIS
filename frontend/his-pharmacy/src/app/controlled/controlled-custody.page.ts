@@ -1,7 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -11,7 +19,6 @@ import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
@@ -47,6 +54,8 @@ import { ControlledDrugService } from './controlled.service';
     AppShellLayoutComponent,
     AutoCompleteModule,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     InputNumberModule,
     SelectModule,
@@ -56,7 +65,6 @@ import { ControlledDrugService } from './controlled.service';
     InputTextModule,
     MessageModule,
     PharmacyNavComponent,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
@@ -93,42 +101,7 @@ import { ControlledDrugService } from './controlled.service';
                 {{ (authorizations().length ? 'custody.matrixInForce' : 'custody.matrixEmpty') | translate }}
               </p-message>
 
-              <p-table [value]="authorizations()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'custody.role' | translate }}</th>
-                    <th>{{ 'custody.location' | translate }}</th>
-                    <th>{{ 'custody.schedule' | translate }}</th>
-                    <th>{{ 'custody.effectiveFrom' | translate }}</th>
-                    <th>{{ 'custody.effectiveTo' | translate }}</th>
-                    <th></th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-row>
-                  <tr>
-                    <td>{{ row.roleName }}</td>
-                    <td>{{ row.pharmacyLocationName || ('custody.everyLocation' | translate) }}</td>
-                    <td>{{ row.controlledCategoryName || ('custody.everySchedule' | translate) }}</td>
-                    <td>{{ row.effectiveFrom | date: 'yyyy-MM-dd' }}</td>
-                    <td>{{ row.effectiveTo ? (row.effectiveTo | date: 'yyyy-MM-dd') : ('custody.openEnded' | translate) }}</td>
-                    <td>
-                      <p-button
-                        icon="pi pi-ban"
-                        [text]="true"
-                        severity="danger"
-                        [label]="'custody.withdraw' | translate"
-                        [disabled]="!canAuthorize()"
-                        (onClick)="withdraw(row)"
-                      />
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="6">{{ 'custody.noAuthorizations' | translate }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table [items]="authorizations()" [columns]="authorizationColumns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'" [rowActions]="authorizationRowActions()" />
             </p-tabpanel>
 
             <p-tabpanel value="destructions">
@@ -137,110 +110,67 @@ import { ControlledDrugService } from './controlled.service';
                   <p-button icon="pi pi-plus" [label]="'custody.collectForDestruction' | translate" (onClick)="openDialog('collect')" />
                 </div>
               }
-              <p-table [value]="destructions()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'custody.medication' | translate }}</th>
-                    <th>{{ 'custody.quantity' | translate }}</th>
-                    <th>{{ 'custody.status' | translate }}</th>
-                    <th>{{ 'custody.collected' | translate }}</th>
-                    <th>{{ 'custody.destroyed' | translate }}</th>
-                    <th>{{ 'custody.certificate' | translate }}</th>
-                    <th></th>
-                  </tr>
+              <gl-data-table [items]="destructions()" [columns]="destructionColumns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'">
+                <ng-template glCell="medication" let-row>
+                  {{ row.medicationName }}
+                  <span class="custody__meta">{{ row.pharmacyLocationName }}</span>
                 </ng-template>
-                <ng-template #body let-row>
-                  <tr>
-                    <td>
-                      {{ row.medicationName }}
-                      <span class="custody__meta">{{ row.pharmacyLocationName }}</span>
-                    </td>
-                    <td>{{ row.quantity }}</td>
-                    <td>
-                      <p-tag [severity]="toneOf(row.status)" [value]="'custody.statuses.' + row.status | translate" />
-                    </td>
-                    <td>
-                      {{ row.collectedAt | date: 'yyyy-MM-dd HH:mm' }}
-                      <span class="custody__meta">
-                        {{ row.collectedByName }} · {{ 'custody.witnessed' | translate }} {{ row.collectionWitnessName }}
-                      </span>
-                    </td>
-                    <td>
-                      @if (row.destroyedAt) {
-                        {{ row.destroyedAt | date: 'yyyy-MM-dd HH:mm' }}
-                        <span class="custody__meta">
-                          {{ row.destroyedByName }} · {{ 'custody.witnessed' | translate }} {{ row.destructionWitnessName }}
-                        </span>
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td>{{ row.certificateReference || '—' }}</td>
-                    <td>
-                      @if (nextStepOf(row); as step) {
-                        @if (canDestroy()) {
-                          <p-button
-                            size="small"
-                            [severity]="step === 'destroy' ? 'danger' : 'secondary'"
-                            [label]="'custody.nextSteps.' + step | translate"
-                            (onClick)="openDialog(step === 'destroy' ? 'destroy' : 'hold', row)"
-                          />
-                        } @else {
-                          <p-tag severity="warn" [value]="'custody.nextSteps.' + step | translate" />
-                        }
-                      }
-                    </td>
-                  </tr>
+                <ng-template glCell="status" let-row>
+                  <p-tag [severity]="toneOf(row.status)" [value]="'custody.statuses.' + row.status | translate" />
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="7">{{ 'custody.noDestructions' | translate }}</td>
-                  </tr>
+                <ng-template glCell="collected" let-row>
+                  {{ row.collectedAt | date: 'yyyy-MM-dd HH:mm' }}
+                  <span class="custody__meta">
+                    {{ row.collectedByName }} · {{ 'custody.witnessed' | translate }} {{ row.collectionWitnessName }}
+                  </span>
                 </ng-template>
-              </p-table>
+                <ng-template glCell="destroyed" let-row>
+                  @if (row.destroyedAt) {
+                    {{ row.destroyedAt | date: 'yyyy-MM-dd HH:mm' }}
+                    <span class="custody__meta">
+                      {{ row.destroyedByName }} · {{ 'custody.witnessed' | translate }} {{ row.destructionWitnessName }}
+                    </span>
+                  } @else {
+                    —
+                  }
+                </ng-template>
+                <ng-template glCell="nextStep" let-row>
+                  @if (nextStepOf(row); as step) {
+                    @if (canDestroy()) {
+                      <p-button
+                        size="small"
+                        [severity]="step === 'destroy' ? 'danger' : 'secondary'"
+                        [label]="'custody.nextSteps.' + step | translate"
+                        (onClick)="openDialog(step === 'destroy' ? 'destroy' : 'hold', row)"
+                      />
+                    } @else {
+                      <p-tag severity="warn" [value]="'custody.nextSteps.' + step | translate" />
+                    }
+                  }
+                </ng-template>
+              </gl-data-table>
             </p-tabpanel>
 
             <p-tabpanel value="access">
               <p-message severity="info" [closable]="false">{{ 'custody.accessNotice' | translate }}</p-message>
 
-              <p-table [value]="accessLog()" dataKey="id" [loading]="loading()" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'custody.when' | translate }}</th>
-                    <th>{{ 'custody.who' | translate }}</th>
-                    <th>{{ 'custody.what' | translate }}</th>
-                    <th>{{ 'custody.range' | translate }}</th>
-                    <th>{{ 'custody.rows' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="accessLog()" [columns]="accessColumns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'">
+                <ng-template glCell="what" let-row>
+                  {{ 'custody.kinds.' + row.kind | translate }}
+                  @if (row.patientName) {
+                    <span class="custody__meta">{{ row.patientName }}</span>
+                  } @else if (row.pharmacyLocationName) {
+                    <span class="custody__meta">{{ row.pharmacyLocationName }}</span>
+                  }
                 </ng-template>
-                <ng-template #body let-row>
-                  <tr>
-                    <td>{{ row.accessedAt | date: 'yyyy-MM-dd HH:mm' }}</td>
-                    <td>{{ row.userName }}</td>
-                    <td>
-                      {{ 'custody.kinds.' + row.kind | translate }}
-                      @if (row.patientName) {
-                        <span class="custody__meta">{{ row.patientName }}</span>
-                      } @else if (row.pharmacyLocationName) {
-                        <span class="custody__meta">{{ row.pharmacyLocationName }}</span>
-                      }
-                    </td>
-                    <td>
-                      @if (row.fromDate && row.toDate) {
-                        {{ row.fromDate | date: 'yyyy-MM-dd' }} – {{ row.toDate | date: 'yyyy-MM-dd' }}
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td>{{ row.rowCount }}{{ row.format ? ' · ' + row.format : '' }}</td>
-                  </tr>
+                <ng-template glCell="range" let-row>
+                  @if (row.fromDate && row.toDate) {
+                    {{ row.fromDate | date: 'yyyy-MM-dd' }} – {{ row.toDate | date: 'yyyy-MM-dd' }}
+                  } @else {
+                    —
+                  }
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="5">{{ 'custody.noAccess' | translate }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -330,12 +260,14 @@ import { ControlledDrugService } from './controlled.service';
     </gl-app-shell-layout>
   `,
   styleUrl: './controlled-custody.page.scss',
+  providers: [DatePipe],
 })
 export class ControlledCustodyPage {
   private readonly controlled = inject(ControlledDrugService);
   private readonly permissions = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
 
   protected readonly authorizations = signal<ControlledAuthorization[]>([]);
   protected readonly destructions = signal<ControlledDestruction[]>([]);
@@ -403,6 +335,54 @@ export class ControlledCustodyPage {
 
   protected readonly toneOf = destructionTone;
   protected readonly nextStepOf = destructionNextStep;
+
+  protected readonly authorizationColumns = computed<DataTableColumn<ControlledAuthorization>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'role', header: this.translate.instant('custody.role'), alwaysVisible: true, cell: (row) => row.roleName },
+      { key: 'location', header: this.translate.instant('custody.location'), cell: (row) => row.pharmacyLocationName || this.translate.instant('custody.everyLocation') },
+      { key: 'schedule', header: this.translate.instant('custody.schedule'), cell: (row) => row.controlledCategoryName || this.translate.instant('custody.everySchedule') },
+      { key: 'effectiveFrom', header: this.translate.instant('custody.effectiveFrom'), cell: (row) => this.datePipe.transform(row.effectiveFrom, 'yyyy-MM-dd') ?? '' },
+      { key: 'effectiveTo', header: this.translate.instant('custody.effectiveTo'), cell: (row) => (row.effectiveTo ? this.datePipe.transform(row.effectiveTo, 'yyyy-MM-dd') ?? '' : this.translate.instant('custody.openEnded')) },
+    ];
+  });
+
+  protected readonly authorizationRowActions = computed<DataTableRowAction<ControlledAuthorization>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('custody.withdraw'),
+        severity: 'danger',
+        disabled: () => !this.canAuthorize(),
+        onClick: (row) => this.withdraw(row),
+      },
+    ];
+  });
+
+  protected readonly destructionColumns = computed<DataTableColumn<ControlledDestruction>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('custody.medication'), alwaysVisible: true, exportable: false },
+      { key: 'quantity', header: this.translate.instant('custody.quantity'), cell: (row) => String(row.quantity) },
+      { key: 'status', header: this.translate.instant('custody.status'), exportable: false },
+      { key: 'collected', header: this.translate.instant('custody.collected'), exportable: false },
+      { key: 'destroyed', header: this.translate.instant('custody.destroyed'), exportable: false },
+      { key: 'certificate', header: this.translate.instant('custody.certificate'), cell: (row) => row.certificateReference || '—' },
+      { key: 'nextStep', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly accessColumns = computed<DataTableColumn<ControlledAccessRecord>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'when', header: this.translate.instant('custody.when'), alwaysVisible: true, cell: (row) => this.datePipe.transform(row.accessedAt, 'yyyy-MM-dd HH:mm') ?? '' },
+      { key: 'who', header: this.translate.instant('custody.who'), cell: (row) => row.userName },
+      { key: 'what', header: this.translate.instant('custody.what'), exportable: false },
+      { key: 'range', header: this.translate.instant('custody.range'), exportable: false },
+      { key: 'rows', header: this.translate.instant('custody.rows'), cell: (row) => `${row.rowCount}${row.format ? ' · ' + row.format : ''}` },
+    ];
+  });
 
   constructor() {
     this.load();

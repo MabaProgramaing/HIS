@@ -1,8 +1,11 @@
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { LanguageService, PermissionService, ToastService } from '@greenland/his-shared';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { GREENLAND_APP_CONFIG, LanguageService, PermissionService, ToastService, type GreenLandAppConfig } from '@greenland/his-shared';
 import { provideTranslateService } from '@ngx-translate/core';
+import { MessageService } from 'primeng/api';
 import { of } from 'rxjs';
 import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -29,6 +32,13 @@ class InventoryFormPageStub {
   readonly submitted = output<void>();
   readonly cancelled = output<void>();
 }
+
+const testConfig: GreenLandAppConfig = {
+  apiBaseUrl: 'http://localhost:5080/api/v1',
+  shellUrl: 'http://localhost:4200',
+  moduleCode: 'test',
+  production: false,
+};
 
 const existingItem: Item = {
   id: 'item-1',
@@ -78,6 +88,10 @@ describe('ItemFormPage', () => {
       imports: [ItemFormPage],
       providers: [
         provideTranslateService({ lang: 'en', fallbackLang: 'en' }),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: GREENLAND_APP_CONFIG, useValue: testConfig },
+        MessageService,
         { provide: ItemService, useValue: itemService },
         { provide: ToastService, useValue: { success: jest.fn(), error: jest.fn() } },
         { provide: PermissionService, useValue: { hasPermission: () => true } },
@@ -197,7 +211,7 @@ describe('ItemFormPage', () => {
 
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('p-table.item-form__conversions')).not.toBeNull();
+    expect(host.querySelector('gl-data-table.item-form__conversions')).not.toBeNull();
     expect(host.querySelector('table:not(.p-datatable-table)')).toBeNull();
   });
 });

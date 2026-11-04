@@ -2,7 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormArray, FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, PrintableDocumentComponent, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  PrintableDocumentComponent,
+  ToastService,
+  type DataTableColumn,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { MenuItem } from 'primeng/api';
 import { Observable } from 'rxjs';
@@ -13,7 +22,6 @@ import { DatePickerModule } from 'primeng/datepicker';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
@@ -34,10 +42,14 @@ import { GoodsReceiptService } from './goods-receipt.service';
 import {
   PURCHASE_ORDER_STATUS_SEVERITY,
   PurchaseOrder,
+  PurchaseOrderAmendment,
+  PurchaseOrderDeliverySchedule,
   PurchaseOrderLifecycle,
   PurchaseOrderLine,
+  PurchaseOrderLineOpenQuantity,
   PurchaseOrderStatus,
   SUPPLIER_CONFIRMATION_OUTCOMES,
+  SupplierConfirmation,
   SupplierConfirmationOutcome,
   TagSeverity,
 } from './purchase-order.models';
@@ -54,6 +66,8 @@ import { PurchaseOrderService } from './purchase-order.service';
     RecordActionsComponent,
     InventoryFormDialogComponent,
     InventoryRowActionsComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     TabsModule,
     DatePipe,
     DecimalPipe,
@@ -64,7 +78,6 @@ import { PurchaseOrderService } from './purchase-order.service';
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     PrintableDocumentComponent,
     TranslatePipe,
@@ -187,33 +200,16 @@ import { PurchaseOrderService } from './purchase-order.service';
                 <p-tabpanel value="lines">
 
                   <div class="purchase-order-detail__card">
-                    <p-table [value]="order.lines" dataKey="id" styleClass="inventory-table">
-                      <ng-template #header>
-                        <tr>
-                          <th>{{ 'common.item' | translate }}</th>
-                          <th>{{ 'purchaseOrders.detail.ordered' | translate }}</th>
-                          <th>{{ 'goodsReceipts.list.bonus' | translate }}</th>
-                          <th>{{ 'purchaseOrders.detail.received' | translate }}</th>
-                          <th>{{ 'purchaseOrders.detail.remaining' | translate }}</th>
-                          <th></th>
-                        </tr>
+                    <gl-data-table [items]="order.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'">
+                      <ng-template glCell="bonusQuantity" let-line>{{ line.bonusQuantity ?? '—' }}</ng-template>
+                      <ng-template glCell="remaining" let-line>{{ line.orderedQuantity + (line.bonusQuantity ?? 0) - line.receivedQuantity }}</ng-template>
+                      <ng-template glCell="actions" let-line>
+                        <his-inventory-row-actions
+                          [items]="lineActions(line)"
+                          [label]="'purchaseOrders.lifecycle.lineActions' | translate: { item: line.itemCode }"
+                        />
                       </ng-template>
-                      <ng-template #body let-line>
-                        <tr>
-                          <td>{{ line.itemCode }}</td>
-                          <td>{{ line.orderedQuantity }}</td>
-                          <td>{{ line.bonusQuantity ?? '—' }}</td>
-                          <td>{{ line.receivedQuantity }}</td>
-                          <td>{{ line.orderedQuantity + (line.bonusQuantity ?? 0) - line.receivedQuantity }}</td>
-                          <td class="inventory-numeric">
-                            <his-inventory-row-actions
-                              [items]="lineActions(line)"
-                              [label]="'purchaseOrders.lifecycle.lineActions' | translate: { item: line.itemCode }"
-                            />
-                          </td>
-                        </tr>
-                      </ng-template>
-                    </p-table>
+                    </gl-data-table>
                   </div>
 
                 </p-tabpanel>
@@ -448,28 +444,7 @@ import { PurchaseOrderService } from './purchase-order.service';
                 @if (lifecycle(); as lc) {
                   <p-tabpanel value="progress">
 
-                      <p-table [value]="lc.lines" styleClass="inventory-table">
-                        <ng-template #header>
-                          <tr>
-                            <th>{{ 'common.item' | translate }}</th>
-                            <th>{{ 'purchaseOrders.lifecycle.ordered' | translate }}</th>
-                            <th>{{ 'purchaseOrders.lifecycle.received' | translate }}</th>
-                            <th>{{ 'purchaseOrders.lifecycle.rejected' | translate }}</th>
-                            <th>{{ 'purchaseOrders.lifecycle.returned' | translate }}</th>
-                            <th>{{ 'purchaseOrders.lifecycle.open' | translate }}</th>
-                          </tr>
-                        </ng-template>
-                        <ng-template #body let-line>
-                          <tr>
-                            <td>{{ line.itemCode }}</td>
-                            <td>{{ line.orderedQuantity }}</td>
-                            <td>{{ line.receivedQuantity }}</td>
-                            <td>{{ line.rejectedQuantity }}</td>
-                            <td>{{ line.returnedQuantity }}</td>
-                            <td>{{ line.openQuantity }}</td>
-                          </tr>
-                        </ng-template>
-                      </p-table>
+                      <gl-data-table [items]="lc.lines" [columns]="lifecycleLineColumns()" [lazy]="false" [rowKey]="'lineId'" />
 
                   </p-tabpanel>
 
@@ -478,73 +453,28 @@ import { PurchaseOrderService } from './purchase-order.service';
 
                         @if (lc.deliverySchedules.length > 0) {
                           <h3>{{ 'purchaseOrders.lifecycle.deliverySchedules' | translate }}</h3>
-                          <p-table [value]="lc.deliverySchedules" styleClass="inventory-table">
-                            <ng-template #header>
-                              <tr>
-                                <th>{{ 'purchaseOrders.lifecycle.quantity' | translate }}</th>
-                                <th>{{ 'purchaseOrders.lifecycle.requestedDate' | translate }}</th>
-                                <th>{{ 'purchaseOrders.lifecycle.confirmedDate' | translate }}</th>
-                              </tr>
+                          <gl-data-table [items]="lc.deliverySchedules" [columns]="deliveryScheduleColumns()" [lazy]="false" [rowKey]="'id'">
+                            <ng-template glCell="confirmedDate" let-schedule>
+                              @if (schedule.confirmedDate) {
+                                {{ schedule.confirmedDate | date: 'yyyy-MM-dd' }}
+                                @if (schedule.confirmedDate > schedule.requestedDate) {
+                                  <p-tag severity="warn" [value]="'purchaseOrders.lifecycle.delayed' | translate" />
+                                }
+                              } @else {
+                                —
+                              }
                             </ng-template>
-                            <ng-template #body let-schedule>
-                              <tr>
-                                <td>{{ schedule.quantity }}</td>
-                                <td>{{ schedule.requestedDate | date: 'yyyy-MM-dd' }}</td>
-                                <td>
-                                  @if (schedule.confirmedDate) {
-                                    {{ schedule.confirmedDate | date: 'yyyy-MM-dd' }}
-                                    @if (schedule.confirmedDate > schedule.requestedDate) {
-                                      <p-tag severity="warn" [value]="'purchaseOrders.lifecycle.delayed' | translate" />
-                                    }
-                                  } @else {
-                                    —
-                                  }
-                                </td>
-                              </tr>
-                            </ng-template>
-                          </p-table>
+                          </gl-data-table>
                         }
 
                         @if (lc.amendments.length > 0) {
                           <h3>{{ 'purchaseOrders.lifecycle.amendments' | translate }}</h3>
-                          <p-table [value]="lc.amendments" styleClass="inventory-table">
-                            <ng-template #header>
-                              <tr>
-                                <th>#</th>
-                                <th>{{ 'purchaseOrders.lifecycle.changeSummary' | translate }}</th>
-                                <th>{{ 'purchaseOrders.lifecycle.reason' | translate }}</th>
-                                <th>{{ 'purchaseOrders.lifecycle.amendedAt' | translate }}</th>
-                              </tr>
-                            </ng-template>
-                            <ng-template #body let-amendment>
-                              <tr>
-                                <td>{{ amendment.amendmentNumber }}</td>
-                                <td>{{ amendment.changeSummary }}</td>
-                                <td>{{ amendment.reason || '—' }}</td>
-                                <td>{{ amendment.amendedAt | date: 'medium' }}</td>
-                              </tr>
-                            </ng-template>
-                          </p-table>
+                          <gl-data-table [items]="lc.amendments" [columns]="amendmentColumns()" [lazy]="false" [rowKey]="'id'" />
                         }
 
                         @if (lc.confirmations.length > 0) {
                           <h3>{{ 'purchaseOrders.lifecycle.confirmations' | translate }}</h3>
-                          <p-table [value]="lc.confirmations" styleClass="inventory-table">
-                            <ng-template #header>
-                              <tr>
-                                <th>{{ 'purchaseOrders.lifecycle.confirmationDate' | translate }}</th>
-                                <th>{{ 'purchaseOrders.lifecycle.supplierReference' | translate }}</th>
-                                <th>{{ 'purchaseOrders.lifecycle.confirmedLines' | translate }}</th>
-                              </tr>
-                            </ng-template>
-                            <ng-template #body let-confirmation>
-                              <tr>
-                                <td>{{ confirmation.confirmationDate | date: 'yyyy-MM-dd' }}</td>
-                                <td>{{ confirmation.supplierReference || '—' }}</td>
-                                <td>{{ confirmation.lines.length }}</td>
-                              </tr>
-                            </ng-template>
-                          </p-table>
+                          <gl-data-table [items]="lc.confirmations" [columns]="confirmationColumns()" [lazy]="false" [rowKey]="'id'" />
                         }
                     </p-tabpanel>
                   }
@@ -734,67 +664,51 @@ import { PurchaseOrderService } from './purchase-order.service';
 
         <p class="inventory-section-hint">{{ 'purchaseOrders.lifecycle.confirmationHint' | translate }}</p>
 
-        <p-table [value]="confirmationLines()" dataKey="purchaseOrderLineId" styleClass="inventory-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'common.item' | translate }}</th>
-              <th class="inventory-numeric">{{ 'purchaseOrders.detail.ordered' | translate }}</th>
-              <th>{{ 'purchaseOrders.lifecycle.outcome' | translate }}</th>
-              <th class="inventory-numeric">{{ 'purchaseOrders.lifecycle.confirmedQuantity' | translate }}</th>
-              <th>{{ 'purchaseOrders.lifecycle.expectedDeliveryDate' | translate }}</th>
-              <th>{{ 'purchaseOrders.lifecycle.substituteDescription' | translate }}</th>
-            </tr>
+        <gl-data-table [items]="confirmationLines()" [columns]="confirmationLineColumns()" [lazy]="false" [rowKey]="'purchaseOrderLineId'">
+          <ng-template glCell="outcome" let-line>
+            <p-select
+              [options]="confirmationOutcomeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [ariaLabel]="'purchaseOrders.lifecycle.outcome' | translate"
+              [ngModel]="line.outcome"
+              (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { outcome: $event })"
+              [ngModelOptions]="{ standalone: true }"
+            />
           </ng-template>
-          <ng-template #body let-line>
-            <tr>
-              <td>{{ line.itemCode }}</td>
-              <td class="inventory-numeric">{{ line.orderedQuantity }}</td>
-              <td>
-                <p-select
-                  [options]="confirmationOutcomeOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  [ariaLabel]="'purchaseOrders.lifecycle.outcome' | translate"
-                  [ngModel]="line.outcome"
-                  (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { outcome: $event })"
-                  [ngModelOptions]="{ standalone: true }"
-                />
-              </td>
-              <td class="inventory-numeric">
-                <input
-                  pInputText
-                  type="number"
-                  min="0"
-                  step="0.0001"
-                  [attr.aria-label]="'purchaseOrders.lifecycle.confirmedQuantity' | translate"
-                  [ngModel]="line.confirmedQuantity"
-                  (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { confirmedQuantity: $event })"
-                  [ngModelOptions]="{ standalone: true }"
-                />
-              </td>
-              <td>
-                <p-datepicker
-                  dateFormat="yy-mm-dd"
-                  [showIcon]="true"
-                  [ariaLabel]="'purchaseOrders.lifecycle.expectedDeliveryDate' | translate"
-                  [ngModel]="line.expectedDeliveryDate"
-                  (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { expectedDeliveryDate: $event })"
-                  [ngModelOptions]="{ standalone: true }"
-                />
-              </td>
-              <td>
-                <input
-                  pInputText
-                  [attr.aria-label]="'purchaseOrders.lifecycle.substituteDescription' | translate"
-                  [disabled]="line.outcome !== 'SubstituteProposed'"
-                  [ngModel]="line.substituteDescription"
-                  (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { substituteDescription: $event })"
-                  [ngModelOptions]="{ standalone: true }"
-                />
-              </td>
-            </tr>
+          <ng-template glCell="confirmedQuantity" let-line>
+            <input
+              pInputText
+              type="number"
+              min="0"
+              step="0.0001"
+              [attr.aria-label]="'purchaseOrders.lifecycle.confirmedQuantity' | translate"
+              [ngModel]="line.confirmedQuantity"
+              (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { confirmedQuantity: $event })"
+              [ngModelOptions]="{ standalone: true }"
+            />
           </ng-template>
-        </p-table>
+          <ng-template glCell="expectedDeliveryDate" let-line>
+            <p-datepicker
+              dateFormat="yy-mm-dd"
+              [showIcon]="true"
+              [ariaLabel]="'purchaseOrders.lifecycle.expectedDeliveryDate' | translate"
+              [ngModel]="line.expectedDeliveryDate"
+              (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { expectedDeliveryDate: $event })"
+              [ngModelOptions]="{ standalone: true }"
+            />
+          </ng-template>
+          <ng-template glCell="substituteDescription" let-line>
+            <input
+              pInputText
+              [attr.aria-label]="'purchaseOrders.lifecycle.substituteDescription' | translate"
+              [disabled]="line.outcome !== 'SubstituteProposed'"
+              [ngModel]="line.substituteDescription"
+              (ngModelChange)="updateConfirmationLine(line.purchaseOrderLineId, { substituteDescription: $event })"
+              [ngModelOptions]="{ standalone: true }"
+            />
+          </ng-template>
+        </gl-data-table>
       </his-inventory-form-dialog>
     </his-inventory-page>
   `,
@@ -810,6 +724,7 @@ export class PurchaseOrderDetailPage {
   private readonly router = inject(Router);
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
+  private readonly datePipe = inject(DatePipe);
   protected readonly permissionService = inject(PermissionService);
 
   private readonly statusLabelKeyByValue: Record<PurchaseOrderStatus, string> = {
@@ -843,6 +758,58 @@ export class PurchaseOrderDetailPage {
     return order.lines
       .filter((line) => line.receivedQuantity < line.orderedQuantity + (line.bonusQuantity ?? 0))
       .map((line) => ({ ...line, remaining: line.orderedQuantity + (line.bonusQuantity ?? 0) - line.receivedQuantity }));
+  });
+
+  protected readonly lineColumns = computed<DataTableColumn<PurchaseOrderLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'itemCode', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'orderedQuantity', header: this.translate.instant('purchaseOrders.detail.ordered') },
+      { key: 'bonusQuantity', header: this.translate.instant('goodsReceipts.list.bonus') },
+      { key: 'receivedQuantity', header: this.translate.instant('purchaseOrders.detail.received') },
+      { key: 'remaining', header: this.translate.instant('purchaseOrders.detail.remaining') },
+      { key: 'actions', header: '', exportable: false },
+    ];
+  });
+
+  protected readonly lifecycleLineColumns = computed<DataTableColumn<PurchaseOrderLineOpenQuantity>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'itemCode', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'orderedQuantity', header: this.translate.instant('purchaseOrders.lifecycle.ordered') },
+      { key: 'receivedQuantity', header: this.translate.instant('purchaseOrders.lifecycle.received') },
+      { key: 'rejectedQuantity', header: this.translate.instant('purchaseOrders.lifecycle.rejected') },
+      { key: 'returnedQuantity', header: this.translate.instant('purchaseOrders.lifecycle.returned') },
+      { key: 'openQuantity', header: this.translate.instant('purchaseOrders.lifecycle.open') },
+    ];
+  });
+
+  protected readonly deliveryScheduleColumns = computed<DataTableColumn<PurchaseOrderDeliverySchedule>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'quantity', header: this.translate.instant('purchaseOrders.lifecycle.quantity'), alwaysVisible: true },
+      { key: 'requestedDate', header: this.translate.instant('purchaseOrders.lifecycle.requestedDate'), cell: (row) => this.datePipe.transform(row.requestedDate, 'yyyy-MM-dd') ?? '' },
+      { key: 'confirmedDate', header: this.translate.instant('purchaseOrders.lifecycle.confirmedDate') },
+    ];
+  });
+
+  protected readonly amendmentColumns = computed<DataTableColumn<PurchaseOrderAmendment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'amendmentNumber', header: '#', alwaysVisible: true },
+      { key: 'changeSummary', header: this.translate.instant('purchaseOrders.lifecycle.changeSummary') },
+      { key: 'reason', header: this.translate.instant('purchaseOrders.lifecycle.reason'), cell: (row) => row.reason || '—' },
+      { key: 'amendedAt', header: this.translate.instant('purchaseOrders.lifecycle.amendedAt'), cell: (row) => this.datePipe.transform(row.amendedAt, 'medium') ?? '' },
+    ];
+  });
+
+  protected readonly confirmationColumns = computed<DataTableColumn<SupplierConfirmation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'confirmationDate', header: this.translate.instant('purchaseOrders.lifecycle.confirmationDate'), alwaysVisible: true, cell: (row) => this.datePipe.transform(row.confirmationDate, 'yyyy-MM-dd') ?? '' },
+      { key: 'supplierReference', header: this.translate.instant('purchaseOrders.lifecycle.supplierReference'), cell: (row) => row.supplierReference || '—' },
+      { key: 'confirmedLines', header: this.translate.instant('purchaseOrders.lifecycle.confirmedLines'), cell: (row) => String(row.lines.length) },
+    ];
   });
 
   protected readonly receiveForm = this.formBuilder.nonNullable.group({
@@ -1433,6 +1400,18 @@ export class PurchaseOrderDetailPage {
       label: this.translate.instant(`purchaseOrders.confirmationOutcome.${value}`),
     })),
   );
+
+  protected readonly confirmationLineColumns = computed<DataTableColumn<ReturnType<typeof this.confirmationLines>[number]>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'itemCode', header: this.translate.instant('common.item'), alwaysVisible: true },
+      { key: 'orderedQuantity', header: this.translate.instant('purchaseOrders.detail.ordered') },
+      { key: 'outcome', header: this.translate.instant('purchaseOrders.lifecycle.outcome') },
+      { key: 'confirmedQuantity', header: this.translate.instant('purchaseOrders.lifecycle.confirmedQuantity') },
+      { key: 'expectedDeliveryDate', header: this.translate.instant('purchaseOrders.lifecycle.expectedDeliveryDate') },
+      { key: 'substituteDescription', header: this.translate.instant('purchaseOrders.lifecycle.substituteDescription') },
+    ];
+  });
 
   /**
    * Scheduling is the only per-line action, and the domain refuses one on a closed or cancelled

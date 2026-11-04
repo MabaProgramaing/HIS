@@ -443,6 +443,9 @@ export interface Dispense {
   reversalWitnessUserId: string | null;
   reversalWitnessName: string | null;
   reversalReason: string | null;
+  deliveredAt: string | null;
+  receivedByUserId: string | null;
+  receivedByName: string | null;
   lines: DispenseLine[];
 }
 

@@ -2,7 +2,16 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService, isAppError } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  isAppError,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -11,7 +20,6 @@ import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { MedicationAlternative } from '../formulary/formulary.models';
@@ -38,6 +46,7 @@ import {
   PharmacyOrderVersion,
   PharmacyQueueItem,
   PharmacyReturn,
+  PrescriberClarification,
   ReturnDisposition,
   ReturnableLine,
   ReturnIneligibilityReason,
@@ -140,11 +149,12 @@ interface IssueRow {
     AutoCompleteModule,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     InputNumberModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -201,42 +211,20 @@ interface IssueRow {
               <h2>{{ 'review.versions.title' | translate }}</h2>
               <p class="review__meta">{{ 'review.versions.hint' | translate }}</p>
 
-              <p-table [value]="versions()" [tableStyle]="{ 'min-width': '40rem' }">
-                <ng-template pTemplate="header">
-                  <tr>
-                    <th scope="col">{{ 'review.versions.version' | translate }}</th>
-                    <th scope="col">{{ 'queue.medication' | translate }}</th>
-                    <th scope="col">{{ 'review.versions.dose' | translate }}</th>
-                    <th scope="col">{{ 'review.versions.route' | translate }}</th>
-                    <th scope="col">{{ 'review.versions.frequency' | translate }}</th>
-                    <th scope="col">{{ 'review.versions.changed' | translate }}</th>
-                    <th scope="col">{{ 'review.versions.dispensed' | translate }}</th>
-                    <th scope="col">{{ 'queue.status' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="versions()" [columns]="versionColumns()" [lazy]="false" [rowKey]="'id'" [rowClass]="versionRowClass">
+                <ng-template glCell="version" let-version>
+                  v{{ version.orderVersion }}
+                  @if (version.isCurrentVersion) {
+                    <p-tag severity="info" [value]="'review.versions.current' | translate" />
+                  }
                 </ng-template>
-                <ng-template pTemplate="body" let-version>
-                  <tr [class.review__version--current]="version.isCurrentVersion">
-                    <td>
-                      v{{ version.orderVersion }}
-                      @if (version.isCurrentVersion) {
-                        <p-tag severity="info" [value]="'review.versions.current' | translate" />
-                      }
-                    </td>
-                    <td>{{ version.medicationDisplay }}</td>
-                    <td>{{ version.doseDisplay || '—' }}</td>
-                    <td>{{ version.route }}</td>
-                    <td>{{ version.frequencyDisplay || '—' }}</td>
-                    <td>{{ changedFields(version) }}</td>
-                    <td>{{ version.dispensedQuantity }} ({{ version.dispenseCount }})</td>
-                    <td>
-                      <p-tag severity="secondary" [value]="'queue.statuses.' + version.status | translate" />
-                      @if (version.amendmentReason) {
-                        <span class="review__meta">{{ version.amendmentReason }}</span>
-                      }
-                    </td>
-                  </tr>
+                <ng-template glCell="status" let-version>
+                  <p-tag severity="secondary" [value]="'queue.statuses.' + version.status | translate" />
+                  @if (version.amendmentReason) {
+                    <span class="review__meta">{{ version.amendmentReason }}</span>
+                  }
                 </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           }
 
@@ -569,40 +557,20 @@ interface IssueRow {
               <p class="review__meta">{{ 'decisionSupport.noFindings' | translate }}</p>
             } @else {
               <p class="review__hint">{{ 'decisionSupport.hint' | translate }}</p>
-              <p-table [value]="ctx.decisionSupportFindings" dataKey="clinicalAlertId" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'review.issueType' | translate }}</th>
-                    <th>{{ 'review.severity' | translate }}</th>
-                    <th>{{ 'decisionSupport.message' | translate }}</th>
-                    <th>{{ 'decisionSupport.source' | translate }}</th>
-                    <th>{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="ctx.decisionSupportFindings" [columns]="findingColumns()" [lazy]="false" [rowKey]="'clinicalAlertId'" [rowActions]="findingRowActions()">
+                <ng-template glCell="severity" let-finding>
+                  <p-tag
+                    [severity]="severityTone(finding.severity)"
+                    [value]="'review.severities.' + finding.severity | translate"
+                  />
                 </ng-template>
-                <ng-template #body let-finding>
-                  <tr>
-                    <td>{{ 'review.issueTypes.' + finding.issueType | translate }}</td>
-                    <td>
-                      <p-tag
-                        [severity]="severityTone(finding.severity)"
-                        [value]="'review.severities.' + finding.severity | translate"
-                      />
-                    </td>
-                    <td>
-                      {{ finding.message }}
-                      @if (finding.recommendation) {
-                        <div class="review__meta">{{ finding.recommendation }}</div>
-                      }
-                    </td>
-                    <td class="review__meta">{{ finding.ruleSource }} v{{ finding.ruleVersion }}</td>
-                    <td>
-                      @if (canVerify()) {
-                        <p-button [text]="true" [label]="'decisionSupport.accept' | translate" (onClick)="acceptFinding(finding)" />
-                      }
-                    </td>
-                  </tr>
+                <ng-template glCell="message" let-finding>
+                  {{ finding.message }}
+                  @if (finding.recommendation) {
+                    <div class="review__meta">{{ finding.recommendation }}</div>
+                  }
                 </ng-template>
-              </p-table>
+              </gl-data-table>
             }
           </section>
 
@@ -753,32 +721,7 @@ interface IssueRow {
             <h2>{{ 'review.clarifications' | translate }}</h2>
 
             @if (ctx.openClarifications.length) {
-              <p-table [value]="ctx.openClarifications" dataKey="id" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'review.issueType' | translate }}</th>
-                    <th>{{ 'review.question' | translate }}</th>
-                    <th>{{ 'review.raisedBy' | translate }}</th>
-                    <th>{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-clarification>
-                  <tr>
-                    <td>{{ 'review.issueTypes.' + clarification.issueType | translate }}</td>
-                    <td>{{ clarification.question }}</td>
-                    <td>{{ clarification.raisedByName }}</td>
-                    <td>
-                      @if (canVerify()) {
-                        <p-button
-                          [text]="true"
-                          [label]="'review.answer' | translate"
-                          (onClick)="openAnswer(clarification.id)"
-                        />
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table [items]="ctx.openClarifications" [columns]="clarificationColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="clarificationRowActions()" />
             } @else {
               <p class="review__meta">{{ 'review.noOpenClarifications' | translate }}</p>
             }
@@ -1034,55 +977,41 @@ interface IssueRow {
                   }
                 </p>
                 @if (suggestions.lots.length) {
-                  <p-table [value]="suggestions.lots" dataKey="stockLotId" styleClass="pharmacy-table">
-                    <ng-template #header>
-                      <tr>
-                        <th>#</th>
-                        <th>{{ 'review.lot' | translate }}</th>
-                        <th>{{ 'review.expiry' | translate }}</th>
-                        <th>{{ 'review.manufacturer' | translate }}</th>
-                        <th>{{ 'review.available' | translate }}</th>
-                        <th>{{ 'common.actions' | translate }}</th>
-                      </tr>
+                  <gl-data-table [items]="suggestions.lots" [columns]="lotColumns()" [lazy]="false" [rowKey]="'stockLotId'" [rowClass]="lotRowClass">
+                    <ng-template glCell="lot" let-lot>
+                      {{ lot.lotNumber }}
+                      @if (lot.isSuggested) {
+                        <p-tag severity="success" [value]="'review.suggested' | translate" />
+                      }
+                      @if (!lot.isEligible) {
+                        <p-tag severity="danger" [value]="'review.lotBlocked.' + lot.blockReason | translate: { days: lot.remainingShelfLifeDays }" />
+                      }
                     </ng-template>
-                    <ng-template #body let-lot>
-                      <tr [class.review__lot--blocked]="!lot.isEligible" [class.review__lot--selected]="selectedLotId() === lot.stockLotId">
-                        <td>{{ lot.rank }}</td>
-                        <td>
-                          {{ lot.lotNumber }}
-                          @if (lot.isSuggested) {
-                            <p-tag severity="success" [value]="'review.suggested' | translate" />
-                          }
-                          @if (!lot.isEligible) {
-                            <p-tag severity="danger" [value]="'review.lotBlocked.' + lot.blockReason | translate: { days: lot.remainingShelfLifeDays }" />
-                          }
-                        </td>
-                        <td>
-                          {{ lot.expiryDate || '—' }}
-                          @if (lot.remainingShelfLifeDays !== null) {
-                            <span class="review__meta">({{ 'review.daysLeft' | translate: { days: lot.remainingShelfLifeDays } }})</span>
-                          }
-                        </td>
-                        <td>{{ lot.manufacturerName || '—' }}</td>
-                        <td>{{ lot.availableQuantity }} <span class="review__meta">= {{ lot.availableDispensingUnits }}</span></td>
-                        <td>
-                          @if (selectedLotId() === lot.stockLotId) {
-                            <p-tag severity="info" [value]="'review.selected' | translate" />
-                            @if (lotOverride(); as override) {
-                              <span class="review__meta">{{ override.reason.nameEn }}</span>
-                            }
-                          } @else {
-                            <p-button
-                              [text]="true"
-                              [disabled]="!canChooseLot(lot)"
-                              [label]="(lot.isSuggested ? 'review.select' : 'review.chooseInstead') | translate"
-                              (onClick)="chooseLot(lot)"
-                            />
-                          }
-                        </td>
-                      </tr>
+                    <ng-template glCell="expiry" let-lot>
+                      {{ lot.expiryDate || '—' }}
+                      @if (lot.remainingShelfLifeDays !== null) {
+                        <span class="review__meta">({{ 'review.daysLeft' | translate: { days: lot.remainingShelfLifeDays } }})</span>
+                      }
                     </ng-template>
-                  </p-table>
+                    <ng-template glCell="available" let-lot>
+                      {{ lot.availableQuantity }} <span class="review__meta">= {{ lot.availableDispensingUnits }}</span>
+                    </ng-template>
+                    <ng-template glCell="action" let-lot>
+                      @if (selectedLotId() === lot.stockLotId) {
+                        <p-tag severity="info" [value]="'review.selected' | translate" />
+                        @if (lotOverride(); as override) {
+                          <span class="review__meta">{{ override.reason.nameEn }}</span>
+                        }
+                      } @else {
+                        <p-button
+                          [text]="true"
+                          [disabled]="!canChooseLot(lot)"
+                          [label]="(lot.isSuggested ? 'review.select' : 'review.chooseInstead') | translate"
+                          (onClick)="chooseLot(lot)"
+                        />
+                      }
+                    </ng-template>
+                  </gl-data-table>
                 } @else if (selectedProductId()) {
                   <p-message severity="warn" [closable]="false">{{ 'review.noStock' | translate }}</p-message>
                 }
@@ -1648,6 +1577,22 @@ export class OrderReviewPage {
     return parts.length ? parts.join(', ') : '—';
   }
 
+  protected readonly versionColumns = computed<DataTableColumn<PharmacyOrderVersion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'version', header: this.translate.instant('review.versions.version'), alwaysVisible: true, exportable: false },
+      { key: 'medication', header: this.translate.instant('queue.medication'), cell: (row) => row.medicationDisplay },
+      { key: 'dose', header: this.translate.instant('review.versions.dose'), cell: (row) => row.doseDisplay || '—' },
+      { key: 'route', header: this.translate.instant('review.versions.route'), cell: (row) => row.route },
+      { key: 'frequency', header: this.translate.instant('review.versions.frequency'), cell: (row) => row.frequencyDisplay || '—' },
+      { key: 'changed', header: this.translate.instant('review.versions.changed'), cell: (row) => this.changedFields(row) },
+      { key: 'dispensed', header: this.translate.instant('review.versions.dispensed'), cell: (row) => `${row.dispensedQuantity} (${row.dispenseCount})` },
+      { key: 'status', header: this.translate.instant('queue.status'), exportable: false },
+    ];
+  });
+
+  protected readonly versionRowClass = (row: PharmacyOrderVersion): string => (row.isCurrentVersion ? 'review__version--current' : '');
+
   protected readonly context = signal<VerificationContext | null>(null);
   protected readonly issues = signal<IssueRow[]>([]);
   protected readonly products = signal<MedicationProduct[]>([]);
@@ -1994,6 +1939,28 @@ export class OrderReviewPage {
         return 'secondary';
     }
   }
+
+  protected readonly findingColumns = computed<DataTableColumn<DecisionSupportFinding>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'issueType', header: this.translate.instant('review.issueType'), alwaysVisible: true, cell: (row) => this.translate.instant('review.issueTypes.' + row.issueType) },
+      { key: 'severity', header: this.translate.instant('review.severity'), exportable: false },
+      { key: 'message', header: this.translate.instant('decisionSupport.message'), exportable: false },
+      { key: 'source', header: this.translate.instant('decisionSupport.source'), cell: (row) => `${row.ruleSource} v${row.ruleVersion}` },
+    ];
+  });
+
+  protected readonly findingRowActions = computed<DataTableRowAction<DecisionSupportFinding>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('decisionSupport.accept'),
+        visible: () => this.canVerify(),
+        onClick: (row) => this.acceptFinding(row),
+      },
+    ];
+  });
 
   /**
    * Copies a knowledge-base finding into the pharmacist's own findings so it is reviewed and, if
@@ -2359,6 +2326,27 @@ export class OrderReviewPage {
     this.answerVisible.set(true);
   }
 
+  protected readonly clarificationColumns = computed<DataTableColumn<PrescriberClarification>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'issueType', header: this.translate.instant('review.issueType'), alwaysVisible: true, cell: (row) => this.translate.instant('review.issueTypes.' + row.issueType) },
+      { key: 'question', header: this.translate.instant('review.question'), cell: (row) => row.question },
+      { key: 'raisedBy', header: this.translate.instant('review.raisedBy'), cell: (row) => row.raisedByName },
+    ];
+  });
+
+  protected readonly clarificationRowActions = computed<DataTableRowAction<PrescriberClarification>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-reply',
+        label: this.translate.instant('review.answer'),
+        visible: () => this.canVerify(),
+        onClick: (row) => this.openAnswer(row.id),
+      },
+    ];
+  });
+
   protected answerClarification(): void {
     const id = this.answeringId();
     const value = this.answerForm.getRawValue();
@@ -2672,6 +2660,23 @@ export class OrderReviewPage {
       },
     });
   }
+
+  protected readonly lotColumns = computed<DataTableColumn<LotSuggestion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'rank', header: '#', alwaysVisible: true, cell: (row) => String(row.rank) },
+      { key: 'lot', header: this.translate.instant('review.lot'), exportable: false },
+      { key: 'expiry', header: this.translate.instant('review.expiry'), exportable: false },
+      { key: 'manufacturer', header: this.translate.instant('review.manufacturer'), cell: (row) => row.manufacturerName || '—' },
+      { key: 'available', header: this.translate.instant('review.available'), exportable: false },
+      { key: 'action', header: this.translate.instant('common.actions'), exportable: false },
+    ];
+  });
+
+  protected readonly lotRowClass = (row: LotSuggestion): string =>
+    [!row.isEligible ? 'review__lot--blocked' : '', this.selectedLotId() === row.stockLotId ? 'review__lot--selected' : '']
+      .filter(Boolean)
+      .join(' ');
 
   /** A blocked lot can be chosen only when policy allows the short-shelf-life override; a non-suggested eligible lot only when lot overrides are allowed. */
   protected canChooseLot(lot: LotSuggestion): boolean {

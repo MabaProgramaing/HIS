@@ -1,21 +1,24 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { LocalizedNamePipe, StockCodePipe, ToastService } from '@greenland/his-shared';
+import { DataTableCellDirective, DataTableComponent, LocalizedNamePipe, StockCodePipe, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { DatePickerModule } from 'primeng/datepicker';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { Warehouse } from '../warehouses/warehouse.models';
 import { WarehouseService } from '../warehouses/warehouse.service';
 import {
+  InventoryTurnoverLine,
   InventoryTurnoverReport,
+  OpenCommitment,
   OpenCommitmentsReport,
+  PurchaseAnalysisLine,
   PurchaseAnalysisReport,
+  StockAgingLine,
   StockAgingReport,
 } from './spec-report.models';
 import { SpecReportService } from './spec-report.service';
@@ -28,10 +31,11 @@ import { SpecReportService } from './spec-report.service';
     FormsModule,
     DatePipe,
     DecimalPipe,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
@@ -80,56 +84,28 @@ import { SpecReportService } from './spec-report.service';
               </div>
 
               <div class="reports__card">
-                <p-table [value]="aging()?.lines ?? []" dataKey="itemId" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'common.warehouse' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.onHand' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.oldestAge' | translate }}</th>
-                      <th class="inventory-numeric">0-30</th>
-                      <th class="inventory-numeric">31-90</th>
-                      <th class="inventory-numeric">91-180</th>
-                      <th class="inventory-numeric">181-365</th>
-                      <th class="inventory-numeric">365+</th>
-                      <th class="inventory-numeric">{{ 'specReports.value' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="aging()?.lines ?? []" [columns]="agingColumns()" [lazy]="false" [rowKey]="'itemId'">
+                  <ng-template glCell="item" let-row>
+                    <span class="reports__code">{{ row.warehouseCode | glStockCode: row.itemCode }}</span>
+                    <span class="reports__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
                   </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>
-                        <span class="reports__code">{{ row.warehouseCode | glStockCode: row.itemCode }}</span>
-                        <span class="reports__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
-                      </td>
-                      <td>{{ row.warehouseName }}</td>
-                      <td class="inventory-numeric">{{ row.quantityOnHand | number }}</td>
-                      <td class="inventory-numeric" [class.reports__aged]="row.oldestReceiptAgeDays > 90">
-                        {{ row.oldestReceiptAgeDays }}
-                      </td>
-                      @for (bucket of row.buckets; track bucket.label) {
-                        <td class="inventory-numeric">{{ bucket.quantity | number }}</td>
-                      }
-                      <td class="inventory-numeric">
-                        @if (row.totalValue !== null) {
-                          {{ row.totalValue | number: '1.2-2' }}
-                        } @else {
-                          <span class="reports__muted">{{ 'specReports.unknownCost' | translate }}</span>
-                        }
-                      </td>
-                    </tr>
+                  <ng-template glCell="onHand" let-row>{{ row.quantityOnHand | number }}</ng-template>
+                  <ng-template glCell="oldestAge" let-row>
+                    <span [class.reports__aged]="row.oldestReceiptAgeDays > 90">{{ row.oldestReceiptAgeDays }}</span>
                   </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="10">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-clock" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'specReports.emptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'specReports.agingEmptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
+                  <ng-template glCell="bucket0" let-row>{{ row.buckets[0]?.quantity ?? 0 | number }}</ng-template>
+                  <ng-template glCell="bucket1" let-row>{{ row.buckets[1]?.quantity ?? 0 | number }}</ng-template>
+                  <ng-template glCell="bucket2" let-row>{{ row.buckets[2]?.quantity ?? 0 | number }}</ng-template>
+                  <ng-template glCell="bucket3" let-row>{{ row.buckets[3]?.quantity ?? 0 | number }}</ng-template>
+                  <ng-template glCell="bucket4" let-row>{{ row.buckets[4]?.quantity ?? 0 | number }}</ng-template>
+                  <ng-template glCell="value" let-row>
+                    @if (row.totalValue !== null) {
+                      {{ row.totalValue | number: '1.2-2' }}
+                    } @else {
+                      <span class="reports__muted">{{ 'specReports.unknownCost' | translate }}</span>
+                    }
                   </ng-template>
-                </p-table>
+                </gl-data-table>
               </div>
             </p-tabpanel>
 
@@ -163,50 +139,24 @@ import { SpecReportService } from './spec-report.service';
               </p-message>
 
               <div class="reports__card">
-                <p-table [value]="turnover()?.lines ?? []" dataKey="itemId" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'common.category' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.consumed' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.onHand' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.turnoverRatio' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.daysOfStock' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="turnover()?.lines ?? []" [columns]="turnoverColumns()" [lazy]="false" [rowKey]="'itemId'">
+                  <ng-template glCell="item" let-row>
+                    <span class="reports__code">{{ row.itemCode }}</span>
+                    <span class="reports__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
                   </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>
-                        <span class="reports__code">{{ row.itemCode }}</span>
-                        <span class="reports__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
-                      </td>
-                      <td>{{ row.categoryName ?? '—' }}</td>
-                      <td class="inventory-numeric">{{ row.consumedQuantity | number }}</td>
-                      <td class="inventory-numeric">{{ row.averageStockOnHand | number }}</td>
-                      <td class="inventory-numeric">
-                        @if (row.turnoverRatio !== null) {
-                          {{ row.turnoverRatio | number: '1.2-2' }}
-                        } @else {
-                          <span class="reports__muted">{{ 'specReports.notStocked' | translate }}</span>
-                        }
-                      </td>
-                      <td class="inventory-numeric">
-                        {{ row.daysOfStockRemaining !== null ? (row.daysOfStockRemaining | number: '1.0-1') : '—' }}
-                      </td>
-                    </tr>
+                  <ng-template glCell="consumed" let-row>{{ row.consumedQuantity | number }}</ng-template>
+                  <ng-template glCell="onHand" let-row>{{ row.averageStockOnHand | number }}</ng-template>
+                  <ng-template glCell="turnoverRatio" let-row>
+                    @if (row.turnoverRatio !== null) {
+                      {{ row.turnoverRatio | number: '1.2-2' }}
+                    } @else {
+                      <span class="reports__muted">{{ 'specReports.notStocked' | translate }}</span>
+                    }
                   </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="6">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-sync" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'specReports.emptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'specReports.turnoverEmptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
+                  <ng-template glCell="daysOfStock" let-row>
+                    {{ row.daysOfStockRemaining !== null ? (row.daysOfStockRemaining | number: '1.0-1') : '—' }}
                   </ng-template>
-                </p-table>
+                </gl-data-table>
               </div>
             </p-tabpanel>
 
@@ -217,57 +167,29 @@ import { SpecReportService } from './spec-report.service';
               </p-message>
 
               <div class="reports__card">
-                <p-table [value]="purchases()?.lines ?? []" dataKey="supplierId" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'common.supplier' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.orders' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.orderedQuantity' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.receivedQuantity' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.averagePrice' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.leadTime' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.priceVariances' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.value' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="purchases()?.lines ?? []" [columns]="purchaseColumns()" [lazy]="false" [rowKey]="'supplierId'">
+                  <ng-template glCell="supplier" let-row>{{ row.supplierName | localizedName: row.supplierArabicName }}</ng-template>
+                  <ng-template glCell="orderedQuantity" let-row>{{ row.orderedQuantity | number }}</ng-template>
+                  <ng-template glCell="receivedQuantity" let-row>{{ row.receivedQuantity | number }}</ng-template>
+                  <ng-template glCell="averagePrice" let-row>
+                    {{ row.averageUnitPrice !== null ? (row.averageUnitPrice | number: '1.2-4') : '—' }}
                   </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                      <td class="inventory-numeric">{{ row.orderCount }}</td>
-                      <td class="inventory-numeric">{{ row.orderedQuantity | number }}</td>
-                      <td class="inventory-numeric">{{ row.receivedQuantity | number }}</td>
-                      <td class="inventory-numeric">
-                        {{ row.averageUnitPrice !== null ? (row.averageUnitPrice | number: '1.2-4') : '—' }}
-                      </td>
-                      <td class="inventory-numeric">
-                        {{
-                          row.averageLeadTimeDays !== null
-                            ? (row.averageLeadTimeDays | number: '1.0-1') + ' ' + ('specReports.days' | translate)
-                            : '—'
-                        }}
-                      </td>
-                      <td class="inventory-numeric">
-                        @if (row.linesWithPriceVariance > 0) {
-                          <p-tag severity="warn" [value]="row.linesWithPriceVariance" />
-                        } @else {
-                          —
-                        }
-                      </td>
-                      <td class="inventory-numeric">{{ row.totalValue | number: '1.2-2' }}</td>
-                    </tr>
+                  <ng-template glCell="leadTime" let-row>
+                    {{
+                      row.averageLeadTimeDays !== null
+                        ? (row.averageLeadTimeDays | number: '1.0-1') + ' ' + ('specReports.days' | translate)
+                        : '—'
+                    }}
                   </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="8">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-shopping-cart" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'specReports.emptyTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'specReports.purchaseEmptySubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
+                  <ng-template glCell="priceVariances" let-row>
+                    @if (row.linesWithPriceVariance > 0) {
+                      <p-tag severity="warn" [value]="row.linesWithPriceVariance" />
+                    } @else {
+                      —
+                    }
                   </ng-template>
-                </p-table>
+                  <ng-template glCell="value" let-row>{{ row.totalValue | number: '1.2-2' }}</ng-template>
+                </gl-data-table>
               </div>
             </p-tabpanel>
 
@@ -289,49 +211,22 @@ import { SpecReportService } from './spec-report.service';
               </div>
 
               <div class="reports__card">
-                <p-table [value]="commitments()?.lines ?? []" dataKey="purchaseOrderLineId" styleClass="inventory-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'specReports.document' | translate }}</th>
-                      <th>{{ 'common.item' | translate }}</th>
-                      <th>{{ 'common.supplier' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.orderedQuantity' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.receivedQuantity' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.remaining' | translate }}</th>
-                      <th class="inventory-numeric">{{ 'specReports.value' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="commitmentRows()" [columns]="commitmentColumns()" [lazy]="false" [rowKey]="'key'">
+                  <ng-template glCell="document" let-row>
+                    <span class="reports__code">{{ row.number }}</span>
+                    <span class="reports__muted">{{ row.createdAt | date: 'mediumDate' }}</span>
                   </ng-template>
-                  <ng-template #body let-row>
-                    <tr>
-                      <td>
-                        <span class="reports__code">{{ row.number }}</span>
-                        <span class="reports__muted">{{ row.createdAt | date: 'mediumDate' }}</span>
-                      </td>
-                      <td>
-                        <span class="reports__code">{{ row.itemCode }}</span>
-                        <span class="reports__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
-                      </td>
-                      <td>{{ row.supplierName ?? '—' }}</td>
-                      <td class="inventory-numeric">{{ row.orderedQuantity | number }}</td>
-                      <td class="inventory-numeric">{{ row.receivedQuantity | number }}</td>
-                      <td class="inventory-numeric">{{ row.remainingQuantity | number }}</td>
-                      <td class="inventory-numeric">
-                        {{ row.remainingValue !== null ? (row.remainingValue | number: '1.2-2') : '—' }}
-                      </td>
-                    </tr>
+                  <ng-template glCell="item" let-row>
+                    <span class="reports__code">{{ row.itemCode }}</span>
+                    <span class="reports__muted">{{ row.itemName | localizedName: row.itemArabicName }}</span>
                   </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="7">
-                        <div class="inventory-empty">
-                          <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                          <p class="inventory-empty__title">{{ 'specReports.noCommitmentsTitle' | translate }}</p>
-                          <p class="inventory-empty__subtitle">{{ 'specReports.noCommitmentsSubtitle' | translate }}</p>
-                        </div>
-                      </td>
-                    </tr>
+                  <ng-template glCell="orderedQuantity" let-row>{{ row.orderedQuantity | number }}</ng-template>
+                  <ng-template glCell="receivedQuantity" let-row>{{ row.receivedQuantity | number }}</ng-template>
+                  <ng-template glCell="remaining" let-row>{{ row.remainingQuantity | number }}</ng-template>
+                  <ng-template glCell="value" let-row>
+                    {{ row.remainingValue !== null ? (row.remainingValue | number: '1.2-2') : '—' }}
                   </ng-template>
-                </p-table>
+                </gl-data-table>
               </div>
             </p-tabpanel>
           </p-tabpanels>
@@ -359,6 +254,66 @@ export class SpecReportsPage {
   // Defaults to the last ninety days, which is the window a turnover figure is usually read over.
   protected readonly periodStart = signal(daysAgo(90));
   protected readonly periodEnd = signal(new Date());
+
+  protected readonly agingColumns = computed<DataTableColumn<StockAgingLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true, exportable: false },
+      { key: 'warehouse', header: this.translate.instant('common.warehouse'), cell: (row) => row.warehouseName },
+      { key: 'onHand', header: this.translate.instant('specReports.onHand'), exportable: false },
+      { key: 'oldestAge', header: this.translate.instant('specReports.oldestAge'), exportable: false },
+      { key: 'bucket0', header: '0-30', exportable: false },
+      { key: 'bucket1', header: '31-90', exportable: false },
+      { key: 'bucket2', header: '91-180', exportable: false },
+      { key: 'bucket3', header: '181-365', exportable: false },
+      { key: 'bucket4', header: '365+', exportable: false },
+      { key: 'value', header: this.translate.instant('specReports.value'), exportable: false },
+    ];
+  });
+
+  protected readonly turnoverColumns = computed<DataTableColumn<InventoryTurnoverLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true, exportable: false },
+      { key: 'category', header: this.translate.instant('common.category'), cell: (row) => row.categoryName ?? '—' },
+      { key: 'consumed', header: this.translate.instant('specReports.consumed'), exportable: false },
+      { key: 'onHand', header: this.translate.instant('specReports.onHand'), exportable: false },
+      { key: 'turnoverRatio', header: this.translate.instant('specReports.turnoverRatio'), exportable: false },
+      { key: 'daysOfStock', header: this.translate.instant('specReports.daysOfStock'), exportable: false },
+    ];
+  });
+
+  protected readonly purchaseColumns = computed<DataTableColumn<PurchaseAnalysisLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'supplier', header: this.translate.instant('common.supplier'), alwaysVisible: true, exportable: false },
+      { key: 'orders', header: this.translate.instant('specReports.orders'), cell: (row) => String(row.orderCount) },
+      { key: 'orderedQuantity', header: this.translate.instant('specReports.orderedQuantity'), exportable: false },
+      { key: 'receivedQuantity', header: this.translate.instant('specReports.receivedQuantity'), exportable: false },
+      { key: 'averagePrice', header: this.translate.instant('specReports.averagePrice'), exportable: false },
+      { key: 'leadTime', header: this.translate.instant('specReports.leadTime'), exportable: false },
+      { key: 'priceVariances', header: this.translate.instant('specReports.priceVariances'), exportable: false },
+      { key: 'value', header: this.translate.instant('specReports.value'), exportable: false },
+    ];
+  });
+
+  /** `OpenCommitment` has no single unique field (a PO can have several lines for the same item). */
+  protected readonly commitmentRows = computed(() =>
+    (this.commitments()?.lines ?? []).map((row, index) => ({ ...row, key: `${row.documentId}-${row.itemId}-${index}` })),
+  );
+
+  protected readonly commitmentColumns = computed<DataTableColumn<OpenCommitment & { key: string }>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'document', header: this.translate.instant('specReports.document'), alwaysVisible: true, exportable: false },
+      { key: 'item', header: this.translate.instant('common.item'), exportable: false },
+      { key: 'supplier', header: this.translate.instant('common.supplier'), cell: (row) => row.supplierName ?? '—' },
+      { key: 'orderedQuantity', header: this.translate.instant('specReports.orderedQuantity'), exportable: false },
+      { key: 'receivedQuantity', header: this.translate.instant('specReports.receivedQuantity'), exportable: false },
+      { key: 'remaining', header: this.translate.instant('specReports.remaining'), exportable: false },
+      { key: 'value', header: this.translate.instant('specReports.value'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.warehouseService.list().subscribe((warehouses: Warehouse[]) => {

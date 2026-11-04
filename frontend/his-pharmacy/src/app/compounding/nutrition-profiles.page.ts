@@ -1,13 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyLookupComponent } from '../shared/pharmacy-lookup.component';
 import { PharmacyLookupItem } from '../shared/pharmacy-reference.service';
@@ -31,11 +38,12 @@ import { CompoundingService } from './compounding.service';
     PharmacyNavComponent,
     PharmacyLookupComponent,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DialogModule,
     InputNumberModule,
     InputTextModule,
     MessageModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -56,52 +64,14 @@ import { CompoundingService } from './compounding.service';
           }
         </header>
 
-        <p-table [value]="profiles()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'compounding.nutrition.component' | translate }}</th>
-              <th>{{ 'compounding.nutrition.unit' | translate }}</th>
-              <th>{{ 'compounding.profiles.kcal' | translate }}</th>
-              <th>{{ 'compounding.profiles.mosm' | translate }}</th>
-              <th>{{ 'compounding.profiles.ml' | translate }}</th>
-              <th>{{ 'compounding.profiles.reference' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table [items]="profiles()" [columns]="columns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'" [rowActions]="rowActions()">
+          <ng-template glCell="status" let-profile>
+            <p-tag
+              [severity]="profile.isActive ? 'success' : 'secondary'"
+              [value]="(profile.isActive ? 'common.active' : 'common.inactive') | translate"
+            />
           </ng-template>
-          <ng-template #body let-profile>
-            <tr>
-              <td>{{ profile.componentName }}</td>
-              <td>{{ profile.unitName }}</td>
-              <td>{{ profile.kilocaloriesPerUnit ?? '—' }}</td>
-              <td>{{ profile.milliosmolesPerUnit ?? '—' }}</td>
-              <td>{{ profile.millilitresPerUnit ?? '—' }}</td>
-              <td>{{ profile.reference || '—' }}</td>
-              <td>
-                <p-tag
-                  [severity]="profile.isActive ? 'success' : 'secondary'"
-                  [value]="(profile.isActive ? 'common.active' : 'common.inactive') | translate"
-                />
-              </td>
-              <td>
-                @if (canConfigure()) {
-                  <p-button [text]="true" [label]="'compounding.edit' | translate" (onClick)="open(profile)" />
-                  <p-button
-                    [text]="true"
-                    [severity]="profile.isActive ? 'danger' : 'secondary'"
-                    [label]="(profile.isActive ? 'common.deactivate' : 'common.activate') | translate"
-                    (onClick)="setActive(profile)"
-                  />
-                }
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="8" class="profiles__empty">{{ 'compounding.profiles.empty' | translate }}</td>
-            </tr>
-          </ng-template>
-        </p-table>
+        </gl-data-table>
 
         <p-dialog
           [(visible)]="dialogVisible"
@@ -181,6 +151,44 @@ export class NutritionProfilesPage {
   protected readonly reference = signal('');
 
   protected readonly canConfigure = computed(() => this.permissionService.hasPermission('pharmacy:compounding:publish'));
+
+  protected readonly columns = computed<DataTableColumn<NutritionComponentProfile>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'component', header: this.translate.instant('compounding.nutrition.component'), alwaysVisible: true, cell: (row) => row.componentName },
+      { key: 'unit', header: this.translate.instant('compounding.nutrition.unit'), cell: (row) => row.unitName },
+      { key: 'kcal', header: this.translate.instant('compounding.profiles.kcal'), cell: (row) => row.kilocaloriesPerUnit?.toString() ?? '—' },
+      { key: 'mosm', header: this.translate.instant('compounding.profiles.mosm'), cell: (row) => row.milliosmolesPerUnit?.toString() ?? '—' },
+      { key: 'ml', header: this.translate.instant('compounding.profiles.ml'), cell: (row) => row.millilitresPerUnit?.toString() ?? '—' },
+      { key: 'reference', header: this.translate.instant('compounding.profiles.reference'), cell: (row) => row.reference || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<NutritionComponentProfile>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('compounding.edit'),
+        visible: () => this.canConfigure(),
+        onClick: (row) => this.open(row),
+      },
+      {
+        icon: 'pi pi-power-off',
+        label: this.translate.instant('common.deactivate'),
+        severity: 'danger',
+        visible: (row) => row.isActive && this.canConfigure(),
+        onClick: (row) => this.setActive(row),
+      },
+      {
+        icon: 'pi pi-check-circle',
+        label: this.translate.instant('common.activate'),
+        visible: (row) => !row.isActive && this.canConfigure(),
+        onClick: (row) => this.setActive(row),
+      },
+    ];
+  });
 
   constructor() {
     this.load();

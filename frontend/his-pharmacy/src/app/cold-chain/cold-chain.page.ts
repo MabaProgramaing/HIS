@@ -1,18 +1,25 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
-import { ColdChainDecision, ColdChainReview } from './cold-chain.models';
+import { ColdChainDecision, ColdChainReview, ColdChainReviewLot } from './cold-chain.models';
 import { ColdChainService } from './cold-chain.service';
 
 /**
@@ -30,13 +37,14 @@ import { ColdChainService } from './cold-chain.service';
     AppShellLayoutComponent,
     ButtonModule,
     CheckboxModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -66,62 +74,35 @@ import { ColdChainService } from './cold-chain.service';
           <p-message severity="error" [closable]="false">{{ message }}</p-message>
         }
 
-        <p-table [value]="reviews()" dataKey="id" [rowHover]="true" [loading]="loading()" styleClass="pharmacy-table">
-          <ng-template #header>
-            <tr>
-              <th>{{ 'coldChain.excursion' | translate }}</th>
-              <th>{{ 'coldChain.where' | translate }}</th>
-              <th>{{ 'coldChain.peak' | translate }}</th>
-              <th class="cold-chain__num">{{ 'coldChain.lotsAtRisk' | translate }}</th>
-              <th class="cold-chain__num">{{ 'coldChain.dispensed' | translate }}</th>
-              <th>{{ 'common.status' | translate }}</th>
-              <th>{{ 'common.actions' | translate }}</th>
-            </tr>
+        <gl-data-table [items]="reviews()" [columns]="columns()" [loading]="loading()" [lazy]="false" [rowKey]="'id'" [rowActions]="rowActions()">
+          <ng-template glCell="excursion" let-review>
+            {{ review.excursionNumber }}
+            <div class="cold-chain__meta">{{ review.excursionStartedAt.slice(0, 16).replace('T', ' ') }}</div>
           </ng-template>
-          <ng-template #body let-review>
-            <tr>
-              <td>
-                {{ review.excursionNumber }}
-                <div class="cold-chain__meta">{{ review.excursionStartedAt.slice(0, 16).replace('T', ' ') }}</div>
-              </td>
-              <td>{{ review.warehouseName }}</td>
-              <td>
-                {{ review.peakTemperatureCelsius | number: '1.0-1' }} &deg;C
-                @if (review.minAllowedCelsius !== null && review.maxAllowedCelsius !== null) {
-                  <div class="cold-chain__meta">
-                    {{ 'coldChain.allowed' | translate }}
-                    {{ review.minAllowedCelsius | number: '1.0-1' }}–{{ review.maxAllowedCelsius | number: '1.0-1' }} &deg;C
-                  </div>
-                }
-              </td>
-              <td class="cold-chain__num">{{ review.lots.length }}</td>
-              <td class="cold-chain__num">
-                <span [class.cold-chain__alert]="review.dispensesDuringExcursion > 0">
-                  {{ review.dispensesDuringExcursion }}
-                </span>
-              </td>
-              <td>
-                <p-tag [severity]="decisionSeverity(review.decision)" [value]="'coldChain.decisions.' + review.decision | translate" />
-                @if (review.decidedByName) {
-                  <div class="cold-chain__meta">{{ review.decidedByName }}</div>
-                }
-                @if (review.decisionNotes) {
-                  <div class="cold-chain__meta">{{ review.decisionNotes }}</div>
-                }
-              </td>
-              <td>
-                @if (review.decision === 'Pending' && canDecide()) {
-                  <p-button [text]="true" [label]="'coldChain.judge' | translate" (onClick)="open(review)" />
-                }
-              </td>
-            </tr>
+          <ng-template glCell="peak" let-review>
+            {{ review.peakTemperatureCelsius | number: '1.0-1' }} &deg;C
+            @if (review.minAllowedCelsius !== null && review.maxAllowedCelsius !== null) {
+              <div class="cold-chain__meta">
+                {{ 'coldChain.allowed' | translate }}
+                {{ review.minAllowedCelsius | number: '1.0-1' }}–{{ review.maxAllowedCelsius | number: '1.0-1' }} &deg;C
+              </div>
+            }
           </ng-template>
-          <ng-template #emptymessage>
-            <tr>
-              <td colspan="7" class="cold-chain__empty">{{ 'coldChain.none' | translate }}</td>
-            </tr>
+          <ng-template glCell="dispensed" let-review>
+            <span [class.cold-chain__alert]="review.dispensesDuringExcursion > 0">
+              {{ review.dispensesDuringExcursion }}
+            </span>
           </ng-template>
-        </p-table>
+          <ng-template glCell="status" let-review>
+            <p-tag [severity]="decisionSeverity(review.decision)" [value]="'coldChain.decisions.' + review.decision | translate" />
+            @if (review.decidedByName) {
+              <div class="cold-chain__meta">{{ review.decidedByName }}</div>
+            }
+            @if (review.decisionNotes) {
+              <div class="cold-chain__meta">{{ review.decisionNotes }}</div>
+            }
+          </ng-template>
+        </gl-data-table>
       </div>
 
       <p-dialog
@@ -138,32 +119,18 @@ import { ColdChainService } from './cold-chain.service';
               {{ 'coldChain.peak' | translate }} {{ review.peakTemperatureCelsius | number: '1.0-1' }} &deg;C
             </p>
 
-            <p-table [value]="review.lots" dataKey="id" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'products.medication' | translate }}</th>
-                  <th>{{ 'review.lot' | translate }}</th>
-                  <th class="cold-chain__num">{{ 'coldChain.atRisk' | translate }}</th>
-                  <th class="cold-chain__num">{{ 'coldChain.dispensed' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="review.lots" [columns]="lotColumns()" [lazy]="false" [rowKey]="'id'">
+              <ng-template glCell="medication" let-lot>
+                {{ lot.medicationGenericName ?? lot.itemCode }}
+                @if (lot.productCode) {
+                  <div class="cold-chain__meta">{{ lot.productCode }}</div>
+                }
               </ng-template>
-              <ng-template #body let-lot>
-                <tr>
-                  <td>
-                    {{ lot.medicationGenericName ?? lot.itemCode }}
-                    @if (lot.productCode) {
-                      <div class="cold-chain__meta">{{ lot.productCode }}</div>
-                    }
-                  </td>
-                  <td>
-                    {{ lot.lotNumber ?? '—' }}
-                    <div class="cold-chain__meta">{{ lot.expiryDate ?? '' }}</div>
-                  </td>
-                  <td class="cold-chain__num">{{ lot.quantityAtRisk | number: '1.0-2' }}</td>
-                  <td class="cold-chain__num">{{ lot.dispensesDuringExcursion }}</td>
-                </tr>
+              <ng-template glCell="lot" let-lot>
+                {{ lot.lotNumber ?? '—' }}
+                <div class="cold-chain__meta">{{ lot.expiryDate ?? '' }}</div>
               </ng-template>
-            </p-table>
+            </gl-data-table>
 
             <label class="cold-chain__field" for="cold-chain-notes">
               {{ 'coldChain.assessment' | translate }}
@@ -203,12 +170,14 @@ import { ColdChainService } from './cold-chain.service';
     </gl-app-shell-layout>
   `,
   styleUrl: './cold-chain.page.scss',
+  providers: [DecimalPipe],
 })
 export class ColdChainPage {
   private readonly coldChainService = inject(ColdChainService);
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly reviews = signal<ColdChainReview[]>([]);
   protected readonly selected = signal<ColdChainReview | null>(null);
@@ -220,6 +189,40 @@ export class ColdChainPage {
   protected readonly notes = signal<string | null>(null);
 
   protected readonly canDecide = computed(() => this.permissionService.hasPermission('pharmacy:cold-chain:decide'));
+
+  protected readonly columns = computed<DataTableColumn<ColdChainReview>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'excursion', header: this.translate.instant('coldChain.excursion'), alwaysVisible: true, exportable: false },
+      { key: 'where', header: this.translate.instant('coldChain.where'), cell: (row) => row.warehouseName },
+      { key: 'peak', header: this.translate.instant('coldChain.peak'), exportable: false },
+      { key: 'lotsAtRisk', header: this.translate.instant('coldChain.lotsAtRisk'), cell: (row) => String(row.lots.length) },
+      { key: 'dispensed', header: this.translate.instant('coldChain.dispensed'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly rowActions = computed<DataTableRowAction<ColdChainReview>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-gavel',
+        label: this.translate.instant('coldChain.judge'),
+        visible: (row) => row.decision === 'Pending' && this.canDecide(),
+        onClick: (row) => this.open(row),
+      },
+    ];
+  });
+
+  protected readonly lotColumns = computed<DataTableColumn<ColdChainReviewLot>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true, exportable: false },
+      { key: 'lot', header: this.translate.instant('review.lot'), exportable: false },
+      { key: 'atRisk', header: this.translate.instant('coldChain.atRisk'), cell: (row) => this.decimalPipe.transform(row.quantityAtRisk, '1.0-2') ?? '' },
+      { key: 'dispensed', header: this.translate.instant('coldChain.dispensed'), cell: (row) => String(row.dispensesDuringExcursion) },
+    ];
+  });
 
   constructor() {
     this.load();

@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { AutoCompleteCompleteEvent, AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
@@ -10,7 +18,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
@@ -28,6 +35,7 @@ import {
   ControlledDiscrepancy,
   ControlledReconciliation,
   ControlledRegister,
+  RegisterEntry,
 } from './controlled.models';
 import { ControlledDrugService } from './controlled.service';
 
@@ -49,13 +57,14 @@ import { ControlledDrugService } from './controlled.service';
     PharmacyLookupComponent,
     AutoCompleteModule,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePickerModule,
     DialogModule,
     InputNumberModule,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TextareaModule,
@@ -145,43 +154,18 @@ import { ControlledDrugService } from './controlled.service';
                   </div>
                 </div>
 
-                <p-table [value]="reg.entries" dataKey="id" styleClass="pharmacy-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'controlled.occurredAt' | translate }}</th>
-                      <th>{{ 'controlled.entryType' | translate }}</th>
-                      <th>{{ 'review.quantity' | translate }}</th>
-                      <th>{{ 'controlled.balance' | translate }}</th>
-                      <th>{{ 'review.lot' | translate }}</th>
-                      <th>{{ 'controlled.performedBy' | translate }}</th>
-                      <th>{{ 'returns.witness' | translate }}</th>
-                      <th>{{ 'controlled.stockLink' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="reg.entries" [columns]="entryColumns()" [lazy]="false" [rowKey]="'id'">
+                  <ng-template glCell="quantity" let-entry>
+                    <span [class.controlled__outbound]="entry.signedQuantity < 0">{{ entry.signedQuantity }}</span>
                   </ng-template>
-                  <ng-template #body let-entry>
-                    <tr>
-                      <td>{{ entry.occurredAt }}</td>
-                      <td>{{ 'controlled.entryTypes.' + entry.entryType | translate }}</td>
-                      <td [class.controlled__outbound]="entry.signedQuantity < 0">{{ entry.signedQuantity }}</td>
-                      <td>{{ entry.runningBalance }}</td>
-                      <td>{{ entry.lotNumber || '—' }}</td>
-                      <td>{{ entry.performedByName }}</td>
-                      <td>{{ entry.witnessName || '—' }}</td>
-                      <td>
-                        @if (entry.inventoryTransactionId) {
-                          <p-tag severity="success" [value]="'controlled.reconciled' | translate" />
-                        } @else {
-                          <span class="controlled__meta">—</span>
-                        }
-                      </td>
-                    </tr>
+                  <ng-template glCell="stockLink" let-entry>
+                    @if (entry.inventoryTransactionId) {
+                      <p-tag severity="success" [value]="'controlled.reconciled' | translate" />
+                    } @else {
+                      <span class="controlled__meta">—</span>
+                    }
                   </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="8" class="controlled__empty">{{ 'controlled.registerEmpty' | translate }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                </gl-data-table>
               } @else {
                 <p-message severity="info" [closable]="false">{{ 'controlled.selectPrompt' | translate }}</p-message>
               }
@@ -192,93 +176,34 @@ import { ControlledDrugService } from './controlled.service';
                 <p-button icon="pi pi-plus" [label]="'controlled.recordCount' | translate" (onClick)="openCount()" />
               }
 
-              <p-table [value]="reconciliations()" dataKey="id" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'returns.number' | translate }}</th>
-                    <th>{{ 'controlled.periodEnd' | translate }}</th>
-                    <th>{{ 'controlled.expected' | translate }}</th>
-                    <th>{{ 'controlled.counted' | translate }}</th>
-                    <th>{{ 'controlled.variance' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th>{{ 'returns.witness' | translate }}</th>
-                    <th>{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="reconciliations()" [columns]="reconciliationColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="reconciliationRowActions()">
+                <ng-template glCell="variance" let-count>
+                  <span [class.controlled__outbound]="count.variance !== 0">{{ count.variance }}</span>
                 </ng-template>
-                <ng-template #body let-count>
-                  <tr>
-                    <td>{{ count.number }}</td>
-                    <td>{{ count.periodEnd }}</td>
-                    <td>{{ count.expectedClosingBalance }}</td>
-                    <td>{{ count.countedClosingBalance }}</td>
-                    <td [class.controlled__outbound]="count.variance !== 0">{{ count.variance }}</td>
-                    <td>
-                      <p-tag
-                        [severity]="reconciliationTone(count.status)"
-                        [value]="'controlled.reconciliationStatuses.' + count.status | translate"
-                      />
-                    </td>
-                    <td>{{ count.witnessName }}</td>
-                    <td>
-                      @if (count.status !== 'Closed' && canReconcile()) {
-                        <p-button [text]="true" [label]="'controlled.close' | translate" (onClick)="closeCount(count)" />
-                      }
-                    </td>
-                  </tr>
+                <ng-template glCell="status" let-count>
+                  <p-tag
+                    [severity]="reconciliationTone(count.status)"
+                    [value]="'controlled.reconciliationStatuses.' + count.status | translate"
+                  />
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="8" class="controlled__empty">{{ 'controlled.countsEmpty' | translate }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </p-tabpanel>
 
             <p-tabpanel value="discrepancies">
-              <p-table [value]="discrepancies()" dataKey="id" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'returns.number' | translate }}</th>
-                    <th>{{ 'products.medication' | translate }}</th>
-                    <th>{{ 'controlled.variance' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th>{{ 'controlled.owner' | translate }}</th>
-                    <th>{{ 'controlled.findings' | translate }}</th>
-                    <th>{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="discrepancies()" [columns]="discrepancyColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="discrepancyRowActions()">
+                <ng-template glCell="variance" let-discrepancy>
+                  {{ discrepancy.variance }}
+                  @if (discrepancy.isShortfall) {
+                    <p-tag severity="danger" [value]="'controlled.shortfall' | translate" />
+                  }
                 </ng-template>
-                <ng-template #body let-discrepancy>
-                  <tr>
-                    <td>{{ discrepancy.number }}</td>
-                    <td>{{ discrepancy.medicationName }}</td>
-                    <td class="controlled__outbound">
-                      {{ discrepancy.variance }}
-                      @if (discrepancy.isShortfall) {
-                        <p-tag severity="danger" [value]="'controlled.shortfall' | translate" />
-                      }
-                    </td>
-                    <td>
-                      <p-tag
-                        [severity]="discrepancyTone(discrepancy.status)"
-                        [value]="'controlled.discrepancyStatuses.' + discrepancy.status | translate"
-                      />
-                    </td>
-                    <td>{{ discrepancy.ownerName || '—' }}</td>
-                    <td>{{ discrepancy.findings || '—' }}</td>
-                    <td>
-                      @if (!discrepancy.resolvedAt && canInvestigate()) {
-                        <p-button [text]="true" [label]="'controlled.escalate' | translate" (onClick)="escalate(discrepancy)" />
-                        <p-button [text]="true" [label]="'controlled.resolve' | translate" (onClick)="openResolve(discrepancy)" />
-                      }
-                    </td>
-                  </tr>
+                <ng-template glCell="status" let-discrepancy>
+                  <p-tag
+                    [severity]="discrepancyTone(discrepancy.status)"
+                    [value]="'controlled.discrepancyStatuses.' + discrepancy.status | translate"
+                  />
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="7" class="controlled__empty">{{ 'controlled.discrepanciesEmpty' | translate }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              </gl-data-table>
             </p-tabpanel>
           </p-tabpanels>
         </p-tabs>
@@ -434,6 +359,75 @@ export class ControlledDrugsPage {
 
   protected readonly canReconcile = computed(() => this.permissionService.hasPermission('pharmacy:controlled:reconcile'));
   protected readonly canInvestigate = computed(() => this.permissionService.hasPermission('pharmacy:controlled:investigate'));
+
+  protected readonly entryColumns = computed<DataTableColumn<RegisterEntry>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'occurredAt', header: this.translate.instant('controlled.occurredAt'), alwaysVisible: true, cell: (row) => row.occurredAt },
+      { key: 'entryType', header: this.translate.instant('controlled.entryType'), cell: (row) => this.translate.instant('controlled.entryTypes.' + row.entryType) },
+      { key: 'quantity', header: this.translate.instant('review.quantity'), exportable: false },
+      { key: 'balance', header: this.translate.instant('controlled.balance'), cell: (row) => String(row.runningBalance) },
+      { key: 'lot', header: this.translate.instant('review.lot'), cell: (row) => row.lotNumber || '—' },
+      { key: 'performedBy', header: this.translate.instant('controlled.performedBy'), cell: (row) => row.performedByName },
+      { key: 'witness', header: this.translate.instant('returns.witness'), cell: (row) => row.witnessName || '—' },
+      { key: 'stockLink', header: this.translate.instant('controlled.stockLink'), exportable: false },
+    ];
+  });
+
+  protected readonly reconciliationColumns = computed<DataTableColumn<ControlledReconciliation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('returns.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'periodEnd', header: this.translate.instant('controlled.periodEnd'), cell: (row) => row.periodEnd },
+      { key: 'expected', header: this.translate.instant('controlled.expected'), cell: (row) => String(row.expectedClosingBalance) },
+      { key: 'counted', header: this.translate.instant('controlled.counted'), cell: (row) => String(row.countedClosingBalance) },
+      { key: 'variance', header: this.translate.instant('controlled.variance'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'witness', header: this.translate.instant('returns.witness'), cell: (row) => row.witnessName },
+    ];
+  });
+
+  protected readonly reconciliationRowActions = computed<DataTableRowAction<ControlledReconciliation>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('controlled.close'),
+        visible: (row) => row.status !== 'Closed' && this.canReconcile(),
+        onClick: (row) => this.closeCount(row),
+      },
+    ];
+  });
+
+  protected readonly discrepancyColumns = computed<DataTableColumn<ControlledDiscrepancy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('returns.number'), alwaysVisible: true, cell: (row) => row.number },
+      { key: 'medication', header: this.translate.instant('products.medication'), cell: (row) => row.medicationName },
+      { key: 'variance', header: this.translate.instant('controlled.variance'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'owner', header: this.translate.instant('controlled.owner'), cell: (row) => row.ownerName || '—' },
+      { key: 'findings', header: this.translate.instant('controlled.findings'), cell: (row) => row.findings || '—' },
+    ];
+  });
+
+  protected readonly discrepancyRowActions = computed<DataTableRowAction<ControlledDiscrepancy>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-arrow-up',
+        label: this.translate.instant('controlled.escalate'),
+        visible: (row) => !row.resolvedAt && this.canInvestigate(),
+        onClick: (row) => this.escalate(row),
+      },
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('controlled.resolve'),
+        visible: (row) => !row.resolvedAt && this.canInvestigate(),
+        onClick: (row) => this.openResolve(row),
+      },
+    ];
+  });
 
   protected readonly countForm = this.formBuilder.nonNullable.group({
     countedClosingBalance: [0, [Validators.required, Validators.min(0)]],

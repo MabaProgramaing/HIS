@@ -4,10 +4,14 @@ import { FormsModule } from '@angular/forms';
 import {
   AppShellLayoutComponent,
   AttachmentsComponent,
+  DataTableCellDirective,
+  DataTableComponent,
   GlAttachment,
   GlAttachmentUpload,
   PermissionService,
   ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
 } from '@greenland/his-shared';
 import { PharmacyAttachment, PharmacyAttachmentService } from '../attachments/attachments.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -17,7 +21,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { MedicationProduct } from '../products/product.models';
@@ -28,6 +31,7 @@ import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
 import {
   CompoundingOrder,
   NutritionAccessRoute,
+  NutritionComponent,
   NutritionOrder,
   NutritionSafety,
   PreparationClinicalContext,
@@ -62,6 +66,8 @@ interface NutritionComponentRow {
   imports: [
     AppShellLayoutComponent,
     AttachmentsComponent,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     FormsModule,
     PharmacyNavComponent,
@@ -72,7 +78,6 @@ interface NutritionComponentRow {
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -133,27 +138,14 @@ interface NutritionComponentRow {
               </dl>
 
               @if (context.labValues.length > 0) {
-                <p-table [value]="context.labValues" styleClass="pharmacy-table pharmacy-table--nested">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'compounding.parameters.labTest' | translate }}</th>
-                      <th>{{ 'compounding.parameters.labValue' | translate }}</th>
-                      <th>{{ 'compounding.parameters.observedAt' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="context.labValues" [columns]="labValueColumns()" [lazy]="false" [rowKey]="'id'">
+                  <ng-template glCell="labValue" let-lab>
+                    {{ lab.numericValue ?? lab.textValue }}{{ lab.unit ? ' ' + lab.unit : '' }}
+                    @if (lab.isAbnormal) {
+                      <p-tag severity="warn" [value]="'compounding.parameters.abnormal' | translate" />
+                    }
                   </ng-template>
-                  <ng-template #body let-lab>
-                    <tr>
-                      <td>{{ lab.testName }}</td>
-                      <td>
-                        {{ lab.numericValue ?? lab.textValue }}{{ lab.unit ? ' ' + lab.unit : '' }}
-                        @if (lab.isAbnormal) {
-                          <p-tag severity="warn" [value]="'compounding.parameters.abnormal' | translate" />
-                        }
-                      </td>
-                      <td>{{ lab.observedAt ? (lab.observedAt | date: 'short') : '—' }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                </gl-data-table>
               }
 
               @if (context.isVerified) {
@@ -182,50 +174,27 @@ interface NutritionComponentRow {
             <p class="order-detail__hint">{{ 'protocols.orderHint' | translate }}</p>
 
             @if (doseChecks().length > 0) {
-              <p-table [value]="doseChecks()" dataKey="id" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'products.medication' | translate }}</th>
-                    <th class="order-detail__num">{{ 'protocols.ordered' | translate }}</th>
-                    <th class="order-detail__num">{{ 'protocols.allowed' | translate }}</th>
-                    <th>{{ 'protocols.verdict' | translate }}</th>
-                    <th>{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="doseChecks()" [columns]="doseCheckColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="doseCheckRowActions()">
+                <ng-template glCell="allowed" let-check>
+                  @if (check.allowedMinimum !== null || check.allowedMaximum !== null) {
+                    {{ check.allowedMinimum ?? '—' }}–{{ check.allowedMaximum ?? '—' }}
+                  } @else {
+                    —
+                  }
                 </ng-template>
-                <ng-template #body let-check>
-                  <tr>
-                    <td>{{ check.medicationName }}</td>
-                    <td class="order-detail__num">{{ check.orderedDose }} {{ check.doseUnitCode ?? '' }}</td>
-                    <td class="order-detail__num">
-                      @if (check.allowedMinimum !== null || check.allowedMaximum !== null) {
-                        {{ check.allowedMinimum ?? '—' }}–{{ check.allowedMaximum ?? '—' }}
-                      } @else {
-                        —
-                      }
-                    </td>
-                    <td>
-                      <p-tag [severity]="verdictTone(check.verdict)" [value]="'protocols.verdicts.' + check.verdict | translate" />
-                      @if (check.explanation) {
-                        <div class="order-detail__meta">{{ check.explanation }}</div>
-                      }
-                      @if (check.overrideReasonName) {
-                        <div class="order-detail__meta">{{ check.overrideReasonName }} · {{ check.overriddenByName }}</div>
-                      }
-                      @if (check.secondCheckByName) {
-                        <div class="order-detail__meta">{{ 'protocols.secondCheckedBy' | translate }} {{ check.secondCheckByName }}</div>
-                      }
-                    </td>
-                    <td>
-                      @if (check.isOffProtocol && !check.overrideReasonName && canPrepare()) {
-                        <p-button [text]="true" [label]="'protocols.explain' | translate" (onClick)="openDeviation(check)" />
-                      }
-                      @if (check.isOffProtocol && check.overrideReasonName && !check.secondCheckByName && canRelease()) {
-                        <p-button [text]="true" [label]="'protocols.secondCheck' | translate" (onClick)="secondCheck(check)" />
-                      }
-                    </td>
-                  </tr>
+                <ng-template glCell="verdict" let-check>
+                  <p-tag [severity]="verdictTone(check.verdict)" [value]="'protocols.verdicts.' + check.verdict | translate" />
+                  @if (check.explanation) {
+                    <div class="order-detail__meta">{{ check.explanation }}</div>
+                  }
+                  @if (check.overrideReasonName) {
+                    <div class="order-detail__meta">{{ check.overrideReasonName }} · {{ check.overriddenByName }}</div>
+                  }
+                  @if (check.secondCheckByName) {
+                    <div class="order-detail__meta">{{ 'protocols.secondCheckedBy' | translate }} {{ check.secondCheckByName }}</div>
+                  }
                 </ng-template>
-              </p-table>
+              </gl-data-table>
             } @else {
               <p-message severity="info" [closable]="false">{{ 'protocols.notPlaced' | translate }}</p-message>
             }
@@ -236,61 +205,29 @@ interface NutritionComponentRow {
               <h2>{{ 'compounding.safety.title' | translate }}</h2>
               <p class="order-detail__hint">{{ 'compounding.safety.hint' | translate }}</p>
 
-              <p-table [value]="safetyChecks()" styleClass="pharmacy-table">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'compounding.safety.check' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th>{{ 'compounding.safety.answeredBy' | translate }}</th>
-                    <th>{{ 'common.actions' | translate }}</th>
-                  </tr>
+              <gl-data-table [items]="safetyChecks()" [columns]="safetyCheckColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="safetyCheckRowActions()">
+                <ng-template glCell="check" let-check>
+                  {{ check.safetyCheckName }}
+                  @if (check.isMandatory) {
+                    <span aria-hidden="true"> *</span>
+                  }
                 </ng-template>
-                <ng-template #body let-check>
-                  <tr>
-                    <td>
-                      {{ check.safetyCheckName }}
-                      @if (check.isMandatory) {
-                        <span aria-hidden="true"> *</span>
-                      }
-                    </td>
-                    <td>
-                      <p-tag
-                        [severity]="safetyTone(check.status)"
-                        [value]="'compounding.safety.statuses.' + check.status | translate"
-                      />
-                      @if (check.notes) {
-                        <div class="order-detail__meta">{{ check.notes }}</div>
-                      }
-                    </td>
-                    <td>
-                      {{ check.confirmedByName || '—' }}
-                      @if (check.confirmedAt) {
-                        <div class="order-detail__meta">{{ check.confirmedAt | date: 'short' }}</div>
-                      }
-                    </td>
-                    <td>
-                      @if (check.status === 'Pending' && canPrepare()) {
-                        <p-button
-                          [text]="true"
-                          [label]="'compounding.safety.confirm' | translate"
-                          (onClick)="confirmCheck(check)"
-                        />
-                        <p-button
-                          [text]="true"
-                          severity="secondary"
-                          [label]="'compounding.safety.notApplicable' | translate"
-                          (onClick)="openNotApplicable(check)"
-                        />
-                      }
-                    </td>
-                  </tr>
+                <ng-template glCell="status" let-check>
+                  <p-tag
+                    [severity]="safetyTone(check.status)"
+                    [value]="'compounding.safety.statuses.' + check.status | translate"
+                  />
+                  @if (check.notes) {
+                    <div class="order-detail__meta">{{ check.notes }}</div>
+                  }
                 </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="4" class="order-detail__empty">{{ 'compounding.safety.empty' | translate }}</td>
-                  </tr>
+                <ng-template glCell="answeredBy" let-check>
+                  {{ check.confirmedByName || '—' }}
+                  @if (check.confirmedAt) {
+                    <div class="order-detail__meta">{{ check.confirmedAt | date: 'short' }}</div>
+                  }
                 </ng-template>
-              </p-table>
+              </gl-data-table>
             </section>
           }
 
@@ -304,33 +241,15 @@ interface NutritionComponentRow {
               </div>
 
               @if (nutrition(); as nutritionOrder) {
-                <p-table [value]="nutritionOrder.components" styleClass="pharmacy-table">
-                  <ng-template #header>
-                    <tr>
-                      <th>{{ 'compounding.nutrition.component' | translate }}</th>
-                      <th>{{ 'compounding.nutrition.amount' | translate }}</th>
-                      <th>{{ 'compounding.nutrition.profile' | translate }}</th>
-                    </tr>
+                <gl-data-table [items]="nutritionOrder.components" [columns]="nutritionComponentColumns()" [lazy]="false" [rowKey]="'id'">
+                  <ng-template glCell="profile" let-component>
+                    @if (component.hasProfile) {
+                      <p-tag severity="success" [value]="'compounding.nutrition.configured' | translate" />
+                    } @else {
+                      <p-tag severity="danger" [value]="'compounding.nutrition.unconfigured' | translate" />
+                    }
                   </ng-template>
-                  <ng-template #body let-component>
-                    <tr>
-                      <td>{{ component.componentName }}</td>
-                      <td>{{ component.amount }} {{ component.unitName }}</td>
-                      <td>
-                        @if (component.hasProfile) {
-                          <p-tag severity="success" [value]="'compounding.nutrition.configured' | translate" />
-                        } @else {
-                          <p-tag severity="danger" [value]="'compounding.nutrition.unconfigured' | translate" />
-                        }
-                      </td>
-                    </tr>
-                  </ng-template>
-                  <ng-template #emptymessage>
-                    <tr>
-                      <td colspan="3" class="order-detail__empty">{{ 'compounding.nutrition.empty' | translate }}</td>
-                    </tr>
-                  </ng-template>
-                </p-table>
+                </gl-data-table>
 
                 @if (nutritionOrder.calculation.unconfiguredComponents.length > 0) {
                   <p-message severity="warn" [closable]="false">
@@ -507,35 +426,7 @@ interface NutritionComponentRow {
               />
             </div>
 
-            <p-table [value]="componentRows()" styleClass="pharmacy-table pharmacy-table--nested">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'compounding.nutrition.component' | translate }}</th>
-                  <th>{{ 'compounding.nutrition.amount' | translate }}</th>
-                  <th>{{ 'common.actions' | translate }}</th>
-                </tr>
-              </ng-template>
-              <ng-template #body let-row let-index="rowIndex">
-                <tr>
-                  <td>{{ row.componentName }}</td>
-                  <td>{{ row.amount }} {{ row.unitName }}</td>
-                  <td>
-                    <p-button
-                      [text]="true"
-                      severity="danger"
-                      icon="pi pi-trash"
-                      [ariaLabel]="'compounding.remove' | translate"
-                      (onClick)="removeComponent(index)"
-                    />
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="3" class="order-detail__empty">{{ 'compounding.nutrition.empty' | translate }}</td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <gl-data-table [items]="componentRowsForTable()" [columns]="componentRowColumns()" [lazy]="false" [rowKey]="'key'" [rowActions]="componentRowActions()" />
 
             @if (nutritionError(); as message) {
               <p-message severity="error" [closable]="false">{{ message }}</p-message>
@@ -658,6 +549,7 @@ interface NutritionComponentRow {
     </gl-app-shell-layout>
   `,
   styleUrl: './order-detail.page.scss',
+  providers: [DatePipe],
 })
 export class CompoundingOrderDetailPage {
   private readonly compoundingService = inject(CompoundingService);
@@ -667,6 +559,7 @@ export class CompoundingOrderDetailPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly attachmentService = inject(PharmacyAttachmentService);
+  private readonly datePipe = inject(DatePipe);
 
   readonly id = input.required<string>();
 
@@ -808,6 +701,101 @@ export class CompoundingOrderDetailPage {
 
   protected readonly canRelease = computed(() => this.permissionService.hasPermission('pharmacy:compounding:release'));
   protected readonly chartAvailable = computed(() => this.chartVitalSignsId() !== null || this.chartLabValues().length > 0);
+
+  protected readonly labValueColumns = computed<DataTableColumn<PreparationLabValue>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'test', header: this.translate.instant('compounding.parameters.labTest'), alwaysVisible: true, cell: (row) => row.testName },
+      { key: 'labValue', header: this.translate.instant('compounding.parameters.labValue'), exportable: false },
+      { key: 'observedAt', header: this.translate.instant('compounding.parameters.observedAt'), cell: (row) => (row.observedAt ? this.datePipe.transform(row.observedAt, 'short') ?? '' : '—') },
+    ];
+  });
+
+  protected readonly doseCheckColumns = computed<DataTableColumn<OncologyDoseBandCheck>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true, cell: (row) => row.medicationName },
+      { key: 'ordered', header: this.translate.instant('protocols.ordered'), cell: (row) => `${row.orderedDose} ${row.doseUnitCode ?? ''}` },
+      { key: 'allowed', header: this.translate.instant('protocols.allowed'), exportable: false },
+      { key: 'verdict', header: this.translate.instant('protocols.verdict'), exportable: false },
+    ];
+  });
+
+  protected readonly doseCheckRowActions = computed<DataTableRowAction<OncologyDoseBandCheck>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-comment',
+        label: this.translate.instant('protocols.explain'),
+        visible: (row) => row.isOffProtocol && !row.overrideReasonName && this.canPrepare(),
+        onClick: (row) => this.openDeviation(row),
+      },
+      {
+        icon: 'pi pi-check-square',
+        label: this.translate.instant('protocols.secondCheck'),
+        visible: (row) => row.isOffProtocol && !!row.overrideReasonName && !row.secondCheckByName && this.canRelease(),
+        onClick: (row) => this.secondCheck(row),
+      },
+    ];
+  });
+
+  protected readonly safetyCheckColumns = computed<DataTableColumn<PreparationSafetyCheck>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'check', header: this.translate.instant('compounding.safety.check'), alwaysVisible: true, exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'answeredBy', header: this.translate.instant('compounding.safety.answeredBy'), exportable: false },
+    ];
+  });
+
+  protected readonly safetyCheckRowActions = computed<DataTableRowAction<PreparationSafetyCheck>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('compounding.safety.confirm'),
+        visible: (row) => row.status === 'Pending' && this.canPrepare(),
+        onClick: (row) => this.confirmCheck(row),
+      },
+      {
+        icon: 'pi pi-ban',
+        label: this.translate.instant('compounding.safety.notApplicable'),
+        severity: 'secondary',
+        visible: (row) => row.status === 'Pending' && this.canPrepare(),
+        onClick: (row) => this.openNotApplicable(row),
+      },
+    ];
+  });
+
+  protected readonly nutritionComponentColumns = computed<DataTableColumn<NutritionComponent>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'component', header: this.translate.instant('compounding.nutrition.component'), alwaysVisible: true, cell: (row) => row.componentName },
+      { key: 'amount', header: this.translate.instant('compounding.nutrition.amount'), cell: (row) => `${row.amount} ${row.unitName}` },
+      { key: 'profile', header: this.translate.instant('compounding.nutrition.profile'), exportable: false },
+    ];
+  });
+
+  protected readonly componentRowsForTable = computed(() =>
+    this.componentRows().map((row, index) => ({ ...row, key: `${row.nutritionComponentItemId}-${index}` })),
+  );
+
+  protected readonly componentRowColumns = computed<DataTableColumn<NutritionComponentRow & { key: string }>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'component', header: this.translate.instant('compounding.nutrition.component'), alwaysVisible: true, cell: (row) => row.componentName },
+      { key: 'amount', header: this.translate.instant('compounding.nutrition.amount'), cell: (row) => `${row.amount} ${row.unitName}` },
+    ];
+  });
+
+  protected readonly componentRowActions = computed<DataTableRowAction<NutritionComponentRow & { key: string }>[]>(() => [
+    {
+      icon: 'pi pi-trash',
+      label: this.translate.instant('compounding.remove'),
+      severity: 'danger',
+      onClick: (row) => this.removeComponent(row),
+    },
+  ]);
 
   constructor() {
     queueMicrotask(() => {
@@ -1129,7 +1117,8 @@ export class CompoundingOrderDetailPage {
     this.componentProductId.set(null);
   }
 
-  protected removeComponent(index: number): void {
+  protected removeComponent(row: { key: string }): void {
+    const index = Number(row.key.split('-').pop());
     this.componentRows.set(this.componentRows().filter((_, position) => position !== index));
   }
 

@@ -17,7 +17,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { PharmacyStaffMember } from '../queue/queue.models';
 import { QueueService } from '../queue/queue.service';
@@ -43,7 +42,6 @@ import { MedicationKitService } from './kits.service';
     ButtonModule,
     DataTableCellDirective,
     DataTableComponent,
-    DecimalPipe,
     DialogModule,
     FormsModule,
     InputNumberModule,
@@ -51,7 +49,6 @@ import { MedicationKitService } from './kits.service';
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -161,47 +158,32 @@ import { MedicationKitService } from './kits.service';
           <div class="kits__dialog">
             <p class="kits__meta">{{ kit.templateNameEn }} · {{ kit.code }}</p>
 
-            <p-table [value]="kit.components" dataKey="id" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'products.medication' | translate }}</th>
-                  <th>{{ 'review.lot' | translate }}</th>
-                  <th class="kits__num">{{ 'kits.inKit' | translate }}</th>
-                  <th class="kits__num">{{ 'kits.used' | translate }}</th>
-                  <th class="kits__num">{{ 'kits.returned' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="kit.components" [columns]="componentColumns()" [lazy]="false" [rowKey]="'id'">
+              <ng-template glCell="lot" let-component>
+                {{ component.lotNumber ?? '—' }}
+                <div class="kits__meta">{{ component.expiryDate ?? '' }}</div>
               </ng-template>
-              <ng-template #body let-component>
-                <tr>
-                  <td>{{ component.medicationGenericName }}</td>
-                  <td>
-                    {{ component.lotNumber ?? '—' }}
-                    <div class="kits__meta">{{ component.expiryDate ?? '' }}</div>
-                  </td>
-                  <td class="kits__num">{{ component.quantity | number: '1.0-2' }}</td>
-                  <td class="kits__num">
-                    <p-inputnumber
-                      [ngModel]="usedFor(component)"
-                      (ngModelChange)="setUsed(component, $event)"
-                      [min]="0"
-                      [max]="component.quantity"
-                      [showButtons]="true"
-                      inputStyleClass="kits__count"
-                    />
-                  </td>
-                  <td class="kits__num">
-                    <p-inputnumber
-                      [ngModel]="returnedFor(component)"
-                      (ngModelChange)="setReturned(component, $event)"
-                      [min]="0"
-                      [max]="component.quantity"
-                      [showButtons]="true"
-                      inputStyleClass="kits__count"
-                    />
-                  </td>
-                </tr>
+              <ng-template glCell="used" let-component>
+                <p-inputnumber
+                  [ngModel]="usedFor(component)"
+                  (ngModelChange)="setUsed(component, $event)"
+                  [min]="0"
+                  [max]="component.quantity"
+                  [showButtons]="true"
+                  inputStyleClass="kits__count"
+                />
               </ng-template>
-            </p-table>
+              <ng-template glCell="returned" let-component>
+                <p-inputnumber
+                  [ngModel]="returnedFor(component)"
+                  (ngModelChange)="setReturned(component, $event)"
+                  [min]="0"
+                  [max]="component.quantity"
+                  [showButtons]="true"
+                  inputStyleClass="kits__count"
+                />
+              </ng-template>
+            </gl-data-table>
 
             @if (kit.requiresWitness) {
               <label class="kits__field" for="kits-witness">
@@ -262,6 +244,7 @@ import { MedicationKitService } from './kits.service';
     </gl-app-shell-layout>
   `,
   styleUrl: './kits.page.scss',
+  providers: [DecimalPipe],
 })
 export class MedicationKitsPage {
   private readonly kitService = inject(MedicationKitService);
@@ -269,6 +252,7 @@ export class MedicationKitsPage {
   private readonly permissionService = inject(PermissionService);
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
+  private readonly decimalPipe = inject(DecimalPipe);
 
   protected readonly kits = signal<MedicationKit[]>([]);
   protected readonly staff = signal<PharmacyStaffMember[]>([]);
@@ -322,6 +306,17 @@ export class MedicationKitsPage {
       onClick: (kit) => this.openAssemble(kit),
     },
   ]);
+
+  protected readonly componentColumns = computed<DataTableColumn<KitComponentModel>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true, cell: (row) => row.medicationGenericName },
+      { key: 'lot', header: this.translate.instant('review.lot'), exportable: false },
+      { key: 'inKit', header: this.translate.instant('kits.inKit'), cell: (row) => this.decimalPipe.transform(row.quantity, '1.0-2') ?? '' },
+      { key: 'used', header: this.translate.instant('kits.used'), exportable: false },
+      { key: 'returned', header: this.translate.instant('kits.returned'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();

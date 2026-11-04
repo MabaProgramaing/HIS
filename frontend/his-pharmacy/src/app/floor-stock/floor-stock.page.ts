@@ -1,18 +1,25 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import {
+  AppShellLayoutComponent,
+  DataTableCellDirective,
+  DataTableComponent,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { QueueService } from '../queue/queue.service';
 import { PharmacyStaffMember, WardSummary } from '../queue/queue.models';
 import { PharmacyNavComponent } from '../shared/pharmacy-nav.component';
-import { FloorStockList, FloorStockReplenishment, FloorStockStatus } from './floor-stock.models';
+import { FloorStockList, FloorStockReplenishment, FloorStockStatus, FloorStockStatusLine } from './floor-stock.models';
 import { FloorStockService } from './floor-stock.service';
 
 /**
@@ -29,13 +36,14 @@ import { FloorStockService } from './floor-stock.service';
   imports: [
     AppShellLayoutComponent,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     DialogModule,
     FormsModule,
     MessageModule,
     PharmacyNavComponent,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
   ],
@@ -95,99 +103,49 @@ import { FloorStockService } from './floor-stock.service';
         @if (status(); as current) {
           <h2 class="floor-stock__section">{{ 'floorStock.onTheWard' | translate }}</h2>
 
-          <p-table [value]="current.lines" dataKey="floorStockListLineId" [rowHover]="true" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'products.medication' | translate }}</th>
-                <th class="floor-stock__num">{{ 'floorStock.onHand' | translate }}</th>
-                <th class="floor-stock__num">{{ 'floorStock.par' | translate }}</th>
-                <th class="floor-stock__num">{{ 'floorStock.max' | translate }}</th>
-                <th class="floor-stock__num">{{ 'floorStock.variance' | translate }}</th>
-                <th class="floor-stock__num">{{ 'floorStock.used' | translate }}</th>
-                <th class="floor-stock__num">{{ 'floorStock.suggested' | translate }}</th>
-                <th>{{ 'review.expiry' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="current.lines" [columns]="statusColumns()" [lazy]="false" [rowKey]="'floorStockListLineId'">
+            <ng-template glCell="medication" let-row>
+              {{ row.medicationGenericName }}
+              <div class="floor-stock__meta">{{ row.productCode }} · {{ row.brandNameEn }}</div>
+              <div class="floor-stock__flags">
+                @if (row.isControlled) {
+                  <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
+                }
+                @if (row.isHighAlert) {
+                  <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
+                }
+              </div>
             </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>
-                  {{ row.medicationGenericName }}
-                  <div class="floor-stock__meta">{{ row.productCode }} · {{ row.brandNameEn }}</div>
-                  <div class="floor-stock__flags">
-                    @if (row.isControlled) {
-                      <p-tag severity="danger" [value]="'medications.flags.controlled' | translate" />
-                    }
-                    @if (row.isHighAlert) {
-                      <p-tag severity="warn" [value]="'medications.flags.highAlert' | translate" />
-                    }
-                  </div>
-                </td>
-                <td class="floor-stock__num">{{ row.onHandQuantity | number: '1.0-2' }}</td>
-                <td class="floor-stock__num">{{ row.parQuantity | number: '1.0-2' }}</td>
-                <td class="floor-stock__num">{{ row.maxQuantity | number: '1.0-2' }}</td>
-                <td class="floor-stock__num">
-                  <span [class.floor-stock__short]="row.isBelowPar">{{ row.varianceToPar | number: '1.0-2' }}</span>
-                </td>
-                <td class="floor-stock__num">{{ row.consumedInWindow | number: '1.0-2' }}</td>
-                <td class="floor-stock__num"><strong>{{ row.suggestedQuantity | number: '1.0-2' }}</strong></td>
-                <td>{{ row.earliestExpiry ?? '—' }}</td>
-              </tr>
+            <ng-template glCell="variance" let-row>
+              <span [class.floor-stock__short]="row.isBelowPar">{{ row.varianceToPar | number: '1.0-2' }}</span>
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="8" class="floor-stock__empty">{{ 'floorStock.noLines' | translate }}</td>
-              </tr>
+            <ng-template glCell="suggested" let-row>
+              <strong>{{ row.suggestedQuantity | number: '1.0-2' }}</strong>
             </ng-template>
-          </p-table>
+          </gl-data-table>
         }
 
         @if (selectedListId()) {
           <h2 class="floor-stock__section">{{ 'floorStock.topUps' | translate }}</h2>
 
-          <p-table [value]="replenishments()" dataKey="id" [rowHover]="true" styleClass="pharmacy-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'floorStock.transfer' | translate }}</th>
-                <th>{{ 'floorStock.method' | translate }}</th>
-                <th class="floor-stock__num">{{ 'floorStock.lines' | translate }}</th>
-                <th>{{ 'common.status' | translate }}</th>
-                <th>{{ 'floorStock.signedFor' | translate }}</th>
-                <th>{{ 'common.actions' | translate }}</th>
-              </tr>
+          <gl-data-table [items]="replenishments()" [columns]="replenishmentColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="replenishmentRowActions()">
+            <ng-template glCell="transfer" let-run>
+              {{ run.stockTransferNumber }}
+              <div class="floor-stock__meta">{{ run.requestedAt.slice(0, 16).replace('T', ' ') }}</div>
             </ng-template>
-            <ng-template #body let-run>
-              <tr>
-                <td>
-                  {{ run.stockTransferNumber }}
-                  <div class="floor-stock__meta">{{ run.requestedAt.slice(0, 16).replace('T', ' ') }}</div>
-                </td>
-                <td>{{ 'floorStock.methods.' + run.method | translate }}</td>
-                <td class="floor-stock__num">{{ run.lines.length }}</td>
-                <td>
-                  <p-tag [severity]="statusSeverity(run.status)" [value]="'floorStock.statuses.' + run.status | translate" />
-                  @if (run.requiresWitness) {
-                    <p-tag severity="danger" [value]="'floorStock.witnessRequired' | translate" />
-                  }
-                </td>
-                <td>
-                  {{ run.receivedByName ?? '—' }}
-                  @if (run.witnessName) {
-                    <div class="floor-stock__meta">{{ 'floorStock.witnessedBy' | translate: { name: run.witnessName } }}</div>
-                  }
-                </td>
-                <td>
-                  @if (run.status === 'Dispatched' && canReplenish()) {
-                    <p-button [text]="true" [label]="'floorStock.confirmReceipt' | translate" (onClick)="openReceipt(run)" />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="status" let-run>
+              <p-tag [severity]="statusSeverity(run.status)" [value]="'floorStock.statuses.' + run.status | translate" />
+              @if (run.requiresWitness) {
+                <p-tag severity="danger" [value]="'floorStock.witnessRequired' | translate" />
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="6" class="floor-stock__empty">{{ 'floorStock.noTopUps' | translate }}</td>
-              </tr>
+            <ng-template glCell="signedFor" let-run>
+              {{ run.receivedByName ?? '—' }}
+              @if (run.witnessName) {
+                <div class="floor-stock__meta">{{ 'floorStock.witnessedBy' | translate: { name: run.witnessName } }}</div>
+              }
             </ng-template>
-          </p-table>
+          </gl-data-table>
         }
       </div>
 
@@ -257,6 +215,43 @@ export class FloorStockPage {
   protected readonly canReplenish = computed(() => this.permissionService.hasPermission('pharmacy:floor-stock:replenish'));
 
   protected readonly selected = computed(() => this.lists().find((list) => list.id === this.selectedListId()) ?? null);
+
+  protected readonly statusColumns = computed<DataTableColumn<FloorStockStatusLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('products.medication'), alwaysVisible: true, exportable: false },
+      { key: 'onHand', header: this.translate.instant('floorStock.onHand'), cell: (row) => String(row.onHandQuantity) },
+      { key: 'par', header: this.translate.instant('floorStock.par'), cell: (row) => String(row.parQuantity) },
+      { key: 'max', header: this.translate.instant('floorStock.max'), cell: (row) => String(row.maxQuantity) },
+      { key: 'variance', header: this.translate.instant('floorStock.variance'), exportable: false },
+      { key: 'used', header: this.translate.instant('floorStock.used'), cell: (row) => String(row.consumedInWindow) },
+      { key: 'suggested', header: this.translate.instant('floorStock.suggested'), exportable: false },
+      { key: 'expiry', header: this.translate.instant('review.expiry'), cell: (row) => row.earliestExpiry ?? '—' },
+    ];
+  });
+
+  protected readonly replenishmentColumns = computed<DataTableColumn<FloorStockReplenishment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'transfer', header: this.translate.instant('floorStock.transfer'), alwaysVisible: true, exportable: false },
+      { key: 'method', header: this.translate.instant('floorStock.method'), cell: (row) => this.translate.instant('floorStock.methods.' + row.method) },
+      { key: 'lines', header: this.translate.instant('floorStock.lines'), cell: (row) => String(row.lines.length) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'signedFor', header: this.translate.instant('floorStock.signedFor'), exportable: false },
+    ];
+  });
+
+  protected readonly replenishmentRowActions = computed<DataTableRowAction<FloorStockReplenishment>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-check',
+        label: this.translate.instant('floorStock.confirmReceipt'),
+        visible: (row) => row.status === 'Dispatched' && this.canReplenish(),
+        onClick: (row) => this.openReceipt(row),
+      },
+    ];
+  });
 
   constructor() {
     this.load();

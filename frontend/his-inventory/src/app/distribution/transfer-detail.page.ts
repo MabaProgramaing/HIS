@@ -2,14 +2,22 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -57,10 +65,11 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
     DecimalPipe,
     ButtonModule,
     CardModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -135,58 +144,31 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
           <section class="inventory-section">
             <h2 class="inventory-section-title">{{ 'transfers58.linesHeader' | translate }}</h2>
 
-            <p-table [value]="transfer.lines" dataKey="id" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'common.item' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'common.quantity' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'transfers58.dispatched' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'transfers58.received' | translate }}</th>
-                  <th class="inventory-numeric">{{ 'transfers58.variance' | translate }}</th>
-                  <th>{{ 'transfers58.resolution' | translate }}</th>
-                  <th></th>
-                </tr>
+            <gl-data-table [items]="transfer.lines" [columns]="lineColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="lineRowActions()">
+              <ng-template glCell="item" let-line>
+                <div class="inventory-identity">
+                  <span class="inventory-identity__primary">{{ line.itemCode }}</span>
+                  <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
+                </div>
               </ng-template>
-              <ng-template #body let-line>
-                <tr>
-                  <td>
-                    <div class="inventory-identity">
-                      <span class="inventory-identity__primary">{{ line.itemCode }}</span>
-                      <span class="inventory-identity__secondary">{{ line.itemName | localizedName: line.itemArabicName }}</span>
-                    </div>
-                  </td>
-                  <td class="inventory-numeric">{{ line.quantity | number: '1.0-4' }}</td>
-                  <td class="inventory-numeric">{{ line.dispatchedQuantity | number: '1.0-4' }}</td>
-                  <td class="inventory-numeric">{{ line.receivedQuantity | number: '1.0-4' }}</td>
-                  <td class="inventory-numeric">
-                    @if (line.hasDiscrepancy) {
-                      <p-tag severity="danger" [value]="line.varianceQuantity" />
-                    } @else {
-                      &mdash;
-                    }
-                  </td>
-                  <td>
-                    @if (line.hasDiscrepancy) {
-                      {{ 'transfers58.resolutionValue.' + line.discrepancyResolution | translate }}
-                      @if (line.discrepancyNote) {
-                        <div class="transfer-detail__reason">{{ line.discrepancyNote }}</div>
-                      }
-                    } @else {
-                      &mdash;
-                    }
-                  </td>
-                  <td>
-                    @if (
-                      line.hasDiscrepancy &&
-                      line.discrepancyResolution === 'Pending' &&
-                      permissionService.hasPermission('inventory:transfers:write')
-                    ) {
-                      <p-button [text]="true" [label]="'transfers58.resolve' | translate" (onClick)="openResolve(line)" />
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="variance" let-line>
+                @if (line.hasDiscrepancy) {
+                  <p-tag severity="danger" [value]="line.varianceQuantity" />
+                } @else {
+                  &mdash;
+                }
               </ng-template>
-            </p-table>
+              <ng-template glCell="resolution" let-line>
+                @if (line.hasDiscrepancy) {
+                  {{ 'transfers58.resolutionValue.' + line.discrepancyResolution | translate }}
+                  @if (line.discrepancyNote) {
+                    <div class="transfer-detail__reason">{{ line.discrepancyNote }}</div>
+                  }
+                } @else {
+                  &mdash;
+                }
+              </ng-template>
+            </gl-data-table>
           </section>
         </his-inventory-detail-page>
       } @else {
@@ -265,6 +247,7 @@ const STATUS_SEVERITY: Record<StockTransferStatus, TagSeverity> = {
     </his-inventory-page>
   `,
   styleUrl: './transfer-detail.page.scss',
+  providers: [DecimalPipe],
 })
 export class TransferDetailPage {
   private readonly transferService = inject(StockTransferService);
@@ -273,12 +256,37 @@ export class TransferDetailPage {
   private readonly confirmDialogService = inject(ConfirmDialogService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly transfer = signal<StockTransfer | null>(null);
   protected readonly loading = signal(true);
   protected readonly acting = signal(false);
   protected readonly resolving = signal<StockTransferLine | null>(null);
+
+  protected readonly lineColumns = computed<DataTableColumn<StockTransferLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'item', header: this.translate.instant('common.item'), alwaysVisible: true, exportable: false },
+      { key: 'quantity', header: this.translate.instant('common.quantity'), cell: (row) => this.decimalPipe.transform(row.quantity, '1.0-4') ?? '' },
+      { key: 'dispatched', header: this.translate.instant('transfers58.dispatched'), cell: (row) => this.decimalPipe.transform(row.dispatchedQuantity, '1.0-4') ?? '' },
+      { key: 'received', header: this.translate.instant('transfers58.received'), cell: (row) => this.decimalPipe.transform(row.receivedQuantity, '1.0-4') ?? '' },
+      { key: 'variance', header: this.translate.instant('transfers58.variance'), exportable: false },
+      { key: 'resolution', header: this.translate.instant('transfers58.resolution'), exportable: false },
+    ];
+  });
+
+  protected readonly lineRowActions = computed<DataTableRowAction<StockTransferLine>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('transfers58.resolve'),
+        visible: (row) => row.hasDiscrepancy && row.discrepancyResolution === 'Pending' && this.permissionService.hasPermission('inventory:transfers:write'),
+        onClick: (row) => this.openResolve(row),
+      },
+    ];
+  });
 
   /** Dispatch and receive share one dialog: the only difference is the per-line ceiling. */
   protected readonly movementMode = signal<'dispatch' | 'receive' | null>(null);

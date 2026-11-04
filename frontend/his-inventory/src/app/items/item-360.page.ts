@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   AvailabilityPanelComponent,
+  DataTableCellDirective,
+  DataTableComponent,
   LocalizedNamePipe,
   PermissionService,
   StockCodePipe,
@@ -12,10 +14,10 @@ import {
   StatTileTone,
   TimelineComponent,
   TimelineEntry,
+  type DataTableColumn,
 } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
-import { TableModule } from 'primeng/table';
 import {
   InventoryWorkspaceComponent,
   InventoryWorkspaceTabDirective,
@@ -34,7 +36,7 @@ import { ItemMovementAnalysisComponent } from '../item-movement-analysis/item-mo
 import { ItemIdentificationTabComponent } from './tabs/item-identification-tab.component';
 import { ItemProfileTabComponent } from './tabs/item-profile-tab.component';
 import { ItemPurchasingTabComponent } from './tabs/item-purchasing-tab.component';
-import { Item360, Item360Cover, Item360Lot, Item360Movement, StockCoverStatus } from './item.models';
+import { Item360, Item360Balance, Item360Cover, Item360Document, Item360Lot, Item360Movement, StockCoverStatus } from './item.models';
 import { ItemService } from './item.service';
 import { PharmacyAvailabilityService, PharmacyItemAvailability } from './pharmacy-availability.service';
 
@@ -150,7 +152,8 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
     StatStripComponent,
     TimelineComponent,
     ButtonModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     InventoryWorkspaceComponent,
     InventoryWorkspaceTabDirective,
     ItemIdentificationTabComponent,
@@ -250,32 +253,18 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                   <section class="item-360__panel" aria-labelledby="item-360-balances">
                     <h2 class="inventory-section-title" id="item-360-balances">{{ 'item360.balances.title' | translate }}</h2>
                     @if (data.balances.length) {
-                      <p-table [value]="data.balances" styleClass="inventory-table">
-                        <ng-template #header>
-                          <tr>
-                            <th>{{ 'stockOverview.columnStockCode' | translate }}</th>
-                            <th>{{ 'item360.balances.warehouse' | translate }}</th>
-                            <th>{{ 'item360.balances.location' | translate }}</th>
-                            <th>{{ 'common.status' | translate }}</th>
-                            <th class="item-360__num">{{ 'item360.balances.quantity' | translate }}</th>
-                          </tr>
-                        </ng-template>
-                        <ng-template #body let-row>
-                          <tr>
-                            <!--
-                              The item is the page, so the code is composed from the subject rather
-                              than from the row. This is the one screen that shows every place one
-                              item is held at once, which makes it where someone looks up the code
-                              to go and fetch it.
-                            -->
-                            <td class="item-360__code">{{ row.warehouseCode | glStockCode: data.item.code }}</td>
-                            <td>{{ row.warehouseCode }} <span class="item-360__muted">{{ row.warehouseName }}</span></td>
-                            <td>{{ row.locationCode || '—' }}</td>
-                            <td><p-tag [severity]="row.stockStatus === 'Available' ? 'success' : 'warn'" [value]="'stockStatus.' + row.stockStatus | translate" /></td>
-                            <td class="item-360__num">{{ row.quantityOnHand | number: '1.0-4' }}</td>
-                          </tr>
-                        </ng-template>
-                      </p-table>
+                      <gl-data-table [items]="balanceRows()" [columns]="balanceColumns()" [lazy]="false" [rowKey]="'key'">
+                        <!--
+                          The item is the page, so the code is composed from the subject rather
+                          than from the row. This is the one screen that shows every place one
+                          item is held at once, which makes it where someone looks up the code
+                          to go and fetch it.
+                        -->
+                        <ng-template glCell="stockCode" let-row><span class="item-360__code">{{ row.warehouseCode | glStockCode: data.item.code }}</span></ng-template>
+                        <ng-template glCell="warehouse" let-row>{{ row.warehouseCode }} <span class="item-360__muted">{{ row.warehouseName }}</span></ng-template>
+                        <ng-template glCell="status" let-row><p-tag [severity]="row.stockStatus === 'Available' ? 'success' : 'warn'" [value]="'stockStatus.' + row.stockStatus | translate" /></ng-template>
+                        <ng-template glCell="quantity" let-row>{{ row.quantityOnHand | number: '1.0-4' }}</ng-template>
+                      </gl-data-table>
                     } @else {
                       <p class="item-360__muted">{{ 'item360.balances.empty' | translate }}</p>
                     }
@@ -339,35 +328,18 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                 <section class="item-360__panel" aria-labelledby="item-360-lots">
                   <h2 class="inventory-section-title" id="item-360-lots">{{ 'item360.tabs.lots' | translate }}</h2>
                   @if (data.lots.length) {
-                    <p-table [value]="data.lots" styleClass="inventory-table">
-                      <ng-template #header>
-                        <tr>
-                          <th>{{ 'item360.lots.number' | translate }}</th>
-                          <th>{{ 'item360.lots.expiry' | translate }}</th>
-                          <th class="item-360__num">{{ 'item360.lots.onHand' | translate }}</th>
-                          <th>{{ 'item360.lots.warehouses' | translate }}</th>
-                          <th>{{ 'common.status' | translate }}</th>
-                        </tr>
+                    <gl-data-table [items]="data.lots" [columns]="lotColumns()" [lazy]="false" [rowKey]="'lotId'" [rowClass]="lotRowClass">
+                      <ng-template glCell="expiry" let-lot>
+                        @if (lot.expiryDate) {
+                          {{ lot.expiryDate | date: 'mediumDate' }}
+                          <span class="item-360__muted">({{ lot.daysUntilExpiry }} {{ 'item360.cover.days' | translate }})</span>
+                        } @else {
+                          —
+                        }
                       </ng-template>
-                      <ng-template #body let-lot>
-                        <tr [class.item-360__row--highlight]="lot.lotNumber === highlightLot()">
-                          <td class="item-360__code">{{ lot.lotNumber }}</td>
-                          <td>
-                            @if (lot.expiryDate) {
-                              {{ lot.expiryDate | date: 'mediumDate' }}
-                              <span class="item-360__muted">({{ lot.daysUntilExpiry }} {{ 'item360.cover.days' | translate }})</span>
-                            } @else {
-                              —
-                            }
-                          </td>
-                          <td class="item-360__num">{{ lot.quantityOnHand | number: '1.0-4' }}</td>
-                          <td>{{ lot.warehouseCount }}</td>
-                          <td>
-                            <p-tag [severity]="lotTone(lot)" [value]="lotLabel(lot) | translate" />
-                          </td>
-                        </tr>
-                      </ng-template>
-                    </p-table>
+                      <ng-template glCell="onHand" let-lot>{{ lot.quantityOnHand | number: '1.0-4' }}</ng-template>
+                      <ng-template glCell="status" let-lot><p-tag [severity]="lotTone(lot)" [value]="lotLabel(lot) | translate" /></ng-template>
+                    </gl-data-table>
                   } @else {
                     <p class="item-360__muted">{{ 'item360.lots.empty' | translate }}</p>
                   }
@@ -435,30 +407,14 @@ export const ITEM_360_WORKSPACE_TABS: readonly WorkspaceTab[] = ITEM_360_TABS.ma
                     {{ 'item360.tabs.documents' | translate }}
                   </h2>
                   @if (data.openDocuments.length) {
-                    <p-table [value]="data.openDocuments" styleClass="inventory-table">
-                      <ng-template #header>
-                        <tr>
-                          <th>{{ 'item360.documents.kind' | translate }}</th>
-                          <th>{{ 'item360.documents.number' | translate }}</th>
-                          <th>{{ 'common.status' | translate }}</th>
-                          <th>{{ 'item360.balances.warehouse' | translate }}</th>
-                          <th class="item-360__num">{{ 'item360.documents.quantity' | translate }}</th>
-                          <th class="item-360__num">{{ 'item360.documents.outstanding' | translate }}</th>
-                          <th>{{ 'item360.documents.expected' | translate }}</th>
-                        </tr>
-                      </ng-template>
-                      <ng-template #body let-d>
-                        <tr>
-                          <td>{{ 'item360.documents.kinds.' + d.kind | translate }}</td>
-                          <td><a class="item-360__link" [routerLink]="toAppRoute(d.route)">{{ d.number }}</a></td>
-                          <td><p-tag severity="info" [value]="d.status" /></td>
-                          <td>{{ d.warehouseCode }}</td>
-                          <td class="item-360__num">{{ d.quantity | number: '1.0-4' }}</td>
-                          <td class="item-360__num">{{ d.outstanding | number: '1.0-4' }}</td>
-                          <td>{{ d.expectedDate ? (d.expectedDate | date: 'mediumDate') : '—' }}</td>
-                        </tr>
-                      </ng-template>
-                    </p-table>
+                    <gl-data-table [items]="data.openDocuments" [columns]="documentColumns()" [lazy]="false" [rowKey]="'id'">
+                      <ng-template glCell="kind" let-d>{{ 'item360.documents.kinds.' + d.kind | translate }}</ng-template>
+                      <ng-template glCell="number" let-d><a class="item-360__link" [routerLink]="toAppRoute(d.route)">{{ d.number }}</a></ng-template>
+                      <ng-template glCell="status" let-d><p-tag severity="info" [value]="d.status" /></ng-template>
+                      <ng-template glCell="quantity" let-d>{{ d.quantity | number: '1.0-4' }}</ng-template>
+                      <ng-template glCell="outstanding" let-d>{{ d.outstanding | number: '1.0-4' }}</ng-template>
+                      <ng-template glCell="expected" let-d>{{ d.expectedDate ? (d.expectedDate | date: 'mediumDate') : '—' }}</ng-template>
+                    </gl-data-table>
                   } @else {
                     <p class="item-360__muted">{{ 'item360.documents.empty' | translate }}</p>
                   }
@@ -536,6 +492,48 @@ export class Item360Page {
   protected readonly movementEntries = computed<TimelineEntry[]>(() =>
     (this.data()?.movements ?? []).map((m) => this.toEntry(m)),
   );
+
+  /** No single field on a balance row is unique (a warehouse can have several locations/statuses). */
+  protected readonly balanceRows = computed(() =>
+    (this.data()?.balances ?? []).map((row, index) => ({ ...row, key: `${row.warehouseId}-${row.locationId ?? 'none'}-${row.stockStatus}-${index}` })),
+  );
+
+  protected readonly balanceColumns = computed<DataTableColumn<Item360Balance & { key: string }>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'stockCode', header: this.translate.instant('stockOverview.columnStockCode'), alwaysVisible: true, exportable: false },
+      { key: 'warehouse', header: this.translate.instant('item360.balances.warehouse'), exportable: false },
+      { key: 'location', header: this.translate.instant('item360.balances.location'), cell: (row) => row.locationCode || '—' },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'quantity', header: this.translate.instant('item360.balances.quantity'), exportable: false },
+    ];
+  });
+
+  protected readonly lotColumns = computed<DataTableColumn<Item360Lot>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('item360.lots.number'), alwaysVisible: true, cell: (row) => row.lotNumber },
+      { key: 'expiry', header: this.translate.instant('item360.lots.expiry'), exportable: false },
+      { key: 'onHand', header: this.translate.instant('item360.lots.onHand'), exportable: false },
+      { key: 'warehouses', header: this.translate.instant('item360.lots.warehouses'), cell: (row) => String(row.warehouseCount) },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly lotRowClass = (lot: Item360Lot): string => (lot.lotNumber === this.highlightLot() ? 'item-360__row--highlight' : '');
+
+  protected readonly documentColumns = computed<DataTableColumn<Item360Document>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'kind', header: this.translate.instant('item360.documents.kind'), alwaysVisible: true, exportable: false },
+      { key: 'number', header: this.translate.instant('item360.documents.number'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+      { key: 'warehouse', header: this.translate.instant('item360.balances.warehouse'), cell: (row) => row.warehouseCode },
+      { key: 'quantity', header: this.translate.instant('item360.documents.quantity'), exportable: false },
+      { key: 'outstanding', header: this.translate.instant('item360.documents.outstanding'), exportable: false },
+      { key: 'expected', header: this.translate.instant('item360.documents.expected'), exportable: false },
+    ];
+  });
 
   /**
    * The figures across the top of the page, as a strip rather than the six tiles that used to be

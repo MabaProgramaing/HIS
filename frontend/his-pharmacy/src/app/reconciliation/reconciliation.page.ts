@@ -2,12 +2,11 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AppShellLayoutComponent, PermissionService, ToastService } from '@greenland/his-shared';
+import { AppShellLayoutComponent, DataTableCellDirective, DataTableComponent, PermissionService, ToastService, type DataTableColumn } from '@greenland/his-shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { TextareaModule } from 'primeng/textarea';
 import { PharmacyLookupItem, PharmacyReferenceService } from '../shared/pharmacy-reference.service';
@@ -44,13 +43,14 @@ import { ReconciliationService } from './reconciliation.service';
   imports: [
     AppShellLayoutComponent,
     ButtonModule,
+    DataTableCellDirective,
+    DataTableComponent,
     DatePipe,
     FormsModule,
     MessageModule,
     PharmacyNavComponent,
     RouterLink,
     SelectModule,
-    TableModule,
     TagModule,
     TextareaModule,
     TranslatePipe,
@@ -130,87 +130,74 @@ import { ReconciliationService } from './reconciliation.service';
               }
             </div>
 
-            <p-table [value]="review.items" dataKey="id" styleClass="pharmacy-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'medRec.medication' | translate }}</th>
-                  <th>{{ 'medRec.decision' | translate }}</th>
-                  <th>{{ 'medRec.reason' | translate }}</th>
-                  <th>{{ 'medRec.prescriber' | translate }}</th>
-                </tr>
+            <gl-data-table [items]="review.items" [columns]="itemColumns()" [lazy]="false" [rowKey]="'id'">
+              <ng-template glCell="medication" let-item>
+                {{ item.medicationDisplay }}
+                @if (item.pharmacyOrderId) {
+                  <p-button
+                    size="small"
+                    [text]="true"
+                    icon="pi pi-external-link"
+                    [routerLink]="['/queue', item.pharmacyOrderId]"
+                    [label]="'profile.pending.openInQueue' | translate"
+                  />
+                }
               </ng-template>
-
-              <ng-template #body let-item>
-                <tr>
-                  <td>
-                    {{ item.medicationDisplay }}
-                    @if (item.pharmacyOrderId) {
-                      <p-button
-                        size="small"
-                        [text]="true"
-                        icon="pi pi-external-link"
-                        [routerLink]="['/queue', item.pharmacyOrderId]"
-                        [label]="'profile.pending.openInQueue' | translate"
-                      />
-                    }
-                  </td>
-                  <td>
-                    <p-tag [severity]="toneOf(item.action)" [value]="'medRec.actions.' + item.action | translate" />
-                    @if (canRecord() && review.status === 'InProgress') {
-                      <p-select
-                        [options]="actions"
-                        [ngModel]="pending[item.id] ?? item.action"
-                        (ngModelChange)="pending[item.id] = $event"
-                        optionLabel="label"
-                        optionValue="value"
-                        appendTo="body"
-                      />
-                    }
-                  </td>
-                  <td>
-                    @if (canRecord() && review.status === 'InProgress' && reasonNeeded(item)) {
-                      <p-select
-                        [options]="reasons()"
-                        [ngModel]="pendingReason[item.id] ?? item.reasonItemId"
-                        (ngModelChange)="pendingReason[item.id] = $event"
-                        [placeholder]="'medRec.chooseReason' | translate"
-                        optionLabel="nameEn"
-                        optionValue="id"
-                        appendTo="body"
-                      />
-                    } @else {
-                      <span class="recon__meta">{{ item.reasonName }}</span>
-                    }
-                  </td>
-                  <td>
-                    @if (item.clarificationQuestion) {
-                      <span class="recon__meta">{{ item.clarificationQuestion }}</span>
-                      <p-tag
-                        [severity]="item.clarificationStatus === 'Answered' ? 'success' : 'warn'"
-                        [value]="'medRec.clarification.' + item.clarificationStatus | translate"
-                      />
-                    } @else if (canRecord() && review.status === 'InProgress' && questionNeeded(item)) {
-                      <textarea
-                        pTextarea
-                        rows="2"
-                        [ngModel]="pendingQuestion[item.id] ?? ''"
-                        (ngModelChange)="pendingQuestion[item.id] = $event"
-                        [placeholder]="'medRec.questionPlaceholder' | translate"
-                      ></textarea>
-                    }
-
-                    @if (canRecord() && review.status === 'InProgress') {
-                      <p-button
-                        size="small"
-                        [label]="'medRec.record' | translate"
-                        [disabled]="!canSubmit(item)"
-                        (onClick)="decide(item)"
-                      />
-                    }
-                  </td>
-                </tr>
+              <ng-template glCell="decision" let-item>
+                <p-tag [severity]="toneOf(item.action)" [value]="'medRec.actions.' + item.action | translate" />
+                @if (canRecord() && review.status === 'InProgress') {
+                  <p-select
+                    [options]="actions"
+                    [ngModel]="pending[item.id] ?? item.action"
+                    (ngModelChange)="pending[item.id] = $event"
+                    optionLabel="label"
+                    optionValue="value"
+                    appendTo="body"
+                  />
+                }
               </ng-template>
-            </p-table>
+              <ng-template glCell="reason" let-item>
+                @if (canRecord() && review.status === 'InProgress' && reasonNeeded(item)) {
+                  <p-select
+                    [options]="reasons()"
+                    [ngModel]="pendingReason[item.id] ?? item.reasonItemId"
+                    (ngModelChange)="pendingReason[item.id] = $event"
+                    [placeholder]="'medRec.chooseReason' | translate"
+                    optionLabel="nameEn"
+                    optionValue="id"
+                    appendTo="body"
+                  />
+                } @else {
+                  <span class="recon__meta">{{ item.reasonName }}</span>
+                }
+              </ng-template>
+              <ng-template glCell="prescriber" let-item>
+                @if (item.clarificationQuestion) {
+                  <span class="recon__meta">{{ item.clarificationQuestion }}</span>
+                  <p-tag
+                    [severity]="item.clarificationStatus === 'Answered' ? 'success' : 'warn'"
+                    [value]="'medRec.clarification.' + item.clarificationStatus | translate"
+                  />
+                } @else if (canRecord() && review.status === 'InProgress' && questionNeeded(item)) {
+                  <textarea
+                    pTextarea
+                    rows="2"
+                    [ngModel]="pendingQuestion[item.id] ?? ''"
+                    (ngModelChange)="pendingQuestion[item.id] = $event"
+                    [placeholder]="'medRec.questionPlaceholder' | translate"
+                  ></textarea>
+                }
+
+                @if (canRecord() && review.status === 'InProgress') {
+                  <p-button
+                    size="small"
+                    [label]="'medRec.record' | translate"
+                    [disabled]="!canSubmit(item)"
+                    (onClick)="decide(item)"
+                  />
+                }
+              </ng-template>
+            </gl-data-table>
 
             <footer class="recon__review-foot">
               @if (review.openDiscrepancyCount > 0) {
@@ -263,6 +250,16 @@ export class ReconciliationPage {
     label: this.translate.instant('medRec.confidences.' + value),
     value,
   }));
+
+  protected readonly itemColumns = computed<DataTableColumn<ReconciliationItem>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'medication', header: this.translate.instant('medRec.medication'), alwaysVisible: true, exportable: false },
+      { key: 'decision', header: this.translate.instant('medRec.decision'), exportable: false },
+      { key: 'reason', header: this.translate.instant('medRec.reason'), exportable: false },
+      { key: 'prescriber', header: this.translate.instant('medRec.prescriber'), exportable: false },
+    ];
+  });
 
   constructor() {
     this.load();

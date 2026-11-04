@@ -2,7 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormArray, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import {LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -10,7 +18,6 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TabsModule } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -33,7 +40,8 @@ import { QualityInspectionService } from './quality.service';
     RouterLink,
     InventoryPageComponent,
     InventoryFormDialogComponent,
-    DatePipe,
+    DataTableCellDirective,
+    DataTableComponent,
     DecimalPipe,
     ButtonModule,
     CardModule,
@@ -41,7 +49,6 @@ import { QualityInspectionService } from './quality.service';
     InputTextModule,
     MessageModule,
     SelectModule,
-    TableModule,
     TabsModule,
     TagModule,
     TranslatePipe,
@@ -74,104 +81,29 @@ import { QualityInspectionService } from './quality.service';
             <p-tabpanels>
               <p-tabpanel value="pending">
           <div class="inspection-worklist__card">
-            <p-table [value]="pending()" [loading]="loading()" dataKey="goodsReceiptId" styleClass="inventory-table">
-              <ng-template #header>
-                <tr>
-                  <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                  <th>{{ 'goodsReceipts.list.purchaseOrder' | translate }}</th>
-                  <th>{{ 'common.supplier' | translate }}</th>
-                  <th>{{ 'common.warehouse' | translate }}</th>
-                  <th>{{ 'goodsReceipts.list.received' | translate }}</th>
-                  <th>{{ 'quality.worklist.awaitingBatches' | translate }}</th>
-                  <th>{{ 'quality.worklist.pendingQuantity' | translate }}</th>
-                  <th></th>
-                </tr>
+            <gl-data-table [items]="pending()" [columns]="pendingColumns()" [lazy]="false" [rowKey]="'goodsReceiptId'" [loading]="loading()" [rowActions]="pendingRowActions()">
+              <ng-template glCell="number" let-row>
+                <a [routerLink]="['/goods-receipts', row.goodsReceiptId]">{{ row.number }}</a>
               </ng-template>
-              <ng-template #body let-row>
-                <tr>
-                  <td>
-                    <a [routerLink]="['/goods-receipts', row.goodsReceiptId]">{{ row.number }}</a>
-                  </td>
-                  <td>{{ row.purchaseOrderNumber }}</td>
-                  <td>{{ row.supplierName | localizedName: row.supplierArabicName }}</td>
-                  <td>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</td>
-                  <td>{{ row.receivedAt | date: 'short' }}</td>
-                  <td>{{ row.uninspectedLineCount }}</td>
-                  <td>{{ row.pendingQuantity | number: '1.0-4' }}</td>
-                  <td>
-                    @if (permissionService.hasPermission('inventory:inspect:write')) {
-                      <p-button
-                        [text]="true"
-                        [loading]="openingId() === row.goodsReceiptId"
-                        [label]="'quality.worklist.inspect' | translate"
-                        (onClick)="openInspection(row)"
-                      />
-                    }
-                  </td>
-                </tr>
-              </ng-template>
-              <ng-template #emptymessage>
-                <tr>
-                  <td colspan="8">
-                    <div class="inventory-empty">
-                      <span class="inventory-empty__icon"><i class="pi pi-check-circle" aria-hidden="true"></i></span>
-                      <p class="inventory-empty__title">{{ 'quality.worklist.emptyTitle' | translate }}</p>
-                      <p class="inventory-empty__subtitle">{{ 'quality.worklist.emptySubtitle' | translate }}</p>
-                    </div>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+              <ng-template glCell="supplierName" let-row>{{ row.supplierName | localizedName: row.supplierArabicName }}</ng-template>
+              <ng-template glCell="warehouseName" let-row>{{ row.warehouseName | localizedName: row.warehouseArabicName }}</ng-template>
+            </gl-data-table>
           </div>
               </p-tabpanel>
 
               <p-tabpanel value="register">
                 <div class="inspection-worklist__card">
-                  <p-table
-                    [value]="recorded()"
-                    [loading]="loadingRecorded()"
-                    dataKey="id"
-                    styleClass="inventory-table"
-                  >
-                    <ng-template #header>
-                      <tr>
-                        <th>{{ 'purchaseOrders.list.columnNumber' | translate }}</th>
-                        <th>{{ 'nav.goodsReceipts' | translate }}</th>
-                        <th>{{ 'quality.register.inspectedAt' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'quality.register.accepted' | translate }}</th>
-                        <th class="inventory-numeric">{{ 'quality.register.rejected' | translate }}</th>
-                        <th>{{ 'common.status' | translate }}</th>
-                      </tr>
+                  <gl-data-table [items]="recorded()" [columns]="recordedColumns()" [lazy]="false" [rowKey]="'id'" [loading]="loadingRecorded()">
+                    <ng-template glCell="number" let-row>
+                      <a [routerLink]="['/quality-inspections', row.id]">{{ row.number }}</a>
                     </ng-template>
-                    <ng-template #body let-row>
-                      <tr>
-                        <td>
-                          <a [routerLink]="['/quality-inspections', row.id]">{{ row.number }}</a>
-                        </td>
-                        <td>{{ row.goodsReceiptNumber }}</td>
-                        <td>{{ row.inspectedAt | date: 'short' }}</td>
-                        <td class="inventory-numeric">{{ row.totalAcceptedQuantity | number: '1.0-4' }}</td>
-                        <td class="inventory-numeric">{{ row.totalRejectedQuantity | number: '1.0-4' }}</td>
-                        <td>
-                          <p-tag
-                            [severity]="row.status === 'Completed' ? 'success' : 'info'"
-                            [value]="'quality.inspectionStatus.' + row.status | translate"
-                          />
-                        </td>
-                      </tr>
+                    <ng-template glCell="status" let-row>
+                      <p-tag
+                        [severity]="row.status === 'Completed' ? 'success' : 'info'"
+                        [value]="'quality.inspectionStatus.' + row.status | translate"
+                      />
                     </ng-template>
-                    <ng-template #emptymessage>
-                      <tr>
-                        <td colspan="6">
-                          <div class="inventory-empty">
-                            <span class="inventory-empty__icon"><i class="pi pi-inbox" aria-hidden="true"></i></span>
-                            <p class="inventory-empty__title">{{ 'quality.register.emptyTitle' | translate }}</p>
-                            <p class="inventory-empty__subtitle">{{ 'quality.register.emptySubtitle' | translate }}</p>
-                          </div>
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
+                  </gl-data-table>
 
                   @if (recordedHasMore()) {
                     <div class="inspection-worklist__load-more">
@@ -300,6 +232,8 @@ export class InspectionWorklistPage {
   private readonly toastService = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly datePipe = inject(DatePipe);
+  private readonly decimalPipe = inject(DecimalPipe);
   protected readonly permissionService = inject(PermissionService);
 
   protected readonly pending = signal<PendingInspection[]>([]);
@@ -336,6 +270,32 @@ export class InspectionWorklistPage {
       label: this.translate.instant(`quality.disposition.${value}`),
     })),
   );
+
+  protected readonly pendingColumns = computed<DataTableColumn<PendingInspection>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'purchaseOrderNumber', header: this.translate.instant('goodsReceipts.list.purchaseOrder') },
+      { key: 'supplierName', header: this.translate.instant('common.supplier') },
+      { key: 'warehouseName', header: this.translate.instant('common.warehouse') },
+      { key: 'receivedAt', header: this.translate.instant('goodsReceipts.list.received'), cell: (row) => this.datePipe.transform(row.receivedAt, 'short') ?? '' },
+      { key: 'uninspectedLineCount', header: this.translate.instant('quality.worklist.awaitingBatches'), cell: (row) => String(row.uninspectedLineCount) },
+      { key: 'pendingQuantity', header: this.translate.instant('quality.worklist.pendingQuantity'), cell: (row) => this.decimalPipe.transform(row.pendingQuantity, '1.0-4') ?? '' },
+    ];
+  });
+
+  protected readonly pendingRowActions = computed<DataTableRowAction<PendingInspection>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-search',
+        label: this.translate.instant('quality.worklist.inspect'),
+        visible: () => this.permissionService.hasPermission('inventory:inspect:write'),
+        loading: (row) => this.openingId() === row.goodsReceiptId,
+        onClick: (row) => this.openInspection(row),
+      },
+    ];
+  });
 
   constructor() {
     this.load();
@@ -450,6 +410,18 @@ export class InspectionWorklistPage {
   protected readonly loadingRecorded = signal(false);
   protected readonly recordedHasMore = signal(false);
   private recordedCursor: string | null = null;
+
+  protected readonly recordedColumns = computed<DataTableColumn<QualityInspectionSummary>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'number', header: this.translate.instant('purchaseOrders.list.columnNumber'), alwaysVisible: true },
+      { key: 'goodsReceiptNumber', header: this.translate.instant('nav.goodsReceipts') },
+      { key: 'inspectedAt', header: this.translate.instant('quality.register.inspectedAt'), cell: (row) => this.datePipe.transform(row.inspectedAt, 'short') ?? '' },
+      { key: 'totalAcceptedQuantity', header: this.translate.instant('quality.register.accepted'), cell: (row) => this.decimalPipe.transform(row.totalAcceptedQuantity, '1.0-4') ?? '' },
+      { key: 'totalRejectedQuantity', header: this.translate.instant('quality.register.rejected'), cell: (row) => this.decimalPipe.transform(row.totalRejectedQuantity, '1.0-4') ?? '' },
+      { key: 'status', header: this.translate.instant('common.status') },
+    ];
+  });
 
   /** Called with no cursor for a first page, and again from Load more for each page after it. */
   protected loadRecorded(): void {
