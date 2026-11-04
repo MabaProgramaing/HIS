@@ -2,7 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, Subject, debounceTime } from 'rxjs';
-import {ConfirmDialogService, LocalizedNamePipe, PermissionService, ToastService} from '@greenland/his-shared';
+import {
+  ConfirmDialogService,
+  DataTableCellDirective,
+  DataTableComponent,
+  LocalizedNamePipe,
+  PermissionService,
+  ToastService,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -11,7 +20,6 @@ import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryFormDialogComponent } from '../shared/inventory-form-dialog.component';
@@ -49,7 +57,8 @@ import { WarehouseService } from './warehouse.service';
     InputIconModule,
     InputTextModule,
     SelectModule,
-    TableModule,
+    DataTableCellDirective,
+    DataTableComponent,
     TagModule,
     TranslatePipe,
     LocalizedNamePipe,
@@ -218,61 +227,40 @@ import { WarehouseService } from './warehouse.service';
                 <p class="inventory-empty__subtitle">{{ 'warehouses.list.emptySubtitle' | translate }}</p>
               </div>
             } @else {
-              <p-table
-                [value]="warehouses()"
-                selectionMode="single"
-                [selection]="selectedWarehouse()"
-                dataKey="id"
-                styleClass="inventory-table"
-                (onRowSelect)="onWarehouseRowSelect($event.data)"
+              <gl-data-table
+                [items]="warehouses()"
+                [columns]="warehouseColumns()"
+                [lazy]="false"
+                [rowKey]="'id'"
+                [clickableRows]="true"
+                (rowClick)="selectWarehouse($event)"
+                [rowClass]="warehouseRowClass"
+                [rowActions]="warehouseRowActions()"
               >
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'common.code' | translate }}</th>
-                    <th>{{ 'common.name' | translate }}</th>
-                    <th>{{ 'warehouses.list.type' | translate }}</th>
-                    <th>{{ 'warehouses.list.manager' | translate }}</th>
-                    <th>{{ 'common.status' | translate }}</th>
-                    <th class="warehouse-page__actions-col">{{ 'common.actions' | translate }}</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-warehouse>
-                  <tr [pSelectableRow]="warehouse">
-                    <td class="warehouse-page__code">{{ warehouse.code }}</td>
-                    <td>{{ warehouse.name | localizedName: warehouse.arabicName }}</td>
-                    <td><p-tag [severity]="warehouseTypeSeverity(warehouse.type)" [value]="warehouseTypeLabel(warehouse.type)" /></td>
-                    <td style="display: flex; align-items: center; gap: var(--gl-space-2)">
-                      <span>{{ warehouse.managerName || '—' }}{{ warehouse.managerContact ? ' (' + warehouse.managerContact + ')' : '' }}</span>
-                      @if (permissionService.hasPermission('inventory:warehouses:write')) {
-                        <p-button
-                          severity="secondary"
-                          [text]="true"
-                          icon="pi pi-pencil"
-                          [ariaLabel]="'warehouses.list.editManagerContactAriaLabel' | translate"
-                          (onClick)="startEditManager(warehouse)"
-                        />
-                      }
-                    </td>
-                    <td>
-                      <p-tag
-                        [severity]="warehouse.isActive ? 'success' : 'secondary'"
-                        [value]="warehouse.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+                <ng-template glCell="code" let-warehouse><span class="warehouse-page__code">{{ warehouse.code }}</span></ng-template>
+                <ng-template glCell="name" let-warehouse>{{ warehouse.name | localizedName: warehouse.arabicName }}</ng-template>
+                <ng-template glCell="type" let-warehouse><p-tag [severity]="warehouseTypeSeverity(warehouse.type)" [value]="warehouseTypeLabel(warehouse.type)" /></ng-template>
+                <ng-template glCell="manager" let-warehouse>
+                  <span style="display: flex; align-items: center; gap: var(--gl-space-2)">
+                    <span>{{ warehouse.managerName || '—' }}{{ warehouse.managerContact ? ' (' + warehouse.managerContact + ')' : '' }}</span>
+                    @if (permissionService.hasPermission('inventory:warehouses:write')) {
+                      <p-button
+                        severity="secondary"
+                        [text]="true"
+                        icon="pi pi-pencil"
+                        [ariaLabel]="'warehouses.list.editManagerContactAriaLabel' | translate"
+                        (onClick)="startEditManager(warehouse)"
                       />
-                    </td>
-                    <td class="warehouse-page__actions-col">
-                      @if (permissionService.hasPermission('inventory:warehouses:write')) {
-                        <p-button severity="secondary" [text]="true" icon="pi pi-pencil" (onClick)="startEditWarehouse(warehouse)" />
-                        <p-button
-                          severity="secondary"
-                          [text]="true"
-                          [label]="(warehouse.isActive ? 'items.form.deactivate' : 'items.form.activate') | translate"
-                          (onClick)="toggleWarehouseActive(warehouse)"
-                        />
-                      }
-                    </td>
-                  </tr>
+                    }
+                  </span>
                 </ng-template>
-              </p-table>
+                <ng-template glCell="status" let-warehouse>
+                  <p-tag
+                    [severity]="warehouse.isActive ? 'success' : 'secondary'"
+                    [value]="warehouse.isActive ? ('common.active' | translate) : ('common.inactive' | translate)"
+                  />
+                </ng-template>
+              </gl-data-table>
             }
           </p-card>
 
@@ -459,46 +447,26 @@ import { WarehouseService } from './warehouse.service';
         </div>
 
         @if (putawaySuggestions(); as suggestions) {
-          <p-table [value]="suggestions" dataKey="locationId" styleClass="inventory-table">
-            <ng-template #header>
-              <tr>
-                <th>{{ 'warehouses.list.locationCode' | translate }}</th>
-                <th>{{ 'common.name' | translate }}</th>
-                <th class="inventory-numeric">{{ 'warehouses.list.putawayRemaining' | translate }}</th>
-                <th></th>
-              </tr>
+          <gl-data-table [items]="suggestions" [columns]="putawayColumns()" [lazy]="false" [rowKey]="'locationId'">
+            <ng-template glCell="name" let-row>
+              {{ row.name }}
+              <p-tag severity="info" [value]="'storageLocationType.' + row.locationType | translate" />
             </ng-template>
-            <ng-template #body let-row>
-              <tr>
-                <td>{{ row.code }}</td>
-                <td>
-                  {{ row.name }}
-                  <p-tag severity="info" [value]="'storageLocationType.' + row.locationType | translate" />
-                </td>
-                <td class="inventory-numeric">
-                  @if (row.remainingCapacity !== null) {
-                    {{ row.remainingCapacity | number: '1.0-4' }}
-                  } @else {
-                    {{ 'warehouses.list.putawayNoCapacity' | translate }}
-                  }
-                </td>
-                <td>
-                  <!-- The ranking's first key, said out loud: a location restricted to this item's
-                       category outranks a bigger one that is not. -->
-                  @if (row.categoryMatches) {
-                    <p-tag severity="success" [value]="'warehouses.list.putawayCategoryMatch' | translate" />
-                  }
-                </td>
-              </tr>
+            <ng-template glCell="remaining" let-row>
+              @if (row.remainingCapacity !== null) {
+                {{ row.remainingCapacity | number: '1.0-4' }}
+              } @else {
+                {{ 'warehouses.list.putawayNoCapacity' | translate }}
+              }
             </ng-template>
-            <ng-template #emptymessage>
-              <tr>
-                <td colspan="4">
-                  <p class="inventory-section-hint">{{ 'warehouses.list.putawayNone' | translate }}</p>
-                </td>
-              </tr>
+            <ng-template glCell="match" let-row>
+              <!-- The ranking's first key, said out loud: a location restricted to this item's
+                   category outranks a bigger one that is not. -->
+              @if (row.categoryMatches) {
+                <p-tag severity="success" [value]="'warehouses.list.putawayCategoryMatch' | translate" />
+              }
             </ng-template>
-          </p-table>
+          </gl-data-table>
         }
       </his-inventory-drawer>
   `,
@@ -619,6 +587,55 @@ export class WarehouseListPage {
     return WAREHOUSE_TYPE_SEVERITY[type];
   }
 
+  protected readonly warehouseColumns = computed<DataTableColumn<Warehouse>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('common.code'), alwaysVisible: true, exportable: false },
+      { key: 'name', header: this.translate.instant('common.name'), exportable: false },
+      { key: 'type', header: this.translate.instant('warehouses.list.type'), exportable: false },
+      { key: 'manager', header: this.translate.instant('warehouses.list.manager'), exportable: false },
+      { key: 'status', header: this.translate.instant('common.status'), exportable: false },
+    ];
+  });
+
+  protected readonly warehouseRowClass = (warehouse: Warehouse): string =>
+    this.selectedWarehouse()?.id === warehouse.id ? 'warehouse-page__row--selected' : '';
+
+  protected readonly warehouseRowActions = computed<DataTableRowAction<Warehouse>[]>(() => {
+    this.translate.currentLang();
+    return [
+      {
+        icon: 'pi pi-pencil',
+        label: this.translate.instant('common.edit'),
+        visible: () => this.permissionService.hasPermission('inventory:warehouses:write'),
+        onClick: (row) => this.startEditWarehouse(row),
+      },
+      {
+        icon: 'pi pi-power-off',
+        label: this.translate.instant('items.form.deactivate'),
+        severity: 'danger',
+        visible: (row) => row.isActive && this.permissionService.hasPermission('inventory:warehouses:write'),
+        onClick: (row) => this.toggleWarehouseActive(row),
+      },
+      {
+        icon: 'pi pi-check-circle',
+        label: this.translate.instant('items.form.activate'),
+        visible: (row) => !row.isActive && this.permissionService.hasPermission('inventory:warehouses:write'),
+        onClick: (row) => this.toggleWarehouseActive(row),
+      },
+    ];
+  });
+
+  protected readonly putawayColumns = computed<DataTableColumn<PutawaySuggestion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'code', header: this.translate.instant('warehouses.list.locationCode'), alwaysVisible: true, cell: (row) => row.code },
+      { key: 'name', header: this.translate.instant('common.name'), exportable: false },
+      { key: 'remaining', header: this.translate.instant('warehouses.list.putawayRemaining'), exportable: false },
+      { key: 'match', header: '', exportable: false },
+    ];
+  });
+
   protected readonly warehouseForm = this.formBuilder.nonNullable.group({
     code: ['', Validators.required],
     name: ['', Validators.required],
@@ -671,12 +688,6 @@ export class WarehouseListPage {
 
   protected onLocationSearchChange(search: string, warehouseId: string): void {
     this.locationSearchChanged.next({ search, warehouseId });
-  }
-
-  protected onWarehouseRowSelect(data: Warehouse | Warehouse[] | undefined): void {
-    if (data && !Array.isArray(data)) {
-      this.selectWarehouse(data);
-    }
   }
 
   protected selectWarehouse(warehouse: Warehouse): void {

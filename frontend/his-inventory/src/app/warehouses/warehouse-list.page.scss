@@ -132,3 +132,9 @@
   gap: var(--gl-space-3);
   margin-bottom: var(--gl-space-4);
 }
+
+/* The warehouse driving the locations panel below, replicating the highlight PrimeNG's own
+   selection model gave for free before the table moved onto gl-data-table's plain row click. */
+.warehouse-page__row--selected {
+  background-color: var(--gl-color-surface-hover);
+}
