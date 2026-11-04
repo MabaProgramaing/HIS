@@ -11,10 +11,8 @@ import { ButtonModule } from 'primeng/button';
  * of page-local SCSS. A mixin could not fix that because a mixin can be forgotten; that lesson is
  * already written into `inventory-page.component.ts`, and this applies it one level down.
  *
- * Slot-based rather than schema-based, deliberately. A `columns: ColumnDef[]` API would need a
- * template escape hatch on nearly every column here -- two-line identity cells, status tags,
- * right-aligned numerics, row kebabs -- and would end up more complex than the markup it replaced.
- * So the page keeps its own `<p-table>` and this owns everything around it.
+ * Slot-based rather than owning the table itself, deliberately -- each page places its own
+ * `<gl-data-table>` in the content slot and this owns everything around it.
  *
  * What it owns, and why each one was worth centralising:
  *
@@ -33,7 +31,7 @@ import { ButtonModule } from 'primeng/button';
  *                            (loadMore)="load(false)" (retry)="load(true)">
  *     <ng-container filters>...</ng-container>
  *     <ng-container kpis>...</ng-container>
- *     <p-table ...>...</p-table>
+ *     <gl-data-table ...>...</gl-data-table>
  *   </his-inventory-list-page>
  */
 @Component({
