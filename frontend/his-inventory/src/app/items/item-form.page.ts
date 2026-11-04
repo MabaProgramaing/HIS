@@ -2,7 +2,15 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { LanguageService, PermissionService, ToastService, localDateKey } from '@greenland/his-shared';
+import {
+  DataTableComponent,
+  LanguageService,
+  PermissionService,
+  ToastService,
+  localDateKey,
+  type DataTableColumn,
+  type DataTableRowAction,
+} from '@greenland/his-shared';
 import { TranslateService, TranslatePipe } from '@ngx-translate/core';
 import { forkJoin, Observable, of } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -11,7 +19,6 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
 import { InventoryPageComponent } from '../shared/inventory-page.component';
 import { InventoryFormPageComponent } from '../shared/inventory-form-page.component';
 import {
@@ -42,11 +49,10 @@ import { udiPairValidator } from './udi.validator';
     ButtonModule,
     CardModule,
     CheckboxModule,
+    DataTableComponent,
     InputTextModule,
     MultiSelectModule,
     SelectModule,
-    TableModule,
-    DatePipe,
     TranslatePipe,
   ],
   template: `
@@ -302,37 +308,7 @@ import { udiPairValidator } from './udi.validator';
               <h2 class="inventory-section-title">{{ 'items.form.sectionUnitConversions' | translate }}</h2>
               <p class="item-form__section-hint">{{ 'items.form.unitConversionsHint' | translate }}</p>
 
-              <p-table [value]="conversions()" dataKey="id" styleClass="inventory-table" class="item-form__conversions">
-                <ng-template #header>
-                  <tr>
-                    <th>{{ 'itemUnitConversions.from' | translate }}</th>
-                    <th>{{ 'itemUnitConversions.to' | translate }}</th>
-                    <th>{{ 'itemUnitConversions.factor' | translate }}</th>
-                    <th>{{ 'itemUnitConversions.type' | translate }}</th>
-                    <th>{{ 'itemUnitConversions.effectiveDate' | translate }}</th>
-                    <th></th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-c>
-                  <tr>
-                    <td>{{ c.fromUomCode }}</td>
-                    <td>{{ c.toUomCode }}</td>
-                    <td>{{ c.factor }}</td>
-                    <td>{{ 'unitConversionType.' + c.conversionType | translate }}</td>
-                    <td>{{ c.effectiveDate | date: 'yyyy-MM-dd' }}</td>
-                    <td class="item-form__conversion-actions">
-                      @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
-                        <p-button severity="danger" [text]="true" icon="pi pi-trash" (onClick)="removeConversion(c.id)" />
-                      }
-                    </td>
-                  </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                  <tr>
-                    <td colspan="6" class="item-form__conversions-empty">{{ 'itemUnitConversions.empty' | translate }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
+              <gl-data-table [items]="conversions()" [columns]="conversionColumns()" [lazy]="false" [rowKey]="'id'" [rowActions]="conversionRowActions()" class="item-form__conversions" />
 
               @if (permissionService.hasPermission('inventory:unit-conversions:write')) {
                 <div [formGroup]="conversionForm" class="item-form__conversion-add">
@@ -365,6 +341,7 @@ import { udiPairValidator } from './udi.validator';
     </his-inventory-page>
   `,
   styleUrl: './item-form.page.scss',
+  providers: [DatePipe],
 })
 export class ItemFormPage {
   private readonly itemService = inject(ItemService);
@@ -374,6 +351,7 @@ export class ItemFormPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly translate = inject(TranslateService);
   private readonly languageService = inject(LanguageService);
+  private readonly datePipe = inject(DatePipe);
 
   /** Picks the Arabic name in Arabic mode, falling back to the English name. */
   protected localizedName(entity: { name: string; arabicName?: string | null }): string {
@@ -399,6 +377,28 @@ export class ItemFormPage {
   protected readonly isActive = signal(true);
   protected readonly togglingActive = signal(false);
   protected readonly conversions = signal<ItemUnitConversion[]>([]);
+
+  protected readonly conversionColumns = computed<DataTableColumn<ItemUnitConversion>[]>(() => {
+    this.translate.currentLang();
+    return [
+      { key: 'from', header: this.translate.instant('itemUnitConversions.from'), alwaysVisible: true, cell: (row) => row.fromUomCode },
+      { key: 'to', header: this.translate.instant('itemUnitConversions.to'), cell: (row) => row.toUomCode },
+      { key: 'factor', header: this.translate.instant('itemUnitConversions.factor'), cell: (row) => String(row.factor) },
+      { key: 'type', header: this.translate.instant('itemUnitConversions.type'), cell: (row) => this.translate.instant('unitConversionType.' + row.conversionType) },
+      { key: 'effectiveDate', header: this.translate.instant('itemUnitConversions.effectiveDate'), cell: (row) => this.datePipe.transform(row.effectiveDate, 'yyyy-MM-dd') ?? '' },
+    ];
+  });
+
+  protected readonly conversionRowActions = computed<DataTableRowAction<ItemUnitConversion>[]>(() => [
+    {
+      icon: 'pi pi-trash',
+      label: this.translate.instant('common.remove'),
+      severity: 'danger',
+      visible: () => this.permissionService.hasPermission('inventory:unit-conversions:write'),
+      onClick: (row) => this.removeConversion(row.id),
+    },
+  ]);
+
   protected readonly itemTypes = ITEM_TYPES;
   protected readonly udiIssuingAgencies = UDI_ISSUING_AGENCIES;
   protected readonly conversionTypes = UNIT_CONVERSION_TYPES;
